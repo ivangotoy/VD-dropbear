@@ -172,7 +172,7 @@ full `.zip` stays valid as a fallback.
 - **LIVE-only** (no reboot): updates apply on the next boot via `service.sh` (`setsid`, backgrounded,
   never stalling boot), a no-op when no feed is reachable.
 - **State** in `/data/adb/<module>/vdlu/`, outside the module, so it survives a reflash.
-- **WebUI:** an **Updates** panel with a progress toast and cancel, auto-update is opt-in.
+- **WebUI:** an **Updates** panel with a progress toast and cancel, auto-update (at boot and when the panel opens) is on by default and can be turned off there.
 
 ## Documentation
 
