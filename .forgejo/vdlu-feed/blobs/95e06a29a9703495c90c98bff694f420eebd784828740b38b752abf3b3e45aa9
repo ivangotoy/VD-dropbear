@@ -1,16 +1,16 @@
 {
  "_comment": "Per-ABI provenance for the bundled, pre-compiled binaries beside this file (STANDARDS.md 8, HARD). Each binary's filename appears under binaries[].file; tooling/provenance-check.sh enforces presence. The aggregate module/bin/PROVENANCE.json carries the shared upstream/build context.",
  "module": "vddropbear",
- "abi": "x86",
+ "abi": "x86_64",
  "binaries": [
   {
    "file": "vddropbear",
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.94",
    "license": "MIT-style",
-   "sha256": "c60291564db5bfe2609c0d6a36faa557398628660b453a3e733000868bdd81f4",
-   "bytes": 305972,
-   "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home); libtomcrypt+libtommath vendored in dropbear",
+   "sha256": "6455ac255f4cd160c151eff90d8ade69e438ad995e5ad59439ffcc24c2b3300d",
+   "bytes": 286496,
+   "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell); libtomcrypt+libtommath vendored in dropbear",
    "toolchain": "Android NDK r29 (14206865), API 24",
    "reproduce": "NDK=r29 bash scripts/build.sh"
   },
@@ -19,8 +19,8 @@
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.94",
    "license": "MIT-style",
-   "sha256": "31393e8da271321b160c4467595b1baf8f3b729239cbdbd468a79d5440b78588",
-   "bytes": 139704,
+   "sha256": "5ec14e8119092b2901bae714562932ccc7669d6ab5a5140379e84dddc102906b",
+   "bytes": 135000,
    "build_flags": "dynamic against bionic (no static-pie); host/user keygen from the same dropbear build",
    "toolchain": "Android NDK r29 (14206865), API 24",
    "reproduce": "NDK=r29 bash scripts/build.sh"
@@ -30,8 +30,8 @@
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "aeeca79950810831bc5d1983a50eddb7d9ce013a2db8d7e78cf9e60a32f299b7",
-   "bytes": 148336,
+   "sha256": "6a6611a65a40834f97dbd1c21fba9c158316b093cc984fb7e54b4c10e44939e0",
+   "bytes": 148264,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
    "toolchain": "Android NDK r27 (27.0.12077973), API 28",
    "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
@@ -41,8 +41,8 @@
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "cbc2771c770680f1b27302ef7ed44fd7aad77491ef9412c56f9e6a1479dcfaf1",
-   "bytes": 206468,
+   "sha256": "32663ba06f3d111e01b30271b9112669bfa2824e524e38164c7500db32057bd2",
+   "bytes": 200256,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
    "toolchain": "Android NDK r27 (27.0.12077973), API 28",
    "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
@@ -52,8 +52,8 @@
    "source": "https://github.com/RsyncProject/rsync",
    "version": "3.4.1",
    "license": "GPL-3.0-or-later",
-   "sha256": "3ac746d74b29321c19f1fd7e61001b694f8726c15f2a7b92853fd0dce5c8ca33",
-   "bytes": 492840,
+   "sha256": "e92ae8e3eb7e46cd4756b1b864ed78106c75200396d76b03c70fb3bc70e70dd6",
+   "bytes": 513488,
    "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib; GPL binary, mere aggregation",
    "toolchain": "Android NDK r27 (27.0.12077973), API 28",
    "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
@@ -62,10 +62,10 @@
    "file": "curl",
    "source": "https://github.com/VD171/VDLiveUpdate",
    "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
-   "path": "tools/curl/x86/curl",
+   "path": "tools/curl/x86_64/curl",
    "license": "curl license; Mbed TLS: Apache-2.0 (licenses/curl-NOTICE)",
-   "sha256": "c03ff24ead70e2a7d976a2fbcbc70d1ad356c28cd23433326988f224b7309765",
-   "bytes": 1125988,
+   "sha256": "0330fcb6c1e7dfb3f87b2ad13a7f17da1b5a57c794152bd36f45dea7497b6f1f",
+   "bytes": 1135912,
    "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), NDK r29, api 28; sources, tarball hashes and build script: tools/curl/PROVENANCE.json and tools/curl/build.sh at the commit above"
   }
  ]
