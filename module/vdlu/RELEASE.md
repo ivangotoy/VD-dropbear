@@ -61,8 +61,8 @@ The producer tools live in the VDLiveUpdate repo (https://github.com/VD171/VDLiv
 
 ## Steps
 
-Bump the version first with the canonical bumper. VD-dropbear uses the **fleet scheme** (`major*10000 +
-counter*100 + patch`, e.g. v1.15 = 11500 -> v1.16 = 11600, patch v1.15.1 = 11501), the same as the rest
+Bump the version first with the canonical bumper. VD-dropbear uses the **fleet scheme** (`major*100000 +
+counter*100 + patch`, e.g. v1.15 = 101500 -> v1.16 = 101600, patch v1.15.2 = 101502), the same as the rest
 of the fleet, so the default scheme applies (no `SCHEME` override):
 
 ```sh
