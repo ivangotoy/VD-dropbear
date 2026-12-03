@@ -83,7 +83,7 @@ for ABI in $ABIS; do
   export AR="$TOOLCHAIN/llvm-ar" RANLIB="$TOOLCHAIN/llvm-ranlib" STRIP="$TOOLCHAIN/llvm-strip"
   ( cd "$SRC"
     make clean >/dev/null 2>&1 || true
-    ./configure --host="$TGT" --disable-zlib --disable-syslog CC="$CC" >/dev/null
+    ./configure --host="$TGT" --disable-zlib --disable-syslog --disable-utmp CC="$CC" >/dev/null
     # DYNAMIC build (links /system/bin/linker64 + bionic): static-PIE binaries
     # SIGSEGV on-device (verified on a real arm64 Android 16). See docs/BUILDING.md.
     make -j"$(nproc)" PROGRAMS="$PROGRAMS" >/dev/null
