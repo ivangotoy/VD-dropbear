@@ -1200,6 +1200,39 @@ t_vdlu_stale_cancel_cleared() {
     expect_eq "$rc" 0 || { fail "$out"; return 1; }
     expect_eq "$(cat "$MD/a.txt")" "a 2"
 }
+# B6: a saved target whose plan was lost or emptied (a crash) is not committed as installed: the run
+# drops it with an error and the next run installs the file the release added. Control: a delete-only
+# release held before its apply still ends DONE.
+t_vdlu_lost_plan_not_done() {
+    for _k in empty missing; do
+        rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1" "$W/v2"; vdlu_setup
+        vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+        vdlu_tree "$W/v2" 2; echo added > "$W/v2/added.txt"; vfeed "$W/v2" "$W/feed" 2
+        echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"
+        out=$(veng run 2>&1); rc=$?
+        expect_eq "$rc" 0 || { fail "$_k: held run: $out"; return 1; }
+        [ -f "$VD/target.json" ] || { fail "$_k: no saved target"; return 1; }
+        rm "$W/busy"
+        if [ "$_k" = empty ]; then : > "$VD/plan.tsv"; else rm -f "$VD/plan.tsv"; fi
+        out=$(veng boot 2>&1)
+        expect_not "$(cat "$VD/journal.json")" '"state":"DONE"' || { fail "$_k: lost plan committed as DONE"; return 1; }
+        [ ! -e "$VD/target.json" ] || { fail "$_k: target kept"; return 1; }
+        out=$(veng run 2>&1); rc=$?
+        expect_eq "$rc" 0 || { fail "$_k: next run: $out"; return 1; }
+        expect_eq "$(cat "$MD/added.txt" 2>/dev/null)" added || { fail "$_k: added file never installed"; return 1; }
+    done
+    rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1"; vdlu_setup
+    vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    rm "$W/v1/gone.txt"; vfeed "$W/v1" "$W/feed" 2 gone.txt
+    echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"
+    out=$(veng run 2>&1); rc=$?
+    expect_eq "$rc" 0 || { fail "delete-only held run: $out"; return 1; }
+    rm "$W/busy"
+    out=$(veng run 2>&1); rc=$?
+    expect_eq "$rc" 0 || { fail "delete-only: $out"; return 1; }
+    [ ! -e "$MD/gone.txt" ] || { fail "delete-only: deleted path kept"; return 1; }
+    expect_has "$(cat "$VD/journal.json")" '"state":"DONE"'
+}
 # G8 negatives on the engine (stub verifier, any shell): a manifest with a '..' or absolute file path
 # or delete path, a tampered blob, and a feed older than the installed version are refused; the
 # module tree is not changed.
@@ -2335,7 +2368,7 @@ PY
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_verbs_exit_zero
 t_action_start t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

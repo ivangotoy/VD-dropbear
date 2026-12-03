@@ -909,6 +909,13 @@ apply_held() { local f; f=$(cfg apply_busy_file ""); [ -n "$f" ] && [ -e "$f" ];
 run_pipeline() { # allow_swap
 	local allow_swap="$1"
 	load_target
+	# fork: a target whose plan is missing or empty (lost in a crash) would commit as installed with none of
+	# its files applied, and its added files would then read as skipped forever: drop it, the next run re-checks
+	if [ ! -s "$PLAN" ]; then
+		rm -f "$TARGET" "$PLAN" "$PLANDEL"
+		write_journal diff ERROR "" "update plan lost, check for updates again"
+		return 1
+	fi
 	do_fetch || return 1
 	if apply_held; then echo "VDLU: module busy (apply_busy_file present); deferring apply to the next trigger" >&2; return 0; fi
 	do_apply || return 1

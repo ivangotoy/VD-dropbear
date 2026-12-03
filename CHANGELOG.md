@@ -38,6 +38,11 @@ module (`module.prop`) and on GitHub Releases.
   and asserts they are byte-for-byte identical to the shipped binaries. No functional or behaviour
   change; this makes the root binaries fully auditable (no opaque prebuilt blob).
 
+### Fork build (Forgejo)
+- The flashless updater no longer marks an update installed when its saved plan was lost or emptied (a
+  crash during the update): it drops that update with an error and the next check installs it, including
+  the files it adds, which were otherwise never installed. Takes effect after flashing this zip.
+
 ## [v1.15.1] (2026-11-29)
 
 ### Changed
