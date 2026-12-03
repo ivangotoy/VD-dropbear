@@ -1398,6 +1398,57 @@ t_vdlu_webui_check_error_shown() {
         "elToast.hidden = false; renderToast({ target: 0, phase: 'commit', state: 'DONE' }, {}); console.log(a + '|' + b + '|' + elToast.hidden);" >> "$W/t.js"
     expect_eq "$(node "$W/t.js")" "false err updating m|false|true"
 }
+# B9: the page's first polls after it starts or resumes a run can read the journal the previous run
+# left (here DONE at v2, or a cancelled fetch) before the new run writes its own; they do not end the
+# new run on it ("v2 applied" while v3 is still being installed). The run's own journals are followed
+# to its DONE, and a journal that never changes (a run that writes none) still ends the run after 8
+# polls, as before. Needs node.
+t_vdlu_webui_previous_journal_skipped() {
+    node -e "" >/dev/null 2>&1 || return 77
+    toast_js "$W/t.js"
+    vdlu_js "$W/p.js" '/^  var preRun = /p; /^  function parseJournal(/,/^  }/p; /^  function readJournal() {/,/^  }/p;
+        /^  function envPrefix()/p; /^  function engine()/p; /^  function isTerminal(/p; /^  function startPoll() {/,/^  }/p;
+        /^  function tick() {/,/^  }/p; /^  function markPreRun() {/,/^  }/p; /^  function doStartUpdate() {/,/^  }/p;
+        /^  function resume() {/,/^  }/p'
+    sed '1,/^function stopPoll/d' "$W/p.js" >> "$W/t.js"
+    cat >> "$W/t.js" <<'JS'
+var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, pollTimer = null, ENDS = [];
+function setInterval() { return 1; }
+function progressButtons() { return []; }
+function ensureToolchain() { return Promise.resolve(); }
+finishDone = function (j) { ENDS.push('done v' + j.target); };
+function finishError(j) { ENDS.push('error'); } function finishDeferred() {} function finishReboot() {}
+function finishCancelled() { ENDS.push('cancelled'); }
+function later() { return new Promise(function (r) { setTimeout(r, 0); }); }
+function ticks(n) { var p = later(); for (var i = 0; i < n; i++) p = p.then(function () { tick(); return later(); }); return p; }
+function ends() { var e = ENDS.join(',') || 'none'; ENDS = []; return e; }
+var R = [];
+CAT = '{"target":2,"phase":"commit","state":"DONE","updated":"2026-01-01T00:00:00Z"}';
+doStartUpdate().then(later).then(function () {
+  R.push(ends());
+  CAT = '{"target":3,"phase":"fetch","state":"FETCHING","total":2,"done":1,"updated":"2026-01-01T00:05:00Z"}';
+  return ticks(1);
+}).then(function () {
+  CAT = '{"target":3,"phase":"commit","state":"DONE","updated":"2026-01-01T00:05:01Z"}';
+  return ticks(1);
+}).then(function () {
+  R.push(ends());
+  return doStartUpdate().then(function () { return ticks(6); });
+}).then(function () {
+  R.push(ends());
+  return ticks(1);
+}).then(function () {
+  R.push(ends());
+  CAT = '{"target":4,"phase":"fetch","state":"FETCHING","total":2,"done":1,"cancelled":true,"updated":"2026-01-01T00:06:00Z"}';
+  running = false;
+  return resume().then(later);
+}).then(function () {
+  R.push(ends());
+  console.log(R.join('|'));
+});
+JS
+    expect_eq "$(node "$W/t.js" 2>&1)" "none|done v3|none|done v3|none"
+}
 # V8 (page): when the page sees a run end while a cancel it requested is still pending (pressed after
 # the run's last safe point, after the engine removed the cancel file with its lock), it removes the
 # cancel file, so the next run is not cancelled at its first file. Needs node.
@@ -2414,7 +2465,7 @@ PY
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_verbs_exit_zero
 t_action_start t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

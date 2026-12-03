@@ -46,6 +46,9 @@ module (`module.prop`) and on GitHub Releases.
   so a second run could work on the same update at the same time. Takes effect after flashing this zip.
 - The Updates tab shows an update check that fails (feed unreachable, manifest or signature refused)
   with its error; the progress toast used to vanish without a message, also while the check ran.
+- The Updates tab no longer ends an update it just started or resumed on the journal of the previous run
+  (for example "v2 applied" while v3 was still being installed) when its first poll reads that journal
+  before the new run has written its own.
 
 ## [v1.15.1] (2026-11-29)
 

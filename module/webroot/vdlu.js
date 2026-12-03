@@ -91,6 +91,7 @@
   var elToast = null, elBanner = null, panelEl = null;
   var pollTimer = null, cancelRequested = false, running = false;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null;
+  var preRun = null, preTicks = 0;   // fork: see markPreRun
 
   function ex(cmd) {
     if (typeof C.exec === 'function') return C.exec(cmd);
@@ -353,6 +354,8 @@
         if (emptyTicks >= 8) { stopPoll(); running = false; renderToast({}, { kind: 'err', line: '<b>' + esc(T('noResponse')) + '</b> · ' + esc(T('noResponseSub')), buttons: [{ label: T('close'), cls: 'ghost', on: hideToast }] }); }
         return;
       }
+      if (preRun && j.updated === preRun && ++preTicks < 8) return;   // fork: the previous run's journal (markPreRun)
+      preRun = null;
       emptyTicks = 0; lastJournal = j;
 
       if (j.state === 'ERROR' || j.error) { finishError(j); return; }
@@ -468,9 +471,16 @@
     });
   }
 
+  // fork: the journal on disk when the page starts a run is the previous run's; the first polls can read
+  // it before the new run writes its own, so tick() skips it (8 ticks at most: a run that never writes
+  // one, e.g. busy, then ends on it as before) instead of ending the new run on it
+  function markPreRun() {
+    return readJournal().then(function (j) { preRun = (j && j.updated) || null; preTicks = 0; });
+  }
+
   function doStartUpdate() {
     var cmd = '(' + envPrefix() + engine() + ' run >/dev/null 2>&1 &) ; echo started';
-    return ex(cmd).then(function () { startPoll(); }, function (err) {
+    return markPreRun().then(function () { return ex(cmd); }).then(function () { startPoll(); }, function (err) {
       running = false;
       renderToast({}, { kind: 'err', line: '<b>' + esc(T('startFail')) + '</b> · ' + esc(err), buttons: [{ label: T('close'), cls: 'ghost', on: hideToast }] });
     });
@@ -486,7 +496,7 @@
     if (running) { showToast(); return Promise.resolve(); }
     running = true; cancelRequested = false;
     renderToast(lastJournal || {}, { indeterminate: !(lastJournal && lastJournal.total), line: '<b>' + esc(T('resuming')) + '</b>', buttons: progressButtons() });
-    return ensureToolchain().then(function () {
+    return ensureToolchain().then(markPreRun).then(function () {
       var cmd = '(' + envPrefix() + engine() + ' resume >/dev/null 2>&1 &) ; echo resumed';
       return ex(cmd).then(function () { startPoll(); }, function (err) {
         running = false;
