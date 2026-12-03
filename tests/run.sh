@@ -2254,20 +2254,34 @@ t_version_bump_atomic() {
     expect_eq "$(cat "$_v/module/module.prop")" "$(printf 'id=x\nversion=v1.13\nversionCode=10013')" || return 1
     printf '{\n  "zipUrl": "https://example.invalid/v1.13/x-v1.13.zip"\n}\n' > "$_v/module/update.json"
     (cd "$_v" && SCHEME=minor bash .github/scripts/version.sh bump) > "$W/out" 2>&1 || { fail "bump failed: $(tr '\n' ' ' < "$W/out")"; return 1; }
-    expect_has "$(cat "$_v/module/module.prop")" "versionCode=10014" || return 1
+    expect_has "$(cat "$_v/module/module.prop")" "versionCode=100014" || return 1
     expect_has "$(cat "$_v/module/update.json")" "x-v1.14.zip" || return 1
     # B6: an update.json the bump cannot write in place (here read-only) does not leave module.prop
     # bumped next to the old update.json: both are renamed into place, or neither changes
     chmod 444 "$_v/module/update.json"
     (cd "$_v" && SCHEME=minor bash .github/scripts/version.sh bump) > "$W/out" 2>&1
     _p=$(sed -n 's/^versionCode=//p' "$_v/module/module.prop"); _u=$(cat "$_v/module/update.json")
-    case "$_p:$_u" in 10014:*x-v1.14.zip*|10015:*x-v1.15.zip*) : ;; *) fail "module.prop $_p next to update.json: $_u"; return 1 ;; esac
+    case "$_p:$_u" in 100014:*x-v1.14.zip*|100015:*x-v1.15.zip*) : ;; *) fail "module.prop $_p next to update.json: $_u"; return 1 ;; esac
     expect_eq "$(ls "$_v/module" | grep -c '\.tmp\.')" 0 || return 1
     # B7: a SUFFIX with characters the bump writes unescaped (sed and JSON) is refused, nothing written
     chmod 644 "$_v/module/update.json"; _pp=$(cat "$_v/module/module.prop"); _uu=$(cat "$_v/module/update.json")
     (cd "$_v" && SCHEME=minor SUFFIX='-a&b"c' bash .github/scripts/version.sh bump) > "$W/out" 2>&1 && { fail "SUFFIX with & and \" accepted"; return 1; }
     expect_eq "$(cat "$_v/module/module.prop")" "$_pp" || return 1
     expect_eq "$(cat "$_v/module/update.json")" "$_uu"
+}
+# version.sh derives versionCode from the version name: its read of this repo's module.prop gives the
+# versionCode module.prop holds (the fleet scheme, major*100000 + counter*100 + patch), and the minor
+# scheme gives major*100000 + minor as its header states. Needs bash.
+t_version_scheme_codes() {
+    command -v bash >/dev/null 2>&1 || return 77
+    _v=$W/vs; mkdir -p "$_v/.github/scripts" "$_v/module"
+    cp "$REPO/.github/scripts/version.sh" "$_v/.github/scripts/"
+    cp "$REPO/module/module.prop" "$_v/module/"
+    out=$(cd "$_v" && bash .github/scripts/version.sh read 2>&1) || { fail "read: $out"; return 1; }
+    expect_has "$out" "versionCode=$(sed -n 's/^versionCode=//p' "$REPO/module/module.prop")" || return 1
+    printf 'id=x\nversion=v1.09\nversionCode=1\n' > "$_v/module/module.prop"
+    out=$(cd "$_v" && SCHEME=minor bash .github/scripts/version.sh read 2>&1) || { fail "minor read: $out"; return 1; }
+    expect_has "$out" "versionCode=100009"
 }
 # T2: tools/gen-update-json.sh refuses a module.prop without a numeric versionCode instead of
 # writing an update.json that is not JSON and exiting 0; a good module.prop gives valid JSON.
@@ -2321,7 +2335,7 @@ PY
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_verbs_exit_zero
 t_action_start t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_gen_update_json_checks t_wiki_sync_paths"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_toast_info_cleared t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

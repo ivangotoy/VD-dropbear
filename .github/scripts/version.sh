@@ -86,7 +86,7 @@ if [ "$SCHEME" = minor ]; then
     *) echo "usage: [SCHEME=minor] version.sh read|bump|major|patch" >&2; exit 2 ;;
   esac
   NAME="$(printf 'v%s.%02d' "$major" "$minor")${SUFFIX}"
-  CODE="$(( major*10000 + minor ))"
+  CODE="$(( major*100000 + minor ))"
 else
   counter="$((10#${tail%%.*}))"
   case "$tail" in *.*) patch="$((10#${tail#*.}))" ;; *) patch=0 ;; esac
