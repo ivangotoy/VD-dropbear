@@ -49,6 +49,8 @@ module (`module.prop`) and on GitHub Releases.
 - The Updates tab no longer ends an update it just started or resumed on the journal of the previous run
   (for example "v2 applied" while v3 was still being installed) when its first poll reads that journal
   before the new run has written its own.
+- Saving the Updates settings writes the updater config to a temp file and renames it over the old one, so
+  a crash during a save can no longer leave it empty (no feed source, boot updates off).
 
 ## [v1.15.1] (2026-11-29)
 

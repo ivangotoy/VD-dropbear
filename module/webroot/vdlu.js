@@ -169,7 +169,9 @@
       if (order.indexOf(k) < 0) order.push(k); map[k] = v;
     });
     var body = order.map(function (k) { return k + '=' + map[k]; }).join('\n') + '\n';
-    var cmd = 'cat > ' + q(C.vdluDir + '/config') + " << 'VDLUEOF'\n" + body + 'VDLUEOF';
+    // fork: temp file + rename, so a crash mid-save cannot leave the config empty or cut short
+    var f = C.vdluDir + '/config';
+    var cmd = 'cat > ' + q(f + '.tmp') + " << 'VDLUEOF' && mv -f " + q(f + '.tmp') + ' ' + q(f) + '\n' + body + 'VDLUEOF';
     return ex(cmd).then(function () { cfgCache = { order: order, map: map }; return cfgCache; });
   }
 
