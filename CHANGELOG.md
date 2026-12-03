@@ -42,6 +42,8 @@ module (`module.prop`) and on GitHub Releases.
 - The flashless updater no longer marks an update installed when its saved plan was lost or emptied (a
   crash during the update): it drops that update with an error and the next check installs it, including
   the files it adds, which were otherwise never installed. Takes effect after flashing this zip.
+- A flashless update run that is sent SIGTERM or SIGINT now stops; it used to release its lock and go on,
+  so a second run could work on the same update at the same time. Takes effect after flashing this zip.
 
 ## [v1.15.1] (2026-11-29)
 

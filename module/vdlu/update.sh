@@ -199,7 +199,9 @@ acquire_lock_try() {   # non-blocking: 0 = acquired, 1 = busy (NO exit). The pat
 	echo $$ >"$VDLU_DIR/lock.d/pid" 2>/dev/null
 	boot_id >"$VDLU_DIR/lock.d/boot" 2>/dev/null
 	LOCKDIR="$VDLU_DIR/lock.d"
-	trap release_lock EXIT INT TERM
+	# fork: TERM/INT end the run (the EXIT trap releases the lock); a handler that only released it let
+	# the run go on without its lock next to a second run
+	trap release_lock EXIT; trap 'exit 143' TERM; trap 'exit 130' INT
 	return 0
 }
 acquire_lock() { acquire_lock_try || { echo "VDLU: busy (another run holds the lock)" >&2; exit 4; } }
