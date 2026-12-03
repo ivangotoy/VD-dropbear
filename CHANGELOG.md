@@ -44,6 +44,8 @@ module (`module.prop`) and on GitHub Releases.
   the files it adds, which were otherwise never installed. Takes effect after flashing this zip.
 - A flashless update run that is sent SIGTERM or SIGINT now stops; it used to release its lock and go on,
   so a second run could work on the same update at the same time. Takes effect after flashing this zip.
+- The Updates tab shows an update check that fails (feed unreachable, manifest or signature refused)
+  with its error; the progress toast used to vanish without a message, also while the check ran.
 
 ## [v1.15.1] (2026-11-29)
 

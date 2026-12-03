@@ -234,10 +234,13 @@
 
   function renderToast(j, opts) {
     ensureToast(); opts = opts || {};
-    if (staleTarget(j)) { hideToast(); return; }   // stale v<=0 placeholder: no-op, stay idle
+    // stale v<=0 placeholder: no-op, stay idle. fork: an update check that is running or failed is not one:
+    // the engine writes those diff journals with target 0 before it knows the feed version
+    var checking = j && j.phase === 'diff' && (j.state === 'DIFFING' || j.state === 'ERROR');
+    if (staleTarget(j) && !checking) { hideToast(); return; }
     var total = Number(j && j.total) || 0, done = Number(j && j.done) || 0;
     var pct = total > 0 ? Math.max(0, Math.min(100, Math.round(done / total * 100))) : 0;
-    tr('ttl').textContent = T('updating') + ' ' + (C.module || C.modid) + (j && j.target != null ? ' → v' + j.target : '');
+    tr('ttl').textContent = T('updating') + ' ' + (C.module || C.modid) + (j && Number(j.target) > 0 ? ' → v' + j.target : '');
     var bar = tr('bar');
     bar.style.width = pct + '%';
     elToast.classList.toggle('ind', !!opts.indeterminate && total === 0);
