@@ -352,7 +352,7 @@
       if (j === undefined) return;            // unreadable this tick (partial write): keep current render
       if (j === null) {                        // journal absent
         emptyTicks++;
-        if (lastJournal) { finishDone(lastJournal); return; }   // gone after progress => COMMIT cleared the journal (DONE)
+        if (lastJournal) { finishDone(lastJournal); return; }   // gone after progress: taken as done (the engine keeps a DONE journal; only a flash or the boot self-heal of a stale or downgrade plan removes it)
         if (emptyTicks >= 8) { stopPoll(); running = false; renderToast({}, { kind: 'err', line: '<b>' + esc(T('noResponse')) + '</b> · ' + esc(T('noResponseSub')), buttons: [{ label: T('close'), cls: 'ghost', on: hideToast }] }); }
         return;
       }
