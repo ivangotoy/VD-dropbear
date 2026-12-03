@@ -1,8 +1,8 @@
 #!/bin/sh
 # ======================================================================
-#  VD-ModuleKit  ::  provenance-check.sh
-#  Build-time guardian: every bundled, pre-compiled binary must have a
-#  PROVENANCE.json beside it that names it (STANDARDS 8, HARD).
+#  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+#  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+#  Manager "Action" button: (re)launch the single daemon.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -20,8 +20,6 @@
 #  Channel        : @Priv8_VD https://t.me/Priv8_VD
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
-#  Vendored from VD-ModuleKit; the host module fills the contact chain and keeps
-#  its own license and product banner.
 # ======================================================================
 #
 # provenance-check - every bundled pre-compiled binary must ship a PROVENANCE.json beside it (source,

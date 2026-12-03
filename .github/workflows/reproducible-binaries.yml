@@ -1,0 +1,89 @@
+# ======================================================================
+#  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+#  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+#  Reproducible binaries: rebuild the shipped SSH root tools from source in a
+#  clean public runner and PROVE they are byte-for-byte identical to the
+#  committed ones. This is the auditability contract for the root binaries
+#  (vddropbear, dropbearkey, sftp-server, scp, rsync): anyone can verify that
+#  the bytes we ship are exactly what this repo's source + the pinned NDK
+#  produce, with no opaque prebuilt blob to trust.
+#
+#  Copyright (C) 2026  VD171
+#  SPDX-License-Identifier: Apache-2.0
+#
+#  Site           : https://vd171.ru
+#  Site           : https://vd.priv8.ru
+#  Source         : https://github.com/VD171/VD-dropbear
+#  GitHub         : @VD171 https://github.com/VD171
+#  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+#  XDA thread     : https://xdaforums.com/t/VD-Dropbear.4808524/
+#  Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+#  Channel        : @Priv8_VD https://t.me/Priv8_VD
+#  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+#  E-mail         : vd.priv8@pm.me
+# ======================================================================
+#
+#  The build is deterministic (fixed SOURCE_DATE_EPOCH, -ffile-prefix-map,
+#  -Wl,--build-id=none, llvm-strip) and the NDK is pinned by sha1, so the CI
+#  output matches a local build byte for byte. The VDLU feed manifest hashes
+#  the same committed bytes, so this job also gates feed reproducibility.
+
+name: Reproducible binaries
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build.sh
+      - scripts/build-bundles.sh
+      - patches/**
+      - UPSTREAM_VERSION
+      - module/bin/**
+      - .github/workflows/reproducible-binaries.yml
+  pull_request:
+    paths:
+      - scripts/build.sh
+      - scripts/build-bundles.sh
+      - patches/**
+      - UPSTREAM_VERSION
+      - module/bin/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned Android NDK r29 (29.0.14206865), the exact toolchain in module/bin/PROVENANCE.json.
+  NDK_URL: https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+  NDK_SHA1: 87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the pinned Android NDK (verify sha1)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o ndk.zip "$NDK_URL"
+          echo "$NDK_SHA1  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          echo "NDK=$RUNNER_TEMP/android-ndk-r29" >> "$GITHUB_ENV"
+
+      - name: Build the SSH root tools from source (all ABIs)
+        run: |
+          NDK="$NDK" bash scripts/build.sh
+          NDK="$NDK" bash scripts/build-bundles.sh
+
+      - name: Assert the fresh build is byte-identical to the committed binaries
+        run: |
+          if ! git diff --quiet -- module/bin/; then
+            echo "::error::CI-built SSH binaries DIFFER from the committed ones (not reproducible)."
+            git --no-pager diff --stat -- module/bin/
+            exit 1
+          fi
+          echo "OK: the committed SSH root binaries are byte-for-byte a fresh build from this source."
+
+      - name: Verify the committed binaries against PROVENANCE.json
+        run: sh .github/scripts/provenance-check.sh module

@@ -47,6 +47,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 : "${API:=28}"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 
+# Reproducible build (CI == local): fixed epoch stabilises __DATE__/__TIME__, build-path remapping
+# keeps build/NDK paths out of the binary, --build-id=none drops the random ELF build-id.
+: "${SOURCE_DATE_EPOCH:=1735689600}"; export SOURCE_DATE_EPOCH   # 2025-01-01 UTC, fixed
+REPRO_FLAGS="-ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=/ndk -Wl,--build-id=none"
+
 ZLIB_VERSION="${ZLIB_VERSION:-1.3.1}"
 RSYNC_VERSION="${RSYNC_VERSION:-3.4.1}"
 OPENSSH_VERSION="${OPENSSH_VERSION:-9.9p2}"
@@ -143,7 +148,7 @@ patch_openssh() {
 
 for ABI in $ABIS; do
   TGT="$(triple "$ABI")"
-  CC="$TOOLCHAIN/${TGT}${API}-clang"
+  CC="$TOOLCHAIN/${TGT}${API}-clang $REPRO_FLAGS"
   export CC AR="$TOOLCHAIN/llvm-ar" RANLIB="$TOOLCHAIN/llvm-ranlib"
   STRIP="$TOOLCHAIN/llvm-strip"
   ABIWORK="$WORK/$ABI"; mkdir -p "$ABIWORK"

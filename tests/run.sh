@@ -1006,6 +1006,18 @@ vdlu_setup() {
         net_policy=any > "$VD/config"
 }
 veng() { VDLU_DIR=$VD MODULE_DIR=$MD MODID=vddropbear sh "$MD/vdlu/update.sh" "$@"; }
+# vcheck: `veng check` judged by its answer (engine 9 prints every outcome on stdout and exits 0):
+# rc 4 = {"ok":false,"error":"busy"} (the lock is held), 0 = a check result ({"update":...}), 1 = anything
+# else; out = stdout and stderr
+vcheck() {
+    out=$(veng check 2>"$W/vcheck.err"); rc=$?
+    case "$rc:$out" in
+        '0:{"ok":false,"error":"busy"}') rc=4 ;;
+        '0:{"update":'*) rc=0 ;;
+        *) rc=1 ;;
+    esac
+    out="$out $(cat "$W/vcheck.err")"
+}
 # vfeed <tree> <feed dir> <version> [delete path...]: manifest.json as vdlu-pack writes it (compact,
 # sorted keys; key_id test-2026, sig $VSIG) + raw blobs/<sha256> for every file of <tree> (*.sh 0755)
 vfeed() {
@@ -1101,20 +1113,20 @@ t_vdlu_ca_bundle_replaced() {
     expect_eq "$(cat "$W/cab")" keep
 }
 # V3: a lock directory without a pid yet belongs to a run that has just made it; a second run must
-# report busy (exit 4) and leave it, not take it as stale. A pid-less lock older than a minute and a
+# report busy and leave it, not take it as stale. A pid-less lock older than a minute and a
 # lock of a dead pid are still taken.
 t_vdlu_lock_fresh_not_stolen() {
     vdlu_setup
     vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
     mkdir "$VD/lock.d"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 4 || { fail "$out"; return 1; }
     [ -d "$VD/lock.d" ] || { fail "fresh lock removed"; return 1; }
     touch -t 202001010000 "$VD/lock.d"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 0 || { fail "old pid-less lock not taken: $out"; return 1; }
     mkdir "$VD/lock.d"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 0 || fail "lock of a dead pid not taken: $out"
 }
 # V5: a run whose update check fails (manifest refused, or missing) ends in a terminal journal state
@@ -1318,16 +1330,16 @@ t_vdlu_webui_late_cancel_removed() {
 }
 # F1: the engine's lock records the boot it was taken in: a lock left by a run killed at power-off is
 # taken after the reboot even when its pid now belongs to a live process; in the same boot that lock
-# keeps other runs out (busy, exit 4).
+# keeps other runs out (busy).
 t_vdlu_lock_from_earlier_boot() {
     [ -r /proc/sys/kernel/random/boot_id ] || return 77
     vdlu_setup
     vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
     mkdir "$VD/lock.d"; echo $$ > "$VD/lock.d/pid"; cat /proc/sys/kernel/random/boot_id > "$VD/lock.d/boot"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 4 || { fail "same boot: $out"; return 1; }
     echo 00000000-0000-0000-0000-000000000000 > "$VD/lock.d/boot"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 0 || fail "lock of an earlier boot not taken: $out"
 }
 # F2: with no current.json (a zip without baseline.json, or the file removed) the downgrade check
@@ -1390,7 +1402,7 @@ JS
 # V3 (takeover): two runs that both judged the same stale lock (here a pid-less lock older than a minute)
 # stale must not both take it. Run B is held (stub stat, the external command of the age check; cat is
 # a builtin in mksh) right after judging it; meanwhile run A takes the lock over (here: the lock now
-# holds this live shell's pid, this boot). B then goes on: it must report busy (exit 4) and leave A's
+# holds this live shell's pid, this boot). B then goes on: it must report busy and leave A's
 # lock in place.
 t_vdlu_lock_takeover_single_winner() {
     vdlu_setup
@@ -1406,7 +1418,7 @@ exit \$rc
 EOF
     chmod 755 "$STUB/stat"
     mkdir "$VD/lock.d"; touch -t 202001010000 "$VD/lock.d"
-    (veng check > "$W/b.out" 2>&1; echo $? > "$W/b.rc") &
+    (vcheck; printf '%s\n' "$out" > "$W/b.out"; echo "$rc" > "$W/b.rc") &
     i=0; while [ ! -e "$W/held" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
     [ -e "$W/held" ] || { fail "run B never judged the lock"; return 1; }
     rm -rf "$VD/lock.d"; mkdir "$VD/lock.d"; echo $$ > "$VD/lock.d/pid"
@@ -1473,10 +1485,10 @@ t_vdlu_lock_take_leftover_cleared() {
     vdlu_setup
     vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
     mkdir "$VD/lock.d" "$VD/lock.take"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"; touch -t 202001010000 "$VD/lock.take"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 4 || { fail "first run: $out"; return 1; }
     [ ! -e "$VD/lock.take" ] || { fail "old lock.take kept"; return 1; }
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 0 || fail "second run: $out"
 }
 # A1: the lock age checks work with a find that has no -mmin (toybox find before Android 8): a pid-less
@@ -1493,15 +1505,15 @@ exec "$_find" "\$@"
 EOF
     chmod 755 "$STUB/find"
     mkdir "$VD/lock.d"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 4 || { fail "fresh pid-less lock: $out"; return 1; }
     [ -d "$VD/lock.d" ] || { fail "fresh lock removed"; return 1; }
     rm -rf "$VD/lock.d"; mkdir "$VD/lock.d" "$VD/lock.take"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"
     touch -t 202001010000 "$VD/lock.take"
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 4 || { fail "first run: $out"; return 1; }
     [ ! -e "$VD/lock.take" ] || { fail "old lock.take kept"; return 1; }
-    out=$(veng check 2>&1); rc=$?
+    vcheck
     expect_eq "$rc" 0 || fail "second run: $out"
 }
 # A3: the blob cache does not grow with every update: a DONE transaction leaves blobs/ empty (an older

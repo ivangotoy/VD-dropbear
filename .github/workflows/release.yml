@@ -21,10 +21,12 @@
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
 #
-#  The SSH binaries are COMMITTED (module/bin/<abi>/, see module/bin/PROVENANCE.json),
-#  not built here: this keeps the release reproducible from the repo and lets the VDLU
-#  feed manifest hash the exact shipped bytes while the signing key stays off CI. To pick
-#  up a newer upstream Dropbear, rebuild locally (scripts/build.sh + build-bundles.sh).
+#  The SSH root binaries are COMMITTED (module/bin/<abi>/, see module/bin/PROVENANCE.json)
+#  AND rebuilt from source here with a pinned NDK. The build is deterministic, so the CI
+#  output is byte-identical to the committed bytes (asserted) and to the locally signed VDLU
+#  feed manifest, while the signing key stays off CI. The release ships a verifiable
+#  from-source build, not an opaque prebuilt blob. To pick up a newer upstream Dropbear,
+#  rebuild locally (scripts/build.sh + build-bundles.sh) and commit.
 #
 #  RELEASE MODEL (fleet-standard, like VD-Backup / COPG-VD): the release is triggered with
 #  `gh workflow run release.yml` and the CI creates BOTH the tag and the GitHub release
@@ -55,6 +57,32 @@ jobs:
 
       - name: Lint release workflow (no draft-publish anti-pattern)
         run: sh .github/scripts/release-workflow-lint.sh .
+
+      - name: Install the pinned Android NDK (verify sha1)
+        # Pinned NDK r29 (29.0.14206865), the exact toolchain in module/bin/PROVENANCE.json.
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          echo "87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          echo "NDK=$RUNNER_TEMP/android-ndk-r29" >> "$GITHUB_ENV"
+
+      - name: Build the shipped SSH root tools from source (reproducible, all ABIs)
+        # The release ships exactly what this repo's source + the pinned NDK produce: the root
+        # binaries are never an opaque prebuilt blob. The build is deterministic, so the output
+        # matches the committed bytes (asserted next) and the locally signed VDLU baseline.
+        run: |
+          NDK="$NDK" bash scripts/build.sh
+          NDK="$NDK" bash scripts/build-bundles.sh
+
+      - name: Assert the CI build is byte-identical to the committed binaries
+        run: |
+          if ! git diff --quiet -- module/bin/; then
+            echo "::error::CI-built SSH binaries differ from the committed ones (not reproducible)."
+            git --no-pager diff --stat -- module/bin/
+            exit 1
+          fi
+          echo "OK: shipping a byte-for-byte fresh build from source."
 
       - name: Verify committed binaries against provenance
         run: |

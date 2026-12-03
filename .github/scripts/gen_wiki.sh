@@ -2,8 +2,7 @@
 # ======================================================================
 #  VD Dropbear  ::  standalone, configurable rooted SSH daemon
 #  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
-#  Render docs/ into the GitHub project Wiki: one tree per language, a
-#  per-page language switcher, and the attribution footer on every page.
+#  Manager "Action" button: (re)launch the single daemon.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -268,7 +267,7 @@ write_home() {   # <code>
 write_home en
 for _c in $NAV_LANGS; do write_home "$_c"; done
 
-# home-note mode: the Claude attribution footer lands on the generated Home pages here (every
+# home-note mode: the documentation attribution footer lands on the generated Home pages here (every
 # other page carries it from its docs/ source). append-all mode already did Home inside write_home
 # and does the doc pages in the prepend_nav loop below.
 if [ "$WIKI_FOOTER_MODE" = home-note ]; then

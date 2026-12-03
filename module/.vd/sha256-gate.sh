@@ -1,6 +1,8 @@
 #!/system/bin/sh
 # ======================================================================
-#  VD-ModuleKit  ::  flash-time .sha256 integrity gate  (STANDARDS 8)
+#  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+#  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+#  Manager "Action" button: (re)launch the single daemon.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -18,16 +20,6 @@
 #  Channel        : @Priv8_VD https://t.me/Priv8_VD
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
-#  Vendored from VD-ModuleKit; the host module fills the contact chain and keeps
-#  its own license and product banner.
-#
-#  Source this from customize.sh AFTER the payload is unpacked at $MODPATH:
-#      . "$MODPATH/.vd/sha256-gate.sh"
-#  Owner decision (19/11): ABORT the flash if any shipped file does not match
-#  its <file>.sha256 companion (a corrupted or truncated zip). If the flash
-#  environment has no `sha256sum -c`, the gate SKIPS (a missing tool is not a
-#  mismatch) so a legitimate install is never blocked. Companions are produced
-#  at build by tooling/gen-sha256.sh.
 # ======================================================================
 command -v ui_print >/dev/null 2>&1 || ui_print() { echo "$1"; }
 command -v abort    >/dev/null 2>&1 || abort()    { echo "$1" >&2; exit 1; }

@@ -39,6 +39,13 @@ VERSION="$(tr -d ' \n' < "$ROOT/UPSTREAM_VERSION")"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 PROGRAMS="dropbear dropbearkey"
 
+# Reproducible build: the emitted bytes must be identical on any machine (CI == local), so the
+# release binaries can be CI-built AND still match the locally signed VDLU baseline. Fixed epoch
+# stabilises __DATE__/__TIME__; build-path remapping keeps the build/NDK paths out of the binary;
+# --build-id=none drops the random ELF build-id. llvm-strip (below) is already deterministic.
+: "${SOURCE_DATE_EPOCH:=1735689600}"; export SOURCE_DATE_EPOCH   # 2025-01-01 UTC, fixed
+REPRO_FLAGS="-ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=/ndk -Wl,--build-id=none"
+
 WORK="$ROOT/build"
 SRC="$WORK/dropbear-$VERSION"
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$(uname | tr '[:upper:]' '[:lower:]')-x86_64/bin"
@@ -72,7 +79,7 @@ done
 for ABI in $ABIS; do
   TGT="$(triple "$ABI")"
   echo "==> building $ABI ($TGT, API $API, dynamic)"
-  export CC="$TOOLCHAIN/${TGT}${API}-clang"
+  export CC="$TOOLCHAIN/${TGT}${API}-clang $REPRO_FLAGS"
   export AR="$TOOLCHAIN/llvm-ar" RANLIB="$TOOLCHAIN/llvm-ranlib" STRIP="$TOOLCHAIN/llvm-strip"
   ( cd "$SRC"
     make clean >/dev/null 2>&1 || true

@@ -1,7 +1,27 @@
 <!--
-SPDX-License-Identifier: Apache-2.0
-Copyright (C) 2026  VD171
+  ======================================================================
+   VD Dropbear  ::  standalone, configurable rooted SSH daemon
+   A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Source         : https://github.com/VD171/VD-dropbear
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   XDA thread     : https://xdaforums.com/t/VD-Dropbear.4808524/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
 -->
+
 # VDLU release step (VD Dropbear)
 
 ## This fork's build (Forgejo)
@@ -41,12 +61,17 @@ The producer tools live in the VDLiveUpdate repo (https://github.com/VD171/VDLiv
 
 ## Steps
 
-Bump the version first with the canonical bumper. **VD-dropbear uses the `minor` scheme** (`major*10000 +
-minor`, e.g. v1.09 = 10009 -> v1.10 = 10010), not the fleet `*100+patch` one, so pass `SCHEME=minor`:
+Bump the version first with the canonical bumper. VD-dropbear uses the **fleet scheme** (`major*10000 +
+counter*100 + patch`, e.g. v1.15 = 11500 -> v1.16 = 11600, patch v1.15.1 = 11501), the same as the rest
+of the fleet, so the default scheme applies (no `SCHEME` override):
 
 ```sh
-SCHEME=minor .github/scripts/version.sh bump   # feature bump; rewrites module/module.prop + module/update.json
+.github/scripts/version.sh bump    # feature bump (counter+1); rewrites module/module.prop + module/update.json
+.github/scripts/version.sh patch   # patch bump (patch+1), e.g. a catalog-only immutable re-release
 ```
+
+> Note: v1.15 shipped as versionCode `10015` under the earlier `minor` scheme; v1.15.1 (`11501`) is the
+> first release on the fleet scheme. The one-time jump is expected and stays monotonic.
 
 1. Build the module exactly as for a normal release so `module/` is the final flashable tree (same tree
    the `.zip` carries, bins included):

@@ -1,8 +1,8 @@
 #!/bin/sh
 # ======================================================================
-#  VD-ModuleKit  ::  verify-live-feed.sh
-#  Assert the LIVE, device-facing VDLU feed head advanced to the just-released
-#  versionCode (STANDARDS 7).
+#  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+#  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+#  Manager "Action" button: (re)launch the single daemon.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -20,8 +20,6 @@
 #  Channel        : @Priv8_VD https://t.me/Priv8_VD
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
-#  Vendored from VD-ModuleKit; the host module fills the contact chain and keeps
-#  its own license and product banner.
 # ======================================================================
 #
 # verify-live-feed <feed-name> <expected_versionCode> - run at the END of a VDLU release ritual, AFTER

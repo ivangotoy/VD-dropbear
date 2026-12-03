@@ -264,7 +264,7 @@ vddb_build_args() {
     [ "$_bound" = "1" ] || printf '%s\n' -p "127.0.0.1:$PORT"
     # Foreground + log to stderr (captured by service.sh). The pid file MUST go to the state
     # dir, never /dev/null: dropbear unlinks its pid file on exit, so `-P /dev/null` deleted
-    # the /dev/null char device each restart -> every app died at launch until reboot (PR #2).
+    # the /dev/null char device each restart -> every app died at launch until reboot.
     printf '%s\n' -F -P "$VDDB_STATE/vddropbear.pid"
     # pass the server process environment on to login sessions (dropbear -e). A rooted ops
     # daemon is started by the module service with the platform environment set (on Android:

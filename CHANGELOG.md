@@ -29,6 +29,23 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [v1.15.2] (2026-12-01)
+
+### Changed
+- **The shipped SSH binaries are now reproducibly built from source in CI.** The daemon and the
+  file-transfer tools (`sftp-server`, `scp`, `rsync`) compile deterministically (fixed build epoch,
+  build-path remapping, no build-id) with a pinned NDK, and a CI job rebuilds them from this source
+  and asserts they are byte-for-byte identical to the shipped binaries. No functional or behaviour
+  change; this makes the root binaries fully auditable (no opaque prebuilt blob).
+
+## [v1.15.1] (2026-11-29)
+
+### Changed
+- **The flashless update engine reports check errors gracefully.** The WebUI's update check now always
+  gets a parseable status (busy, offline or check-failed) within a bounded time instead of an empty
+  response, so a transient or concurrent check never leaves the Updates panel stuck. The SSH daemon is
+  unchanged.
+
 ## [v1.15] (2026-11-26)
 
 ### Added
