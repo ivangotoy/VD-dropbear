@@ -51,6 +51,9 @@ module (`module.prop`) and on GitHub Releases.
   before the new run has written its own.
 - Saving the Updates settings writes the updater config to a temp file and renames it over the old one, so
   a crash during a save can no longer leave it empty (no feed source, boot updates off).
+- On Android 7 to 10 (API 24-29) a flash now adds `/etc/shells` (module system overlay) listing
+  `/system/bin/sh`, `/vendor/bin/sh` and `/bin/sh`, the shells bionic gives accounts there, for Dropbear's
+  login shell check; Android 11 and later get no file and no overlay.
 
 ## [v1.15.1] (2026-11-29)
 

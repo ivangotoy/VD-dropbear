@@ -20,3 +20,17 @@ if [ -f "$VDLU_DIR/config" ] && [ -f "$MODPATH/vdlu/config.default" ]; then
     [ ! -f "$MODPATH/vdlu/baseline.json" ] || cp -f "$MODPATH/vdlu/baseline.json" "$VDLU_DIR/current.json"
     ui_print "- VDLU updater: feed $_src"
 fi
+
+# fork: Dropbear takes a login only for an account whose shell /etc/shells lists, and with no such file
+# only /bin/sh and /bin/csh. Android 7-10 give every account the shell /system/bin/sh (Android 11 on:
+# /bin/sh), so where those releases have no /etc/shells every login is refused: on them a flash adds
+# one (system overlay) naming the shells bionic gives, after the lines of an /etc/shells already there.
+_api=${API:-$(getprop ro.build.version.sdk 2>/dev/null)}
+case "$_api" in ''|*[!0-9]*) _api=30 ;; esac
+if [ "$_api" -lt 30 ]; then
+    mkdir -p "$MODPATH/system/etc"
+    { cat "${VDDB_ROOT:-}/system/etc/shells" 2>/dev/null; printf '%s\n' /system/bin/sh /vendor/bin/sh /bin/sh; } \
+        | awk 'NF && !seen[$0]++' > "$MODPATH/system/etc/shells"
+    set_perm "$MODPATH/system/etc/shells" 0 0 0644
+    ui_print "- Android API $_api: /etc/shells added for Dropbear's login check"
+fi
