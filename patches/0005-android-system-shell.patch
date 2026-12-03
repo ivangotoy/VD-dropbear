@@ -1,0 +1,16 @@
+--- a/src/svr-auth.c
++++ b/src/svr-auth.c
+@@ -315,6 +315,13 @@ static int checkusername(const char *username, unsigned int userlen) {
+ 	/* check the shell is valid. If /etc/shells doesn't exist, getusershell()
+ 	 * should return some standard shells like "/bin/sh" and "/bin/csh" (this
+ 	 * is platform-specific) */
++#ifdef __ANDROID__
++	/* bionic gives root, shell and system the login shell /system/bin/sh up to
++	 * Android 10 and Android has no /etc/shells: accept it as a valid shell */
++	if (strcmp(usershell, "/system/bin/sh") == 0) {
++		goto goodshell;
++	}
++#endif
+ 	setusershell();
+ 	while ((listshell = getusershell()) != NULL) {
+ 		TRACE(("test shell is '%s'", listshell))

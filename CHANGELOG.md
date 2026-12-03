@@ -39,6 +39,9 @@ module (`module.prop`) and on GitHub Releases.
   change; this makes the root binaries fully auditable (no opaque prebuilt blob).
 
 ### Fork build (Forgejo)
+- Logins on Android 7 to 10 are no longer refused with "invalid shell": the SSH server now accepts
+  `/system/bin/sh`, the login shell Android gives root there (patches/0005). An update installs the new
+  server binary; a running server keeps the old one until its next start.
 - The flashless updater no longer marks an update installed when its saved plan was lost or emptied (a
   crash during the update): it drops that update with an error and the next check installs it, including
   the files it adds, which were otherwise never installed. Takes effect after flashing this zip.

@@ -32,23 +32,23 @@
       "version": "DROPBEAR_2026.94",
       "license": "MIT-style",
       "api": 24,
-      "note": "patched (ident/authkeys/password-file/home); libtomcrypt+libtommath vendored in dropbear",
+      "note": "patched (ident/authkeys/password-file/home/android-shell); libtomcrypt+libtommath vendored in dropbear",
       "abi": {
         "arm64-v8a": {
-          "sha256": "9e28954d74bdba4f1a954e510268df0c59b4ba499c770d5b86e0f15dfa87a1c6",
-          "bytes": 275928
+          "sha256": "478c998e19b46490c7b2494961e3403bc41e53275c4a465874c18dd23c16a63d",
+          "bytes": 275960
         },
         "armeabi-v7a": {
-          "sha256": "edf85e8647ee08b5cbf3d620a063eb95284ac67313dfdd00bd00a21f59eeb2b1",
-          "bytes": 236232
+          "sha256": "946c4208d625e9171b05994a20c309c52f03e231455e0dece4457c3a5bb8f25a",
+          "bytes": 236280
         },
         "x86": {
-          "sha256": "c60291564db5bfe2609c0d6a36faa557398628660b453a3e733000868bdd81f4",
-          "bytes": 305972
+          "sha256": "e17b936d763546c75c7df4425b20f3dbfc2b2179cba8940d5fb0d8244a019236",
+          "bytes": 306020
         },
         "x86_64": {
-          "sha256": "b5e47d2b3a096920d35f64e29533417ec4d425720febdc9af82d0488bafaa118",
-          "bytes": 286480
+          "sha256": "6455ac255f4cd160c151eff90d8ade69e438ad995e5ad59439ffcc24c2b3300d",
+          "bytes": 286496
         }
       }
     },
