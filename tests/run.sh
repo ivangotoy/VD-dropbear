@@ -1757,7 +1757,8 @@ EOF
 # F34: release mode end to end; its worst-case curl time (every bound x attempts, both
 # polling loops at five attempts, plus one more read for a lost publish reply) stays within
 # half the job's timeout-minutes, leaving the rest for the clone, the build and git transfers.
-# Also: the released zip passes the flash gate, and the token is in no argv and no output.
+# Also: the released zip passes the flash gate and names this forge's update.json, its feed is one the
+# engine of the live release (8) takes, and the token is in no argv and no output.
 t_release_end_to_end() {
     release_setup || return $?
     ANON_OK_AT=5 POLL_OK_AT=5 release_run ok || return 1
@@ -1767,6 +1768,8 @@ t_release_end_to_end() {
     expect_has "$u" "\"zipUrl\": \"file://$RD/forge/owner/repo/releases/download/$RTAG/$RZIP\"" || return 1
     mkdir -p "$W/flashed"; (cd "$W/flashed" && unzip -q "$F/asset.zip") || { fail "asset unzip"; return 1; }
     expect_eq "$(sed -n 's/^versionCode=//p' "$W/flashed/module.prop")" "$RVC" || return 1
+    # the managers' update check of the released zip goes to this forge's update.json, nowhere else
+    expect_eq "$(sed -n 's/^updateJson=//p' "$W/flashed/module.prop")" "file://$RD/forge/owner/repo/raw/branch/main/.forgejo/update.json" || return 1
     out=$(gate_out "$W/flashed"); rc=$?
     expect_eq "$rc" 0 || { fail "released zip fails the flash gate: $out"; return 1; }
     grep -qF "$RTOKEN" "$F/argv" "$RD/out.log" && { fail "token in argv or output"; return 1; }
@@ -1781,6 +1784,17 @@ t_release_end_to_end() {
     expect_has "$(cat "$W/m.json")" "\"version\":$RVC," || return 1
     expect_has "$(cat "$W/m.json")" '"key_id":"test-2026"' || return 1
     cmp -s "$W/m.json" "$W/flashed/vdlu/baseline.json" || { fail "baseline.json is not the feed's manifest"; return 1; }
+    # what the engines on devices check before using a feed (validate_meta): engine 8 (the live
+    # release's) and engine 9 both take schema 1, engine_min <= their version, channel stable, the
+    # module id, and an integer version not below the installed module.prop versionCode
+    python3 -I - "$W/m.json" "$RVC" > "$W/py" 2>&1 <<'PY' || { fail "manifest not usable by engine 8: $(cat "$W/py")"; return 1; }
+import json, sys
+m = json.load(open(sys.argv[1]))
+bad = [k for k, ok in (("schema", m.get("schema") == 1), ("engine_min", type(m.get("engine_min")) is int and m["engine_min"] <= 8),
+       ("channel", m.get("channel") == "stable"), ("module", m.get("module") == "vddropbear"),
+       ("version", type(m.get("version")) is int and m["version"] == int(sys.argv[2]))) if not ok]
+sys.exit("bad: " + " ".join(bad)) if bad else None
+PY
     expect_eq "$(cat "$W/flashed/vdlu/baseline.json.sha256")" "$(cd "$W/flashed/vdlu" && sha256sum baseline.json)" || return 1
     tm=$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$REPO/.forgejo/workflows/module-release.yml")
     worst=$(awk -v s="$(cat "$F/sleeps" 2>/dev/null | awk '{t+=$2} END {print t+0}')" '
