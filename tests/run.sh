@@ -2189,7 +2189,8 @@ pf_run() {
     (cd "$1" && bash scripts/preflight.sh) 2>&1
 }
 # T3: preflight [6] reports a gen-doc-nav run that updated 10 pages as not idempotent (its match
-# was a substring of "10 switcher(s), 0 footer(s)"). Needs bash and python3.
+# was a substring of "10 switcher(s), 0 footer(s)"), and judges the summary line the real
+# gen-doc-nav.py prints. Needs bash and python3.
 t_preflight_docnav_count() {
     command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
     mkdir -p "$W/pf/.github/scripts"
@@ -2198,7 +2199,17 @@ t_preflight_docnav_count() {
     expect_has "$out" "nav/footer not idempotent" || return 1
     echo 'import sys; print("gen-doc-nav: 0 switcher(s), 0 footer(s) updated", file=sys.stderr)' > "$W/pf/.github/scripts/gen-doc-nav.py"
     out=$(pf_run "$W/pf")
-    expect_has "$out" "nav/footer already canonical"
+    expect_has "$out" "nav/footer already canonical" || return 1
+    # the summary line of the real gen-doc-nav.py (since upstream v1.15.1 it counts banners first):
+    # all counts 0 is canonical, any page updated is not
+    _f=$(sed -n 's/.*\("gen-doc-nav: [^"]*updated"\).*/\1/p' "$REPO/.github/scripts/gen-doc-nav.py" | head -n 1)
+    [ -n "$_f" ] || { fail "summary format not found in gen-doc-nav.py"; return 1; }
+    for _c in 0 1; do
+        printf 'import sys\nf = %s\nn = f.count("%%d")\nprint(f %% ((%s,) + (0,) * (n - 1)), file=sys.stderr)\n' "$_f" "$_c" > "$W/pf/.github/scripts/gen-doc-nav.py"
+        out=$(pf_run "$W/pf")
+        if [ "$_c" = 0 ]; then expect_has "$out" "nav/footer already canonical" || return 1
+        else expect_has "$out" "nav/footer not idempotent" || return 1; fi
+    done
 }
 # T5: preflight [8] flags a personal token handed to `gh release create` as GH_TOKEN (it looked at
 # `token:` inputs only); the upstream release.yml (GH_TOKEN: github.token) still passes.
