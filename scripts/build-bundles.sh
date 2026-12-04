@@ -165,13 +165,15 @@ for ABI in $ABIS; do
   # --- rsync ---
   RSRC="$ABIWORK/rsync"
   rm -rf "$RSRC"; mkdir -p "$RSRC"; tar -xzf "$WORK/rsync.tar.gz" -C "$RSRC" --strip-components=1
+  # rsync's configure reads the BUILD host: the daemon's default group from its /etc/group (nobody or
+  # nogroup) and remsh on its PATH; both are pinned so the bytes do not depend on the build machine
   ( cd "$RSRC"
     ./configure --host="$TGT" \
       --disable-openssl --disable-xxhash --disable-zstd --disable-lz4 \
       --disable-iconv --disable-iconv-open --disable-acl-support --disable-xattr-support \
       --disable-md2man --disable-roll-simd --disable-roll-asm \
-      --with-included-popt --with-included-zlib \
-      ac_cv_func_lutimes=no ac_cv_func_utimensat=yes \
+      --with-included-popt --with-included-zlib --with-nobody-group=nogroup \
+      ac_cv_func_lutimes=no ac_cv_func_utimensat=yes ac_cv_prog_HAVE_REMSH=0 \
       CFLAGS="-O2 -fPIE" LDFLAGS="-pie" >/dev/null
     make -j"$(nproc)" >/dev/null
     "$STRIP" rsync )
