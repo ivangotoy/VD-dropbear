@@ -48,6 +48,10 @@ module (`module.prop`) and on GitHub Releases.
 - A flashless update whose boot was cut off right after it moved a file that needs a reboot into place
   (power loss) now finishes at the next boot; it used to fail with "staged verify failed" at every boot and
   never install a later update. Takes effect after flashing this zip.
+- A flashless update run cut off while it saved its update plan (power loss) no longer leaves a partly
+  saved plan: the next run used to install the update without the files cut from the plan, and they were
+  never installed later. The plan is now saved whole or not at all, and the next run plans the update
+  again. Takes effect after flashing this zip.
 - A flashless update run that is sent SIGTERM or SIGINT now stops; it used to release its lock and go on,
   so a second run could work on the same update at the same time. Takes effect after flashing this zip.
 - The Updates tab shows an update check that fails (feed unreachable, manifest or signature refused)

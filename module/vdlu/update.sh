@@ -1042,9 +1042,12 @@ diff_feed() {
 	# only; fail-safe (drops nothing) when the device ABI cannot be detected.
 	filter_abi_plan "$(device_abi)"
 	if [ "$persist" = 1 ]; then
-		cp -f "$WORK/manifest.json" "$TARGET"
-		cp -f "$WORK/plan.work" "$PLAN"
-		cp -f "$WORK/plan.del" "$PLANDEL"
+		# fork: each file whole or not at all (copy, then rename), the target last: a run that dies here
+		# leaves no target with a cut plan, which the next run would install with the cut-off files missing
+		cp -f "$WORK/plan.del" "$PLANDEL.tmp" && mv -f "$PLANDEL.tmp" "$PLANDEL" \
+			&& cp -f "$WORK/plan.work" "$PLAN.tmp" && mv -f "$PLAN.tmp" "$PLAN" \
+			&& cp -f "$WORK/manifest.json" "$TARGET.tmp" && mv -f "$TARGET.tmp" "$TARGET" \
+			|| { echo "VDLU: saving the update plan failed" >&2; return 1; }
 	fi
 	return 0
 }
