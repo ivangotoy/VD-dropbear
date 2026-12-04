@@ -830,7 +830,8 @@ swap_staged() {
 		# already moved in: the live file holding the target sha means the swap is done, record it
 		if [ ! -e "$sf" ] && [ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ]; then set_st "$path" applied; continue; fi
 		[ "$(sha256f "$sf")" = "$sha" ] || { echo "VDLU: staged verify failed: $path" >&2; return 1; }
-		backup_live "$path"
+		# fork: as apply_live, never swap without a backup: a failed post-swap check restores from it
+		backup_live "$path" || { echo "VDLU: backup failed, refusing to swap: $path" >&2; return 1; }
 		mkdir -p "$(dirname "$live")" 2>/dev/null
 		mv -f "$sf" "$live" 2>/dev/null || { echo "VDLU: swap rename failed: $path" >&2; return 1; }
 		chmod "$mode" "$live" 2>/dev/null

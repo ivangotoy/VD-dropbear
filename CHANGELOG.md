@@ -52,6 +52,9 @@ module (`module.prop`) and on GitHub Releases.
   saved plan: the next run used to install the update without the files cut from the plan, and they were
   never installed later. The plan is now saved whole or not at all, and the next run plans the update
   again. Takes effect after flashing this zip.
+- A flashless update no longer swaps in a file that needs a reboot when it could not back up the file it
+  replaces (for example a full disk): if the new file then failed its check, the module was left without
+  that file. The boot now reports the failure and keeps the old file. Takes effect after flashing this zip.
 - A flashless update run that is sent SIGTERM or SIGINT now stops; it used to release its lock and go on,
   so a second run could work on the same update at the same time. Takes effect after flashing this zip.
 - The Updates tab shows an update check that fails (feed unreachable, manifest or signature refused)
