@@ -1137,8 +1137,9 @@ cmd_boot() {
 	# failure (bad manifest/sig/downgrade: fetch_offline gates on the transport exit). Bounded by
 	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). NOTE: in VD Dropbear `boot` runs from service.sh
 	# (late_start), detached and in the background, so neither a boot run nor this retry-loop can stall
-	# boot; it runs after zygote has started, so a reboot-class file (a .so) staged by it is swapped by
-	# the next boot's run.
+	# boot; it runs after zygote has started. fork: a reboot-class file (a .so, sepolicy.rule) it fetches is
+	# staged and swapped in by this same run (do_commit 1), after the root manager's post-fs-data work, so it
+	# takes effect at the next boot.
 	interval=$(cfg boot_retry_interval 30); isnum "$interval" || interval=30
 	[ "$interval" -ge 5 ] || interval=5
 	cap=$(cfg boot_retry_minutes 0); isnum "$cap" || cap=0
