@@ -1,6 +1,6 @@
 {
   "component": "VD Dropbear bundled binaries",
-  "purpose": "The SSH product tools shipped in the module zip. Built from source by reproducible cross-compile (fixed SOURCE_DATE_EPOCH, -ffile-prefix-map, no build-id), so the exact bytes are verifiable: CI rebuilds them from this repo and checks byte-for-byte identity against these hashes, and the VDLU feed manifest hashes the same shipped bytes.",
+  "purpose": "The SSH product tools shipped in the module zip. Built from source by reproducible cross-compile (fixed SOURCE_DATE_EPOCH, -ffile-prefix-map, no build-id), so the exact bytes are verifiable: a rebuild with scripts/build.sh and scripts/build-bundles.sh gives the same bytes (upstream's GitHub CI rebuilds them and checks byte-for-byte identity against these hashes; the Forgejo fork release checks these hashes only and does not rebuild), and the VDLU feed manifest hashes the same shipped bytes.",
   "built_by": {
     "toolchain": "Android NDK r29 (29.0.14206865)",
     "scripts": [
@@ -17,7 +17,7 @@
         "archive": "android-ndk-r29-linux.zip",
         "sha1": "87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b"
       },
-      "verified_by": "CI job rebuilds from source and asserts byte-identity (.github/workflows)"
+      "verified_by": "upstream GitHub CI job rebuilds from source and asserts byte-identity (.github/workflows; these do not run on the Forgejo fork, whose build checks the sha256 only)"
     }
   },
   "upstream": {
