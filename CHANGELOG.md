@@ -54,6 +54,9 @@ module (`module.prop`) and on GitHub Releases.
   before the new run has written its own.
 - Saving the Updates settings writes the updater config to a temp file and renames it over the old one, so
   a crash during a save can no longer leave it empty (no feed source, boot updates off).
+- The SSH server no longer tries to write login records to /var/log/wtmp and /var/log/lastlog, which
+  Android does not have: daemon.log loses the failed-open warnings it got at every terminal login and
+  logout. An update installs the new server binary; a running server keeps the old one until its next start.
 
 ## [v1.15.1] (2026-11-29)
 

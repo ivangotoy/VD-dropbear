@@ -219,7 +219,7 @@ cp patches/localoptions.h /tmp/db/localoptions.h
 for p in patches/*.patch; do patch -p1 -d /tmp/db < "$p"; done
 cd /tmp/db
 TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-./configure --host=aarch64-linux-android --disable-zlib --disable-syslog --disable-utmp \
+./configure --host=aarch64-linux-android --disable-zlib --disable-syslog --disable-utmp --disable-wtmp --disable-lastlog \
     CC="$TC/aarch64-linux-android24-clang"
 make PROGRAMS="dropbear dropbearkey" -j"$(nproc)"
 file ./dropbear   # -> dynamically linked, interpreter /system/bin/linker64, for Android 24
