@@ -75,6 +75,9 @@ if [ "$MODE" = build-user ]; then
 fi
 
 if [ "$MODE" = build ]; then
+    # the job workspace (the cwd) also holds the release step's rel/ and downloaded module-ci.sh, written by
+    # root after the build: its mode and owner tell whether the build user (uid $BUILD_UID) could plant links there
+    log "job workspace $(pwd): $(stat -c '%a %U:%G' . 2>/dev/null || echo 'stat failed')"
     cd "$WORK"; load_conf .forgejo/module-ci.conf
     rm -rf "$OUT"; mkdir -p "$OUT"
     git checkout -q -B main "$BASE_SHA"
