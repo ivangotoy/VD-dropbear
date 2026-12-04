@@ -45,6 +45,9 @@ module (`module.prop`) and on GitHub Releases.
 - The flashless updater no longer marks an update installed when its saved plan was lost or emptied (a
   crash during the update): it drops that update with an error and the next check installs it, including
   the files it adds, which were otherwise never installed. Takes effect after flashing this zip.
+- A flashless update whose boot was cut off right after it moved a file that needs a reboot into place
+  (power loss) now finishes at the next boot; it used to fail with "staged verify failed" at every boot and
+  never install a later update. Takes effect after flashing this zip.
 - A flashless update run that is sent SIGTERM or SIGINT now stops; it used to release its lock and go on,
   so a second run could work on the same update at the same time. Takes effect after flashing this zip.
 - The Updates tab shows an update check that fails (feed unreachable, manifest or signature refused)
