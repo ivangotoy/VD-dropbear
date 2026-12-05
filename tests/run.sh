@@ -2061,7 +2061,7 @@ t_release_version_code_above_published() {
     for _j in '{"versionCode": "10018"}' '{"versionCode": 10018.0}' '{"versionCode": true}' 'versionCode=10018'; do
         _n=$((_n + 1)); SEED_UPDATE_JSON=$_j release_run "bad$_n" || return 1
         [ "$RR" != 0 ] || { fail "[$_j] exit 0"; return 1; }
-        grep -q 'has no integer versionCode' "$RD/out.log" || { fail "[$_j] $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+        grep -q 'has no integer versionCode' "$RD/out.log" || { fail "[$_j] rc $RR: $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
         grep -q '^POST ' "$F/calls" 2>/dev/null && { fail "[$_j] a release was created"; return 1; }
     done
     return 0
@@ -2089,7 +2089,7 @@ t_release_floor_from_published_release() {
     expect_has "$(git --git-dir="$RD/forge/owner/repo.git" show main:.forgejo/update.json)" "\"versionCode\": $((RVC + 4))," || return 1
     LATEST_BODY='a release made by hand' release_run nobody || return 1
     [ "$RR" != 0 ] || { fail "unreadable newest release: exit 0"; return 1; }
-    grep -q 'versionCode' "$RD/out.log" || { fail "$(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    grep -q 'versionCode' "$RD/out.log" || { fail "(nobody) rc $RR: $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
     grep -q '^POST ' "$F/calls" 2>/dev/null && { fail "a release was created"; return 1; }
     return 0
 }
@@ -2135,7 +2135,7 @@ t_release_vdlu_key_required() {
     for _k in none "$W/keys/other-2026.pem" "$W/keys/bad.pem"; do
         _n=$((_n + 1)); VKEY=$_k release_run "k$_n" || return 1
         [ "$RR" != 0 ] || { fail "[$_k] exit 0"; return 1; }
-        grep -q 'VDLU_SIGN_KEY' "$RD/out.log" || { fail "[$_k] $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+        grep -q 'VDLU_SIGN_KEY' "$RD/out.log" || { fail "[$_k] rc $RR: $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
         grep -q '^POST ' "$F/calls" 2>/dev/null && { fail "[$_k] a release was created"; return 1; }
         [ -z "$(ls -A "$RD/tmp")" ] || { fail "[$_k] temp files left (token/key dir)"; return 1; }
     done
