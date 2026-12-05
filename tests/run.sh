@@ -2055,6 +2055,7 @@ t_release_version_code_above_published() {
     expect_has "$(git --git-dir="$RD/forge/owner/repo.git" show main:.forgejo/update.json)" "\"versionCode\": $((RVC + 1))," || return 1
     expect_eq "$(unzip -p "$F/asset.zip" module.prop | sed -n 's/^versionCode=//p')" "$((RVC + 1))" || return 1
     SEED_UPDATE_JSON='{"version": "v0-ci1", "versionCode": 1}' release_run low || return 1
+    expect_eq "$RR" 0 || { fail "(low) rc $RR: $(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
     expect_has "$(git --git-dir="$RD/forge/owner/repo.git" show main:.forgejo/update.json)" "\"versionCode\": $RVC," || return 1
     _n=0
     for _j in '{"versionCode": "10018"}' '{"versionCode": 10018.0}' '{"versionCode": true}' 'versionCode=10018'; do
