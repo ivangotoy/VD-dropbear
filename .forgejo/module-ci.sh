@@ -191,7 +191,9 @@ fi
 regular() { [ -f "$1" ] && [ ! -L "$1" ] || die "$1 is not a regular file"; }
 regular "$OUT/src"; regular "$OUT/desc"; regular "$OUT/module.zip"
 { read -r SRC_SHA; read -r UP_SHA; } < "$OUT/src"
-DESC="$(head -c 200 "$OUT/desc" | head -n1 | tr -cd '[:print:]')"
+# sed reads to the end: a reader that quits after line 1 can leave head writing into a closed pipe, and
+# its SIGPIPE ends the run under pipefail with no error line
+DESC="$(head -c 200 "$OUT/desc" | sed -n 1p | tr -cd '[:print:]')"
 [[ "$SRC_SHA" =~ ^[0-9a-f]{40}$ ]] || die "bad source sha"
 if [ "$SRC_SHA" != "$BASE_SHA" ]; then
     [[ "$UP_SHA" =~ ^[0-9a-f]{40}$ ]] || die "bad upstream sha"
