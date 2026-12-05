@@ -190,7 +190,8 @@ fi
 # build results are data owned by the build user: regular files only, checked before use
 regular() { [ -f "$1" ] && [ ! -L "$1" ] || die "$1 is not a regular file"; }
 regular "$OUT/src"; regular "$OUT/desc"; regular "$OUT/module.zip"
-{ read -r SRC_SHA; read -r UP_SHA; } < "$OUT/src"
+# a file that ends early is judged by the checks below (read returns 1 at its end, a silent exit here)
+{ read -r SRC_SHA || :; read -r UP_SHA || :; } < "$OUT/src"
 # sed reads to the end: a reader that quits after line 1 can leave head writing into a closed pipe, and
 # its SIGPIPE ends the run under pipefail with no error line
 DESC="$(head -c 200 "$OUT/desc" | sed -n 1p | tr -cd '[:print:]')"
