@@ -67,6 +67,11 @@ module (`module.prop`) and on GitHub Releases.
 - The SSH server no longer tries to write login records to /var/log/wtmp and /var/log/lastlog, which
   Android does not have: daemon.log loses the failed-open warnings it got at every terminal login and
   logout. An update installs the new server binary; a running server keeps the old one until its next start.
+- An `EXTRA_ENV` pair whose name is not a valid variable name (a typo such as `MY-VAR=1`) no longer stops
+  the server from starting at boot or from Action: the pair is skipped and named in daemon.log, and the
+  other pairs still apply.
+- A pair removed from `EXTRA_ENV` no longer stays in the server's environment when the server is
+  restarted from inside an SSH session.
 
 ## [v1.15.1] (2026-11-29)
 
