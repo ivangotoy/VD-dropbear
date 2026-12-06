@@ -289,7 +289,8 @@ vddb_build_args() {
 # environment on, -e). A recorded name the config no longer sets is unset while it still has the
 # recorded value; another value (the platform's own, at boot or from the manager) is kept. Dropped
 # pairs stay recorded while a vddropbear process lives (sessions of an older daemon outlive
-# restarts) and are forgotten once none does (boot, a start after Stop). Sets VDDB_ENV_KEEP to them.
+# restarts) and are forgotten once none does (boot, a start after Stop); so does an older value of
+# a name the config still sets, as such a session still carries it. Sets VDDB_ENV_KEEP to them.
 VDDB_ENV_RECORD="$VDDB_STATE/extra_env"
 vddb_unset_dropped_env() {
     VDDB_ENV_KEEP="" _names=";"
@@ -301,9 +302,11 @@ vddb_unset_dropped_env() {
         case "$_l" in *=*) ;; *) continue ;; esac
         _n="${_l%%=*}"
         case "$_n" in ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;; esac
-        case "$_names" in *";$_n;"*) continue ;; esac
-        eval "_set=\${$_n+1} _cur=\${$_n-}"
-        [ "$_set" = 1 ] && [ "$_cur" = "${_l#*=}" ] && unset "$_n"
+        case ";$EXTRA_ENV;" in *";$_l;"*) continue ;; esac
+        case "$_names" in *";$_n;"*) ;; *)
+            eval "_set=\${$_n+1} _cur=\${$_n-}"
+            [ "$_set" = 1 ] && [ "$_cur" = "${_l#*=}" ] && unset "$_n" ;;
+        esac
         VDDB_ENV_KEEP="$VDDB_ENV_KEEP$_l
 "
     done < "$VDDB_ENV_RECORD"
