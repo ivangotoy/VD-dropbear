@@ -33,8 +33,8 @@
       "sha256": "aeeca79950810831bc5d1983a50eddb7d9ce013a2db8d7e78cf9e60a32f299b7",
       "bytes": 148336,
       "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
-      "toolchain": "Android NDK r27 (27.0.12077973), API 28",
-      "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
+      "toolchain": "Android NDK r29 (14206865), API 28",
+      "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
     },
     {
       "file": "scp",
@@ -44,8 +44,8 @@
       "sha256": "cbc2771c770680f1b27302ef7ed44fd7aad77491ef9412c56f9e6a1479dcfaf1",
       "bytes": 206468,
       "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
-      "toolchain": "Android NDK r27 (27.0.12077973), API 28",
-      "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
+      "toolchain": "Android NDK r29 (14206865), API 28",
+      "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
     },
     {
       "file": "rsync",
@@ -55,8 +55,8 @@
       "sha256": "3ac746d74b29321c19f1fd7e61001b694f8726c15f2a7b92853fd0dce5c8ca33",
       "bytes": 492840,
       "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib; GPL binary, mere aggregation",
-      "toolchain": "Android NDK r27 (27.0.12077973), API 28",
-      "reproduce": "NDK=r27 bash scripts/build-bundles.sh"
+      "toolchain": "Android NDK r29 (14206865), API 28",
+      "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
     }
   ]
 }
