@@ -284,9 +284,36 @@ vddb_build_args() {
     [ -n "$RECEIVE_WINDOW" ] && printf '%s\n' -W "$RECEIVE_WINDOW"
 }
 
+# EXTRA_ENV pairs a start exported, one NAME=VALUE per line: a pair later dropped from EXTRA_ENV
+# must not outlive a restart run from an SSH session (that session passes the old daemon's
+# environment on, -e). A recorded name the config no longer sets is unset while it still has the
+# recorded value; another value (the platform's own, at boot or from the manager) is kept. Dropped
+# pairs stay recorded while a vddropbear process lives (sessions of an older daemon outlive
+# restarts) and are forgotten once none does (boot, a start after Stop). Sets VDDB_ENV_KEEP to them.
+VDDB_ENV_RECORD="$VDDB_STATE/extra_env"
+vddb_unset_dropped_env() {
+    VDDB_ENV_KEEP="" _names=";"
+    _IFS="$IFS"; IFS=';'; set -f
+    for _kv in $EXTRA_ENV; do _names="$_names${_kv%%=*};"; done
+    set +f; IFS="$_IFS"
+    [ -f "$VDDB_ENV_RECORD" ] || return 0
+    while IFS= read -r _l; do
+        case "$_l" in *=*) ;; *) continue ;; esac
+        _n="${_l%%=*}"
+        case "$_n" in ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;; esac
+        case "$_names" in *";$_n;"*) continue ;; esac
+        eval "_set=\${$_n+1} _cur=\${$_n-}"
+        [ "$_set" = 1 ] && [ "$_cur" = "${_l#*=}" ] && unset "$_n"
+        VDDB_ENV_KEEP="$VDDB_ENV_KEEP$_l
+"
+    done < "$VDDB_ENV_RECORD"
+    [ -n "$(pgrep -x "$VDDB_PROC" 2>/dev/null)" ] || VDDB_ENV_KEEP=""
+}
+
 # Environment the daemon inherits (and passes to login sessions).
 vddb_export_env() {
     _sdir="$(vddb_secret_dir)"
+    vddb_unset_dropped_env
     export HOME="${HOME_DIR:-$MODDIR}"
     # Session HOME + starting dir come from DROPBEAR_HOME (dropbear patch 0004): an
     # absolute HOME_DIR overrides root's passwd home (/); blank keeps /. Absolute only.
@@ -311,14 +338,23 @@ vddb_export_env() {
     # extra "K=V;K2=V2" pairs. A pair export refuses (a name that is no variable name, or a
     # read-only one) is skipped and logged by its name: the failed export ended the launcher
     # (a special builtin error), or in mksh left IFS=';' and the later pairs unexported.
+    _rec="$VDDB_ENV_KEEP"
     if [ -n "$EXTRA_ENV" ]; then
         _IFS="$IFS"; IFS=';'; set -f   # split on ';' only, no glob expansion
         for _kv in $EXTRA_ENV; do
             [ -n "$_kv" ] || continue
-            if ( export "$_kv" ) 2>/dev/null; then export "$_kv"
+            if ( export "$_kv" ) 2>/dev/null; then
+                export "$_kv"
+                case "$_kv" in *=*) _rec="$_rec$_kv
+" ;; esac
             else vddb_log "EXTRA_ENV: skipped '${_kv%%=*}', not a name the shell can export"; fi
         done
         set +f; IFS="$_IFS"
+    fi
+    if [ -n "$_rec" ]; then
+        { printf '%s' "$_rec" > "$VDDB_ENV_RECORD.tmp" && mv -f "$VDDB_ENV_RECORD.tmp" "$VDDB_ENV_RECORD"; } 2>/dev/null
+    else
+        rm -f "$VDDB_ENV_RECORD" 2>/dev/null
     fi
 }
 
