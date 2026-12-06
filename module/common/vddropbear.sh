@@ -308,10 +308,16 @@ vddb_export_env() {
     # Login shell: DROPBEAR_SHELL (dropbear patch 0004) overrides the account shell
     # for the SHELL env and the exec'd shell. Absolute path only; blank keeps default.
     case "$LOGIN_SHELL" in /*) export DROPBEAR_SHELL="$LOGIN_SHELL" ;; *) unset DROPBEAR_SHELL ;; esac
-    # extra "K=V;K2=V2" pairs
+    # extra "K=V;K2=V2" pairs. A pair export refuses (a name that is no variable name, or a
+    # read-only one) is skipped and logged by its name: the failed export ended the launcher
+    # (a special builtin error), or in mksh left IFS=';' and the later pairs unexported.
     if [ -n "$EXTRA_ENV" ]; then
         _IFS="$IFS"; IFS=';'; set -f   # split on ';' only, no glob expansion
-        for _kv in $EXTRA_ENV; do [ -n "$_kv" ] && export "$_kv"; done
+        for _kv in $EXTRA_ENV; do
+            [ -n "$_kv" ] || continue
+            if ( export "$_kv" ) 2>/dev/null; then export "$_kv"
+            else vddb_log "EXTRA_ENV: skipped '${_kv%%=*}', not a name the shell can export"; fi
+        done
         set +f; IFS="$_IFS"
     fi
 }
