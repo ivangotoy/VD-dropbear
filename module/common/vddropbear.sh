@@ -496,13 +496,14 @@ vddb_spawn() {
     # The launcher records its own pid (exec keeps it for the daemon). The record is
     # created exclusively (set -C): a launcher that finds another start's record
     # exits instead of starting a second daemon; one that cannot write it at all
-    # (e.g. a full disk) still starts the daemon, as before.
+    # (e.g. a full disk) still starts the daemon, as before. The launcher runs with the
+    # session environment (EXTRA_ENV may set PATH), so it uses builtins only (read, not cat).
     # sh is looked up in this shell's PATH, as the launcher's exec would: `command -v sh` prints
     # just "sh" for a busybox applet in busybox ash's standalone mode
     _sh=sh _IFS="$IFS"; IFS=:; set -f
     for _d in $PATH; do [ -x "$_d/sh" ] && { _sh="$_d/sh"; break; }; done
     set +f; IFS="$_IFS"
-    set -- "$VDDB_TOYBOX" setsid "$_sh" -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o="$(cat "$0" 2>/dev/null)"; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@"
+    set -- "$VDDB_TOYBOX" setsid "$_sh" -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o=; { read -r _o < "$0"; } 2>/dev/null; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@"
     # The session environment (EXTRA_ENV may set PATH) is exported in a subshell for the
     # launcher only: the command above is complete before it, and this shell keeps its own.
     ( vddb_export_env; "$@" & ) </dev/null >>"$VDDB_LOG" 2>&1
