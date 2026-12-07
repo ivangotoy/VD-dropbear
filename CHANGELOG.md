@@ -83,6 +83,8 @@ module (`module.prop`) and on GitHub Releases.
   from `EXTRA_ENV` is unset at the next start as intended.
 - With an `EXTRA_ENV` `PATH` that has no `cat`, two starts at once (for example boot and Action) no longer
   run a second server next to the first.
+- An `EXTRA_ENV` pair named `DROPBEAR_*` is now skipped and named in daemon.log: such a pair used to replace
+  a value the module sets from its own settings (for example the keys file, also with public-key login off).
 
 ## [v1.15.1] (2026-11-29)
 
