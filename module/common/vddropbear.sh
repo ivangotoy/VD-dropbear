@@ -486,12 +486,15 @@ vddb_spawn() {
     set -- $(vddb_build_args | tr '\n' ' ')
     set +f
     _spawned="port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU)"
-    vddb_export_env
     # The launcher records its own pid (exec keeps it for the daemon). The record is
     # created exclusively (set -C): a launcher that finds another start's record
     # exits instead of starting a second daemon; one that cannot write it at all
     # (e.g. a full disk) still starts the daemon, as before.
-    "$VDDB_TOYBOX" setsid sh -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o="$(cat "$0" 2>/dev/null)"; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@" </dev/null >>"$VDDB_LOG" 2>&1 &
+    _sh="$(command -v sh)"
+    set -- "$VDDB_TOYBOX" setsid "${_sh:-sh}" -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o="$(cat "$0" 2>/dev/null)"; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@"
+    # The session environment (EXTRA_ENV may set PATH) is exported in a subshell for the
+    # launcher only: the command above is complete before it, and this shell keeps its own.
+    ( vddb_export_env; "$@" & ) </dev/null >>"$VDDB_LOG" 2>&1
     vddb_log "spawned daemon ($_spawned)"
 }
 
