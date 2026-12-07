@@ -76,8 +76,11 @@ module (`module.prop`) and on GitHub Releases.
   server used to listen on that value instead of the configured port the WebUI and Action report.
 - An `EXTRA_ENV` value that spans several lines (the config file is read as shell) no longer makes a
   later start remove a system variable whose value matches one of those lines from the server's environment.
-- An `EXTRA_ENV` `PATH` now only reaches login sessions: a `PATH` without the system shell's directory
-  stopped the server from starting, and Action reported it as not running.
+- An `EXTRA_ENV` `PATH` now applies to the server process only (the server sets each login's `PATH`
+  itself): a `PATH` without the system shell's directory stopped the server from starting, and Action
+  reported it as not running.
+- With an `EXTRA_ENV` `PATH`, the record of the exported pairs is saved again, so a pair later removed
+  from `EXTRA_ENV` is unset at the next start as intended.
 
 ## [v1.15.1] (2026-11-29)
 
