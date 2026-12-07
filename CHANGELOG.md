@@ -81,6 +81,8 @@ module (`module.prop`) and on GitHub Releases.
   reported it as not running.
 - With an `EXTRA_ENV` `PATH`, the record of the exported pairs is saved again, so a pair later removed
   from `EXTRA_ENV` is unset at the next start as intended.
+- With an `EXTRA_ENV` `PATH` that has no `cat`, two starts at once (for example boot and Action) no longer
+  run a second server next to the first.
 
 ## [v1.15.1] (2026-11-29)
 
