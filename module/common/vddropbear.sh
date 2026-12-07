@@ -344,13 +344,15 @@ vddb_export_env() {
     # extra "K=V;K2=V2" pairs. A pair export refuses (a name that is no variable name, or a
     # read-only one) is skipped and logged by its name: the failed export ended the launcher
     # (a special builtin error), or in mksh left IFS=';' and the later pairs unexported.
-    _rec="$VDDB_ENV_KEEP"
+    # The pairs are exported last: an EXTRA_ENV PATH must not apply to the commands before
+    # (date for the log, mv and rm for the record). No pair holds a ';', so _ok keeps them.
+    _rec="$VDDB_ENV_KEEP" _ok=""
     if [ -n "$EXTRA_ENV" ]; then
         _IFS="$IFS"; IFS=';'; set -f   # split on ';' only, no glob expansion
         for _kv in $EXTRA_ENV; do
             [ -n "$_kv" ] || continue
             if ( export "$_kv" ) 2>/dev/null; then
-                export "$_kv"
+                _ok="$_ok$_kv;"
                 # a multi-line value is not recorded: its lines would read back as other pairs
                 case "$_kv" in *"
 "*) ;; *=*) _rec="$_rec$_kv
@@ -363,6 +365,11 @@ vddb_export_env() {
         { printf '%s' "$_rec" > "$VDDB_ENV_RECORD.tmp" && mv -f "$VDDB_ENV_RECORD.tmp" "$VDDB_ENV_RECORD"; } 2>/dev/null
     else
         rm -f "$VDDB_ENV_RECORD" 2>/dev/null
+    fi
+    if [ -n "$_ok" ]; then
+        _IFS="$IFS"; IFS=';'; set -f
+        for _kv in $_ok; do export "$_kv"; done
+        set +f; IFS="$_IFS"
     fi
 }
 
