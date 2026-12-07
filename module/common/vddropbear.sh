@@ -291,6 +291,8 @@ vddb_build_args() {
 # pairs stay recorded while a vddropbear process lives (sessions of an older daemon outlive
 # restarts) and are forgotten once none does (boot, a start after Stop); so does an older value of
 # a name the config still sets, as such a session still carries it. Sets VDDB_ENV_KEEP to them.
+# A DROPBEAR_* pair is never exported (vddb_export_env skips it), so a recorded one, written by an
+# older build, counts as dropped even while the config still holds it.
 VDDB_ENV_RECORD="$VDDB_STATE/extra_env"
 vddb_unset_dropped_env() {
     VDDB_ENV_KEEP="" _names=";"
@@ -298,14 +300,14 @@ vddb_unset_dropped_env() {
     # as several lines, and such a line is no pair of its own to unset
     _IFS="$IFS"; IFS=';
 '; set -f
-    for _kv in $EXTRA_ENV; do _names="$_names${_kv%%=*};"; done
+    for _kv in $EXTRA_ENV; do case "$_kv" in DROPBEAR_*) ;; *) _names="$_names${_kv%%=*};" ;; esac; done
     set +f; IFS="$_IFS"
     [ -f "$VDDB_ENV_RECORD" ] || return 0
     while IFS= read -r _l; do
         case "$_l" in *=*) ;; *) continue ;; esac
         _n="${_l%%=*}"
         case "$_n" in ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;; esac
-        case ";$EXTRA_ENV;" in *";$_l;"*) continue ;; esac
+        case "$_n" in DROPBEAR_*) ;; *) case ";$EXTRA_ENV;" in *";$_l;"*) continue ;; esac ;; esac
         case "$_names" in *";$_n;"*) ;; *)
             eval "_set=\${$_n+1} _cur=\${$_n-}"
             [ "$_set" = 1 ] && [ "$_cur" = "${_l#*=}" ] && unset "$_n" ;;
@@ -344,6 +346,8 @@ vddb_export_env() {
     # extra "K=V;K2=V2" pairs. A pair export refuses (a name that is no variable name, or a
     # read-only one) is skipped and logged by its name: the failed export ended the launcher
     # (a special builtin error), or in mksh left IFS=';' and the later pairs unexported.
+    # A DROPBEAR_* pair is skipped and logged too: that prefix is reserved for the module (the
+    # patched daemon reads its settings from such names), so a pair never replaces them.
     # The pairs are exported last: an EXTRA_ENV PATH must not apply to the commands before
     # (date for the log, mv and rm for the record). No pair holds a ';', so _ok keeps them.
     _rec="$VDDB_ENV_KEEP" _ok=""
@@ -351,6 +355,10 @@ vddb_export_env() {
         _IFS="$IFS"; IFS=';'; set -f   # split on ';' only, no glob expansion
         for _kv in $EXTRA_ENV; do
             [ -n "$_kv" ] || continue
+            case "$_kv" in DROPBEAR_*)
+                vddb_log "EXTRA_ENV: skipped '${_kv%%=*}', DROPBEAR_* names are reserved for the module"
+                continue ;;
+            esac
             if ( export "$_kv" ) 2>/dev/null; then
                 _ok="$_ok$_kv;"
                 # a multi-line value is not recorded: its lines would read back as other pairs

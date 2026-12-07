@@ -340,7 +340,7 @@ const FIELDS = [
   ["MAX_AUTH_TRIES","Max auth tries","number"],
   ["LOGIN_SHELL","Login shell","text","Absolute path. Blank = account default (root: /system/bin/sh)."],
   ["HOME_DIR","HOME","text","Session HOME + start dir (absolute). Blank = root's home (/)."],
-  ["EXTRA_ENV","Extra environment","text","K=V;K2=V2 (needs Pass environment on)."],
+  ["EXTRA_ENV","Extra environment","text","K=V;K2=V2 (needs Pass environment on). DROPBEAR_* names are reserved for the module and skipped."],
   ["IDLE_TIMEOUT","Idle timeout (s)","number"],
   ["KEEPALIVE","Keepalive (s)","number"],
   ["RECEIVE_WINDOW","Receive window","text","Blank = Dropbear default."],
