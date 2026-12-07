@@ -72,6 +72,12 @@ module (`module.prop`) and on GitHub Releases.
   other pairs still apply.
 - A pair removed from `EXTRA_ENV` no longer stays in the server's environment when the server is
   restarted from inside an SSH session.
+- An `EXTRA_ENV` pair named like a setting (for example `PORT=3000`) now only reaches login sessions: the
+  server used to listen on that value instead of the configured port the WebUI and Action report.
+- An `EXTRA_ENV` value that spans several lines (the config file is read as shell) no longer makes a
+  later start remove a system variable whose value matches one of those lines from the server's environment.
+- An `EXTRA_ENV` `PATH` now only reaches login sessions: a `PATH` without the system shell's directory
+  stopped the server from starting, and Action reported it as not running.
 
 ## [v1.15.1] (2026-11-29)
 
