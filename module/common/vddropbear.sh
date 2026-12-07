@@ -470,21 +470,24 @@ vddb_spawn() {
     # the daemon appends every connection and auth attempt: keep one old copy past 1 MiB
     [ -f "$VDDB_LOG" ] && [ "$(wc -c 2>/dev/null < "$VDDB_LOG")" -gt 1048576 ] 2>/dev/null \
         && mv -f "$VDDB_LOG" "$VDDB_LOG.1" 2>/dev/null
-    vddb_export_env
     # Word-splitting here is intentional: every token is a flag or a normalised
     # value (PORT, HOSTKEY_TYPE and RECEIVE_WINDOW are validated in
     # vddb_load_config; binds are addr:port), none of which contain whitespace.
     # set -f disables globbing first: IPv6 binds like [::1]:PORT contain [ ] which
     # would otherwise be glob-expanded against the cwd.
+    # The argv and the log line are taken before vddb_export_env: an EXTRA_ENV pair
+    # named like a config key (PORT=...) is for the sessions, not for the daemon's flags.
     set -f
     set -- $(vddb_build_args | tr '\n' ' ')
+    set +f
+    _spawned="port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU)"
+    vddb_export_env
     # The launcher records its own pid (exec keeps it for the daemon). The record is
     # created exclusively (set -C): a launcher that finds another start's record
     # exits instead of starting a second daemon; one that cannot write it at all
     # (e.g. a full disk) still starts the daemon, as before.
     "$VDDB_TOYBOX" setsid sh -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o="$(cat "$0" 2>/dev/null)"; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@" </dev/null >>"$VDDB_LOG" 2>&1 &
-    set +f
-    vddb_log "spawned daemon (port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU))"
+    vddb_log "spawned daemon ($_spawned)"
 }
 
 # Full (re)start: ensure one instance, secrets present, then spawn.
