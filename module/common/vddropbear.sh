@@ -294,7 +294,10 @@ vddb_build_args() {
 VDDB_ENV_RECORD="$VDDB_STATE/extra_env"
 vddb_unset_dropped_env() {
     VDDB_ENV_KEEP="" _names=";"
-    _IFS="$IFS"; IFS=';'; set -f
+    # a newline also ends a name here: a record an older start wrote holds a multi-line value
+    # as several lines, and such a line is no pair of its own to unset
+    _IFS="$IFS"; IFS=';
+'; set -f
     for _kv in $EXTRA_ENV; do _names="$_names${_kv%%=*};"; done
     set +f; IFS="$_IFS"
     [ -f "$VDDB_ENV_RECORD" ] || return 0
@@ -348,7 +351,9 @@ vddb_export_env() {
             [ -n "$_kv" ] || continue
             if ( export "$_kv" ) 2>/dev/null; then
                 export "$_kv"
-                case "$_kv" in *=*) _rec="$_rec$_kv
+                # a multi-line value is not recorded: its lines would read back as other pairs
+                case "$_kv" in *"
+"*) ;; *=*) _rec="$_rec$_kv
 " ;; esac
             else vddb_log "EXTRA_ENV: skipped '${_kv%%=*}', not a name the shell can export"; fi
         done
