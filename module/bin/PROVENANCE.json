@@ -23,7 +23,7 @@
   "upstream": {
     "dropbear": "https://github.com/mkj/dropbear (DROPBEAR_2026.94)",
     "openssh": "https://github.com/openssh/openssh-portable (9.9p2)",
-    "rsync": "https://github.com/RsyncProject/rsync (3.4.1)",
+    "rsync": "https://github.com/RsyncProject/rsync (3.5.2)",
     "zlib": "https://github.com/madler/zlib (1.3.1, static dep for OpenSSH; not shipped standalone)"
   },
   "binaries": {
@@ -129,26 +129,26 @@
     },
     "rsync": {
       "upstream": "RsyncProject/rsync",
-      "version": "3.4.1",
+      "version": "3.5.2",
       "license": "GPL-3.0-or-later",
       "api": 28,
-      "note": "--with-included-popt --with-included-zlib; GPL binary, mere aggregation",
+      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork at 3.5.2 (upstream ships 3.4.1), so upstream's byte-identity CI does not cover these bytes",
       "abi": {
         "arm64-v8a": {
-          "sha256": "8a8f505c17580b8a2f4194865e0f8f093030ac270518bdb9b9f9ee83730da571",
-          "bytes": 505720
+          "sha256": "a9d8d054a95733a95afd5aa1325a3e8cf4da37e2bc5253a92873150985b038c0",
+          "bytes": 580424
         },
         "armeabi-v7a": {
-          "sha256": "77fdfb5b710416794829859c252dd237c117679b4f7e3d5b96eeca2ede3f520c",
-          "bytes": 505272
+          "sha256": "21c37836ffc038176f9c1e3e1b8bf9efaacf8e48f36aa7e642695282c176e428",
+          "bytes": 583708
         },
         "x86": {
-          "sha256": "3ac746d74b29321c19f1fd7e61001b694f8726c15f2a7b92853fd0dce5c8ca33",
-          "bytes": 492840
+          "sha256": "2d7a7afd21585b6ae5f6ba36ad633f4fd144db4fa7502209bc3b04c89f0dc94d",
+          "bytes": 568192
         },
         "x86_64": {
-          "sha256": "e92ae8e3eb7e46cd4756b1b864ed78106c75200396d76b03c70fb3bc70e70dd6",
-          "bytes": 513488
+          "sha256": "2eaef984a1a550f461bce258edc2e3d93883f2b15a0b923e58a22aa873465bc6",
+          "bytes": 589104
         }
       }
     }

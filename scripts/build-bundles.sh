@@ -54,16 +54,17 @@ ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 REPRO_FLAGS="-ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=/ndk -Wl,--build-id=none"
 
 ZLIB_VERSION="${ZLIB_VERSION:-1.3.1}"
-RSYNC_VERSION="${RSYNC_VERSION:-3.4.1}"
+RSYNC_VERSION="${RSYNC_VERSION:-3.5.2}"
 OPENSSH_VERSION="${OPENSSH_VERSION:-9.9p2}"
 OPENSSH_TAG="V_$(echo "$OPENSSH_VERSION" | sed 's/\./_/g; s/p/_P/')"  # 9.9p2 -> V_9_9_P2
 # sha256 of each source tarball for the versions above; fetch() refuses any other bytes before they
 # are extracted (a changed version needs its own pin). The release tarballs carry upstream's detached
-# signatures (zlib: Mark Adler, rsync: Andrew Tridgell, OpenSSH: Damien Miller) and were checked against
+# signatures (zlib: Mark Adler, rsync 3.5.2: Zen Dodd, key C0E1054505704F757D925AB26A64E8AA2EFBCF5D listed on
+# rsync.samba.org/download.html, OpenSSH: Damien Miller) and were checked against
 # them when pinned; GitHub's generated archive of the OpenSSH tag (the fallback) has no signature,
 # and GitHub may regenerate its bytes. Either OpenSSH pin is accepted for the one cached openssh.tar.gz.
 ZLIB_SHA256="${ZLIB_SHA256:-9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23}"
-RSYNC_SHA256="${RSYNC_SHA256:-2924bcb3a1ed8b551fc101f740b9f0fe0a202b115027647cf69850d65fd88c52}"
+RSYNC_SHA256="${RSYNC_SHA256:-a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8}"
 OPENSSH_SHA256="${OPENSSH_SHA256:-91aadb603e08cc285eddf965e1199d02585fa94d994d6cae5b41e1721e215673}"
 OPENSSH_GH_SHA256="${OPENSSH_GH_SHA256:-082dffcf651b9db762ddbe56ca25cc75a0355a7bea41960b47f3c139974c5e3e}"
 
@@ -172,7 +173,7 @@ for ABI in $ABIS; do
     ./configure --host="$TGT" \
       --disable-openssl --disable-xxhash --disable-zstd --disable-lz4 \
       --disable-iconv --disable-iconv-open --disable-acl-support --disable-xattr-support \
-      --disable-md2man --disable-roll-simd --disable-roll-asm \
+      --disable-md2man --disable-roll-simd --disable-roll-asm --disable-idn \
       --with-included-popt --with-included-zlib --with-nobody-group=nogroup \
       ac_cv_func_lutimes=no ac_cv_func_utimensat=yes ac_cv_prog_HAVE_REMSH=0 \
       CFLAGS="-O2 -fPIE" LDFLAGS="-pie" >/dev/null

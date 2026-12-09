@@ -44,6 +44,11 @@ module (`module.prop`) and on GitHub Releases.
 - **`EXTRA_ENV` values are kept literal.** A glob metacharacter in an extra environment value (for
   example `MSG=*`) is no longer pathname-expanded against the daemon's working directory.
 
+### Fork build (Forgejo)
+- The bundled `rsync` is 3.5.2 (was 3.4.1), built from the release signed by its maintainer: 3.4.1 has
+  known flaws in which a malicious rsync server can make the receiving side (root on the device) write
+  outside the target directory or corrupt its memory. `sftp-server` and `scp` are unchanged.
+
 ## [v1.15.2] (2026-12-01)
 
 ### Changed

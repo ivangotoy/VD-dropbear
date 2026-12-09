@@ -50,11 +50,11 @@
     {
       "file": "rsync",
       "source": "https://github.com/RsyncProject/rsync",
-      "version": "3.4.1",
+      "version": "3.5.2",
       "license": "GPL-3.0-or-later",
-      "sha256": "77fdfb5b710416794829859c252dd237c117679b4f7e3d5b96eeca2ede3f520c",
-      "bytes": 505272,
-      "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib; GPL binary, mere aggregation",
+      "sha256": "21c37836ffc038176f9c1e3e1b8bf9efaacf8e48f36aa7e642695282c176e428",
+      "bytes": 583708,
+      "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
       "toolchain": "Android NDK r29 (14206865), API 28",
       "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
     }
