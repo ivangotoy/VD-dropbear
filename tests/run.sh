@@ -2072,7 +2072,7 @@ release_setup() {
     for _t in bash python3 git zip unzip openssl gzip; do command -v "$_t" >/dev/null 2>&1 || return 77; done
     vkey test-2026 || { fail "openssl ed25519 keygen"; return 1; }
     VDLU_TEST_KEY=test-2026 build_zip "$W/out" || return 1
-    RTOKEN=tok-example-not-a-secret-1234
+    RTOKEN=tok-example-not-a-secret-1234 ATOKEN=auto-example-not-a-secret-5678   # ATOKEN: the forge's automatic token
     # what the release computes from module.prop and the conf (run number 7), as module-ci.sh does
     _c=$REPO/.forgejo/module-ci.conf
     RVC=$(( $(sed -n 's/^versionCode=//p' "$REPO/module/module.prop") + $(sed -n 's/^VERSION_CODE_OFFSET=//p' "$_c") ))
@@ -2136,7 +2136,17 @@ case "\$u" in
 esac
 EOF
     printf '#!/bin/sh\necho "sleep $*" >> "%s/sleeps"\n' "$F" > "$RD/bin/sleep"
-    chmod 755 "$RD/bin/curl" "$RD/bin/sleep"
+    # setpriv records its argv and runs the command as this user (a kill is recorded, never run);
+    # chown does nothing (the test user cannot give files away)
+    cat > "$RD/bin/setpriv" <<EOF
+#!/bin/sh
+printf '%s\\n' "\$*" >> "$F/setpriv"
+case " \$* " in *" kill "*) exit 0 ;; esac
+while [ \$# -gt 0 ]; do case "\$1" in --*) shift ;; *) break ;; esac; done
+exec "\$@"
+EOF
+    printf '#!/bin/sh\nexit 0\n' > "$RD/bin/chown"
+    chmod 755 "$RD/bin/curl" "$RD/bin/sleep" "$RD/bin/setpriv" "$RD/bin/chown"
     if [ "${HEAD_PENDING:-0}" = 1 ]; then   # a writer still busy when a reader that stops at line 1 has gone
         cat > "$RD/bin/head" <<EOF
 #!/bin/sh
@@ -2149,7 +2159,8 @@ EOF
     RR=0 _vk=${VKEY:-$W/keys/test-2026.pem}
     (if [ "$_vk" != none ]; then VDLU_SIGN_KEY=$(cat "$_vk"); export VDLU_SIGN_KEY; fi
      cd "$RD/job" && env PATH="$RD/bin:$PATH" TMPDIR="$RD/tmp" SERVER_URL="file://$RD/forge" REPOSITORY=owner/repo \
-        BASE_SHA="$_base" RUN_NUMBER="${RUN_NO:-7}" RELEASE_TOKEN="$RTOKEN" bash "$REPO/.forgejo/module-ci.sh" release "$RD/work") \
+        BASE_SHA="$_base" RUN_NUMBER="${RUN_NO:-7}" RELEASE_TOKEN="$RTOKEN" FORGEJO_TOKEN="$ATOKEN" GITHUB_TOKEN="$ATOKEN" \
+        bash "$REPO/.forgejo/module-ci.sh" release "$RD/work") \
         > "$RD/out.log" 2>&1 || RR=$?
     return 0
 }
@@ -2314,6 +2325,39 @@ t_release_vdlu_key_required() {
         grep -q 'VDLU_SIGN_KEY' "$RD/out.log" || { fail "[$_k] rc $RR: $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
         grep -q '^POST ' "$F/calls" 2>/dev/null && { fail "[$_k] a release was created"; return 1; }
         [ -z "$(ls -A "$RD/tmp")" ] || { fail "[$_k] temp files left (token/key dir)"; return 1; }
+    done
+    return 0
+}
+# The release step runs vdlu-verify (upstream's file, from the dispatched commit) as the build user
+# (setpriv --reuid=1000, recorded by the stub) with only PATH, TMPDIR and VDLU_KEYID_ALLOW, on copies:
+# a verifier seeded in that commit sees no token and no file of AUTH_DIR (token header, signing key),
+# and its exit status still decides (a verifier that fails stops the run before anything is created).
+# The uid change itself is not shown here (setpriv is a stub on a non-root host).
+t_release_vdlu_verify_build_user() {
+    release_setup || return $?
+    for _k in ok bad; do
+        _rc=0; [ "$_k" = ok ] || _rc=1
+        _p=$W/probe-$_k; mkdir -p "$W/seed-$_k/module/vdlu"
+        cat > "$W/seed-$_k/module/vdlu/vdlu-verify" <<EOF
+#!/bin/sh
+{ echo "args \$0 \$*"; echo "env \$(env | cut -d= -f1 | grep -vxE 'PWD|OLDPWD|SHLVL|_' | sort | tr '\\n' ' ')"
+  echo "tmp \$(ls -A "\$TMPDIR" | tr '\\n' ' ')"; env | grep -cF -e "$RTOKEN" -e "$ATOKEN"; } > "$_p"
+exit $_rc
+EOF
+        SEED_DIR=$W/seed-$_k release_run "vv-$_k" || return 1
+        [ -f "$_p" ] || { fail "($_k) seeded vdlu-verify not run: $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+        grep -q -- '--reuid=1000 --regid=1000 --clear-groups sh .*/vdlu-verify ' "$F/setpriv" 2>/dev/null \
+            || { fail "($_k) vdlu-verify not run through setpriv as uid 1000"; return 1; }
+        expect_eq "$(sed -n 's/^env //p' "$_p")" "PATH TMPDIR VDLU_KEYID_ALLOW " || return 1
+        expect_eq "$(sed -n 's/^tmp //p' "$_p")" "" || return 1
+        expect_eq "$(tail -n 1 "$_p")" 0 || return 1
+        grep -q "^args .* $RD/job/rel/vdlu/" "$_p" && { fail "($_k) vdlu-verify given the release's own files"; return 1; }
+        if [ "$_k" = ok ]; then
+            expect_eq "$RR" 0 || { fail "($_k) $(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+        else
+            [ "$RR" != 0 ] && grep -q 'fails vdlu-verify' "$RD/out.log" || { fail "($_k) rc $RR"; return 1; }
+            grep -q '^POST ' "$F/calls" 2>/dev/null && { fail "($_k) a release was created"; return 1; }
+        fi
     done
     return 0
 }
@@ -2810,7 +2854,7 @@ t_build_configure_no_wtmp_lastlog() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_verbs_exit_zero
 t_action_start t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

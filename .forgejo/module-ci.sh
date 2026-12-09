@@ -320,8 +320,16 @@ PY
     fi
     env -u RELEASE_TOKEN TMPDIR="$AUTH_DIR" sh "$d/bin/vdlu-sign" "$d/feed/manifest.json" "$VDLU_KEY" "$VDLU_KEY_ID" >&2 \
         || die "vdlu-sign failed"
-    # the device's check: the dispatched commit's vdlu-verify, the zip's keyring, only this key id
-    env -u RELEASE_TOKEN TMPDIR="$AUTH_DIR" VDLU_KEYID_ALLOW="$VDLU_KEY_ID" sh "$d/bin/vdlu-verify" "$d/feed/manifest.json" "$kr" >&2 \
+    # the device's check: the dispatched commit's vdlu-verify, the zip's keyring, only this key id.
+    # vdlu-verify is upstream's file: it runs as the build user with an empty environment, on copies in
+    # a directory of its own, so it reaches neither AUTH_DIR (token header, signing key) nor a token;
+    # only its exit status is used
+    local v="$REL/vdlu-verify"
+    rm -rf "$v"; mkdir -m 0700 "$v" "$v/tmp"
+    cp "$d/bin/vdlu-verify" "$d/bin/ed25519-mini" "$d/feed/manifest.json" "$v/"; cp -R "$kr" "$v/keyring"
+    chown -R "$BUILD_UID:$BUILD_UID" "$v"
+    env -i PATH="$PATH" TMPDIR="$v/tmp" VDLU_KEYID_ALLOW="$VDLU_KEY_ID" \
+        setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups sh "$v/vdlu-verify" "$v/manifest.json" "$v/keyring" >&2 \
         || die "the signed manifest fails vdlu-verify with the shipped key"
     python3 -I - "$d/feed/manifest.json" "$VC" "$modid" <<'PY' || die "signed manifest: wrong version or module"
 import json, sys
