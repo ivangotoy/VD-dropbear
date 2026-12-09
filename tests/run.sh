@@ -2110,6 +2110,7 @@ for a in "\$@"; do
     prev=\$a; u=\$a
 done
 echo "\$m \$u \$mt \$rt" >> "$F/calls"
+env | grep -qF -e "$RTOKEN" -e "$ATOKEN" && echo curl >> "$F/envleak"
 case "\$u" in
   */releases\\?*)
     if [ -n "\${LATEST_BODY:-}" ]; then python3 -I -c 'import json, os; print(json.dumps([{"id": 3, "tag_name": "v0-ci3", "draft": False, "body": os.environ["LATEST_BODY"]}]))'
@@ -2147,6 +2148,13 @@ exec "\$@"
 EOF
     printf '#!/bin/sh\nexit 0\n' > "$RD/bin/chown"
     chmod 755 "$RD/bin/curl" "$RD/bin/sleep" "$RD/bin/setpriv" "$RD/bin/chown"
+    # the tools the step runs record (in envleak) a token value in their environment; git's header
+    # variable is how git_auth() gives git the release token
+    for _t in git python3 openssl unzip; do
+        printf '#!/bin/sh\nenv | grep -v "^GIT_CONFIG_VALUE_[0-9]*=" | grep -qF -e "%s" -e "%s" && echo %s >> "%s/envleak"\nexec "%s" "$@"\n' \
+            "$RTOKEN" "$ATOKEN" "$_t" "$F" "$(command -v "$_t")" > "$RD/bin/$_t"
+        chmod 755 "$RD/bin/$_t"
+    done
     if [ "${HEAD_PENDING:-0}" = 1 ]; then   # a writer still busy when a reader that stops at line 1 has gone
         cat > "$RD/bin/head" <<EOF
 #!/bin/sh
@@ -2360,6 +2368,28 @@ EOF
         fi
     done
     return 0
+}
+# The release token and the forge's automatic token (FORGEJO_TOKEN, GITHUB_TOKEN) are in no child's
+# environment: curl and the recording git, python3, openssl and unzip of a whole release see neither
+# value (git only as its GIT_CONFIG_VALUE_n header); and the Release step (its real run block, curl and
+# bash stubbed) fetches module-ci.sh with no secret in curl's environment, while module-ci.sh gets them.
+t_release_children_no_token() {
+    release_setup || return $?
+    release_run env || return 1
+    expect_eq "$RR" 0 || { fail "$(tail -n 2 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    [ -s "$F/calls" ] && [ -s "$F/setpriv" ] || { fail "release ran no curl or no verifier"; return 1; }
+    [ ! -s "$F/envleak" ] || { fail "a token value in the environment of: $(sort -u "$F/envleak" | tr '\n' ' ')"; return 1; }
+    _s=$W/step; mkdir -p "$_s/bin"
+    gh_step "$REPO/.forgejo/workflows/module-release.yml" "Release (script and config from the dispatched commit)" > "$_s/step.sh"
+    grep -q 'module-ci.sh release' "$_s/step.sh" || { fail "Release step's run block not found"; return 1; }
+    for _t in curl bash; do
+        printf '#!/bin/sh\nn=$(env | grep -cE "^(RELEASE_TOKEN|VDLU_SIGN_KEY|FORGEJO_TOKEN|GITHUB_TOKEN)=")\necho "%s $n" >> "%s/calls"\n' "$_t" "$_s" > "$_s/bin/$_t"
+        chmod 755 "$_s/bin/$_t"
+    done
+    (cd "$_s" && env PATH="$_s/bin:$PATH" RELEASE_TOKEN="$RTOKEN" VDLU_SIGN_KEY=pem FORGEJO_TOKEN="$ATOKEN" GITHUB_TOKEN="$ATOKEN" \
+        SERVER_URL=https://forge.invalid REPOSITORY=owner/repo BASE_SHA=0123 RUN_NUMBER=7 sh -e step.sh) > "$_s/out.log" 2>&1 \
+        || { fail "step: $(tail -n 2 "$_s/out.log" | tr '\n' ' ')"; return 1; }
+    expect_eq "$(tr '\n' ' ' < "$_s/calls")" "curl 0 bash 4 "
 }
 # G8: end to end and offline. Release N (the build plus common/extra-n.txt) and N+1 (action.sh changed,
 # extra-n.txt gone; same upstream version, so N+1 gets N's versionCode + 1) go through the real
@@ -2854,7 +2884,7 @@ t_build_configure_no_wtmp_lastlog() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_verbs_exit_zero
 t_action_start t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

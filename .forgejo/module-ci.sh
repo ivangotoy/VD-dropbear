@@ -140,6 +140,10 @@ fi
 
 [ "$MODE" = release ] || die "unknown mode $MODE"
 : "${RELEASE_TOKEN:?}" "${RUN_NUMBER:?}"
+# no child of the release step gets a token in its environment: the release token stays a shell
+# variable (the header file and git_auth() below), and the forge's automatic token (FORGEJO_TOKEN,
+# GITHUB_TOKEN, in every step's environment) is not used here at all
+for v in $(compgen -e); do case "$v" in *TOKEN*) export -n "$v" ;; esac; done
 API="$SERVER_URL/api/v1/repos/$REPOSITORY"
 # The token never goes into argv: curl reads the header from a 0600 file that is removed
 # on exit, git gets it through GIT_CONFIG_* environment variables
@@ -306,7 +310,7 @@ vdlu_feed() {
     if git cat-file -e "$MAIN_SHA:$VDLU_FEED_PATH/manifest.json" 2>/dev/null; then
         git show "$MAIN_SHA:$VDLU_FEED_PATH/manifest.json" > "$d/prev.json"; prev=(--prev "$d/prev.json")
     fi
-    env -u RELEASE_TOKEN python3 -I "$d/bin/vdlu-pack" "$d/tree" "$d/feed" "$modid" "$VC" \
+    python3 -I "$d/bin/vdlu-pack" "$d/tree" "$d/feed" "$modid" "$VC" \
         --version-name "$VERSION" --channel stable "${prev[@]}" >&2 || die "vdlu-pack failed"
     # delete[] of earlier releases stays, so a device that skipped a release still removes its deletions
     if [ -f "$d/prev.json" ]; then
@@ -318,7 +322,7 @@ m["delete"] = sorted(set(m["delete"]) | {p for p in prev.get("delete", []) if is
 open(sys.argv[1], "w").write(json.dumps(m, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
 PY
     fi
-    env -u RELEASE_TOKEN TMPDIR="$AUTH_DIR" sh "$d/bin/vdlu-sign" "$d/feed/manifest.json" "$VDLU_KEY" "$VDLU_KEY_ID" >&2 \
+    TMPDIR="$AUTH_DIR" sh "$d/bin/vdlu-sign" "$d/feed/manifest.json" "$VDLU_KEY" "$VDLU_KEY_ID" >&2 \
         || die "vdlu-sign failed"
     # the device's check: the dispatched commit's vdlu-verify, the zip's keyring, only this key id.
     # vdlu-verify is upstream's file: it runs as the build user with an empty environment, on copies in
@@ -358,7 +362,7 @@ os.replace(zp + ".new", zp)
 PY
     # the signed files[] is what a pack of the final zip gives: the baseline matches the shipped bytes
     vdlu_tree "$REL/$ZIP_NAME" "$d/final"
-    env -u RELEASE_TOKEN python3 -I "$d/bin/vdlu-pack" "$d/final" "$d/check" "$modid" "$VC" >/dev/null 2>&1 || die "re-pack failed"
+    python3 -I "$d/bin/vdlu-pack" "$d/final" "$d/check" "$modid" "$VC" >/dev/null 2>&1 || die "re-pack failed"
     python3 -I - "$d/feed/manifest.json" "$d/check/manifest.json" "$d/final/vdlu/baseline.json" <<'PY' || die "the signed manifest does not match the final zip"
 import json, sys
 a, b = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
