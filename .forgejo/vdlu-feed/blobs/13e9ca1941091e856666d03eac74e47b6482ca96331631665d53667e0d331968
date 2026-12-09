@@ -1,15 +1,15 @@
 {
  "_comment": "Per-ABI provenance for the bundled, pre-compiled binaries beside this file (STANDARDS.md 8, HARD). Each binary's filename appears under binaries[].file; tooling/provenance-check.sh enforces presence. The aggregate module/bin/PROVENANCE.json carries the shared upstream/build context.",
  "module": "vddropbear",
- "abi": "x86",
+ "abi": "armeabi-v7a",
  "binaries": [
   {
    "file": "vddropbear",
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.94",
    "license": "MIT-style",
-   "sha256": "afabae93e6036afe520298b95a5cca977c5a0dbe84ca4112cac3479672acc532",
-   "bytes": 303232,
+   "sha256": "b01ef85d7ab53c77ed099a61493840b48095a2d8a1cfaebe9b7b693c254c5455",
+   "bytes": 233636,
    "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell); libtomcrypt+libtommath vendored in dropbear",
    "toolchain": "Android NDK r29 (14206865), API 24",
    "reproduce": "NDK=r29 bash scripts/build.sh"
@@ -19,8 +19,8 @@
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.94",
    "license": "MIT-style",
-   "sha256": "31393e8da271321b160c4467595b1baf8f3b729239cbdbd468a79d5440b78588",
-   "bytes": 139704,
+   "sha256": "c8462ea665bbf7742c6f6d1209e612276bf5a72c62a0c0a9769fb3aca6d42ec0",
+   "bytes": 113496,
    "build_flags": "dynamic against bionic (no static-pie); host/user keygen from the same dropbear build",
    "toolchain": "Android NDK r29 (14206865), API 24",
    "reproduce": "NDK=r29 bash scripts/build.sh"
@@ -30,8 +30,8 @@
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "aeeca79950810831bc5d1983a50eddb7d9ce013a2db8d7e78cf9e60a32f299b7",
-   "bytes": 148336,
+   "sha256": "cf9f6000383c540935ae758d50c0f6696787da8c1b0a94a5591b26b7608f93fa",
+   "bytes": 138000,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
    "toolchain": "Android NDK r29 (14206865), API 28",
    "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
@@ -41,8 +41,8 @@
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "cbc2771c770680f1b27302ef7ed44fd7aad77491ef9412c56f9e6a1479dcfaf1",
-   "bytes": 206468,
+   "sha256": "e405795cc056dbc6d7639ee509ae435d0e5d090209e9ec5ea8df386512186094",
+   "bytes": 187312,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
    "toolchain": "Android NDK r29 (14206865), API 28",
    "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
@@ -50,11 +50,11 @@
   {
    "file": "rsync",
    "source": "https://github.com/RsyncProject/rsync",
-   "version": "3.4.1",
+   "version": "3.5.2",
    "license": "GPL-3.0-or-later",
-   "sha256": "3ac746d74b29321c19f1fd7e61001b694f8726c15f2a7b92853fd0dce5c8ca33",
-   "bytes": 492840,
-   "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib; GPL binary, mere aggregation",
+   "sha256": "21c37836ffc038176f9c1e3e1b8bf9efaacf8e48f36aa7e642695282c176e428",
+   "bytes": 583708,
+   "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
    "toolchain": "Android NDK r29 (14206865), API 28",
    "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
   },
@@ -62,10 +62,10 @@
    "file": "curl",
    "source": "https://github.com/VD171/VDLiveUpdate",
    "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
-   "path": "tools/curl/x86/curl",
+   "path": "tools/curl/armeabi-v7a/curl",
    "license": "curl license; Mbed TLS: Apache-2.0 (licenses/curl-NOTICE)",
-   "sha256": "c03ff24ead70e2a7d976a2fbcbc70d1ad356c28cd23433326988f224b7309765",
-   "bytes": 1125988,
+   "sha256": "1f7c2c88274e8d0e09edb673fcd189fb21b844f55723ff634766161b7e20158c",
+   "bytes": 805576,
    "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), NDK r29, api 28; sources, tarball hashes and build script: tools/curl/PROVENANCE.json and tools/curl/build.sh at the commit above"
   }
  ]
