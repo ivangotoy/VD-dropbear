@@ -12,6 +12,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -40,9 +41,9 @@ want="${2:?usage: verify-live-feed.sh <module> <expected_versionCode>}"
 case "$want" in ''|*[!0-9]*) echo "verify-live-feed: versionCode must be numeric: $want" >&2; exit 2 ;; esac
 url="https://vd171.github.io/VD-Modules/$mod/manifest.json"
 got="$(curl -fsSL -H 'Cache-Control: no-cache' "$url?cb=$(date +%s)" 2>/dev/null \
-  | grep -o '"version":[0-9]\{1,\}' | head -n1 | cut -d: -f2)"
+  | grep -oE '"version"[[:space:]]*:[[:space:]]*[0-9]+' | head -n1 | grep -oE '[0-9]+')"
 case "$got" in
   "$want")        echo "OK: live feed $mod head = $got (matches released versionCode)"; exit 0 ;;
   ''|*[!0-9]*)    echo "FAIL: could not read a numeric version from $url (feed unreachable or malformed)" >&2; exit 2 ;;
-  *)              echo "FAIL: live feed $mod head = $got, expected $want - the feed is STALE; devices will downgrade. Re-publish the feed before declaring the release done." >&2; exit 1 ;;
+  *)              echo "FAIL: live feed $mod head = $got, expected $want, the feed is STALE; devices will downgrade. Re-publish the feed before declaring the release done." >&2; exit 1 ;;
 esac

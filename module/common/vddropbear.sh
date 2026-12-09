@@ -12,6 +12,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -98,7 +99,7 @@ vddb_defaults() {
     PUBKEY_AUTH=1
     MAX_AUTH_TRIES=3
     LOGIN_SHELL=""
-    HOME_DIR=""
+    HOME_DIR=/data/adb
     EXTRA_ENV=""
     PASS_ENV=1                  # pass the daemon's environment on to login sessions (dropbear -e)
     IDLE_TIMEOUT=0
@@ -219,7 +220,7 @@ vddb_ensure_hostkey() {
 # /dev/vddropbear -> /dev -> / chain, all root-owned and non-writable by others.
 # The real key file is reachable only through that root-only 0700 shim dir, so no
 # non-root process can substitute it (the shim, not the leaf's own mode, is what
-# makes it safe - checkpubkeyperms checks the parents, not the file). tmpfs is
+# makes it safe, checkpubkeyperms checks the parents, not the file). tmpfs is
 # recreated each start (service.sh), so it persists across reboots in practice.
 # Falls back to the real path if the shim can't be made.
 vddb_authkeys_link() {
@@ -452,7 +453,7 @@ vddb_listen_summary() {
 # and never sends its identification banner, so clients hang forever at
 # "Connection established ... Local version string" with no timeout of their own.
 # /proc/<pid>/wchan then reads do_freezer_trap instead of do_select.
-# setsid() detaches the session, not the cgroup - hence this step.
+# setsid() detaches the session, not the cgroup, hence this step.
 # The root cgroup is exempt from the freezer, so leave an app's group (any /apps/* group,
 # or /uid_<uid>/pid_<pid> with an app uid, >= 10000) before the daemon is forked and let the
 # daemon inherit the exit. No-op when service.sh starts

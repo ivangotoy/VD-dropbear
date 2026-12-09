@@ -11,6 +11,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -54,6 +55,16 @@ jobs:
             [ -e "$f" ] || continue
             python3 -c "import json,sys; json.load(open('$f'))" && echo "ok $f" || exit 1
           done
+
+      # i18n accent-fold guard (STANDARDS §4, HARD rule): catches a translation whose diacritics were
+      # ASCII-folded by a sync/pipeline. Self-contained vendored guard, so it ACTUALLY GATES in CI.
+      - name: i18n accent-fold guard
+        run: |
+          acc=""
+          for c in .github/scripts/i18n-accents.sh tooling/i18n-accents.sh ../VD-Kit/tooling/i18n-accents.sh; do
+            [ -f "$c" ] && { acc="$c"; break; }
+          done
+          if [ -n "$acc" ]; then sh "$acc" .; else echo "i18n-accents: not vendored here; enforced in the local pre-push ritual"; fi
 
       # Kit guards (STANDARDS §8): vendor-parity (kit tools) + engine-parity (vendored VDLU engine
       # vs the canonical VDLiveUpdate). Both need the reference repos checked out BESIDE this one

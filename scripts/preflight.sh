@@ -12,6 +12,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -101,7 +102,7 @@ echo "[6] gen-doc-nav idempotent"
 if [ -f .github/scripts/gen-doc-nav.py ]; then
   out=$(python3 .github/scripts/gen-doc-nav.py . 2>&1)
   echo "$out" | grep -qE '^gen-doc-nav: (0 [a-z]+\(s\), )*0 [a-z]+\(s\) updated$' \
-    && ok "nav/footer already canonical ($out)" || bad "nav/footer not idempotent ($out) - commit the regen"
+    && ok "nav/footer already canonical ($out)" || bad "nav/footer not idempotent ($out), commit the regen"
 else info "no gen-doc-nav.py"; fi
 
 # 7. Scripts parse.
@@ -134,5 +135,5 @@ done
 [ "$rel_bad" = 0 ] && ok "release workflow publishes direct as github-actions[bot] (no draft, no PAT)"
 
 echo
-[ "$fail" = 0 ] && { echo "PREFLIGHT: PASS - safe to release"; exit 0; } \
-                || { echo "PREFLIGHT: FAIL - fix the above before releasing"; exit 1; }
+[ "$fail" = 0 ] && { echo "PREFLIGHT: PASS, safe to release"; exit 0; } \
+                || { echo "PREFLIGHT: FAIL, fix the above before releasing"; exit 1; }

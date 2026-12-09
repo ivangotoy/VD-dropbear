@@ -12,6 +12,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -116,7 +117,7 @@ while IFS= read -r f; do
 	keys=0
 	case "$f" in *.json) keys=$(( $(grep -oE '"[^"]+"[[:space:]]*:' "$f" 2>/dev/null | wc -l) )) ;; esac
 
-	# substantial? (otherwise a tiny file - can't judge, skip clean)
+	# substantial? (otherwise a tiny file, can't judge, skip clean)
 	if [ "$content" -le "$CONTENT_FLOOR" ] && [ "$keys" -le "$KEYS_FLOOR" ]; then
 		continue
 	fi
@@ -125,15 +126,15 @@ while IFS= read -r f; do
 
 	permille=$(( nonascii * 1000 / content ))
 	if [ "$nonascii" -lt "$ABS_ACCENT_FLOOR" ] || [ "$permille" -lt "$RATIO_PERMILLE" ]; then
-		printf '::error::i18n-accents: ASCII-folded translation: %s (lang=%s, non-ASCII=%s, content=%s, density=%s per-mille) - accented-Latin diacritics appear stripped\n' \
+		printf '::error::i18n-accents: ASCII-folded translation: %s (lang=%s, non-ASCII=%s, content=%s, density=%s per-mille), accented-Latin diacritics appear stripped\n' \
 			"$f" "$code" "$nonascii" "$content" "$permille" >&2
 		flagged=$((flagged + 1))
 	fi
 done < "$tmp"
 
 if [ "$flagged" -gt 0 ]; then
-	printf 'i18n-accents: FAIL - %d accented-Latin translation(s) look ASCII-folded (diacritics lost); re-sync from the un-folded source\n' "$flagged" >&2
+	printf 'i18n-accents: FAIL, %d accented-Latin translation(s) look ASCII-folded (diacritics lost); re-sync from the un-folded source\n' "$flagged" >&2
 	exit 1
 fi
-printf 'i18n-accents: OK - %d accented-Latin translation(s) checked, all retain diacritics\n' "$checked"
+printf 'i18n-accents: OK, %d accented-Latin translation(s) checked, all retain diacritics\n' "$checked"
 exit 0

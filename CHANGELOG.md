@@ -30,6 +30,20 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [v1.16] (2026-12-09)
+
+### Changed
+- **The session home defaults to `/data/adb` when the config does not set it.** A live configuration
+  missing `HOME_DIR` now lands the session on `/data/adb` (the same value fresh installs ship), instead
+  of falling back to `/`.
+
+### Fixed
+- **Adding a public key no longer silently drops one that is a substring of an existing entry.** The
+  duplicate check is now a whole-line match, so a distinct `authorized_keys` key is never mistaken for a
+  duplicate and skipped.
+- **`EXTRA_ENV` values are kept literal.** A glob metacharacter in an extra environment value (for
+  example `MSG=*`) is no longer pathname-expanded against the daemon's working directory.
+
 ## [v1.15.2] (2026-12-01)
 
 ### Changed

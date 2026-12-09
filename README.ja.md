@@ -226,4 +226,4 @@ VD Dropbear は独立した非公式のプロジェクトであり、いかな�
 
 ---
 
-📣 **更新はチャンネルに参加してください:** @Priv8_VD https://t.me/Priv8_VD
+📣 **更新はチャンネルに参加してください：** @Priv8_VD https://t.me/Priv8_VD

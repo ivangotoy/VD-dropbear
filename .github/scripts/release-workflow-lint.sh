@@ -12,6 +12,7 @@
 #
 #  Site           : https://vd171.ru
 #  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
 #  Source         : https://github.com/VD171/VD-dropbear
 #  GitHub         : @VD171 https://github.com/VD171
 #  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -68,21 +69,54 @@ seen_baseline=0
 # A publish step = gh release create|edit, softprops/action-gh-release, or ncipollo/release-action.
 pub_re='gh release create|gh release edit|action-gh-release|ncipollo/release-action'
 
+# Does a workflow seed the VDLU baseline? Checks the workflow AND, transitively, every shell script
+# it calls (run: sh .github/scripts/X.sh ...). The DRY shared-packager pattern keeps seed_baseline()
+# in a called script, not inline in the YAML, so a YAML-only grep false-fails it (auditar por
+# substancia, nao por nome). Follows .sh refs with a visited-set (no loop, no double scan); resolves
+# each ref against the repo root, the referrer dir, then as-is.
+wf_seeds_baseline() {
+  _seen=''; _queue="$1"
+  while [ -n "$_queue" ]; do
+    _f=$(printf '%s\n' "$_queue" | head -1)
+    _queue=$(printf '%s\n' "$_queue" | tail -n +2)
+    case " $_seen " in *" $_f "*) continue ;; esac
+    _seen="$_seen $_f"
+    [ -f "$_f" ] || continue
+    grep -qiE 'baseline\.json|seed_baseline' "$_f" && return 0
+    for _s in $(grep -oE '[._/A-Za-z0-9-]+\.sh' "$_f" 2>/dev/null | sort -u); do
+      for _cand in "$root/$_s" "$(dirname "$_f")/$_s" "$_s"; do
+        [ -f "$_cand" ] && { _queue=$(printf '%s\n%s' "$_queue" "$_cand"); break; }
+      done
+    done
+  done
+  return 1
+}
+
 for wf in "$wfdir"/*.y*ml; do
   [ -f "$wf" ] || continue
   grep -qiE "$pub_re" "$wf" || continue
   base=$(basename "$wf")
 
   # This is a publish workflow: track it for the repo-level VDLU baseline-seed check. A publish
-  # workflow that seeds the baseline references baseline.json or the seed_baseline() helper.
+  # workflow seeds the baseline by referencing baseline.json / seed_baseline, inline in the YAML OR
+  # in any shell script it calls (the DRY shared-packager pattern).
   seen_publish=1
-  grep -qiE 'baseline\.json|seed_baseline' "$wf" && seen_baseline=1
+  wf_seeds_baseline "$wf" && seen_baseline=1
 
   # -- draft anti-pattern (keep) --
   # Strip YAML comments first: a doc comment that merely MENTIONS "--draft" (e.g. this very
   # guard's own description, vendored into a module) must not trip the check.
   if sed 's/[[:space:]]#.*$//' "$wf" | grep -vE '^[[:space:]]*#' | grep -qiE '^[[:space:]]*draft:[[:space:]]*true|--draft'; then
     echo "FAIL $base: uses draft (draft:true / --draft) -- release must publish DIRECTLY from CI (github-actions[bot]); draft + manual UI publish attributes the release to a human"
+    rc=1
+  fi
+
+  # -- auto-generated release notes anti-pattern (STANDARDS 22) --
+  # Release notes body MUST be the curated CHANGELOG section + the @Priv8_VD banner, never GitHub's
+  # commit-derived auto-notes (they leak raw commit subjects and drop the banner). Comment-stripped
+  # so a doc line that merely mentions the flag does not trip it.
+  if sed 's/[[:space:]]#.*$//' "$wf" | grep -vE '^[[:space:]]*#' | grep -qiE '(--generate-notes|generate_release_notes:[[:space:]]*true)'; then
+    echo "FAIL $base: uses --generate-notes / generate_release_notes:true -- release notes must be the curated CHANGELOG section + @Priv8_VD banner (STANDARDS 22), not commit-derived auto-notes"
     rc=1
   fi
 
@@ -119,7 +153,7 @@ for wf in "$wfdir"/*.y*ml; do
       if (buf ~ /versionCode/)  isBump = 1
       # NOT the bare word "bump": it matches a comment or commit message that merely DESCRIBES the
       # bump process (e.g. a lock-seed step whose comment says "a change triggers a patch bump") with
-      # no actual version write - a false positive. A real bump runs version.sh / writes module.prop
+      # no actual version write, a false positive. A real bump runs version.sh / writes module.prop
       # or versionCode, already caught above.
       if (isCP && isBump) bumpseen = 1                # a bump commit+push happened in this job
       if (isPub) {
