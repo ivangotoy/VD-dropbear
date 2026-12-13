@@ -224,6 +224,17 @@ vddb_ensure_hostkey() {
 # file must itself be root-owned and not group/other-writable). tmpfs is
 # recreated each start (service.sh), so it persists across reboots in practice.
 # Falls back to the real path if the shim can't be made.
+# Dropbear 2026.95 refuses an authorized_keys file that is group/other-writable or not owned by
+# root/the user (key login stops): put the real file back to 0600 root before each start. A missing
+# file is not created; a failed chown (not root) does not stop the start.
+vddb_secure_authkeys() {
+    [ "$PUBKEY_AUTH" = "1" ] || return 0
+    _ak="$(vddb_secret_dir)/authorized_keys"
+    [ -f "$_ak" ] || return 0
+    chown 0:0 "$_ak" 2>/dev/null
+    chmod 600 "$_ak" 2>/dev/null
+    return 0
+}
 vddb_authkeys_link() {
     _real="$1"; _shim="${VDDB_ROOT:-}/dev/vddropbear"
     if mkdir -p "$_shim" 2>/dev/null && chmod 700 "$_shim" 2>/dev/null; then
@@ -536,6 +547,7 @@ vddb_start() {
     [ "$ENABLED" = "1" ] || { vddb_log "disabled (ENABLED=0), not starting"; vddb_stop; return 0; }
     vddb_stop
     vddb_ensure_hostkey || { vddb_log "FATAL: no host key, aborting"; return 1; }
+    vddb_secure_authkeys
     vddb_link_tools
     vddb_spawn
 }

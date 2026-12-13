@@ -56,6 +56,9 @@ module (`module.prop`) and on GitHub Releases.
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).
+- Each start sets the `authorized_keys` file back to mode 0600, owner root (with public-key login on): the
+  2026.95 server refuses a keys file that is group- or other-writable or owned by another account, so a
+  hand-placed file with such a mode no longer stops key login.
 
 ## [v1.17] (2026-12-10)
 

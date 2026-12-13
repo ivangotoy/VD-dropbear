@@ -115,7 +115,9 @@ Not configured here, resolved from `START_IN_BFU`:
   you unlock the device.
 - **BFU:** `/data/adb/vddropbear/secret`, device-encrypted, readable before first unlock.
 
-It holds the host key, `authorized_keys`, and the `passwd` hash file. See
+It holds the host key, `authorized_keys`, and the `passwd` hash file. With public-key login on, each start
+sets `authorized_keys` back to mode `0600`, owner root: the SSH server refuses a keys file that is
+group- or other-writable or owned by another account. See
 [BUILDING.md](BUILDING.md) for the password hash format.
 
 <!-- doc-footer -->
