@@ -212,15 +212,16 @@ vddb_ensure_hostkey() {
 }
 
 # --- authorized_keys shim --------------------------------------------------
-# Dropbear's checkpubkeyperms() walks every PARENT directory of the authorized_keys
-# path and rejects any that is group/other-writable or not owned by root/the user.
+# Dropbear's checkpubkeyperms() walks the authorized_keys path, the file itself (stat
+# follows the link below to the real file) and every PARENT directory, and rejects any
+# that is group/other-writable or not owned by root/the user.
 # Android's /data tree is system-owned and group-writable (0771), so a keys file
 # under /data (CE or DE) is rejected and pubkey auth fails. Expose it through a
 # root-owned 0700 shim on tmpfs (/dev): the parent walk then sees a clean
 # /dev/vddropbear -> /dev -> / chain, all root-owned and non-writable by others.
 # The real key file is reachable only through that root-only 0700 shim dir, so no
-# non-root process can substitute it (the shim, not the leaf's own mode, is what
-# makes it safe, checkpubkeyperms checks the parents, not the file). tmpfs is
+# non-root process can substitute it (the shim makes the parent walk pass; the real
+# file must itself be root-owned and not group/other-writable). tmpfs is
 # recreated each start (service.sh), so it persists across reboots in practice.
 # Falls back to the real path if the shim can't be made.
 vddb_authkeys_link() {
