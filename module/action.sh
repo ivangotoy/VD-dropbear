@@ -55,4 +55,7 @@ if vddb_is_running; then
 else
     echo "FAILED: the daemon is not running."
     echo "  see the log: $VDDB_LOG"
+    # the reason is usually in the last log lines (disabled, no host key, the server's own error)
+    _tail="$(tail -n 5 "$VDDB_LOG" 2>/dev/null | tr -d '\r')"
+    [ -n "$_tail" ] && { echo "  last log lines:"; printf '%s\n' "$_tail" | sed 's/^/    /'; }
 fi

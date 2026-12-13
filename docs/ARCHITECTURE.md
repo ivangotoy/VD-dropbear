@@ -43,7 +43,8 @@ specific is runtime config or a secret.
   credential-encrypted storage to unlock without stalling boot (up to 15 minutes after boot; after
   that, start it from the WebUI or the Action button).
 - `module/action.sh` is the manager's **Action** button: (re)launch the daemon. It never reads stdin
-  and detaches the daemon into its own session, so the manager does not hang.
+  and detaches the daemon into its own session, so the manager does not hang. A failed start prints the
+  last five lines of `state/daemon.log`.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: the WebUI backend and page.
 - `patches/`: small, auditable patches applied to upstream Dropbear at build time.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: build the committed binaries; `.github/workflows/release.yml`

@@ -51,6 +51,8 @@ module (`module.prop`) and on GitHub Releases.
   (not only its directories), and no longer allows
   unix-socket forwards for keys restricted with `restrict`, `permitopen` or `no-port-forwarding`. An update
   installs the new server binary; a running server keeps the old one until its next start.
+- When the manager's Action button cannot start the server, its output now ends with the last five lines
+  of `daemon.log` (for example "disabled (ENABLED=0), not starting"), not only the log's path.
 
 ## [v1.17] (2026-12-10)
 
