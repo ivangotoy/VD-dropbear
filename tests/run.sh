@@ -2393,8 +2393,9 @@ t_release_children_no_token() {
 }
 # An environment entry whose name is no shell identifier (X-TOKEN=...) stays exported in bash and
 # reaches every child: release mode drops it (its start block cut from module-ci.sh, then env records
-# the child's environment); the other variables stay.
+# the child's environment); the other variables stay. Needs bash (else SKIP).
 t_release_children_no_odd_env_name() {
+    command -v bash >/dev/null 2>&1 || return 77
     XW=$BASE/release-xenv; rm -rf "$XW"; mkdir -p "$XW"
     { echo 'set -euo pipefail'; sed -n '/^# bash hands environment entries whose names are no shell identifier/,/^fi$/p' "$REPO/.forgejo/module-ci.sh"; echo 'env > "$XENV_OUT"'; } > "$XW/x.sh"
     (cd "$XW" && env 'X-TOKEN=fixture' 'A.B-TOKEN=fixture' XENV_OUT="$XW/env" bash "$XW/x.sh" release) > "$XW/err" 2>&1 \
