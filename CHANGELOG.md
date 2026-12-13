@@ -44,6 +44,14 @@ module (`module.prop`) and on GitHub Releases.
 ### Fixed
 - **The status readout refreshes correctly after Start, Stop and Restart.**
 
+### Fork build (Forgejo)
+- The SSH server is Dropbear 2026.95 built with the fork's patch set: it keeps accepting `/system/bin/sh` as
+  the login shell on Android 7 to 10 and writes no wtmp/lastlog records. 2026.95 fixes an ECDSA signing
+  timing leak (host keys of type `ecdsa`), checks the `authorized_keys` file's own owner and mode again
+  (not only its directories), and no longer allows
+  unix-socket forwards for keys restricted with `restrict`, `permitopen` or `no-port-forwarding`. An update
+  installs the new server binary; a running server keeps the old one until its next start.
+
 ## [v1.17] (2026-12-10)
 
 ### Added
