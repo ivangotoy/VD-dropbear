@@ -123,7 +123,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
 
 **Jawaban kami:** membangun PBKDF2 sendiri di atas primitif yang *memang* dikompilasi Dropbear.
 `hmac_memory` dan hash `sha256` terdaftar keduanya hadir dan dapat ditautkan, jadi patch `0003`
-mengimplementasikan PBKDF2-HMAC-SHA256 secara langsung (RFC 2898; satu blok keluaran 32 bita, karena
+mengimplementasikan PBKDF2-HMAC-SHA256 secara langsung (RFC 2898, satu blok keluaran 32 bita, karena
 `dkLen == hLen` untuk SHA-256). Kami mendeklarasikan `hmac_memory` sendiri (masalah prototipe
 tersembunyi yang sama seperti di atas) dan objeknya ditarik dari `libtomcrypt.a` saat penautan. Hasilnya
 adalah PBKDF2 standar dan karenanya dapat dioperasikan bersama: hash yang dihitung WebUI dengan

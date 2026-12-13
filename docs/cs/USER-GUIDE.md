@@ -57,7 +57,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Přihlášení heslem je ve výchozím stavu vypnuté (přihlášení je ve výchozím nastavení root, takže se upřednostňují
 klíče). Chceš-li jej zapnout, zapni v nastavení **Password login** a poté pod **Password accounts**
-nastav heslo pro přihlašovacího uživatele. Otisk se počítá v tvém prohlížeči pomocí PBKDF2; samotné
+nastav heslo pro přihlašovacího uživatele. Otisk se počítá v tvém prohlížeči pomocí PBKDF2, samotné
 heslo nikdy stránku neopustí.
 
 ## 4. Zvol port a kde naslouchat

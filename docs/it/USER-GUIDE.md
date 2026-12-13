@@ -59,7 +59,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 L'accesso con password è disattivato per impostazione predefinita (un accesso è root per impostazione predefinita, quindi le
 chiavi sono da preferire). Per abilitarlo, attiva **Password login** nelle impostazioni, poi sotto
 **Password accounts** imposta una password per l'utente di accesso. L'hash viene calcolato nel tuo
-browser con PBKDF2; la password stessa non lascia mai la pagina.
+browser con PBKDF2, la password stessa non lascia mai la pagina.
 
 ## 4. Scegli una porta e dove ascoltare
 

@@ -57,7 +57,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Password login is off by default (a login defaults to root, so keys are preferred). To enable it, turn on
 **Password login** in the settings, then under **Password accounts** set a password for the login
-user. The hash is computed in your browser with PBKDF2; the password itself never leaves the page.
+user. The hash is computed in your browser with PBKDF2, and the password itself never leaves the page.
 
 ## 4. Pick a port and where to listen
 

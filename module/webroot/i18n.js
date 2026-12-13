@@ -1,0 +1,90 @@
+/*
+ * ======================================================================
+ *  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+ *  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+ *
+ *  Copyright (C) 2026  VD171
+ *  SPDX-License-Identifier: Apache-2.0
+ *
+ *  Site           : https://vd171.ru
+ *  Site           : https://vd.priv8.ru
+ *  Site           : https://vd171.github.io/VD-Modules/
+ *  Source         : https://github.com/VD171/VD-dropbear
+ *  GitHub         : @VD171 https://github.com/VD171
+ *  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+ *  XDA thread     : https://xdaforums.com/t/VD-Dropbear.4808524/
+ *  Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+ *  Channel        : @Priv8_VD https://t.me/Priv8_VD
+ *  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+ *  E-mail         : vd.priv8@pm.me
+ * ======================================================================
+ */
+(function (w) {
+  "use strict";
+  var NS = w.__WEBUI_NS || "webui";
+  var AVAILABLE = ["en", "ar", "cs", "de", "es", "fa", "fr", "hi", "id", "it", "ja",
+                   "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh"];
+  var RTL = { ar: 1, fa: 1 };
+  var EN = w.__I18N_EN || {};
+  var strings = Object.assign({}, EN);
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function t(key, vars) {
+    var s = strings[key] != null ? strings[key] : (EN[key] != null ? EN[key] : key);
+    if (vars) for (var k in vars) s = s.split("${" + k + "}").join(vars[k]);
+    return s;
+  }
+
+  function apply(root) {
+    root = root || document;
+    root.querySelectorAll("[data-i18n]").forEach(function (e) { e.textContent = t(e.getAttribute("data-i18n")); });
+    root.querySelectorAll("[data-i18n-ph]").forEach(function (e) { e.setAttribute("placeholder", t(e.getAttribute("data-i18n-ph"))); });
+    root.querySelectorAll("[data-i18n-title]").forEach(function (e) { e.setAttribute("title", t(e.getAttribute("data-i18n-title"))); });
+  }
+
+  function setDir(code) {
+    var el = document.documentElement;
+    el.setAttribute("lang", code);
+    el.setAttribute("dir", RTL[code] ? "rtl" : "ltr");
+  }
+
+  function detect() {
+    var last = lsGet(NS + "_i18n_last");
+    if (last && (last === "en" || AVAILABLE.indexOf(last) >= 0)) return last;
+    var n = (navigator.language || "en").slice(0, 2).toLowerCase();
+    if (n === "in") n = "id";
+    if (n === "iw") n = "he";
+    return AVAILABLE.indexOf(n) >= 0 ? n : "en";
+  }
+
+  function set(code) {
+    if (code === "en" || AVAILABLE.indexOf(code) < 0) {
+      strings = Object.assign({}, EN); setDir("en"); lsSet(NS + "_i18n_last", "en"); apply();
+      return Promise.resolve();
+    }
+    var cached = lsGet(NS + "_i18n_" + code);
+    if (cached) { try { strings = Object.assign({}, EN, JSON.parse(cached)); setDir(code); apply(); } catch (e) {} }
+    return fetch("lang/" + code + ".json", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        strings = Object.assign({}, EN, j); setDir(code);
+        lsSet(NS + "_i18n_" + code, JSON.stringify(j)); lsSet(NS + "_i18n_last", code); apply();
+      })
+      .catch(function () { if (!cached) { strings = Object.assign({}, EN); setDir("en"); apply(); } });
+  }
+
+  function primeFromCache() {
+    var last = lsGet(NS + "_i18n_last");
+    if (!last || last === "en" || AVAILABLE.indexOf(last) < 0) return;
+    var cached = lsGet(NS + "_i18n_" + last);
+    if (cached) { try { strings = Object.assign({}, EN, JSON.parse(cached)); setDir(last); apply(); } catch (e) {} }
+  }
+
+  function init(code) { return set(code || detect()); }
+
+  w.I18N = {
+    AVAILABLE: AVAILABLE, RTL: RTL,
+    t: t, apply: apply, set: set, init: init, primeFromCache: primeFromCache, detect: detect
+  };
+})(window);

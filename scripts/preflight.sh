@@ -112,9 +112,23 @@ for s in module/common/*.sh module/*.sh module/vdlu/update.sh module/vdlu/vdlu-v
   [ -f "$s" ] || continue; sh -n "$s" 2>/dev/null || { bad "sh -n failed: $s"; sherr=1; }
 done
 [ "$sherr" = 0 ] && ok "all shell scripts pass sh -n"
-if [ -f module/webroot/vdlu.js ]; then
-  command -v node >/dev/null && { node --check module/webroot/vdlu.js 2>/dev/null && ok "vdlu.js parses" || bad "vdlu.js syntax error"; } \
-    || info "node not found, skipped vdlu.js check"
+if command -v node >/dev/null; then
+  jserr=0
+  for j in module/webroot/*.js module/webroot/lang/*.js; do
+    [ -f "$j" ] || continue
+    node --check "$j" 2>/dev/null || { bad "JS syntax error: $j"; jserr=1; }
+  done
+  [ "$jserr" = 0 ] && ok "all webroot JS parses (node --check)"
+else
+  info "node not found, skipped webroot JS check"
+fi
+if command -v python3 >/dev/null; then
+  jsonerr=0
+  for jq in module/webroot/lang/*.json module/webroot/config.json; do
+    [ -f "$jq" ] || continue
+    python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$jq" 2>/dev/null || { bad "invalid JSON: $jq"; jsonerr=1; }
+  done
+  [ "$jsonerr" = 0 ] && ok "all lang/*.json + config.json valid"
 fi
 
 # 8. Every GitHub release must be authored by github-actions[bot], never a human

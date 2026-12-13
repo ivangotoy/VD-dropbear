@@ -60,7 +60,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 La connexion par mot de passe est désactivée par défaut (une connexion est root par défaut, donc les clés sont
 préférées). Pour l'activer, activez **Password login** dans les réglages, puis sous **Password accounts**
 définissez un mot de passe pour l'utilisateur de connexion. Le hachage est calculé dans votre navigateur
-avec PBKDF2 ; le mot de passe lui-même ne quitte jamais la page.
+avec PBKDF2, le mot de passe lui-même ne quitte jamais la page.
 
 ## 4. Choisir un port et où écouter
 

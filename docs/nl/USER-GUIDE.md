@@ -51,7 +51,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 ## 3. Of stel een wachtwoord in
 
-Wachtwoordlogin staat standaard uit (een login is standaard root, dus sleutels verdienen de voorkeur). Om het aan te zetten, zet **Password login** aan in de instellingen, en stel dan onder **Password accounts** een wachtwoord in voor de logingebruiker. De hash wordt in je browser berekend met PBKDF2; het wachtwoord zelf verlaat de pagina nooit.
+Wachtwoordlogin staat standaard uit (een login is standaard root, dus sleutels verdienen de voorkeur). Om het aan te zetten, zet **Password login** aan in de instellingen, en stel dan onder **Password accounts** een wachtwoord in voor de logingebruiker. De hash wordt in je browser berekend met PBKDF2, het wachtwoord zelf verlaat de pagina nooit.
 
 ## 4. Kies een poort en waar te luisteren
 

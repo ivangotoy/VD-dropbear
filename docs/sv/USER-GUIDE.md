@@ -57,7 +57,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Lösenordsinloggning är av som standard (en inloggning är som standard root, så nycklar är att föredra). För att
 aktivera den, slå på **Password login** i inställningarna, ange sedan under **Password accounts** ett
-lösenord för inloggningsanvändaren. Hashen beräknas i din webbläsare med PBKDF2; själva lösenordet
+lösenord för inloggningsanvändaren. Hashen beräknas i din webbläsare med PBKDF2, själva lösenordet
 lämnar aldrig sidan.
 
 ## 4. Välj en port och var du vill lyssna

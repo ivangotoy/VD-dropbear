@@ -66,6 +66,24 @@ jobs:
           done
           if [ -n "$acc" ]; then sh "$acc" .; else echo "i18n-accents: not vendored here; enforced in the local pre-push ritual"; fi
 
+      # Vendored-guard self-tests (STANDARDS: "a checker that cannot fail proves nothing"). The kit is
+      # unreachable in CI, so a vendored guard's "OK" is only trustworthy if the guard can still FAIL.
+      # Every vendored guard that supports --self-test injects a known violation into a throwaway fixture
+      # and asserts it is caught; this step fails CI if any vendored guard's self-test fails. Covers the
+      # flash-time sha256-gate (module/.vd/) and the CI guards (.github/scripts/). Skips cleanly if none
+      # expose --self-test. Self-contained (no kit needed), so this ACTUALLY GATES in CI.
+      - name: Vendored guard self-tests
+        run: |
+          rc=0; ran=0
+          for g in .github/scripts/*.sh module/.vd/*.sh; do
+            [ -f "$g" ] || continue
+            grep -q -- '--self-test' "$g" || continue
+            ran=$((ran+1))
+            if sh "$g" --self-test; then echo "self-test ok: $g"; else echo "SELF-TEST FAILED: $g"; rc=1; fi
+          done
+          [ "$ran" = 0 ] && echo "no vendored guard exposes --self-test here (nothing to prove)"
+          exit $rc
+
       # Kit guards (STANDARDS §8): vendor-parity (kit tools) + engine-parity (vendored VDLU engine
       # vs the canonical VDLiveUpdate). Both need the reference repos checked out BESIDE this one
       # (../VD-ModuleKit, ../VDLiveUpdate); they are separate repos, so in bare github CI these SKIP

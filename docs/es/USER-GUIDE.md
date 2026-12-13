@@ -59,7 +59,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 El inicio de sesión por contraseña está desactivado por defecto (un inicio de sesión es root por defecto, así que
 se prefieren las claves). Para activarlo, enciende **Password login** en los ajustes, luego bajo
 **Password accounts** establece una contraseña para el usuario de inicio de sesión. El hash se calcula
-en tu navegador con PBKDF2; la contraseña en sí nunca sale de la página.
+en tu navegador con PBKDF2, la contraseña en sí nunca sale de la página.
 
 ## 4. Elegir un puerto y dónde escuchar
 

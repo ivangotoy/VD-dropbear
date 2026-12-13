@@ -57,7 +57,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Đăng nhập bằng mật khẩu tắt theo mặc định (một lần đăng nhập mặc định là root, nên khóa được ưu tiên). Để
 bật nó, hãy bật **Password login** trong thiết lập, rồi dưới mục **Password accounts** đặt một mật khẩu
-cho người dùng đăng nhập. Hash được tính trong trình duyệt của bạn bằng PBKDF2; bản thân mật khẩu không
+cho người dùng đăng nhập. Hash được tính trong trình duyệt của bạn bằng PBKDF2, bản thân mật khẩu không
 bao giờ rời khỏi trang.
 
 ## 4. Chọn một cổng và nơi lắng nghe

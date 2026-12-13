@@ -120,7 +120,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
 
 **Yanıtımız:** PBKDF2'yi Dropbear'ın *gerçekten* derlediği ilkeller üzerine kendimiz inşa etmek.
 `hmac_memory` ve kayıtlı `sha256` özeti ikisi de mevcut ve bağlanabilir, bu yüzden `0003` yaması
-PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898; tek bir 32 baytlık çıktı bloğu, çünkü SHA-256 için
+PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898, tek bir 32 baytlık çıktı bloğu, çünkü SHA-256 için
 `dkLen == hLen`). `hmac_memory`'yi kendimiz bildiririz (yukarıdakiyle aynı gizli prototip sorunu) ve
 nesne bağlama anında `libtomcrypt.a`'dan çekilir. Sonuç standart PBKDF2'dir ve dolayısıyla
 birlikte çalışabilirdir: WebUI'nin tarayıcının **WebCrypto** `deriveBits`'iyle hesapladığı özet,

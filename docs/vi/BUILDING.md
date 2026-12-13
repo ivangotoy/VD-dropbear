@@ -119,7 +119,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
 
 **Câu trả lời của chúng tôi:** tự xây PBKDF2 trên các nguyên thủy mà Dropbear *thực sự* biên dịch.
 `hmac_memory` và hash `sha256` đã đăng ký đều hiện diện và có thể liên kết, nên patch `0003` triển khai
-PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898; một khối đầu ra 32 byte duy nhất, vì `dkLen == hLen` với
+PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất, vì `dkLen == hLen` với
 SHA-256). Chúng tôi tự khai báo `hmac_memory` (cùng vấn đề nguyên mẫu bị ẩn như trên) và đối tượng được
 kéo từ `libtomcrypt.a` khi liên kết. Kết quả là PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính
 bằng **WebCrypto** `deriveBits` của trình duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm

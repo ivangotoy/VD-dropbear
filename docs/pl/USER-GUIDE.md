@@ -58,7 +58,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Logowanie hasłem jest domyślnie wyłączone (logowanie domyślnie to root, więc klucze są preferowane). Aby je
 włączyć, włącz **Password login** w ustawieniach, a następnie w sekcji **Password accounts** ustaw hasło
-dla użytkownika logowania. Hash jest obliczany w Twojej przeglądarce za pomocą PBKDF2; samo hasło nigdy
+dla użytkownika logowania. Hash jest obliczany w Twojej przeglądarce za pomocą PBKDF2, samo hasło nigdy
 nie opuszcza strony.
 
 ## 4. Wybierz port i gdzie nasłuchiwać

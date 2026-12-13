@@ -120,7 +120,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
 
 **우리의 답:** Dropbear가 *실제로* 컴파일하는 프리미티브 위에 PBKDF2를 직접 구축하는 것입니다. `hmac_memory`와
 등록된 `sha256` 해시는 둘 다 존재하고 링크 가능하므로, 패치 `0003`은 PBKDF2-HMAC-SHA256을 직접 구현합니다
-(RFC 2898; SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). `hmac_memory`를 직접 선언하고(위와
+(RFC 2898, SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). `hmac_memory`를 직접 선언하고(위와
 동일한 숨겨진 프로토타입 문제), 오브젝트는 링크 시 `libtomcrypt.a`에서 끌어옵니다. 결과는 표준 PBKDF2이며
 따라서 상호 운용 가능합니다. WebUI가 브라우저의 **WebCrypto** `deriveBits`로 계산하는 해시는 서버가 계산하는
 것과 바이트 단위로 동일하며, 세 번째 독립 구현으로 Python의 `hashlib.pbkdf2_hmac`에 대해 검증되었습니다.

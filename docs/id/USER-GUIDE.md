@@ -57,7 +57,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 Login kata sandi mati secara default (login secara default adalah root, jadi kunci lebih diutamakan). Untuk
 mengaktifkannya, nyalakan **Password login** di pengaturan, lalu pada **Password accounts** atur kata
-sandi untuk pengguna login. Hash dihitung di browser Anda dengan PBKDF2; kata sandinya sendiri tidak
+sandi untuk pengguna login. Hash dihitung di browser Anda dengan PBKDF2, kata sandinya sendiri tidak
 pernah keluar dari halaman.
 
 ## 4. Pilih port dan tempat mendengarkan

@@ -58,7 +58,7 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 
 O login por senha é desativado por padrão (um login é root por padrão, então as chaves são preferíveis). Para
 ativá-lo, ligue **Password login** nas configurações e, em **Password accounts**, defina uma senha para
-o usuário de login. O hash é calculado no seu navegador com PBKDF2; a senha em si nunca sai da página.
+o usuário de login. O hash é calculado no seu navegador com PBKDF2, a senha em si nunca sai da página.
 
 ## 4. Escolher uma porta e onde escutar
 
