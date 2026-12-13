@@ -118,6 +118,7 @@ function renderStatus(s){
   $("#sAbi").textContent=s.abi||"-"; $("#abiPill").textContent=s.abi||"-";
   $("#sStore").textContent=s.secret_dir||"-";
   $("#sFp").textContent=s.hostkey_fp||t("status_fp_none");
+  $("#sLog").textContent=(!run&&s.last_log)||"-";   // log text: never markup
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");
 }
 async function refreshStatus(){

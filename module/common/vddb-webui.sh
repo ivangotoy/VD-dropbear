@@ -112,6 +112,21 @@ case "$1" in
     else
       echo "hostkey_fp="
     fi
+    # while stopped: the last 3 daemon.log lines on one line (" | "), they usually name why a
+    # start failed; CRs dropped so the value stays one key=value line
+    _ll=
+    if [ "$_run" = 0 ]; then
+      _nl='
+'
+      _t="$(tail -n 3 "$VDDB_LOG" 2>/dev/null | tr -d '\r')"
+      while [ -n "$_t" ]; do
+        case "$_t" in
+          *"$_nl"*) _ll="$_ll${_t%%"$_nl"*} | "; _t="${_t#*"$_nl"}" ;;
+          *) _ll="$_ll$_t"; _t= ;;
+        esac
+      done
+    fi
+    echo "last_log=$_ll"
     ;;
 # ------------------------------------------------------------- get-config ----
   get-config)

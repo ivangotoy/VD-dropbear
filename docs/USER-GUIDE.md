@@ -112,7 +112,8 @@ At boot the daemon waits up to 15 minutes for that first unlock. If you unlock l
 
 ## 7. Controlling the daemon
 
-- **WebUI:** Start / Stop / Restart, and live status (running, PID, port, mode, host-key fingerprint).
+- **WebUI:** Start / Stop / Restart, and live status (running, PID, port, mode, host-key fingerprint; while
+  the daemon is stopped, the last lines of `daemon.log`, which usually name why a start failed).
   **Restart** (and **Save & restart**) keeps open SSH sessions; **Stop** also ends them.
 - **Manager Action button:** (re)launches the daemon. When the start fails it prints the last lines of
   `daemon.log`, which usually name the reason.
@@ -120,7 +121,8 @@ At boot the daemon waits up to 15 minutes for that first unlock. If you unlock l
 
 ## Troubleshooting
 
-- **It will not start.** Check `/data/adb/vddropbear/state/daemon.log`. Make sure **Enabled at boot** is on
+- **It will not start.** The WebUI status and the Action output show the last lines of
+  `/data/adb/vddropbear/state/daemon.log`; check the whole file for more. Make sure **Enabled at boot** is on
   and a host key could be generated.
 - **Key rejected.** Confirm the public key line is exactly as your client offers it, and that you log
   in as `root`: keys log in as root only (a `shell` or `system` login needs a password account).

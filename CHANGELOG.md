@@ -53,6 +53,9 @@ module (`module.prop`) and on GitHub Releases.
   installs the new server binary; a running server keeps the old one until its next start.
 - When the manager's Action button cannot start the server, its output now ends with the last five lines
   of `daemon.log` (for example "disabled (ENABLED=0), not starting"), not only the log's path.
+- While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
+  Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
+  has a new `last_log=` line for it (empty while the server runs).
 
 ## [v1.17] (2026-12-10)
 
