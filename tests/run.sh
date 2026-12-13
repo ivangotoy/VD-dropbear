@@ -1080,7 +1080,7 @@ EOF
     [ "$rc" != 0 ] || fail "a failed hash exited 0: $(tr '\n' ' ' < "$W/out")"
 }
 # build_zip <outdir> [touch -t stamp]: the real build() from .forgejo/module-ci.conf, run by bash as
-# module-ci.sh build-user runs it (forge https://forge.invalid, repo example/VD-dropbear), on a tar
+# module-ci.sh build-user runs it (set -euo pipefail; forge https://forge.invalid, repo example/VD-dropbear), on a tar
 # copy of the files it reads (all given that mtime when a stamp is passed); the zip lands in
 # <outdir>/module.zip. VDLU_TEST_KEY=<id>: the conf's VDLU key is $W/keys/<id>.pub instead of the
 # owner's; BUILD_EDIT: shell code run in the copy's module/ before the build.
@@ -1094,7 +1094,7 @@ build_zip() {
     fi
     [ -z "${BUILD_EDIT:-}" ] || (cd "$W/src/module" && eval "$BUILD_EDIT") || { fail "BUILD_EDIT"; return 1; }
     [ -z "${2:-}" ] || find "$W/src" -exec touch -t "$2" {} +
-    (cd "$W/src" && OUT=$1 SERVER_URL=https://forge.invalid REPOSITORY=example/VD-dropbear bash -c '. .forgejo/module-ci.conf; build') > "$W/build.log" 2>&1 \
+    (cd "$W/src" && OUT=$1 SERVER_URL=https://forge.invalid REPOSITORY=example/VD-dropbear bash -c 'set -euo pipefail; . .forgejo/module-ci.conf; build') > "$W/build.log" 2>&1 \
         || { fail "build(): $(tail -n 2 "$W/build.log" | tr '\n' ' ')"; return 1; }
 }
 # F36: the fork zip carries a .sha256 companion for every file and none without its file, so
@@ -1114,6 +1114,20 @@ t_build_zip_sha256() {
     echo "# changed" >> "$W/flash/common/vddropbear.sh"
     out=$(gate_out "$W/flash"); rc=$?
     [ "$rc" != 0 ] || fail "changed file passed the gate"
+}
+# Every bin/<abi>/PROVENANCE.json entry for a shipped binary must give its real sha256 and size:
+# build() stops on a wrong hash, a wrong size or a missing entry, and makes no zip (the untouched
+# tree builds). Needs bash, python3, zip, unzip (else SKIP).
+t_build_per_abi_provenance_checked() {
+    for _t in bash python3 zip unzip; do command -v "$_t" >/dev/null 2>&1 || return 77; done
+    build_zip "$W/ok" || return 1
+    for _e in 'i["sha256"]="0"*64' 'i["bytes"]+=1' 'd["binaries"].remove(i)'; do
+        BUILD_EDIT="python3 -I -c 'import json; q=\"bin/arm64-v8a/PROVENANCE.json\"; d=json.load(open(q)); i=[x for x in d[\"binaries\"] if x[\"file\"]==\"scp\"][0]; $_e; open(q,\"w\").write(json.dumps(d))'"
+        rm -rf "$W/bad"; mkdir -p "$W/bad"
+        if build_zip "$W/bad" >/dev/null; then fail "[$_e] build() passed"; return 1; fi
+        expect_has "$(cat "$W/build.log")" "per-ABI provenance MISMATCH: module/bin/arm64-v8a/PROVENANCE.json (scp)" || return 1
+        [ ! -e "$W/bad/module.zip" ] || { fail "[$_e] zip made"; return 1; }
+    done
 }
 # U-zip: two builds of the same files give the same zip bytes, whatever the files' mtimes, the
 # time of the build or its time zone. Needs bash, python3, zip, unzip (else SKIP).
@@ -2943,7 +2957,7 @@ t_build_configure_no_wtmp_lastlog() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_last_log t_webui_verbs_exit_zero
 t_action_start t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
