@@ -63,6 +63,11 @@ module (`module.prop`) and on GitHub Releases.
   (for example `+22`, `1+1` or ` 22`), or a `PORT` outside 1-65535, no longer reaches the server's command
   line or the shell's arithmetic: it falls back to the default (`2222`, `3`, `0`, `0`). Before, a bad
   `MAX_AUTH_TRIES` dropped the limit to the server's own default of 10 tries.
+- Starts and stops (Action, WebUI, boot) now run one at a time under `state/start.lock`. Before, a
+  start that overlapped another could remove the pid record of the daemon the other had just launched and
+  launch a second one, which failed to bind while the record named it and the listener went unrecorded.
+  A start waits for the lock (taking it over from a dead holder, or after about 15 s) and runs unlocked
+  when the lock cannot be written, so SSH still comes up on a full disk.
 
 ## [v1.17] (2026-12-10)
 

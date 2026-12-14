@@ -410,8 +410,9 @@ vddb_export_env() {
 # recorded at spawn (VDDB_PIDFILE); a pid only counts while it is a live (not
 # zombie) vddropbear process, or the launcher that wrote the record and has not
 # exec'd the daemon yet. Parentage cannot tell the listener from a session
-# orphaned by a dead listener, so there is no pgrep-based guess. The launcher
-# creates the record exclusively: of two overlapping starts only one execs.
+# orphaned by a dead listener, so there is no pgrep-based guess. Starts and stops
+# run one at a time under start.lock (see vddb_lock); the launcher also creates the
+# record exclusively, so a launcher that finds another start's record does not exec.
 VDDB_PIDFILE="$VDDB_STATE/daemon.pid"
 vddb_pid_alive() {
     _st="$(cat "/proc/$1/stat" 2>/dev/null)"; _st="${_st##*) }"
@@ -446,8 +447,77 @@ vddb_stop() {
 
 # Stop the listener and end every open SSH session (WebUI Stop).
 vddb_stop_all() {
+    vddb_lock
     vddb_stop
     pkill -x "$VDDB_PROC" 2>/dev/null
+    vddb_unlock
+    return 0
+}
+
+# --- start lock --------------------------------------------------------------
+# One start or stop at a time: a stop compares the record and then removes it, so an
+# overlapping start (Action, WebUI, boot) could remove the record of a daemon another start
+# had just launched and launch a second one. start.lock holds "pid boot_id"; it is written
+# whole to a temp file and linked into place (ln fails when the lock exists), so it is never
+# seen empty. A lock whose holder is dead or from an earlier boot is taken over under
+# start.lock.take, judged again inside it. A lock still held by the same holder after
+# ~15 s (several times a start's longest hold) is taken over too (a reused pid). A lock that
+# cannot be written at all (a full disk) does not stop a start: it runs unlocked.
+VDDB_LOCK="$VDDB_STATE/start.lock"
+vddb_boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
+# vddb_lock_put <file>: 0 = created holding $VDDB_LOCK_ME, 1 = it exists, 2 = cannot write
+vddb_lock_put() {
+    _lt="$1.${VDDB_LOCK_ME%% *}"
+    { printf '%s\n' "$VDDB_LOCK_ME" > "$_lt"; } 2>/dev/null && [ -s "$_lt" ] || { rm -f "$_lt" 2>/dev/null; return 2; }
+    _lr=1; _ln=0
+    while [ "$_ln" -lt 3 ]; do
+        ln "$_lt" "$1" 2>/dev/null && { _lr=0; break; }
+        [ -e "$1" ] && break
+        _ln=$((_ln+1)); _lr=2
+    done
+    rm -f "$_lt" 2>/dev/null
+    return "$_lr"
+}
+# vddb_lock_dead <file>: 0 when the holder named in <file> is gone (no pid, dead, earlier boot)
+vddb_lock_dead() {
+    _lp=; _lb=; { read -r _lp _lb < "$1"; } 2>/dev/null || [ -e "$1" ] || return 1
+    vddb_uint "$_lp" || return 0
+    [ -n "$_lb" ] && [ "$_lb" != "$(vddb_boot_id)" ] && return 0
+    ! kill -0 "$_lp" 2>/dev/null
+}
+vddb_lock() {
+    VDDB_LOCKED=
+    mkdir -p "$VDDB_STATE" 2>/dev/null
+    vddb_own_pid
+    VDDB_LOCK_ME="${VDDB_OWN_PID:-$$} $(vddb_boot_id)"
+    _li=0 _lw=
+    while :; do
+        vddb_lock_put "$VDDB_LOCK"
+        case $? in
+            0) VDDB_LOCKED=1; return 0 ;;
+            2) vddb_log "start lock: cannot write $VDDB_LOCK, going on unlocked"; return 0 ;;
+        esac
+        _lc="$(cat "$VDDB_LOCK" 2>/dev/null)"
+        [ "$_lc" = "$_lw" ] || { _lw="$_lc"; _li=0; }
+        if vddb_lock_dead "$VDDB_LOCK" || [ "$_li" -ge 75 ]; then
+            if vddb_lock_put "$VDDB_LOCK.take"; then
+                if vddb_lock_dead "$VDDB_LOCK" || { [ "$_li" -ge 75 ] && [ "$(cat "$VDDB_LOCK" 2>/dev/null)" = "$_lw" ]; }; then
+                    vddb_log "start lock: taking over from ${_lw:-a lock without holder}"
+                    rm -f "$VDDB_LOCK" 2>/dev/null
+                    vddb_lock_put "$VDDB_LOCK" && VDDB_LOCKED=1
+                fi
+                rm -f "$VDDB_LOCK.take" 2>/dev/null
+                [ -n "$VDDB_LOCKED" ] && return 0
+            elif vddb_lock_dead "$VDDB_LOCK.take"; then
+                rm -f "$VDDB_LOCK.take" 2>/dev/null
+            fi
+        fi
+        _li=$((_li+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
+    done
+}
+vddb_unlock() {
+    [ -n "$VDDB_LOCKED" ] && [ "$(cat "$VDDB_LOCK" 2>/dev/null)" = "$VDDB_LOCK_ME" ] && rm -f "$VDDB_LOCK" 2>/dev/null
+    VDDB_LOCKED=
     return 0
 }
 
@@ -552,7 +622,30 @@ vddb_link_tools() {
     done
 }
 
+# The launcher runs in the background: wait (max ~3 s) until the recorded pid is the daemon
+# itself or has exited, so the lock is held until the launch is settled and a report taken
+# after the start is not taken mid-launch.
+vddb_wait_spawned() {
+    _i=0
+    while [ "$_i" -lt 15 ]; do
+        _p="$(cat "$VDDB_PIDFILE" 2>/dev/null)"
+        case "$_p" in ''|*[!0-9]*) ;; *)
+            [ "$(cat "/proc/$_p/comm" 2>/dev/null)" = "$VDDB_PROC" ] && return 0
+            vddb_pid_alive "$_p" || return 0 ;;
+        esac
+        _i=$((_i+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
+    done
+    return 0
+}
+
+# The config is read after the lock is taken: a start that waited reads a save made meanwhile.
 vddb_start() {
+    vddb_lock
+    vddb_start_locked; _vs_rc=$?
+    vddb_unlock
+    return "$_vs_rc"
+}
+vddb_start_locked() {
     vddb_load_config
     [ "$ENABLED" = "1" ] || { vddb_log "disabled (ENABLED=0), not starting"; vddb_stop; return 0; }
     vddb_stop
@@ -560,6 +653,7 @@ vddb_start() {
     vddb_secure_authkeys
     vddb_link_tools
     vddb_spawn
+    vddb_wait_spawned
 }
 
 vddb_restart() { vddb_start; }

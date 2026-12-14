@@ -69,6 +69,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
   state/daemon.log          the daemon log
   state/daemon.log.1        the previous log (moved there at start once the log passes 1 MiB)
   state/daemon.pid          pid of the listening daemon (sessions are its children)
+  state/start.lock          held while a start or stop runs (pid and boot id of the holder)
   state/vddropbear.pid      pid file Dropbear itself writes (its -P option)
   state/extra_env           single-line EXTRA_ENV pairs a start exported (a dropped one is unset at the next start)
   secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)

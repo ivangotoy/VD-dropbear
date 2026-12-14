@@ -59,6 +59,10 @@ daemon. The binary is shipped as `vddropbear`, so its process name matches `pgre
 which is what keeps the manager's Action from blocking. Dropbear forks one child per connection and
 the children keep that name, so the listener's pid is recorded in `state/daemon.pid` at spawn: a
 restart stops only that pid and open SSH sessions survive it, while the WebUI's **Stop** also ends them.
+Starts and stops run one at a time under `state/start.lock` (pid and boot id of the holder): a start
+that finds the lock held waits, takes it over when the holder is dead or from an earlier boot (or after
+about 15 s), and runs unlocked when the lock cannot be written at all (a full disk). A start returns once
+the launch has settled, so the Action and WebUI report the new daemon.
 
 `setsid` never covered cgroups, and that gap was a real regression: the Action button and the WebUI run
 inside the manager app, so a daemon started from either inherited the app's freezer cgroup
