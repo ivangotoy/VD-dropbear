@@ -1279,11 +1279,11 @@ t_build_per_abi_provenance_checked() {
         expect_has "$(cat "$W/build.log")" "per-ABI provenance MISMATCH: module/bin/arm64-v8a/PROVENANCE.json (scp)" || return 1
         [ ! -e "$W/bad/module.zip" ] || { fail "[$_e] zip made"; return 1; }
     done
-    # a file in bin/<abi> that no PROVENANCE.json names (here an extra binary) does not ship unchecked
-    for _f in bin/x86/extra bin/x86_64/tool.sha256; do
+    # a file in bin/ or bin/<abi> that no PROVENANCE.json names (here an extra binary) does not ship unchecked
+    for _f in bin/x86/extra bin/x86_64/tool.sha256 bin/extra; do
         rm -rf "$W/bad"; mkdir -p "$W/bad"
         if BUILD_EDIT="printf x > $_f" build_zip "$W/bad" >/dev/null; then fail "[$_f] build() passed"; return 1; fi
-        expect_has "$(cat "$W/build.log")" "unchecked file in bin/<abi>: module/$_f" || return 1
+        expect_has "$(cat "$W/build.log")" "unchecked file in bin/: module/$_f" || return 1
         [ ! -e "$W/bad/module.zip" ] || { fail "[$_f] zip made"; return 1; }
     done
 }
