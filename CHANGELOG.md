@@ -72,6 +72,8 @@ module (`module.prop`) and on GitHub Releases.
   "status unavailable" (not "Stopped"), a failed config read keeps the form and Save then writes nothing
   (before, saving the empty form wrote `ENABLED=0` and blanked every setting), a failed key or account list
   read is no longer listed as a row, and an error from Start, Stop, Restart or the restart after Save is shown.
+- `bin/PROVENANCE.json` no longer says upstream's byte-identity CI covers every shipped hash: it covers
+  `dropbearkey`, `scp` and `sftp-server` only; `vddropbear` and `rsync` are built by this fork.
 
 ## [v1.17] (2026-12-10)
 
