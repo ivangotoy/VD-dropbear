@@ -59,6 +59,10 @@ module (`module.prop`) and on GitHub Releases.
 - Each start sets the `authorized_keys` file back to mode 0600, owner root (with public-key login on): the
   2026.95 server refuses a keys file that is group- or other-writable or owned by another account, so a
   hand-placed file with such a mode no longer stops key login.
+- A hand-edited `PORT`, `MAX_AUTH_TRIES`, `IDLE_TIMEOUT` or `KEEPALIVE` that is not a plain whole number
+  (for example `+22`, `1+1` or ` 22`), or a `PORT` outside 1-65535, no longer reaches the server's command
+  line or the shell's arithmetic: it falls back to the default (`2222`, `3`, `0`, `0`). Before, a bad
+  `MAX_AUTH_TRIES` dropped the limit to the server's own default of 10 tries.
 
 ## [v1.17] (2026-12-10)
 

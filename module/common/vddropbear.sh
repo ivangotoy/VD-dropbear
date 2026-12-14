@@ -111,12 +111,22 @@ vddb_defaults() {
     HOSTKEY_TYPE="ed25519"
 }
 
+# digits only, at most 9 (every shell's test compares that without overflow)
+vddb_uint() { case "$1" in ''|*[!0-9]*|??????????*) return 1 ;; esac; return 0; }
+
 vddb_load_config() {
     vddb_defaults
     # shellcheck disable=SC1090
     [ -f "$VDDB_CONFIG" ] && . "$VDDB_CONFIG"
-    # Normalise the values that flow unquoted into the daemon argv.
-    [ "$PORT" -gt 0 ] 2>/dev/null || PORT=2222
+    # Normalise the values that flow unquoted into the daemon argv. The numbers are checked by
+    # their characters before any `[ -gt ]` sees them: mksh (Android's sh) evaluates a test operand
+    # as arithmetic, so a value like 'a[$(cmd)]' ran cmd, and ' 22', '+22' or '1+1' passed and
+    # reached the argv. A value that is not a number (or a port outside 1-65535) takes the default;
+    # an empty MAX_AUTH_TRIES still leaves the server's own default.
+    { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || PORT=2222
+    [ -z "$MAX_AUTH_TRIES" ] || vddb_uint "$MAX_AUTH_TRIES" || MAX_AUTH_TRIES=3
+    vddb_uint "$IDLE_TIMEOUT" || IDLE_TIMEOUT=0
+    vddb_uint "$KEEPALIVE" || KEEPALIVE=0
     case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519 ;; esac
     case "$RECEIVE_WINDOW" in *[!0-9]*) RECEIVE_WINDOW= ;; esac
 }

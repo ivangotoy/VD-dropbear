@@ -43,7 +43,7 @@ Apply changes by restarting the daemon (the WebUI's **Save & restart** does this
 |-----|---------|---------|
 | `ENABLED` | `1` | Start the daemon at boot. `0` disables it entirely. |
 | `START_IN_BFU` | `0` | `0`: start only after first unlock (AFU); secrets stay on credential-encrypted (CE) storage. `1`: also start before first unlock (BFU); secrets move to device-encrypted (DE) storage, readable before unlock. Switching it in the WebUI moves the host key, `authorized_keys` and `passwd` to the other store (with the device unlocked; a file already in the target store is kept). If they cannot be moved, the save fails with `err: secrets not moved` and nothing changes. A hand edit of this file moves nothing. |
-| `PORT` | `2222` | Default listening port (per-bind ports can override it in `LISTEN_ADDRESSES`). The WebUI accepts 1-65535 only. |
+| `PORT` | `2222` | Default listening port (per-bind ports can override it in `LISTEN_ADDRESSES`). The WebUI accepts 1-65535 only; a hand-edited value that is not a whole number in that range starts the server on `2222`. |
 
 ## Listening / binds (composable)
 
@@ -77,7 +77,7 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Allow public-key login (reads the authorized keys in the secret store). |
 | `PASSWORD_AUTH` | `0` | Allow password login. When off, the daemon is started with password auth disabled. |
-| `MAX_AUTH_TRIES` | `3` | Maximum authentication attempts per connection. |
+| `MAX_AUTH_TRIES` | `3` | Maximum authentication attempts per connection. A value that is not a whole number counts as `3`; empty or `0` leaves Dropbear's own limit. |
 
 ## Session / environment
 
@@ -87,8 +87,8 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 | `HOME_DIR` | `/data/adb` | Session `HOME` and starting directory (absolute path). Blank = root's home (`/`). |
 | `EXTRA_ENV` | `""` | Extra environment, `K=V;K2=V2` (needs `PASS_ENV` on). A pair named `DROPBEAR_*` is skipped and logged: that prefix is reserved for the module's own settings. |
 | `PASS_ENV` | `1` | Pass the daemon's environment (the platform variables it was started with, such as `BOOTCLASSPATH`) on to login sessions (Dropbear `-e`). Tools run over SSH that call into the Android framework (`am`, `content`, `pm`) need it. `0` gives sessions a bare login environment. |
-| `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` disables. |
-| `KEEPALIVE` | `0` | Send a keepalive every N seconds. `0` disables. |
+| `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` (or a value that is not a whole number) disables. |
+| `KEEPALIVE` | `0` | Send a keepalive every N seconds. `0` (or a value that is not a whole number) disables. |
 | `RECEIVE_WINDOW` | `""` | Dropbear receive window size. Empty uses the default. |
 
 ## Forwarding (off by default)

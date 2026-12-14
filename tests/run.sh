@@ -167,7 +167,21 @@ t_args_binds() {
 }
 t_config_normalise() {
     a=$(args_for PORT=abc HOSTKEY_TYPE=dsa "RECEIVE_WINDOW='1;x'" MAX_AUTH_TRIES=x)
-    expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -j -k "
+    expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k " || return 1
+    # a number field is checked by its characters: a port above 65535, a sign, blanks, an arithmetic
+    # expression (mksh's test evaluates one, and with it a command substitution in an array index) and
+    # an exponent take the default, never the argv; an empty MAX_AUTH_TRIES leaves the server's own
+    for p in 70000 0 +22 "' 22'" 1+1 "'2#11'" 9999999999; do
+        a=$(args_for "PORT=$p" LISTEN_IPV6=0)
+        expect_has "$a" "-p 127.0.0.1:2222 -F" || { fail "PORT=$p"; return 1; }
+    done
+    for v in +3 "' 3'" 1+1 "'2#11'" "'a[\$(touch $W/pwned)]'"; do
+        a=$(args_for "MAX_AUTH_TRIES=$v" "IDLE_TIMEOUT=$v" "KEEPALIVE=$v")
+        expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k " || { fail "value $v"; return 1; }
+    done
+    [ ! -e "$W/pwned" ] || { fail "a config number was evaluated by the shell"; return 1; }
+    a=$(args_for "MAX_AUTH_TRIES=''" IDLE_TIMEOUT=1e3 KEEPALIVE=30)
+    expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -j -k -K 30 "
 }
 t_config_bfu_store() {
     a=$(args_for START_IN_BFU=1 HOSTKEY_TYPE=ecdsa)
