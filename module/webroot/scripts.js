@@ -121,24 +121,33 @@ function renderStatus(s){
   $("#sLog").textContent=(!run&&s.last_log)||"-";   // log text: never markup
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");
 }
+// an "err..." reply from the backend, trimmed; "" for any other reply
+function errOf(out){ out=(out||"").trim(); return out.startsWith("err")?out:""; }
 async function refreshStatus(){
-  try { LAST_STATUS=parseKV(await api("status")); } catch(e){ LAST_STATUS=null; toast(e.message,true); }
+  try { const out=await api("status"), e=errOf(out); if(e) throw new Error(e); LAST_STATUS=parseKV(out); }
+  catch(e){ LAST_STATUS=null; toast(e.message,true); }
   renderStatus(LAST_STATUS);
 }
 
 /* ---- config load/save ---- */
 async function loadConfig(){
-  const txt=await api("get-config"); CFG={};
+  const txt=await api("get-config");
+  // a failed read keeps the form as it was: an empty form saved would blank every key
+  if(errOf(txt)){ toast(errOf(txt),true); return; }
+  CFG={};
   txt.split("\n").forEach(l=>{ const p=l.split("\t"); if(p[0]) CFG[p[0]]=p[1]?b64dec(p[1]):""; });
   renderForm();
 }
 async function saveConfig(){
+  // never save a form the config was not loaded into (it would write ENABLED=0 and blank every key)
+  if(!Object.keys(CFG).length){ await loadConfig(); return; }
   const data=collectForm();
   const blob=Object.entries(data).map(([k,v])=>k+"="+v).join("\n");
   const out=await apiIn("set-config",b64enc(blob));
   if(out.trim().startsWith("err")){ toast(out.trim(),true); return; }
   toast(t("toast_saving"));
-  await api("restart"); await refreshStatus(); await loadConfig();
+  const r=errOf(await api("restart")); if(r) toast(r,true);
+  await refreshStatus(); await loadConfig();
 }
 
 /* ---- keys ---- */
@@ -152,7 +161,8 @@ function renderKeys(rows){
   ul.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const o=await api("del-key",b.dataset.del); if(o.trim().startsWith("err")){ toast(o.trim(),true); return; } toast(t("toast_key_removed")); loadKeys(); });
 }
 async function loadKeys(){
-  const txt=await api("list-keys"); LAST_KEYS=txt.split("\n").filter(Boolean); renderKeys(LAST_KEYS);
+  const txt=await api("list-keys"); if(errOf(txt)){ toast(errOf(txt),true); return; }
+  LAST_KEYS=txt.split("\n").filter(Boolean); renderKeys(LAST_KEYS);
 }
 async function addKey(){
   const v=$("#newKey").value.trim(); if(!v){ toast(t("keys_paste"),true); return; }
@@ -171,7 +181,8 @@ function renderPw(rows){
   ul.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{ const o=await api("del-pw",b.dataset.u); if(o.trim().startsWith("err")){ toast(o.trim(),true); return; } toast(t("toast_account_removed")); loadPw(); });
 }
 async function loadPw(){
-  const txt=await api("list-pw"); LAST_PW=txt.split("\n").filter(Boolean); renderPw(LAST_PW);
+  const txt=await api("list-pw"); if(errOf(txt)){ toast(errOf(txt),true); return; }
+  LAST_PW=txt.split("\n").filter(Boolean); renderPw(LAST_PW);
 }
 function scorePw(p){
   let s=0; if(p.length>=8)s++; if(p.length>=12)s++; if(p.length>=16)s++;
@@ -244,9 +255,11 @@ function relocalize(){
 }
 
 /* ---- wire up ---- */
-$("#btnStart").onclick=async()=>{ toast(t("toast_starting")); $("#sMain").textContent="…"; await api("start"); refreshStatus(); };
-$("#btnStop").onclick=async()=>{ toast(t("toast_stopping")); await api("stop"); refreshStatus(); };
-$("#btnRestart").onclick=async()=>{ toast(t("toast_restarting")); await api("restart"); refreshStatus(); };
+// a lifecycle verb answers with the status; an "err..." answer is shown, then the status is read again
+async function lifecycle(verb){ const e=errOf(await api(verb)); if(e) toast(e,true); refreshStatus(); }
+$("#btnStart").onclick=()=>{ toast(t("toast_starting")); $("#sMain").textContent="…"; lifecycle("start"); };
+$("#btnStop").onclick=()=>{ toast(t("toast_stopping")); lifecycle("stop"); };
+$("#btnRestart").onclick=()=>{ toast(t("toast_restarting")); lifecycle("restart"); };
 $("#btnRefresh").onclick=refreshStatus;
 $("#btnSave").onclick=saveConfig;
 $("#btnReload").onclick=loadConfig;
