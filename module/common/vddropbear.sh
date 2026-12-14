@@ -491,7 +491,7 @@ vddb_lock() {
     mkdir -p "$VDDB_STATE" 2>/dev/null
     vddb_own_pid
     VDDB_LOCK_ME="${VDDB_OWN_PID:-$$} $(vddb_boot_id)"
-    _li=0 _lw= _la=0
+    _li=0 _lw='' _la=0
     while :; do
         vddb_lock_put "$VDDB_LOCK"
         case $? in

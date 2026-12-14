@@ -66,12 +66,13 @@ module (`module.prop`) and on GitHub Releases.
 - Starts and stops (Action, WebUI, boot) now run one at a time under `state/start.lock`. Before, a
   start that overlapped another could remove the pid record of the daemon the other had just launched and
   launch a second one, which failed to bind while the record named it and the listener went unrecorded.
-  A start waits for the lock (taking it over from a dead holder, or after about 15 s) and runs unlocked
-  when the lock cannot be written, so SSH still comes up on a full disk.
+  A start waits for the lock (taking it over from a dead holder, or after about 15 s; at most about 30 s
+  in all) and runs unlocked when the lock cannot be written, so SSH still comes up on a full disk.
 - The WebUI shows a failed backend reply as an error instead of acting on it: a failed status read shows
-  "status unavailable" (not "Stopped"), a failed config read keeps the form and Save then writes nothing
-  (before, saving the empty form wrote `ENABLED=0` and blanked every setting), a failed key or account list
-  read is no longer listed as a row, and an error from Start, Stop, Restart or the restart after Save is shown.
+  the status as "unavailable" (not "Stopped"), a failed config read keeps the form and Save then writes
+  nothing (before, saving the empty form wrote `ENABLED=0` and blanked every setting), a failed key or
+  account list read is no longer listed as a row, and an error from Start, Stop, Restart or the restart
+  after Save is shown.
 - `bin/PROVENANCE.json` no longer says upstream's byte-identity CI covers every shipped hash: it covers
   `dropbearkey`, `scp` and `sftp-server` only; `vddropbear` and `rsync` are built by this fork.
 
