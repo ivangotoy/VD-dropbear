@@ -75,6 +75,9 @@ module (`module.prop`) and on GitHub Releases.
   after Save is shown.
 - `bin/PROVENANCE.json` no longer says upstream's byte-identity CI covers every shipped hash: it covers
   `dropbearkey`, `scp` and `sftp-server` only; `vddropbear` and `rsync` are built by this fork.
+- `THIRD-PARTY-NOTICES.md` lists the bundled `curl` and the WebUI fonts (Poppins, Roboto Mono, SIL OFL
+  1.1) with their copyright lines, and points to `scripts/build-bundles.sh` for the pinned rsync release
+  and build recipe (the GitHub build workflow it named does not run for this fork).
 
 ## [v1.17] (2026-12-10)
 
