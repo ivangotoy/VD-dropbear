@@ -461,8 +461,9 @@ vddb_stop_all() {
 # whole to a temp file and linked into place (ln fails when the lock exists), so it is never
 # seen empty. A lock whose holder is dead or from an earlier boot is taken over under
 # start.lock.take, judged again inside it. A lock still held by the same holder after
-# ~15 s (several times a start's longest hold) is taken over too (a reused pid). A lock that
-# cannot be written at all (a full disk) does not stop a start: it runs unlocked.
+# ~15 s (several times a start's longest hold) is taken over too (a reused pid), and no start
+# waits more than ~30 s in all. A lock that cannot be written at all (a full disk) does not
+# stop a start: it runs unlocked.
 VDDB_LOCK="$VDDB_STATE/start.lock"
 vddb_boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 # vddb_lock_put <file>: 0 = created holding $VDDB_LOCK_ME, 1 = it exists, 2 = cannot write
@@ -472,7 +473,7 @@ vddb_lock_put() {
     _lr=1; _ln=0
     while [ "$_ln" -lt 3 ]; do
         ln "$_lt" "$1" 2>/dev/null && { _lr=0; break; }
-        [ -e "$1" ] && break
+        [ -e "$1" ] && { _lr=1; break; }
         _ln=$((_ln+1)); _lr=2
     done
     rm -f "$_lt" 2>/dev/null
@@ -490,7 +491,7 @@ vddb_lock() {
     mkdir -p "$VDDB_STATE" 2>/dev/null
     vddb_own_pid
     VDDB_LOCK_ME="${VDDB_OWN_PID:-$$} $(vddb_boot_id)"
-    _li=0 _lw=
+    _li=0 _lw= _la=0
     while :; do
         vddb_lock_put "$VDDB_LOCK"
         case $? in
@@ -512,7 +513,9 @@ vddb_lock() {
                 rm -f "$VDDB_LOCK.take" 2>/dev/null
             fi
         fi
-        _li=$((_li+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
+        # never wait forever (a stuck takeover): after ~30 s in all, go on unlocked
+        [ "$_la" -lt 150 ] || { vddb_log "start lock: still held after 30 s, going on unlocked"; return 0; }
+        _li=$((_li+1)); _la=$((_la+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
     done
 }
 vddb_unlock() {
