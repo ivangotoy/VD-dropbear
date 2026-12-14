@@ -1250,8 +1250,8 @@ t_build_zip_sha256() {
     [ "$rc" != 0 ] || fail "changed file passed the gate"
 }
 # Every bin/<abi>/PROVENANCE.json entry for a shipped binary must give its real sha256 and size:
-# build() stops on a wrong hash, a wrong size or a missing entry, and makes no zip (the untouched
-# tree builds). Needs bash, python3, zip, unzip (else SKIP).
+# build() stops on a wrong hash, a wrong size or a missing entry, or on a file in bin/<abi> that no
+# PROVENANCE.json names, and makes no zip (the untouched tree builds). Needs bash, python3, zip, unzip (else SKIP).
 t_build_per_abi_provenance_checked() {
     for _t in bash python3 zip unzip; do command -v "$_t" >/dev/null 2>&1 || return 77; done
     build_zip "$W/ok" || return 1
@@ -1261,6 +1261,13 @@ t_build_per_abi_provenance_checked() {
         if build_zip "$W/bad" >/dev/null; then fail "[$_e] build() passed"; return 1; fi
         expect_has "$(cat "$W/build.log")" "per-ABI provenance MISMATCH: module/bin/arm64-v8a/PROVENANCE.json (scp)" || return 1
         [ ! -e "$W/bad/module.zip" ] || { fail "[$_e] zip made"; return 1; }
+    done
+    # a file in bin/<abi> that no PROVENANCE.json names (here an extra binary) does not ship unchecked
+    for _f in bin/x86/extra bin/x86_64/tool.sha256; do
+        rm -rf "$W/bad"; mkdir -p "$W/bad"
+        if BUILD_EDIT="printf x > $_f" build_zip "$W/bad" >/dev/null; then fail "[$_f] build() passed"; return 1; fi
+        expect_has "$(cat "$W/build.log")" "unchecked file in bin/<abi>: module/$_f" || return 1
+        [ ! -e "$W/bad/module.zip" ] || { fail "[$_f] zip made"; return 1; }
     done
 }
 # U-zip: two builds of the same files give the same zip bytes, whatever the files' mtimes, the
