@@ -36,15 +36,18 @@
 #define DROPBEAR_SVR_PASSWORD_AUTH 1
 #define DROPBEAR_SVR_PAM_AUTH      0
 
-/* authorized_keys options (from/command/…) are honoured. */
+/* authorized_keys options are honoured: restrict, command="...", no-port-forwarding,
+ * no-agent-forwarding, no-X11-forwarding, no-pty, permitopen, permitlisten, no-touch-required,
+ * verify-required (Dropbear has no from=; a line with an option it does not know is skipped). */
 #define DROPBEAR_SVR_PUBKEY_OPTIONS 1
 
 /* A sane default PATH for the login shell on Android. The first entry is the
  * module's stable bin dir, where vddropbear.sh symlinks the bundled tools
  * (scp, rsync, sftp-server) for the running ABI, so scp/rsync work remotely. */
 #define DEFAULT_PATH "/data/adb/vddropbear/bin:/system/bin:/system/xbin:/data/adb/ksu/bin:/sbin"
-/* Root logins use DEFAULT_ROOT_PATH, not DEFAULT_PATH, and on this module every
- * login is root, so this is the one that actually applies. Without it the session
+/* Root logins use DEFAULT_ROOT_PATH, not DEFAULT_PATH. Every key login and a root
+ * password login are root here (a shell or system password account gets DEFAULT_PATH
+ * above), so this is the one that usually applies. Without it the session
  * keeps upstream's /usr/sbin:/usr/bin:... (nonexistent on Android) and scp/rsync
  * are not found. */
 #define DEFAULT_ROOT_PATH "/data/adb/vddropbear/bin:/system/bin:/system/xbin:/data/adb/ksu/bin:/sbin"
