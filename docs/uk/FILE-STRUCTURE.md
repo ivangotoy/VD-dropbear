@@ -46,7 +46,10 @@ module/                     the installable module
   webroot/
     index.html              the WebUI
     assets/                 logos
+    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
   bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
+  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
+                            (signature check), keyring/ (trusted key), config.default (feed)
   META-INF/                 Magisk/KSU installer stub
 patches/                    auditable patches vs upstream Dropbear + localoptions.h
 scripts/
@@ -64,6 +67,8 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
   config                    the live configuration you (or the WebUI) edit
   state/daemon.log          the daemon log
   secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
+  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
+                            boot.log, and a pending update's plan, journal and staged files
 
 /data/misc_ce/0/vddropbear/
   secret/                   secrets by default (credential-encrypted, AFU only)
