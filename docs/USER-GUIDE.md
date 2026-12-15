@@ -59,6 +59,34 @@ Password login is off by default (a login defaults to root, so keys are preferre
 **Password login** in the settings, then under **Password accounts** set a password for the login
 user. The hash is computed in your browser with PBKDF2, and the password itself never leaves the page.
 
+### Without the WebUI
+
+Magisk and some managers open no module WebUI. Everything the WebUI sets is a plain file, so a root
+shell on the device (a terminal app with `su`) does the same. In the default AFU mode the secrets live
+on credential-encrypted storage, so unlock the device first; with **Start before first unlock** on
+(`START_IN_BFU=1`) use `/data/adb/vddropbear/secret` instead.
+
+Add a key:
+
+```sh
+D=/data/misc_ce/0/vddropbear/secret
+mkdir -p "$D" && chmod 700 "$D"
+echo 'ssh-ed25519 AAAA... you@host' >> "$D/authorized_keys"
+chmod 600 "$D/authorized_keys"
+```
+
+Set a password: on your computer, print a password line (it asks for the password; replace `root` with
+`shell` or `system` for that account):
+
+```sh
+python3 -c 'import getpass,hashlib,os; s=os.urandom(16); p=getpass.getpass().encode(); print("root:pbkdf2-sha256$600000$"+s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p,s,600000).hex())'
+```
+
+then on the device add that line to `$D/passwd` (`chmod 600` it, one line per account) and set
+`PASSWORD_AUTH=1` in `/data/adb/vddropbear/config`. The other settings are lines of that same file
+(see [Configuration](CONFIGURATION.md)). Apply with the manager's **Action** button, or
+`sh /data/adb/modules/vddropbear/action.sh`.
+
 ## 4. Pick a port and where to listen
 
 Under **Settings**, set the **Port** and choose the binds. By default VD Dropbear listens only on

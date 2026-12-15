@@ -62,6 +62,9 @@ module (`module.prop`) and on GitHub Releases.
 - At boot in the default (AFU) mode, `daemon.log` records the wait for the first unlock and, when the
   device stays locked for 15 minutes, that the server was not started and how to start it. Before, the
   boot gave up without a word and the WebUI showed only "Stopped".
+- The user guide has a "Without the WebUI" section for managers that open no module WebUI (Magisk):
+  adding a key, making a password line with `python3` on a computer, and editing the config from a root
+  shell.
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).
