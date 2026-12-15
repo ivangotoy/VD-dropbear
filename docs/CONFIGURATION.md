@@ -35,7 +35,9 @@ boot). The **WebUI** edits this file for you, you can also edit it by hand. It i
 use `KEY=value` with no spaces around `=`. Settings are not secret and live on device-encrypted
 storage, secrets (host keys, authorized keys, password hashes) live in the secret store, never here.
 
-Apply changes by restarting the daemon (the WebUI's **Save & restart** does this).
+Apply changes by restarting the daemon (the WebUI's **Save & restart** does this). A hand-edited
+number or host-key type that cannot be used takes its default, and the start says so in `daemon.log`
+(for example `config: PORT is not valid, using 2222`).
 
 ## General
 

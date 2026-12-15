@@ -72,6 +72,10 @@ module (`module.prop`) and on GitHub Releases.
   already in `authorized_keys` on another line is refused with `err: key already present (remove it
   first)`, because the server uses the first line holding a key; before, it was appended and that line
   never applied.
+- A start logs each hand-edited `PORT`, `MAX_AUTH_TRIES`, `IDLE_TIMEOUT`, `KEEPALIVE`, `HOSTKEY_TYPE` or
+  `RECEIVE_WINDOW` value it could not use, with the default it took instead (for example
+  `config: PORT is not valid, using 2222`), so a server listening on another port than the one written
+  says why.
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).

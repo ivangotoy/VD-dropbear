@@ -123,12 +123,24 @@ vddb_load_config() {
     # as arithmetic, so a value like 'a[$(cmd)]' ran cmd, and ' 22', '+22' or '1+1' passed and
     # reached the argv. A value that is not a number (or a port outside 1-65535) takes the default;
     # an empty MAX_AUTH_TRIES still leaves the server's own default.
-    { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || PORT=2222
-    [ -z "$MAX_AUTH_TRIES" ] || vddb_uint "$MAX_AUTH_TRIES" || MAX_AUTH_TRIES=3
-    vddb_uint "$IDLE_TIMEOUT" || IDLE_TIMEOUT=0
-    vddb_uint "$KEEPALIVE" || KEEPALIVE=0
-    case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519 ;; esac
-    case "$RECEIVE_WINDOW" in *[!0-9]*) RECEIVE_WINDOW= ;; esac
+    # VDDB_CFG_BAD keeps "KEY=default" for each value replaced here; a start logs them (vddb_start_locked),
+    # a status read does not
+    VDDB_CFG_BAD=""
+    { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || { PORT=2222; vddb_cfg_bad PORT 2222; }
+    [ -z "$MAX_AUTH_TRIES" ] || vddb_uint "$MAX_AUTH_TRIES" || { MAX_AUTH_TRIES=3; vddb_cfg_bad MAX_AUTH_TRIES 3; }
+    vddb_uint "$IDLE_TIMEOUT" || { IDLE_TIMEOUT=0; vddb_cfg_bad IDLE_TIMEOUT 0; }
+    vddb_uint "$KEEPALIVE" || { KEEPALIVE=0; vddb_cfg_bad KEEPALIVE 0; }
+    case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519; vddb_cfg_bad HOSTKEY_TYPE ed25519 ;; esac
+    case "$RECEIVE_WINDOW" in *[!0-9]*) RECEIVE_WINDOW=; vddb_cfg_bad RECEIVE_WINDOW ;; esac
+}
+vddb_cfg_bad() { VDDB_CFG_BAD="$VDDB_CFG_BAD $1=${2:-}"; }
+# one daemon.log line per config value vddb_load_config replaced: the key and the value used, never the
+# hand-edited value (a sourced value can span lines)
+vddb_log_cfg_bad() {
+    for _cb in $VDDB_CFG_BAD; do
+        _cv="${_cb#*=}"
+        vddb_log "config: ${_cb%%=*} is not valid, using ${_cv:-the server default}"
+    done
 }
 
 # Resolve the active secret directory for the CURRENT boot stage + mode.
@@ -652,6 +664,7 @@ vddb_start() {
 }
 vddb_start_locked() {
     vddb_load_config
+    vddb_log_cfg_bad
     [ "$ENABLED" = "1" ] || { vddb_log "disabled (ENABLED=0), not starting"; vddb_stop; return 0; }
     vddb_stop
     vddb_ensure_hostkey || { vddb_log "FATAL: no host key, aborting"; return 1; }
