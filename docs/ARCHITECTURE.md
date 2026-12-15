@@ -94,7 +94,10 @@ The SSH server stays upstream Dropbear, our changes are a few reviewable patches
 - a neutral, runtime-configurable identity banner;
 - `authorized_keys` read from an environment-set path (so keys live in the secret store);
 - password auth against a PBKDF2 hash file instead of the system `crypt()`/shadow, which Android
-  lacks (see [BUILDING.md](BUILDING.md)).
+  lacks (see [BUILDING.md](BUILDING.md));
+- the session's `HOME` and starting directory, and its login shell, set from environment variables
+  (`HOME_DIR` and `LOGIN_SHELL` in the config);
+- `/system/bin/sh` accepted as a login shell on Android, which has no `/etc/shells`.
 
 ## The WebUI
 
