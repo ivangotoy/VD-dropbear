@@ -215,7 +215,9 @@ vddb_ensure_hostkey() {
     if [ ! -s "$_k" ]; then
         vddb_log "generating $HOSTKEY_TYPE host key at $_k"
         rm -f "$_k" 2>/dev/null   # an empty leftover would make dropbearkey refuse
-        "$VDDB_KEYGEN" -t "$HOSTKEY_TYPE" -f "$_k" >/dev/null 2>&1
+        # keep dropbearkey's own words when it fails: they name why (the FATAL line below does not)
+        _o="$("$VDDB_KEYGEN" -t "$HOSTKEY_TYPE" -f "$_k" 2>&1)" \
+            || vddb_log "dropbearkey failed: $(printf '%s' "$_o" | tr '\r\n' '  ' | cut -c1-300)"
         chmod 600 "$_k" 2>/dev/null
     fi
     [ -s "$_k" ]
