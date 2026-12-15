@@ -72,6 +72,10 @@ module (`module.prop`) and on GitHub Releases.
   already in `authorized_keys` on another line is refused with `err: key already present (remove it
   first)`, because the server uses the first line holding a key; before, it was appended and that line
   never applied.
+- A key whose `command="..."` holds escaped quotes (`\"`) placed so that the server ends the option list at
+  a space inside the command (for example `command="echo \"a b\""`) is refused with
+  `err: unsupported key option`: the server pairs every `"`, escaped or not, when it looks for the end of
+  the options, so it ignored that line, while the WebUI answered "Key added".
 - Pasting several keys at once in the WebUI is refused with `err: one key per line` and adds nothing;
   before, only the first line was added while the page said "Key added". Add the keys one by one.
 - A start logs each hand-edited `PORT`, `MAX_AUTH_TRIES`, `IDLE_TIMEOUT`, `KEEPALIVE`, `HOSTKEY_TYPE` or

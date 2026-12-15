@@ -284,11 +284,13 @@ t_webui_add_key_inside_options_line() {
 }
 # add-key takes a restriction list the shipped Dropbear knows (svr-authpubkeyoptions.c: restrict,
 # command="...", no-*-forwarding, no-pty, permitopen, permitlisten), listed verbatim; it refuses an
-# option the server would ignore the whole line for, and the same key on another line in either
-# direction; the same line again is a no-op. Made-up keys.
+# option the server would ignore the whole line for, a command="..." whose escaped quotes make the
+# server's line splitter (svr-authpubkey.c: every '"' flips its quote state) end the options at a space
+# inside it, and the same key on another line in either direction; the same line again is a no-op.
+# Made-up keys.
 t_webui_add_key_options() {
     k1='restrict,command="uptime" ssh-ed25519 AAAAexample7 agent@example'
-    k2='no-pty,permitopen="192.0.2.1:22",permitlisten="8022",command="echo \"a b\"" ssh-rsa AAAAexample9 nine@example'
+    k2='no-pty,permitopen="192.0.2.1:22",permitlisten="8022",command="echo \"a\" b \"c\"" ssh-rsa AAAAexample9 nine@example'
     expect_eq "$(webui_in "$k1" add-key)" ok || return 1
     expect_eq "$(webui_in "$k2" add-key)" ok || return 1
     expect_eq "$(webui list-keys | cut -f2 | while read -r l; do printf '%s' "$l" | base64 -d; echo; done)" "$k1
@@ -297,7 +299,8 @@ $k2" || return 1
     expect_eq "$(grep -c . "$CE/authorized_keys")" 2 || return 1
     for b in 'from="192.0.2.1" ssh-ed25519 AAAAexample8 x@example' 'restricted ssh-ed25519 AAAAexample8 x@example' \
              'permitlisten="70000" ssh-ed25519 AAAAexample8 x@example' 'command="a",command="b" ssh-ed25519 AAAAexample8 x@example' \
-             'restrict,from="192.0.2.1" ssh-ed25519 AAAAexample8 x@example'; do
+             'restrict,from="192.0.2.1" ssh-ed25519 AAAAexample8 x@example' \
+             'command="echo \"a b\"" ssh-ed25519 AAAAexample8 x@example' 'command="echo a\" b" ssh-ed25519 AAAAexample8 x@example'; do
         out=$(webui_in "$b" add-key); rc=$?
         expect_eq "$out" "err: unsupported key option" || { fail "[$b]"; return 1; }
         [ "$rc" != 0 ] || { fail "[$b] exit 0"; return 1; }

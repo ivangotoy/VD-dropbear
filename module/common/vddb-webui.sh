@@ -201,6 +201,12 @@ case "$1" in
     esac
     if [ "$_rest" != "$_key" ]; then
       _opts="${_key%"$_rest"}"
+      # The server finds the end of the option list first (svr-authpubkey.c): the first space or tab
+      # outside quotes, where every '"' flips the quote state, an escaped \" in command="..." too. Drop
+      # the "..." pairs from the left as it pairs them: a quote, space or tab left over ends its list
+      # early, and the server then skips the whole line.
+      _bare="$(printf '%s' "${_opts% }" | sed 's/"[^"]*"//g')"
+      case "$_bare" in *\"*|*\ *|*"$(printf '\t')"*) die "unsupported key option" ;; esac
       [ "$(printf '%s' "$_opts" | grep -o 'command="' | wc -l)" -le 1 ] || die "unsupported key option"
       for _p in $(printf '%s' "$_opts" | grep -oE '(permitopen="[^"]*:|permitlisten=")[0-9]+"' | sed 's/.*[:"]\([0-9]*\)"$/\1/'); do
         { vddb_uint "$_p" && [ "$_p" -le 65535 ]; } || die "unsupported key option"
