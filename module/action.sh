@@ -40,6 +40,9 @@ if vddb_is_running; then
     echo "  port   : $PORT"
     echo "  listen : $(vddb_listen_summary)"
     echo "  mode   : $([ "$START_IN_BFU" = 1 ] && echo 'BFU (secrets on DE storage)' || echo 'AFU (secrets on CE storage)')"
+    # the host-key fingerprint, to compare with the one an SSH client shows at its first connection
+    _fp="$("$VDDB_KEYGEN" -y -f "$(vddb_hostkey_path)" 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//')"
+    echo "  hostkey: ${_fp:--}"
 else
     echo "FAILED: the daemon is not running."
     echo "  see the log: $VDDB_LOG"

@@ -115,8 +115,9 @@ At boot the daemon waits up to 15 minutes for that first unlock. If you unlock l
 - **WebUI:** Start / Stop / Restart, and live status (running, PID, port, mode, host-key fingerprint; while
   the daemon is stopped, the last lines of `daemon.log`, which usually name why a start failed).
   **Restart** (and **Save & restart**) keeps open SSH sessions; **Stop** also ends them.
-- **Manager Action button:** (re)launches the daemon. When the start fails it prints the last lines of
-  `daemon.log`, which usually name the reason.
+- **Manager Action button:** (re)launches the daemon and prints its pid, port, binds, mode and host-key
+  fingerprint (compare it with the one your SSH client shows at the first connection). When the start
+  fails it prints the last lines of `daemon.log`, which usually name the reason.
 - It also starts automatically at boot (unless you disable it).
 
 ## Troubleshooting

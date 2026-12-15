@@ -53,6 +53,9 @@ module (`module.prop`) and on GitHub Releases.
   installs the new server binary; a running server keeps the old one until its next start.
 - When the manager's Action button cannot start the server, its output now ends with the last five lines
   of `daemon.log` (for example "disabled (ENABLED=0), not starting"), not only the log's path.
+- When the Action button has started the server, its output also shows the host-key fingerprint
+  (`hostkey: SHA256:...`), to compare with the one an SSH client shows at its first connection; with no
+  WebUI at hand this was nowhere on the device.
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).
