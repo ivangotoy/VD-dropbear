@@ -184,12 +184,34 @@ case "$1" in
     _f="$_d/authorized_keys"
     _key="$(unb64)"
     _key="$(printf '%s' "$_key" | sed -n '1{p;q}')"   # one key per line: drop anything past the first
-    case "$_key" in
+    # An optional restriction list before the key, as the server parses it (svr-authpubkeyoptions.c of
+    # the shipped Dropbear): only the names it knows, comma-separated, in their canonical spelling. The
+    # server ignores a line with any other option (from=, environment=, ...), so that key would not work.
+    _o='(no-port-forwarding|no-agent-forwarding|no-X11-forwarding|no-pty|restrict|no-touch-required|verify-required|command="([^"\\]|\\.)*"|permitopen="[^" ]+:([0-9]+|[*])"|permitlisten="[0-9]+")'
+    _rest="$(printf '%s' "$_key" | sed -E "s/^$_o(,$_o)* //")"
+    case "$_rest" in
       ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *|sk-ssh-*\ *|sk-ecdsa-*\ *) : ;;
-      *) die "not a public key" ;;
+      *) case "$_key" in
+           *\ ssh-ed25519\ *|*\ ssh-rsa\ *|*\ ecdsa-sha2-*\ *|*\ sk-ssh-*\ *|*\ sk-ecdsa-*\ *) die "unsupported key option" ;;
+         esac
+         die "not a public key" ;;
     esac
-    # no duplicates (the whole line); a commented-out line is not a key (list-keys skips it too)
+    if [ "$_rest" != "$_key" ]; then
+      _opts="${_key%"$_rest"}"
+      [ "$(printf '%s' "$_opts" | grep -o 'command="' | wc -l)" -le 1 ] || die "unsupported key option"
+      for _p in $(printf '%s' "$_opts" | grep -oE '(permitopen="[^"]*:|permitlisten=")[0-9]+"' | sed 's/.*[:"]\([0-9]*\)"$/\1/'); do
+        { vddb_uint "$_p" && [ "$_p" -le 65535 ]; } || die "unsupported key option"
+      done
+    fi
+    _blob="$(printf '%s' "$_rest" | cut -d' ' -f2)"
+    [ -n "$_blob" ] || die "not a public key"
+    # the same line again is a no-op; the same key on another line is refused: the server takes the
+    # first line that holds a key, so a second line (restricted or not) would never apply. A
+    # commented-out line is not a key (list-keys skips it too).
     if [ -f "$_f" ] && grep -v '^#' "$_f" 2>/dev/null | grep -qxF "$_key"; then echo "ok"; exit 0; fi
+    if [ -f "$_f" ] && grep -v '^#' "$_f" 2>/dev/null | sed 's/$/ /' | grep -qF " $_blob "; then
+      die "key already present (remove it first)"
+    fi
     # a hand-edited file may lack the final newline: end that line first
     if [ -s "$_f" ] && [ -n "$(tail -c 1 "$_f")" ]; then echo >> "$_f" || die "append failed"; fi
     printf '%s\n' "$_key" >> "$_f" || die "append failed"

@@ -65,6 +65,13 @@ module (`module.prop`) and on GitHub Releases.
 - The user guide has a "Without the WebUI" section for managers that open no module WebUI (Magisk):
   adding a key, making a password line with `python3` on a computer, and editing the config from a root
   shell.
+- Adding a key in the WebUI also takes the restrictions the server supports in front of it (`restrict`,
+  `command="..."`, `no-port-forwarding`, `no-agent-forwarding`, `no-X11-forwarding`, `no-pty`,
+  `permitopen`, `permitlisten`), so a key can be pinned to one command. Any other option (for example
+  `from=`) is refused with `err: unsupported key option`: the server ignores such a line. A key that is
+  already in `authorized_keys` on another line is refused with `err: key already present (remove it
+  first)`, because the server uses the first line holding a key; before, it was appended and that line
+  never applied.
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).
