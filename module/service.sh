@@ -59,12 +59,17 @@ if [ "$START_IN_BFU" = "1" ]; then
 else
     # AFU only: wait (in the background, so we never stall boot) for the user's
     # credential-encrypted storage to unlock, then start with CE secrets.
+    # The wait and its give-up are logged, so the WebUI status and the Action output can say why
+    # the server is not running.
     (
+        vddb_ce_ready || vddb_log "AFU: waiting up to 15 min for the first unlock before starting"
         i=0
         while [ "$i" -lt 900 ] && ! vddb_ce_ready; do
             "$VDDB_TOYBOX" sleep 1 2>/dev/null || sleep 1
             i=$((i + 1))
         done
-        vddb_ce_ready && vddb_start
+        if vddb_ce_ready; then vddb_start
+        else vddb_log "AFU: still locked after 15 min, not started: unlock, then use Start in the WebUI or the Action button"
+        fi
     ) &
 fi

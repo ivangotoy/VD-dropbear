@@ -108,7 +108,8 @@ device-encrypted storage, which is readable before unlock: a deliberate, documen
 [Security model](#) in the README.
 
 At boot the daemon waits up to 15 minutes for that first unlock. If you unlock later, start it with
-**Start** in the WebUI or the manager's **Action** button.
+**Start** in the WebUI or the manager's **Action** button. `daemon.log` records the wait and, after 15
+minutes, that the server was not started, so the WebUI status says why.
 
 ## 7. Controlling the daemon
 

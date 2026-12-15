@@ -59,6 +59,9 @@ module (`module.prop`) and on GitHub Releases.
 - A host key that cannot be generated is logged with `dropbearkey`'s own message (for example a full disk
   or a permission error), so the Action output and the WebUI status say why the server did not start;
   `daemon.log` used to say only "no host key".
+- At boot in the default (AFU) mode, `daemon.log` records the wait for the first unlock and, when the
+  device stays locked for 15 minutes, that the server was not started and how to start it. Before, the
+  boot gave up without a word and the WebUI showed only "Stopped".
 - While the server is stopped, the WebUI status shows the last three lines of `daemon.log`, so a Start,
   Restart or Save that did not bring it up says why instead of only "Stopped". The backend's `status` answer
   has a new `last_log=` line for it (empty while the server runs).
