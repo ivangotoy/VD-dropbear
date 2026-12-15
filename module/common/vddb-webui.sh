@@ -183,7 +183,10 @@ case "$1" in
     _d="$(_secret_ready)" || die "secret dir"
     _f="$_d/authorized_keys"
     _key="$(unb64)"
-    _key="$(printf '%s' "$_key" | sed -n '1{p;q}')"   # one key per line: drop anything past the first
+    # one key per line: a paste of several lines is refused whole, nothing is added (the command
+    # substitution above already dropped a trailing newline)
+    case "$_key" in *"
+"*) die "one key per line" ;; esac
     # An optional restriction list before the key, as the server parses it (svr-authpubkeyoptions.c of
     # the shipped Dropbear): only the names it knows, comma-separated, in their canonical spelling. The
     # server ignores a line with any other option (from=, environment=, ...), so that key would not work.

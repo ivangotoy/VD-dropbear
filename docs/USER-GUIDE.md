@@ -44,7 +44,8 @@ Flash the module zip in the **KernelSU**, **APatch** or **Magisk** manager (or f
 ## 2. Add a key (recommended)
 
 In the WebUI, under **Authorized keys**, paste your public key (`ssh-ed25519 AAAA... you@host`) and
-press **Add key**. Keys are the default and the safest way in.
+press **Add key**. Keys are the default and the safest way in. Paste one key at a time: a paste of
+several lines is refused (`err: one key per line`).
 
 A key can carry restrictions in front of it, as in OpenSSH's `authorized_keys`, from the set the server
 supports: `restrict`, `command="..."`, `no-port-forwarding`, `no-agent-forwarding`, `no-X11-forwarding`,

@@ -72,6 +72,8 @@ module (`module.prop`) and on GitHub Releases.
   already in `authorized_keys` on another line is refused with `err: key already present (remove it
   first)`, because the server uses the first line holding a key; before, it was appended and that line
   never applied.
+- Pasting several keys at once in the WebUI is refused with `err: one key per line` and adds nothing;
+  before, only the first line was added while the page said "Key added". Add the keys one by one.
 - A start logs each hand-edited `PORT`, `MAX_AUTH_TRIES`, `IDLE_TIMEOUT`, `KEEPALIVE`, `HOSTKEY_TYPE` or
   `RECEIVE_WINDOW` value it could not use, with the default it took instead (for example
   `config: PORT is not valid, using 2222`), so a server listening on another port than the one written

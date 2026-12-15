@@ -245,8 +245,15 @@ t_webui_keys() {
     out=$(webui_in "not a key" add-key); rc=$?
     expect_eq "$out" "err: not a public key" || return 1
     [ "$rc" != 0 ] || fail "exit 0 on error" || return 1
-    expect_eq "$(webui_in "$(printf '%s\nssh-ed25519 AAAAinjected x' "ssh-ed25519 AAAAexample3 three@example")" add-key)" ok || return 1
-    grep -q AAAAinjected "$CE/authorized_keys" && { fail "second line accepted"; return 1; }
+    # a paste of several lines is refused whole and adds nothing; one trailing newline is no second line
+    s=$(cksum < "$CE/authorized_keys")
+    out=$(webui_in "$(printf '%s\nssh-ed25519 AAAAinjected x' "ssh-ed25519 AAAAexample3 three@example")" add-key); rc=$?
+    expect_eq "$out" "err: one key per line" || return 1
+    [ "$rc" != 0 ] || fail "exit 0 on error" || return 1
+    expect_eq "$(cksum < "$CE/authorized_keys")" "$s" || { fail "a multi-line paste changed authorized_keys"; return 1; }
+    expect_eq "$(webui_in "ssh-ed25519 AAAAexample3 three@example
+" add-key)" ok || return 1
+    expect_eq "$(tail -n 1 "$CE/authorized_keys")" "ssh-ed25519 AAAAexample3 three@example" || return 1
     expect_eq "$(mode_of "$CE/authorized_keys")" "-rw-------" || return 1
     expect_eq "$(mode_of "$CE")" "drwx------" || return 1
     l=$(webui list-keys)
