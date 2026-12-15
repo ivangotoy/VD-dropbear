@@ -32,8 +32,9 @@
 
 ## The one thing to understand
 
-VD Dropbear starts an SSH server, and **every connection that successfully authenticates receives a
-root shell**. The security of your device therefore equals the security of this server's
+VD Dropbear starts an SSH server, and **a login defaults to a root shell**: every key login and every
+password login as `root` gets one (a password account for `shell` or `system` gets that account). The
+security of your device therefore equals the security of this server's
 configuration and credentials. Please:
 
 - **Prefer public keys over passwords.** Password login is off by default.
