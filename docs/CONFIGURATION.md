@@ -70,7 +70,7 @@ loopback rather than every interface.
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `HIDE_IDENT` | `1` | Send a neutral SSH identity banner so scanners cannot fingerprint the exact server/version. `0` only stops passing `IDENT_STRING`: the patched binary has no product/version banner and sends its neutral built-in `SSH-2.0-ssh`. |
-| `IDENT_STRING` | `""` | A custom identity string, used when `HIDE_IDENT=1`. It must start with `SSH-2.0-`, be shorter than 64 characters and have no spaces and no `-` after that prefix; otherwise, or when empty, the neutral built-in `SSH-2.0-ssh` is sent. |
+| `IDENT_STRING` | `""` | A custom identity string, used when `HIDE_IDENT=1`. It must start with `SSH-2.0-`, be shorter than 64 characters and have no spaces and no `-` after that prefix; otherwise, or when empty, the neutral built-in `SSH-2.0-ssh` is sent. The WebUI refuses to save a non-empty value that does not follow this rule while `HIDE_IDENT=1`. |
 
 ## Authentication
 

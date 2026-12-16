@@ -51,6 +51,10 @@ module (`module.prop`) and on GitHub Releases.
   characters and have no spaces and no `-` after that prefix) is now named at start in `daemon.log`:
   `config: IDENT_STRING is not valid, using SSH-2.0-ssh`. Before, the server sent its neutral banner with
   no word anywhere. The saved value is unchanged.
+- **Changed behaviour:** the WebUI's Save now refuses such an `IDENT_STRING` (`err: bad IDENT_STRING`) and
+  writes nothing, while `HIDE_IDENT` is on (the default); an empty value (the neutral banner) and any value
+  with `HIDE_IDENT=0` (not sent at all) are saved as before. A config that already holds an invalid value
+  keeps it and shows it, but each Save is refused until the field is fixed or emptied.
 
 ## [v1.18] (2026-12-11)
 

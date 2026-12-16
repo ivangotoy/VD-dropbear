@@ -129,6 +129,12 @@ case "$1" in
       case "$_port" in *[!0-9]*) die "bad PORT" ;; esac
       { [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ]; } 2>/dev/null || die "bad PORT"
     fi
+    # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
+    # refused here; empty = the neutral SSH-2.0-ssh
+    _id="$(printf '%s\n' "$_in" | sed -n 's/^IDENT_STRING=//p' | tr -d '\r' | tail -n 1)"
+    _hide=1; printf '%s\n' "$_in" | grep -q '^HIDE_IDENT=' \
+      && _hide="$(printf '%s\n' "$_in" | sed -n 's/^HIDE_IDENT=//p' | tr -d '\r' | tail -n 1)"
+    [ "$_hide" != 1 ] || [ -z "$_id" ] || vddb_ident_ok "$_id" || die "bad IDENT_STRING"
     _new="$VDDB_DATA/config.new.$$"
     mkdir -p "$VDDB_DATA" 2>/dev/null
     {
