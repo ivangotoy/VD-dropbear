@@ -42,6 +42,9 @@ window.__I18N_EN = {
 
   "status_title": "Status",
   "status_checking": "checking…",
+  "loading": "loading…",
+  "nav_sections": "Sections",
+  "pw_strength": "Password strength",
   "status_running": "Running",
   "status_stopped": "Stopped",
   "status_unavailable": "unavailable",

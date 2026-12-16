@@ -116,6 +116,18 @@ appareil, lisible avant le déverrouillage : un compromis délibéré et documen
 - **Bouton Action du gestionnaire :** (re)lance le démon.
 - Il démarre aussi automatiquement au boot (sauf si vous le désactivez).
 
+## 8. Personnaliser l'interface
+
+L'onglet **Interface** adapte la WebUI à vous, sans toucher au démon :
+
+- **Langue.** Choisissez parmi 22 langues. La disposition suit automatiquement les écritures de droite
+  à gauche (arabe, persan).
+- **Thème.** Basculez entre **Système** (suit l'appareil), **Sombre** et **Clair**.
+- **Échelle de l'interface.** Agrandissez ou réduisez toute l'interface pour l'adapter à votre écran.
+
+Chaque choix est enregistré sur l'appareil et appliqué à la prochaine ouverture de la WebUI. Rien de
+tout cela ne change la façon dont le démon SSH fonctionne.
+
 ## Dépannage
 
 - **Il ne démarre pas.** Vérifiez `/data/adb/vddropbear/state/daemon.log`. Assurez-vous que **Enabled**

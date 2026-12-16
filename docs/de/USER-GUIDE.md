@@ -117,6 +117,19 @@ Kompromiss. Siehe [Sicherheitsmodell](#) in der README.
 - **Action-Schaltfläche des Managers:** startet den Daemon (neu).
 - Er startet außerdem automatisch beim Booten (sofern du ihn nicht deaktivierst).
 
+## 8. Die Oberfläche anpassen
+
+Der Tab **Oberfläche** passt die WebUI an dich an, ohne den Daemon anzurühren:
+
+- **Sprache.** Wähle aus 22 Sprachen. Das Layout folgt automatisch von rechts nach links
+  geschriebenen Schriften (Arabisch, Persisch).
+- **Design.** Wechsle zwischen **System** (folgt dem Gerät), **Dunkel** und **Hell**.
+- **Oberflächenskalierung.** Mach die ganze Oberfläche größer oder kleiner, passend zu deinem
+  Bildschirm.
+
+Jede Wahl wird auf dem Gerät gespeichert und beim nächsten Öffnen der WebUI angewendet. Nichts davon
+ändert, wie der SSH-Daemon läuft.
+
 ## Fehlerbehebung
 
 - **Er startet nicht.** Prüfe `/data/adb/vddropbear/state/daemon.log`. Stelle sicher, dass

@@ -84,7 +84,15 @@ for ABI in $ABIS; do
   export AR="$TOOLCHAIN/llvm-ar" RANLIB="$TOOLCHAIN/llvm-ranlib" STRIP="$TOOLCHAIN/llvm-strip"
   ( cd "$SRC"
     make clean >/dev/null 2>&1 || true
-    ./configure --host="$TGT" --disable-zlib --disable-syslog --disable-utmp --disable-wtmp --disable-lastlog CC="$CC" >/dev/null
+    # utmp/wtmp/lastlog/loginfunc are DISABLED explicitly: bionic has none of them, and leaving
+    # them to configure's probe makes the output host-dependent (a build host that carries the glibc
+    # utmp headers compiles spurious endutent/pututline symbols = +488 bytes, breaking byte-identity
+    # between a minimal container and a full CI runner). Disabling them is both correct for Android
+    # and the thing that keeps the daemon reproducible across build hosts.
+    ./configure --host="$TGT" --disable-zlib --disable-syslog \
+      --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
+      --disable-loginfunc --disable-pututline --disable-pututxline --disable-lastlog \
+      CC="$CC" >/dev/null
     # DYNAMIC build (links /system/bin/linker64 + bionic): static-PIE binaries
     # SIGSEGV on-device (verified on a real arm64 Android 16). See docs/BUILDING.md.
     make -j"$(nproc)" PROGRAMS="$PROGRAMS" >/dev/null

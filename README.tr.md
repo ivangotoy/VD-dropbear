@@ -101,6 +101,9 @@ bayrağına dönüşmez.
 - **USB üzerinden SSH, ADB yok.** USB bağlantı paylaşımını açın ve daemon'ı USB adresine bağlayın: kablo üzerinden aynı oturum, büyük aktarımlarda wifi'den daha hızlı ve kararlı.
   üzerinden çalışır.
 - **Her cihaz ve emülatör.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Yerelleştirilmiş, tema destekli WebUI.** Arayüz 22 dil konuşur (Arapça ve Farsça için sağdan sola
+  yazımın farkında), **Sistem / Koyu / Açık** temaları ve ayarlanabilir bir arayüz ölçeği ile. Her
+  seçim cihazda hatırlanır, hepsi **Arayüz** sekmesinde.
 
 ## Yapay zeka ajanları
 

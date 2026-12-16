@@ -112,6 +112,18 @@ unlock: sebuah trade-off yang disengaja dan terdokumentasi. Lihat [Security mode
 - **Tombol Action manajer:** (men)jalankan ulang daemon.
 - Ia juga mulai otomatis saat boot (kecuali Anda menonaktifkannya).
 
+## 8. Personalisasi antarmuka
+
+Tab **Antarmuka** menyesuaikan WebUI dengan Anda, tanpa menyentuh daemon:
+
+- **Bahasa.** Pilih dari 22 bahasa. Tata letak mengikuti aksara kanan-ke-kiri (Arab, Persia) secara
+  otomatis.
+- **Tema.** Beralih antara **Sistem** (mengikuti perangkat), **Gelap**, dan **Terang**.
+- **Skala antarmuka.** Perbesar atau perkecil seluruh antarmuka agar sesuai dengan layar Anda.
+
+Setiap pilihan disimpan di perangkat dan diterapkan saat Anda membuka WebUI berikutnya. Tidak ada satu
+pun di antaranya yang mengubah cara daemon SSH berjalan.
+
 ## Pemecahan masalah
 
 - **Tidak mau mulai.** Periksa `/data/adb/vddropbear/state/daemon.log`. Pastikan **Enabled** menyala

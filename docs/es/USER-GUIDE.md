@@ -115,6 +115,18 @@ dispositivo, que es legible antes del desbloqueo: un compromiso deliberado y doc
 - **Botón Action del gestor:** (re)lanza el daemon.
 - También se inicia automáticamente en el arranque (salvo que lo deshabilites).
 
+## 8. Personaliza la interfaz
+
+La pestaña **Interfaz** adapta la WebUI a ti, sin tocar el daemon:
+
+- **Idioma.** Elige entre 22 idiomas. El diseño sigue automáticamente las escrituras de derecha a
+  izquierda (árabe, persa).
+- **Tema.** Cambia entre **Sistema** (sigue al dispositivo), **Oscuro** y **Claro**.
+- **Escala de la interfaz.** Agranda o reduce toda la interfaz para adaptarla a tu pantalla.
+
+Cada elección se guarda en el dispositivo y se aplica la próxima vez que abras la WebUI. Nada de esto
+cambia cómo se ejecuta el daemon SSH.
+
 ## Resolución de problemas
 
 - **No arranca.** Revisa `/data/adb/vddropbear/state/daemon.log`. Asegúrate de que **Enabled** esté

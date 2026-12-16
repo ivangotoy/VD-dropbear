@@ -109,6 +109,13 @@ Hier niet geconfigureerd, afgeleid van `START_IN_BFU`:
 
 Die bevat de hostsleutel, `authorized_keys`, en het `passwd`-hashbestand. Zie [BUILDING.md](../BUILDING.md) voor het formaat van de wachtwoordhash.
 
+## Interfacevoorkeuren
+
+De taal, het thema en de interfaceschaal van de WebUI maken **geen** deel uit van deze configuratie.
+Het zijn persoonlijke weergave-instellingen, bewaard door de WebUI op het toestel en gekozen in het
+tabblad **Interface**, zonder effect op de daemon of het configuratiebestand. Zie de
+[gebruikershandleiding](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

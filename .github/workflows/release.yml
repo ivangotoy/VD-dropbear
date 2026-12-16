@@ -31,7 +31,7 @@
 #
 #  RELEASE MODEL (fleet-standard, like VD-Backup / COPG-VD): the release is triggered with
 #  `gh workflow run release.yml` and the CI creates BOTH the tag and the GitHub release
-#  directly as github-actions[bot] (via github.token) - never a human tag push, never a
+#  directly as github-actions[bot] (via github.token), never a human tag push, never a
 #  draft + manual UI "Publish" (STANDARDS §7.1; that would attribute the release to a human).
 #  dropbear does NOT bump in CI: the VDLU baseline (module/vdlu/baseline.json) is re-packed
 #  AND signed with a key kept OFF CI, so the bump + repack + sign is a LOCAL ritual
@@ -52,7 +52,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 

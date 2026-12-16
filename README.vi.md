@@ -99,6 +99,9 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
   sshfs, các trình khách giao diện đồ họa và sao lưu đều hoạt động qua cùng một kết nối.
 - **SSH qua USB, không ADB.** Bật chia sẻ kết nối USB và bind daemon vào địa chỉ USB: cùng phiên qua cáp, nhanh và ổn định hơn wifi cho các lần truyền lớn.
 - **Mọi thiết bị và trình giả lập.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **WebUI đa ngôn ngữ, tùy biến giao diện.** Giao diện hỗ trợ 22 ngôn ngữ (nhận biết văn bản viết từ
+  phải sang trái cho tiếng Ả Rập và tiếng Ba Tư), với các chủ đề **Hệ thống / Tối / Sáng** và tỷ lệ
+  giao diện điều chỉnh được. Mỗi lựa chọn được ghi nhớ trên thiết bị, tất cả nằm trong thẻ **Hiển thị**.
 
 ## Tác nhân AI
 

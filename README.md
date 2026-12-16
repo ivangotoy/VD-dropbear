@@ -98,6 +98,9 @@ globally-readable "I am being debugged" flag that anything on the device can rea
   sshfs, GUI clients and backups all work over the same connection.
 - **SSH over USB, no ADB.** Turn on USB tethering and bind the daemon to the USB address: the same session over the cable, faster and steadier than wifi for large transfers.
 - **Every device and emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Localized, themeable WebUI.** The interface speaks 22 languages (right-to-left aware for Arabic
+  and Persian), with **System / Dark / Light** themes and an adjustable interface scale. Each choice
+  is remembered on the device, all in the **Interface** tab.
 
 ## AI agents
 

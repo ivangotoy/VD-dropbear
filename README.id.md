@@ -99,6 +99,9 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
   sehingga SFTP, sshfs, klien GUI, dan pencadangan semuanya bekerja melalui koneksi yang sama.
 - **SSH lewat USB, tanpa ADB.** Nyalakan tethering USB dan ikat daemon ke alamat USB: sesi yang sama lewat kabel, lebih cepat dan stabil daripada wifi untuk transfer besar.
 - **Setiap perangkat dan emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **WebUI yang dilokalkan dan dapat diubah temanya.** Antarmukanya berbicara 22 bahasa (mengenali
+  aksara kanan-ke-kiri untuk bahasa Arab dan Persia), dengan tema **Sistem / Gelap / Terang** dan
+  skala antarmuka yang dapat disesuaikan. Setiap pilihan diingat di perangkat, semuanya di tab **Antarmuka**.
 
 ## Agen AI
 

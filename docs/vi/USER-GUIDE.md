@@ -113,6 +113,18 @@ liệu. Xem [Mô hình bảo mật](#) trong README.
 - **Nút Action của trình quản lý:** (tái) khởi chạy daemon.
 - Nó cũng tự động khởi động khi boot (trừ khi bạn vô hiệu hóa nó).
 
+## 8. Cá nhân hóa giao diện
+
+Thẻ **Hiển thị** điều chỉnh WebUI theo ý bạn, mà không đụng đến daemon:
+
+- **Ngôn ngữ.** Chọn từ 22 ngôn ngữ. Bố cục tự động theo các chữ viết từ phải sang trái (Ả Rập, Ba
+  Tư).
+- **Giao diện.** Chuyển giữa **Hệ thống** (theo thiết bị), **Tối** và **Sáng**.
+- **Tỷ lệ giao diện.** Làm toàn bộ giao diện lớn hơn hoặc nhỏ hơn cho vừa với màn hình của bạn.
+
+Mỗi lựa chọn được lưu trên thiết bị và áp dụng vào lần tiếp theo bạn mở WebUI. Không điều gì trong số
+đó thay đổi cách daemon SSH chạy.
+
 ## Xử lý sự cố
 
 - **Nó không khởi động.** Kiểm tra `/data/adb/vddropbear/state/daemon.log`. Hãy chắc chắn **Enabled**

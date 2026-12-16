@@ -99,6 +99,9 @@ zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", kter
   takže SFTP, sshfs, grafičtí klienti i zálohy fungují přes totéž připojení.
 - **SSH přes USB, bez ADB.** Zapněte USB tethering a navažte daemon na USB adresu: stejné sezení přes kabel, rychlejší a stabilnější než wifi u velkých přenosů.
 - **Každé zařízení i emulátor.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Lokalizované WebUI s volitelnými motivy.** Rozhraní mluví 22 jazyky (s ohledem na psaní zprava
+  doleva pro arabštinu a perštinu), s motivy **Systém / Tmavý / Světlý** a nastavitelným měřítkem
+  rozhraní. Každá volba se pamatuje na zařízení, vše na kartě **Rozhraní**.
 
 ## AI agenti
 

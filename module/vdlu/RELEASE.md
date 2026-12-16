@@ -67,11 +67,11 @@ counter*100 + patch`, e.g. v1.15 = 101500 -> v1.16 = 101600, patch v1.15.2 = 101
 of the fleet, so the default scheme applies (no `SCHEME` override):
 
 ```sh
-.github/scripts/version.sh bump    # feature bump (counter+1); rewrites module/module.prop + module/update.json
+.github/scripts/version.sh bump    # feature bump (counter+1), rewrites module/module.prop + module/update.json
 .github/scripts/version.sh patch   # patch bump (patch+1), e.g. a catalog-only immutable re-release
 ```
 
-> Note: v1.15 shipped as versionCode `10015` under the earlier `minor` scheme; v1.15.1 (`11501`) is the
+> Note: v1.15 shipped as versionCode `10015` under the earlier `minor` scheme. v1.15.1 (`11501`) is the
 > first release on the fleet scheme. The one-time jump is expected and stays monotonic.
 
 1. Build the module exactly as for a normal release so `module/` is the final flashable tree (same tree
@@ -91,7 +91,7 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
    scripts/repack-baseline.sh [--prev prev/manifest.json] [--out feed_dir]
    ```
 
-   It reads the version from `module/module.prop`; `--out` also stages the feed (`manifest.json` + `blobs/`).
+   It reads the version from `module/module.prop`. `--out` also stages the feed (`manifest.json` + `blobs/`).
 
    The manual equivalent (`<versionCode>` is `versionCode` from `module.prop`, monotonic, hardened blocks
    downgrades, `--prev` is the previous release manifest so paths gone since then land in `delete[]`):

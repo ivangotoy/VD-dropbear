@@ -30,6 +30,18 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [v1.19] (2026-12-15)
+
+### Fixed
+- **Right-to-left layouts (Arabic, Persian) now mirror correctly.** The status grid and the mode pill
+  follow the reading direction.
+- **The navigation and password-strength accessibility labels, and the loading placeholder, now follow
+  the chosen language** (they were fixed English before).
+
+### Changed
+- **The reproducible build verifies every downloaded source against a pinned SHA-256** (zlib, rsync,
+  OpenSSH), so a tampered or swapped archive aborts the build.
+
 ## [v1.18] (2026-12-11)
 
 ### Added

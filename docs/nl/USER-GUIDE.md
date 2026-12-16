@@ -98,6 +98,18 @@ Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (A
 - **Action-knop van de manager:** (her)start de daemon.
 - Die start ook automatisch bij het opstarten (tenzij je het uitschakelt).
 
+## 8. Personaliseer de interface
+
+Het tabblad **Interface** stemt de WebUI op jou af, zonder de daemon aan te raken:
+
+- **Taal.** Kies uit 22 talen. De lay-out volgt automatisch van rechts naar links geschreven schrift
+  (Arabisch, Perzisch).
+- **Thema.** Schakel tussen **Systeem** (volgt het toestel), **Donker** en **Licht**.
+- **Interfaceschaal.** Maak de hele interface groter of kleiner zodat die bij je scherm past.
+
+Elke keuze wordt op het toestel bewaard en toegepast de volgende keer dat je de WebUI opent. Niets
+daarvan verandert hoe de SSH-daemon draait.
+
 ## Problemen oplossen
 
 - **Het start niet.** Controleer `/data/adb/vddropbear/state/daemon.log`. Zorg dat **Enabled** aan staat en dat er een hostsleutel gegenereerd kon worden.

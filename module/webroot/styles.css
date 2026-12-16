@@ -37,7 +37,7 @@ header .brand { display:flex; flex-direction:column; }
 header .brand b { font-size:20px; letter-spacing:-.3px; }
 header .brand b span { color:var(--accent); }
 header .brand small { color:var(--muted); }
-.pill { margin-left:auto; font-size:12px; color:var(--muted); border:1px solid var(--line);
+.pill { margin-inline-start:auto; font-size:12px; color:var(--muted); border:1px solid var(--line);
   padding:3px 9px; border-radius:var(--r-pill); }
 
 .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
@@ -57,7 +57,7 @@ header .brand small { color:var(--muted); }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:13.5px; }
 .grid div { display:flex; justify-content:space-between; gap:8px; border-bottom:1px dashed var(--line); padding:5px 0; }
 .grid span { color:var(--muted); }
-.grid b { font-weight:600; word-break:break-all; text-align:right; }
+.grid b { font-weight:600; word-break:break-all; text-align:end; }
 
 .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
 button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--bg-2);

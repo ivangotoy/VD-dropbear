@@ -113,8 +113,12 @@
 它保存 host key、`authorized_keys` 以及 `passwd` 哈希文件。密码哈希格式见
 [BUILDING.md](../BUILDING.md)。
 
+## 界面首选项
+
+WebUI 的语言、主题和界面缩放**不**属于本配置的一部分。它们是个人显示设置，由 WebUI 保存在设备上，并在其 **界面** 标签页中选择，不会影响守护进程或配置文件。参见[用户指南](USER-GUIDE.md)。
+
 <!-- doc-footer -->
 
 ---
 
-> _本文档由 Claude (Anthropic) 生成，并由 VD171 维护。欢迎修正和改进；请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。_
+> _本文档由 Claude (Anthropic) 生成，并由 VD171 维护。欢迎修正和改进，请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。_

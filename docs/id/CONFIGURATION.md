@@ -116,6 +116,12 @@ Tidak dikonfigurasi di sini, ditentukan dari `START_IN_BFU`:
 Store ini menyimpan host key, `authorized_keys`, dan berkas hash `passwd`. Lihat
 [BUILDING.md](../BUILDING.md) untuk format hash kata sandi.
 
+## Preferensi antarmuka
+
+Bahasa, tema, dan skala antarmuka WebUI **bukan** bagian dari konfigurasi ini. Semuanya adalah
+pengaturan tampilan pribadi, disimpan oleh WebUI di perangkat dan dipilih di tab **Antarmuka**-nya,
+tanpa efek pada daemon atau berkas konfigurasi. Lihat [panduan pengguna](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

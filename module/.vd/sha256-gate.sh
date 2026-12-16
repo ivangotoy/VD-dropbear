@@ -2,7 +2,7 @@
 # ======================================================================
 #  VD Dropbear  ::  standalone, configurable rooted SSH daemon
 #  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
-#  Manager "Action" button: (re)launch the single daemon.
+#  Flash-time integrity gate: abort the install if any payload file fails its sha256.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0

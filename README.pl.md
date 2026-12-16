@@ -99,6 +99,9 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
   sshfs, klienci graficzni oraz kopie zapasowe, wszystko działa przez to samo połączenie.
 - **SSH przez USB, bez ADB.** Włącz tethering USB i przypnij demona do adresu USB: ta sama sesja przez kabel, szybsza i stabilniejsza niż wifi przy dużych transferach.
 - **Każde urządzenie i emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Zlokalizowany WebUI z możliwością zmiany motywu.** Interfejs mówi w 22 językach (rozpoznaje pismo
+  od prawej do lewej dla arabskiego i perskiego), z motywami **Systemowy / Ciemny / Jasny** oraz
+  regulowaną skalą interfejsu. Każdy wybór jest zapamiętywany na urządzeniu, wszystko w karcie **Interfejs**.
 
 ## Agenci AI
 

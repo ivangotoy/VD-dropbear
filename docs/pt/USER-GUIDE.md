@@ -114,6 +114,18 @@ documentado. Veja [Modelo de segurança](#) no README.
 - **Botão Action do gerenciador:** (re)inicia o daemon.
 - Ele também inicia automaticamente no boot (a menos que você desative).
 
+## 8. Personalize a interface
+
+A aba **Interface** ajusta a WebUI a você, sem mexer no daemon:
+
+- **Idioma.** Escolha entre 22 idiomas. O layout acompanha automaticamente as escritas da direita para
+  a esquerda (árabe, persa).
+- **Tema.** Alterne entre **Sistema** (acompanha o aparelho), **Escuro** e **Claro**.
+- **Escala da interface.** Deixe a interface inteira maior ou menor para combinar com a sua tela.
+
+Cada escolha é guardada no aparelho e aplicada na próxima vez que você abrir a WebUI. Nada disso muda
+como o daemon SSH funciona.
+
 ## Solução de problemas
 
 - **Não inicia.** Verifique `/data/adb/vddropbear/state/daemon.log`. Certifique-se de que **Enabled**

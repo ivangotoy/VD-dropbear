@@ -114,6 +114,19 @@ README.
 - **Pulsante Action del manager:** (ri)avvia il daemon.
 - Si avvia anche automaticamente all'avvio (a meno che tu non lo disabiliti).
 
+## 8. Personalizza l'interfaccia
+
+La scheda **Interfaccia** adatta la WebUI a te, senza toccare il daemon:
+
+- **Lingua.** Scegli tra 22 lingue. Il layout segue automaticamente le scritture da destra a sinistra
+  (arabo, persiano).
+- **Tema.** Passa tra **Sistema** (segue il dispositivo), **Scuro** e **Chiaro**.
+- **Scala dell'interfaccia.** Rendi l'intera interfaccia più grande o più piccola per adattarla al tuo
+  schermo.
+
+Ogni scelta viene salvata sul dispositivo e applicata alla successiva apertura della WebUI. Niente di
+tutto ciò cambia il modo in cui gira il daemon SSH.
+
 ## Risoluzione dei problemi
 
 - **Non si avvia.** Controlla `/data/adb/vddropbear/state/daemon.log`. Assicurati che **Enabled** sia

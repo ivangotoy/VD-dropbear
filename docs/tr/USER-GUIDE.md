@@ -113,6 +113,18 @@ bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](#) bölümüne
 - **Yönetici Action düğmesi:** daemon'u (yeniden) başlatır.
 - Ayrıca önyüklemede otomatik olarak başlar (siz devre dışı bırakmadıkça).
 
+## 8. Arayüzü kişiselleştir
+
+**Arayüz** sekmesi, daemon'a dokunmadan WebUI'yi size göre uyarlar:
+
+- **Dil.** 22 dil arasından seçin. Düzen, sağdan sola yazımları (Arapça, Farsça) otomatik olarak takip
+  eder.
+- **Tema.** **Sistem** (cihazı takip eder), **Koyu** ve **Açık** arasında geçiş yapın.
+- **Arayüz ölçeği.** Ekranınıza uyması için tüm arayüzü büyütün veya küçültün.
+
+Her seçim cihazda saklanır ve WebUI'yi bir sonraki açışınızda uygulanır. Bunların hiçbiri SSH
+daemon'unun nasıl çalıştığını değiştirmez.
+
 ## Sorun giderme
 
 - **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Enabled**'ın açık

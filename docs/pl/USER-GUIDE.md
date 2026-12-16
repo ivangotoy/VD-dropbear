@@ -116,6 +116,18 @@ który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Z
 - **Przycisk Action menedżera:** (ponownie) uruchamia demona.
 - Uruchamia się także automatycznie przy starcie (chyba że to wyłączysz).
 
+## 8. Spersonalizuj interfejs
+
+Karta **Interfejs** dopasowuje WebUI do Ciebie, bez dotykania demona:
+
+- **Język.** Wybierz spośród 22 języków. Układ automatycznie podąża za pismem od prawej do lewej
+  (arabski, perski).
+- **Motyw.** Przełączaj między **Systemowy** (podąża za urządzeniem), **Ciemny** i **Jasny**.
+- **Skala interfejsu.** Powiększ lub pomniejsz cały interfejs, aby pasował do Twojego ekranu.
+
+Każdy wybór jest zapisywany na urządzeniu i stosowany przy następnym otwarciu WebUI. Nic z tego nie
+zmienia sposobu działania demona SSH.
+
 ## Rozwiązywanie problemów
 
 - **Nie chce się uruchomić.** Sprawdź `/data/adb/vddropbear/state/daemon.log`. Upewnij się, że opcja

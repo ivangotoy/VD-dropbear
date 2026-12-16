@@ -99,6 +99,9 @@ som vad som helst på enheten kan läsa.
   SFTP, sshfs, grafiska klienter och säkerhetskopior fungerar alla över samma anslutning.
 - **SSH över USB, utan ADB.** Slå på USB-delning och bind daemonen till USB-adressen: samma session via kabeln, snabbare och stabilare än trådlöst för stora överföringar.
 - **Varje enhet och emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Lokaliserat, temabart WebUI.** Gränssnittet talar 22 språk (medvetet om höger-till-vänster för
+  arabiska och persiska), med teman **System / Mörkt / Ljust** och en justerbar gränssnittsskala. Varje
+  val kommer ihåg på enheten, allt på fliken **Gränssnitt**.
 
 ## AI-agenter
 

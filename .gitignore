@@ -69,6 +69,10 @@ TODO.local*
 /module/NOTICE
 /module/THIRD-PARTY-NOTICES.md
 
+# --- Python bytecode cache (from .github/scripts/*.py helpers) ---
+__pycache__/
+*.pyc
+
 # --- Editor / OS noise ---
 *~
 *.swp

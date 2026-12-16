@@ -116,6 +116,12 @@ Não é configurado aqui. É resolvido a partir de `START_IN_BFU`:
 Ele guarda a chave de host, o `authorized_keys` e o arquivo de hash `passwd`. Veja
 [BUILDING.md](../BUILDING.md) para o formato do hash de senha.
 
+## Preferências da interface
+
+O idioma, o tema e a escala da interface da WebUI **não** fazem parte desta configuração. São
+configurações pessoais de exibição, mantidas pela WebUI no aparelho e escolhidas na sua aba
+**Interface**, sem efeito sobre o daemon ou o arquivo de configuração. Veja o [guia do usuário](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

@@ -122,6 +122,12 @@ sets `authorized_keys` back to mode `0600`, owner root: the SSH server refuses a
 group- or other-writable or owned by another account. See
 [BUILDING.md](BUILDING.md) for the password hash format.
 
+## Interface preferences
+
+The WebUI's language, theme and interface scale are **not** part of this configuration. They are
+personal display settings, kept by the WebUI on the device and chosen in its **Interface** tab, with
+no effect on the daemon or the config file. See the [user guide](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

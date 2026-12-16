@@ -117,6 +117,13 @@ Non configuré ici, résolu à partir de `START_IN_BFU` :
 Il contient la host key, `authorized_keys` et le fichier de hachages `passwd`. Voir
 [BUILDING.md](../BUILDING.md) pour le format du hachage de mot de passe.
 
+## Préférences de l'interface
+
+La langue, le thème et l'échelle de l'interface de la WebUI ne font **pas** partie de cette
+configuration. Ce sont des réglages d'affichage personnels, conservés par la WebUI sur l'appareil et
+choisis dans son onglet **Interface**, sans effet sur le démon ni sur le fichier de configuration.
+Voir le [guide de l'utilisateur](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

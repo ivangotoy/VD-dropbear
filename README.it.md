@@ -98,6 +98,9 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
   `rsync`, così SFTP, sshfs, client GUI e backup funzionano tutti sulla stessa connessione.
 - **SSH via USB, senza ADB.** Attiva il tethering USB e lega il daemon all'indirizzo USB: la stessa sessione via cavo, più veloce e stabile del wifi per i trasferimenti grandi.
 - **Ogni dispositivo ed emulatore.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **WebUI localizzata e con temi.** L'interfaccia parla 22 lingue (con riconoscimento della scrittura
+  da destra a sinistra per l'arabo e il persiano), con i temi **Sistema / Scuro / Chiaro** e una scala
+  dell'interfaccia regolabile. Ogni scelta viene ricordata sul dispositivo, tutto nella scheda **Interfaccia**.
 
 ## Agenti AI
 

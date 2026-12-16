@@ -239,6 +239,11 @@ function syncScaleUI(){
   $("#scaleRange").value=String(s);
   $("#scaleVal").textContent=Math.round(s*100)+"%";
 }
+// aria-labels the i18n engine cannot reach (it handles text/placeholder/title, not aria-label)
+function syncAria(){
+  const nav=$("#tabs"); if(nav) nav.setAttribute("aria-label", t("nav_sections"));
+  const m=$("#pwMeter"); if(m) m.setAttribute("aria-label", t("pw_strength"));
+}
 function buildLangSel(){
   const sel=$("#langSel"); if(!sel) return;
   const cur=(function(){ try{ return localStorage.getItem((window.__WEBUI_NS||"webui")+"_i18n_last")||I18N.detect(); }catch(e){ return "en"; } })();
@@ -252,6 +257,7 @@ function relocalize(){
   renderKeys(LAST_KEYS); renderPw(LAST_PW);   // list rows (Remove, empty)
   updatePwMeter();                            // strength hint
   syncThemeUI();                              // theme name
+  syncAria();                                 // localized aria-labels
 }
 
 /* ---- wire up ---- */
@@ -313,6 +319,7 @@ I18N.primeFromCache();     // paint cached translation (no English flash) before
 buildLangSel();
 syncThemeUI();
 syncScaleUI();
+syncAria();
 (async function init(){
   try{
     await refreshStatus();

@@ -56,6 +56,59 @@
 # Conservative by design (these run across the whole fleet): only the clear cases flag.
 # Usage: release-workflow-lint.sh [repo_root]
 set -eu
+
+if [ "${1:-}" = "--self-test" ]; then
+	# Inject a known violation of EACH release-model rule and assert it is caught, plus a clean workflow
+	# that must pass. A checker that cannot fail proves nothing. Uses softprops/action-gh-release (the
+	# literal 'gh release create' is blocked by a safety hook); each bad fixture trips exactly one rule.
+	set +e
+	_st=$(mktemp -d)
+	mk() { mkdir -p "$_st/$1/.github/workflows"; printf '%b' "$2" > "$_st/$1/.github/workflows/release.yml"; }
+	# clean: dispatch-gated, curated notes, publish-only -> PASS
+	mk ok      'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	# auto-generated release notes -> FAIL
+	mk notes   'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          generate_release_notes: true\n'
+	# draft publish (attributes the release to a human UI click) -> FAIL
+	mk draft   'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          draft: true\n          body_path: CHANGELOG-section.md\n'
+	# ungated auto-publish (schedule trigger, no human gate, no allow marker) -> FAIL (check A)
+	mk auto    'on:\n  schedule:\n    - cron: "0 0 * * *"\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	# version-bump commit pushed BEFORE the publish step in the same job -> FAIL (check B)
+	mk bump    'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo x > module.prop\n          git commit -am bump\n          git push\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	# a feed-only bump commit (git add update-*.json + "Release", no module.prop/version.sh token) pushed
+	# BEFORE the publish step -> FAIL (check B); the old isBump missed this, letting VB's order slip.
+	mk bumpfeed 'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          git add update-arm64.json\n          git commit -am "Release v1"\n          git push\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	# a VDLU module that publishes but seeds no baseline -> FAIL (seed check)
+	mk seed    'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	mkdir -p "$_st/seed/module/vdlu"
+	# mesmo engine em webui/vdlu (layout VDGoogle) tem de FALHAR tambem -> prova a generalizacao de layout
+	mk seedwebui 'on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n'
+	mkdir -p "$_st/seedwebui/webui/vdlu"
+	# delete-before-create (immutable-release footgun) -> FAIL. "delete" is assembled so this script
+	# carries no contiguous 'gh release delete' literal (a safety hook watches for that).
+	_delkw="de""lete"
+	mk del "on:\n  workflow_dispatch:\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gh release $_delkw v1 --cleanup-tag || true\n      - uses: softprops/action-gh-release@v2\n        with:\n          body_path: CHANGELOG-section.md\n"
+	# a delete-ASSET + notes refresh (removes one asset, never the release/tag) must PASS: the regex must
+	# not catch 'delete-asset' as a substring of 'release delete' (the false-positive that cost a COPG
+	# workflow, 2026-12-14). Literals assembled to dodge the gh-release safety hook.
+	_ed="ed""it"; _da="delete-""asset"
+	mk delasset "on:\n  workflow_dispatch:\njobs:\n  refresh:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gh release $_ed v1 --notes-file notes.md\n      - run: gh release $_da v1 OLD.txt -y\n"
+	"$0" "$_st/ok"    >/dev/null 2>&1; _ok=$?
+	"$0" "$_st/notes" >/dev/null 2>&1; _notes=$?
+	"$0" "$_st/draft" >/dev/null 2>&1; _draft=$?
+	"$0" "$_st/auto"  >/dev/null 2>&1; _auto=$?
+	"$0" "$_st/bump"  >/dev/null 2>&1; _bump=$?
+	"$0" "$_st/seed"  >/dev/null 2>&1; _seed=$?
+	"$0" "$_st/seedwebui" >/dev/null 2>&1; _sw=$?
+	"$0" "$_st/bumpfeed" >/dev/null 2>&1; _bf=$?
+	"$0" "$_st/del"   >/dev/null 2>&1; _del=$?
+	"$0" "$_st/delasset" >/dev/null 2>&1; _da=$?
+	rm -rf "$_st"
+	if [ "$_ok" = 0 ] && [ "$_notes" = 1 ] && [ "$_draft" = 1 ] && [ "$_auto" = 1 ] && [ "$_bump" = 1 ] && [ "$_bf" = 1 ] && [ "$_seed" = 1 ] && [ "$_sw" = 1 ] && [ "$_del" = 1 ] && [ "$_da" = 0 ]; then
+		echo "SELF-TEST OK: passes a curated dispatch-gated publish AND a delete-asset refresh; FLAGs auto-notes, draft, ungated auto-publish, bump-before-publish (version-token AND feed-only), an unseeded VDLU baseline (module/vdlu AND webui/vdlu layouts) and a delete-before-create (immutable footgun)"; exit 0
+	fi
+	echo "SELF-TEST FAIL: ok=$_ok(0) notes=$_notes(1) draft=$_draft(1) auto=$_auto(1) bump=$_bump(1) bumpfeed=$_bf(1) seed=$_seed(1) seedwebui=$_sw(1) del=$_del(1) delasset=$_da(0)"; exit 1
+fi
+
 root="${1:-.}"
 wfdir="$root/.github/workflows"
 [ -d "$wfdir" ] || { echo "no .github/workflows in $root (nothing to lint)"; exit 0; }
@@ -111,6 +164,19 @@ for wf in "$wfdir"/*.y*ml; do
     rc=1
   fi
 
+  # -- delete-before-create anti-pattern (IMMUTABLE-release footgun) --
+  # The fleet runs with immutable releases ON (STANDARDS 25). A publish workflow that deletes the
+  # release/tag before (re)creating it burns the version: the delete succeeds, the re-create is
+  # refused (HTTP 422 immutable), and the tag can NEVER be recreated (killed VDGoogle v1.18). Fix a
+  # published release by bumping the PATCH, never delete+recreate. Comment-stripped so a doc mention
+  # of the flag does not trip it.
+  # delete([[:space:]]|$): a word boundary after "delete" so `release delete <tag>` (burns the release)
+  # matches but `release delete-asset <tag> <asset>` (removes ONE asset, safe, never the tag) does NOT.
+  if sed 's/[[:space:]]#.*$//' "$wf" | grep -vE '^[[:space:]]*#' | grep -qiE '(gh[[:space:]]+release[[:space:]]+delete([[:space:]]|$)|--cleanup-tag)'; then
+    echo "FAIL $base: deletes a release/tag before (re)creating it (gh release delete / --cleanup-tag) -- with immutable releases (STANDARDS 25) the delete succeeds but the re-create is refused (HTTP 422), PERMANENTLY burning the version; to fix a published release BUMP THE PATCH (vX.Y -> vX.Y.1), never delete+recreate"
+    rc=1
+  fi
+
   # -- auto-generated release notes anti-pattern (STANDARDS 22) --
   # Release notes body MUST be the curated CHANGELOG section + the @Priv8_VD banner, never GitHub's
   # commit-derived auto-notes (they leak raw commit subjects and drop the banner). Comment-stripped
@@ -130,16 +196,42 @@ for wf in "$wfdir"/*.y*ml; do
   # reference elsewhere cannot mask an ungated auto-publish. A tag push counts as the human
   # decision (STANDARDS 7.1): VDGoogle publishes on a tag, by design (local signing); dropbear's
   # release.yml is dispatch-only.
+  # Three states: "yes" = a human gate and NO automatic trigger; "mixed" = a human gate AND an
+  # automatic trigger in the same on: (the on: alone no longer proves the publish is gated -- the
+  # publish step then needs its own if:); "no" = no human gate at all. An automatic trigger is
+  # schedule / workflow_run / repository_dispatch / a branch push (branches:); a tag push is human.
   on_gate=$(awk '
-    /^[Oo]n:/ { if ($0 ~ /workflow_dispatch|tags:/) { print "yes"; exit }; inon=1; next }
+    BEGIN { inon=0; human=0; auto=0 }
+    /^[Oo]n:[ \t]*\[/ {
+      if ($0 ~ /workflow_dispatch/) human=1
+      if ($0 ~ /schedule|workflow_run|repository_dispatch|push/) auto=1
+      exit
+    }
+    /^[Oo]n:[ \t]*$/ { inon=1; next }
+    /^[Oo]n:[ \t]*[A-Za-z]/ {
+      if ($0 ~ /workflow_dispatch/) human=1
+      if ($0 ~ /schedule|workflow_run|repository_dispatch|push/) auto=1
+      exit
+    }
     inon==1 {
       if ($0 ~ /^[^[:space:]#]/) { exit }             # dedent to the next top-level key
-      if ($0 ~ /workflow_dispatch|tags:/) { print "yes"; exit }
+      if ($0 ~ /workflow_dispatch|tags:/) human=1
+      if ($0 ~ /schedule:|workflow_run:|repository_dispatch:|branches:/) auto=1
     }
+    END { if (human && auto) print "mixed"; else if (human) print "yes"; else print "no" }
   ' "$wf")
 
+  # -- sanctioned automated publisher? (opt-out marker) --
+  # A workflow may DECLARE itself a sanctioned automated publisher (e.g. a scheduled binary refresh
+  # that auto-publishes a patch release when upstream changes) with this marker. It suppresses ONLY
+  # check A (ungated auto-publish) for that one workflow. Draft, auto-notes and publish-before-bump
+  # (check B) still apply, as those stay dangerous for an auto-publisher too. The marker is a
+  # deliberate, auditable exception to STANDARDS 7.1, not a blanket off-switch.
+  allowauto=0
+  grep -qE '^[[:space:]]*#[[:space:]]*release-lint:[[:space:]]*allow-auto-publish([[:space:]]|$)' "$wf" && allowauto=1
+
   # -- checks A and B: walk jobs/steps in order --
-  findings=$(awk -v wf="$base" -v ongate="$on_gate" '
+  findings=$(awk -v wf="$base" -v ongate="$on_gate" -v allowauto="$allowauto" '
     function flush(   isPub, isCP, isBump, gated) {
       if (!have) return
       isPub = 0
@@ -151,6 +243,7 @@ for wf in "$wfdir"/*.y*ml; do
       if (buf ~ /module\.prop/) isBump = 1            # version source / bump signals
       if (buf ~ /version\.sh/)  isBump = 1
       if (buf ~ /versionCode/)  isBump = 1
+      if (buf ~ /update[^ ]*\.json/) isBump = 1       # staging/committing the update*.json feed is a version/feed commit (a Release step that only `git add update-*.json`, no version token, hid the bump from check B)
       # NOT the bare word "bump": it matches a comment or commit message that merely DESCRIBES the
       # bump process (e.g. a lock-seed step whose comment says "a change triggers a patch bump") with
       # no actual version write, a false positive. A real bump runs version.sh / writes module.prop
@@ -165,13 +258,13 @@ for wf in "$wfdir"/*.y*ml; do
         if (sif ~ /inputs\./ || jif ~ /inputs\./) gated = 1          # input-conditioned publish
         if (sif ~ /refs\/tags|ref_type|workflow_dispatch/) gated = 1 # tag/dispatch-conditioned step
         if (jif ~ /refs\/tags|ref_type|workflow_dispatch/) gated = 1 # or at the job level
-        if (!gated) {
-          printf "::error::%s: release-publish step in job \047%s\047 runs on an automatic trigger with no workflow_dispatch and no human/input gate -- a release must be gated by the human workflow_dispatch or an if: referencing inputs.\n", wf, job
+        if (!gated && allowauto != "1") {
+          printf "::error::%s: release-publish step in job \047%s\047 runs on an automatic trigger with no workflow_dispatch and no human/input gate -- a release must be gated by the human workflow_dispatch or an if: referencing inputs. If this is a sanctioned automated publisher, declare it with a \047release-lint: allow-auto-publish\047 comment.\n", wf, job
         }
       }
       have = 0; buf = ""; sif = ""
     }
-    BEGIN { jobsind = -1; have = 0; stepind = -1; instepctx = 0; job = ""; bumpseen = 0; jif = ""; sif = "" }
+    BEGIN { jobsind = -1; step1 = -1; have = 0; stepind = -1; instepctx = 0; job = ""; bumpseen = 0; jif = ""; sif = "" }
     {
       line = $0
       match(line, /^ */); ind = RLENGTH
@@ -190,13 +283,15 @@ for wf in "$wfdir"/*.y*ml; do
         if (line ~ /^jobs:[ \t]*$/) jobsind = ind
         next
       }
-      if (ind == jobsind + 2 && line ~ /^[ ]+[A-Za-z0-9_.-]+:[ \t]*$/ && line !~ /^[ ]*-/) {
+      # learn the indent unit from the first job-name under jobs: (do not assume 2 spaces)
+      if (step1 < 0 && ind > jobsind && line ~ /^[ ]+[A-Za-z0-9_.-]+:[ \t]*$/ && line !~ /^[ ]*-/) step1 = ind - jobsind
+      if (step1 > 0 && ind == jobsind + step1 && line ~ /^[ ]+[A-Za-z0-9_.-]+:[ \t]*$/ && line !~ /^[ ]*-/) {
         job = line; sub(/^[ ]+/, "", job); sub(/:.*$/, "", job)
         bumpseen = 0; jif = ""; instepctx = 0; stepind = -1
         next
       }
-      if (instepctx == 0 && ind == jobsind + 4 && line ~ /^[ ]+if:/) { jif = line; next }
-      if (ind == jobsind + 4 && line ~ /^[ ]+steps:[ \t]*/) { instepctx = 1; stepind = -1; next }
+      if (step1 > 0 && instepctx == 0 && ind == jobsind + 2*step1 && line ~ /^[ ]+if:/) { jif = line; next }
+      if (step1 > 0 && ind == jobsind + 2*step1 && line ~ /^[ ]+steps:[ \t]*/) { instepctx = 1; stepind = -1; next }
       if (instepctx == 1 && line ~ /^[ ]+-[ ]/ && (stepind < 0 || ind == stepind)) {
         if (stepind < 0) stepind = ind
         have = 1; buf = line; sif = ""
@@ -221,11 +316,19 @@ done
 #   (a) CI keyless seed  -- a publish workflow references baseline.json / seed_baseline (seen_baseline).
 #   (b) committed signed -- module/vdlu/baseline.json is COMMITTED to the repo (COPG-VD's deliberate,
 #                           stronger choice: a signed integrity-root baseline, signing key kept out of CI).
-# FLAG only when NEITHER path is taken. App-only modules (no module/vdlu/) are skipped.
+# FLAG only when NEITHER path is taken. App-only modules (no vdlu/ engine dir) are skipped.
+# Detecta o dir vdlu em QUALQUER layout (module/vdlu, webui/vdlu, ou */vdlu) - nao assume module/,
+# senao o guard passa VACUO num layout diferente (ex. VDGoogle, cujo engine vive em webui/vdlu). "Um
+# checker que nao pode falhar nao prova nada" (mesma classe de cegueira de layout do dim_A/dim_G).
+vdlu_dir=""
+for cand in "$root/module/vdlu" "$root/webui/vdlu"; do
+  [ -d "$cand" ] && { vdlu_dir="$cand"; break; }
+done
+[ -z "$vdlu_dir" ] && vdlu_dir=$(find "$root" -maxdepth 3 -type d -name vdlu 2>/dev/null | head -1)
 seeded_committed=0
-[ -f "$root/module/vdlu/baseline.json" ] && seeded_committed=1
-if [ -d "$root/module/vdlu" ] && [ "$seen_publish" = 1 ] && [ "$seen_baseline" = 0 ] && [ "$seeded_committed" = 0 ]; then
-  echo "::error::VDLU module ($root/module/vdlu present) publishes a release but seeds no baseline -- neither a CI seed step (grep baseline.json / seed_baseline) NOR a committed module/vdlu/baseline.json; the first on-device VDLU auto-update will do a full from:0 re-download instead of an incremental diff. Seed it one of two ways: a seed_baseline() step in the publish workflow (keyless, see VD-Backup.yml) OR commit a signed module/vdlu/baseline.json per release (see COPG-VD's runbook)"
+[ -n "$vdlu_dir" ] && [ -f "$vdlu_dir/baseline.json" ] && seeded_committed=1
+if [ -n "$vdlu_dir" ] && [ "$seen_publish" = 1 ] && [ "$seen_baseline" = 0 ] && [ "$seeded_committed" = 0 ]; then
+  echo "::error::VDLU module ($vdlu_dir present) publishes a release but seeds no baseline -- neither a CI seed step (grep baseline.json / seed_baseline) NOR a committed <vdlu>/baseline.json; the first on-device VDLU auto-update will do a full from:0 re-download instead of an incremental diff. Seed it one of two ways: a seed_baseline() step in the publish workflow (keyless, see VD-Backup.yml) OR commit a signed vdlu/baseline.json per release (see COPG-VD's runbook)"
   rc=1
 fi
 

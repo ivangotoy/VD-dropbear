@@ -112,6 +112,18 @@ odemčením (například abys zařízení po restartu odemkl na dálku), zapni
 - **Tlačítko Action ve správci:** (znovu)spustí démona.
 - Startuje také automaticky při bootu (pokud jej nevypneš).
 
+## 8. Přizpůsob si rozhraní
+
+Karta **Rozhraní** přizpůsobí WebUI tobě, aniž by se dotkla démona:
+
+- **Jazyk.** Vyber z 22 jazyků. Rozvržení automaticky následuje písma psaná zprava doleva (arabština,
+  perština).
+- **Motiv.** Přepínej mezi **Systém** (řídí se zařízením), **Tmavý** a **Světlý**.
+- **Měřítko rozhraní.** Zvětši nebo zmenši celé rozhraní, aby sedělo tvé obrazovce.
+
+Každá volba se ukládá na zařízení a použije se, až příště otevřeš WebUI. Nic z toho nemění, jak běží
+SSH démon.
+
 ## Řešení potíží
 
 - **Nechce nastartovat.** Zkontroluj `/data/adb/vddropbear/state/daemon.log`. Ujisti se, že je

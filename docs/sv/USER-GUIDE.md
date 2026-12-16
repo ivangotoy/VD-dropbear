@@ -112,6 +112,18 @@ en medveten, dokumenterad avvägning. Se [Säkerhetsmodell](#) i README.
 - **Hanterarens Action-knapp:** (åter)startar daemonen.
 - Den startar också automatiskt vid uppstart (om du inte inaktiverar den).
 
+## 8. Anpassa gränssnittet
+
+Fliken **Gränssnitt** skräddarsyr WebUI efter dig, utan att röra daemonen:
+
+- **Språk.** Välj bland 22 språk. Layouten följer höger-till-vänster-skript (arabiska, persiska)
+  automatiskt.
+- **Tema.** Växla mellan **System** (följer enheten), **Mörkt** och **Ljust**.
+- **Gränssnittsskala.** Gör hela gränssnittet större eller mindre så att det passar din skärm.
+
+Varje val lagras på enheten och tillämpas nästa gång du öppnar WebUI. Inget av det ändrar hur
+SSH-daemonen körs.
+
 ## Felsökning
 
 - **Den startar inte.** Kontrollera `/data/adb/vddropbear/state/daemon.log`. Se till att **Enabled** är

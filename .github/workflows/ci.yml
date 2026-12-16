@@ -22,10 +22,9 @@
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
 #
-#  STANDARDS.md §7: canonical split - ci.yml (this, push/PR) + release.yml (manual dispatch -> tag + publish).
-#  The real build/publish lives in release.yml; keep this cheap and build-free-ish.
-#  Only GitHub's own actions (actions/*) are used, by major tag; a third-party action would be pinned
-#  by commit SHA (STANDARDS §7.1, supply-chain safety).
+#  STANDARDS.md §7: canonical split into ci.yml (this, push/PR) + release.yml (tag, publish).
+#  The real build/publish lives in release.yml. This one stays cheap and build-free-ish.
+#  Actions are first-party GitHub only (checkout, upload-artifact), pinned to a major-version tag. No third-party actions are used (STANDARDS §7.1, supply-chain safety).
 
 name: CI
 
@@ -39,7 +38,7 @@ permissions:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 

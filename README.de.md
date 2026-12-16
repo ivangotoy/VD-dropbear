@@ -104,6 +104,10 @@ alles auf dem Gerät auslesen kann.
   `rsync` mit, sodass SFTP, sshfs, GUI-Clients und Backups alle über dieselbe Verbindung laufen.
 - **SSH über USB, ohne ADB.** Schalte USB-Tethering ein und binde den Daemon an die USB-Adresse: dieselbe Sitzung über das Kabel, schneller und stabiler als WLAN bei großen Übertragungen.
 - **Jedes Gerät und jeder Emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Lokalisierte, anpassbare WebUI.** Die Oberfläche spricht 22 Sprachen (mit
+  Rechts-nach-links-Unterstützung für Arabisch und Persisch), mit den Designs **System / Dunkel /
+  Hell** und einer einstellbaren Oberflächenskalierung. Jede Wahl wird auf dem Gerät gemerkt, alles im
+  Tab **Oberfläche**.
 
 ## KI-Agenten
 

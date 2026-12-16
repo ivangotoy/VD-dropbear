@@ -97,6 +97,9 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
   então SFTP, sshfs, clientes gráficos e backups funcionam todos pela mesma conexão.
 - **SSH por USB, sem ADB.** Ative o tethering USB e faça o bind do daemon no endereço USB: a mesma sessão pelo cabo, mais rápida e estável que o wifi para transferências grandes.
 - **Todo aparelho e emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **WebUI localizada e com temas.** A interface fala 22 idiomas (reconhece a escrita da direita para
+  a esquerda no árabe e no persa), com os temas **Sistema / Escuro / Claro** e uma escala da interface
+  ajustável. Cada escolha é lembrada no aparelho, tudo na aba **Interface**.
 
 ## Agentes de IA
 

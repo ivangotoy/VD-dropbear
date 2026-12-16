@@ -103,6 +103,9 @@ el dispositivo puede leer.
 - **SSH por USB, sin ADB.** Activa el anclaje USB y vincula el daemon a la dirección USB: la misma sesión por el cable, más rápida y estable que el wifi para transferencias grandes.
   la misma conexión.
 - **Todo dispositivo y emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **WebUI localizada y con temas.** La interfaz habla 22 idiomas (con soporte de derecha a izquierda
+  para árabe y persa), con temas **Sistema / Oscuro / Claro** y una escala de interfaz ajustable. Cada
+  elección se recuerda en el dispositivo, todo en la pestaña **Interfaz**.
 
 ## Agentes de IA
 

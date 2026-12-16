@@ -116,6 +116,12 @@ Không được cấu hình ở đây, được xác định từ `START_IN_BFU`
 Nó chứa host key, `authorized_keys`, và tệp hash `passwd`. Xem [BUILDING.md](../BUILDING.md) để biết
 định dạng hash mật khẩu.
 
+## Tùy chọn giao diện
+
+Ngôn ngữ, giao diện và tỷ lệ giao diện của WebUI **không** phải là một phần của cấu hình này. Chúng là
+các thiết lập hiển thị cá nhân, được WebUI giữ trên thiết bị và chọn trong thẻ **Hiển thị** của nó, không
+ảnh hưởng đến daemon hay tệp cấu hình. Xem [hướng dẫn người dùng](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---

@@ -117,6 +117,13 @@ Wird nicht hier konfiguriert, wird aus `START_IN_BFU` abgeleitet:
 Er enthält den Host-Schlüssel, `authorized_keys` und die `passwd`-Hash-Datei. Zum Format des
 Passwort-Hashes siehe [BUILDING.md](../BUILDING.md).
 
+## Oberflächeneinstellungen
+
+Sprache, Design und Oberflächenskalierung der WebUI sind **nicht** Teil dieser Konfiguration. Es sind
+persönliche Anzeigeeinstellungen, die die WebUI auf dem Gerät vorhält und die in ihrem Tab
+**Oberfläche** gewählt werden, ohne Wirkung auf den Daemon oder die Konfigurationsdatei. Siehe
+[Benutzerhandbuch](USER-GUIDE.md).
+
 <!-- doc-footer -->
 
 ---
