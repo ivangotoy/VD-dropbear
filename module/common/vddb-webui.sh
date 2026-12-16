@@ -268,11 +268,15 @@ case "$1" in
     _idx="$2"
     case "$_idx" in ''|*[!0-9]*) die "bad index" ;; esac
     [ -f "$_f" ] || die "no keys"
-    _tmp="$_f.tmp.$$"; _i=0
+    # only a line list-keys shows (a key line) is removed: an index past the end, 0, or one that names a
+    # blank or comment line is refused and nothing is written
+    _tmp="$_f.tmp.$$"; _i=0; _hit=
     while IFS= read -r _line || [ -n "$_line" ]; do
-      _i=$((_i+1)); [ "$_i" = "$_idx" ] && continue
+      _i=$((_i+1))
+      if [ "$_i" = "$_idx" ] && _keyline "$_line"; then _hit=1; continue; fi
       printf '%s\n' "$_line"
     done < "$_f" > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+    [ -n "$_hit" ] || { rm -f "$_tmp"; die "no such key"; }
     _install "$_tmp" "$_f"
     echo "ok"
     ;;

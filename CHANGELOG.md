@@ -71,6 +71,8 @@ module (`module.prop`) and on GitHub Releases.
   a line that starts with spaces or tabs and then `#` is a comment, and a bare key after leading blanks is
   skipped by the server (a line with blanks, options and a key still works). Before, such lines were listed
   as keys and adding that key again answered "key already present" although the server did not use it.
+- Removing a key by a number that names no key (past the end of the list, `0`, or a blank or comment line)
+  now answers `err: no such key` and changes nothing; before, it answered "ok".
 
 ## [v1.18] (2026-12-11)
 
