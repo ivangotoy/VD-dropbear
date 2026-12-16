@@ -62,11 +62,11 @@
    "file": "curl",
    "source": "https://github.com/VD171/VDLiveUpdate",
    "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
-   "path": "tools/curl/x86_64/curl",
+   "path": "built by this fork with tools/curl/build.sh",
    "license": "curl license; Mbed TLS: Apache-2.0 (licenses/curl-NOTICE)",
-   "sha256": "0330fcb6c1e7dfb3f87b2ad13a7f17da1b5a57c794152bd36f45dea7497b6f1f",
-   "bytes": 1135912,
-   "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), NDK r29, api 28; sources, tarball hashes and build script: tools/curl/PROVENANCE.json and tools/curl/build.sh at the commit above"
+   "sha256": "d48673e2160c906dd870524b0f16efe1f5fa3cd1f5de2fd27818b6c0bc317595",
+   "bytes": 1135608,
+   "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), Android NDK r30 (30.0.16248370), api 28; built by this fork offline in a Docker container (Ubuntu 26.04, cmake 4.2.3) with tools/curl/build.sh of the commit above (NDK=<NDK r30>, run in /w/curl, MBEDTLS_SRC=/w/curl/mbedtls-3.6.7 and CURL_SRC=/w/curl/curl-8.11.1, unpacked from mbedtls-3.6.7.tar.bz2 sha256 a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6 and curl-8.11.1.tar.xz sha256 c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56, the hashes in tools/curl/PROVENANCE.json there); two builds give the same bytes (the /w/curl source path is in the binaries' Mbed TLS strings, so the same bytes need that path)"
   }
  ]
 }
