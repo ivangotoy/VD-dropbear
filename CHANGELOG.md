@@ -67,6 +67,10 @@ module (`module.prop`) and on GitHub Releases.
   as written, backslashes included. Adding a key in the WebUI still refuses such lines: a server started
   before the update keeps the old behaviour until its next start. The server binaries are rebuilt from the
   same Dropbear 2026.95 with the merged build script; `dropbearkey` is byte-identical.
+- The WebUI key list and the duplicate check of Add key now read `authorized_keys` lines as the server does:
+  a line that starts with spaces or tabs and then `#` is a comment, and a bare key after leading blanks is
+  skipped by the server (a line with blanks, options and a key still works). Before, such lines were listed
+  as keys and adding that key again answered "key already present" although the server did not use it.
 
 ## [v1.18] (2026-12-11)
 

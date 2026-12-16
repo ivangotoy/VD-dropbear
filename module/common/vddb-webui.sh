@@ -70,6 +70,17 @@ ALLOW_LOCAL_FORWARD ALLOW_REMOTE_FORWARD GATEWAY_PORTS RECEIVE_WINDOW HOSTKEY_TY
 
 _is_key() { for _k in $VDDB_KEYS; do [ "$1" = "$_k" ] && return 0; done; return 1; }
 
+# an authorized_keys line the server reads as a key (svr-authpubkey.c): not blank, no '#' after the leading
+# blanks (a comment), and a line that starts with blanks carries an option list before its key: there the
+# server takes the first word as the option list, so a bare key after blanks is skipped
+_keyline() {
+    _kl="${1#"${1%%[! 	]*}"}"
+    case "$_kl" in ''|\#*) return 1 ;; esac
+    [ "$_kl" = "$1" ] && return 0
+    case "$_kl" in ssh-*|ecdsa-sha2-*|sk-*) return 1 ;; esac
+    return 0
+}
+
 # single-quote a value so the config stays safe to `.` (source): ' -> '\''
 _sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
@@ -182,8 +193,7 @@ case "$1" in
     _i=0
     while IFS= read -r _line || [ -n "$_line" ]; do
       _i=$((_i+1))
-      [ -n "$_line" ] || continue
-      case "$_line" in \#*) continue ;; esac
+      _keyline "$_line" || continue
       printf '%s\t%s\n' "$_i" "$(b64 "$_line")"
     done < "$_f"
     ;;
@@ -235,12 +245,18 @@ case "$1" in
     _kn=$(( (4 + ${#_kt}) / 3 * 4 ))
     [ "$(printf '%s' "$_blob" | cut -c1-"$_kn")" = "$(printf '%s' "$_kp" | cut -c1-"$_kn")" ] || die "bad key data"
     # the same line again is a no-op; the same key on another line is refused: the server takes the
-    # first line that holds a key, so a second line (restricted or not) would never apply. A
-    # commented-out line is not a key (list-keys skips it too).
-    if [ -f "$_f" ] && grep -v '^#' "$_f" 2>/dev/null | grep -qxF "$_key"; then echo "ok"; exit 0; fi
-    if [ -f "$_f" ] && grep -v '^#' "$_f" 2>/dev/null | sed 's/$/ /' | grep -qF " $_blob "; then
-      die "key already present (remove it first)"
+    # first line that holds a key, so a second line (restricted or not) would never apply. Only lines
+    # the server reads as keys count (_keyline; list-keys shows the same ones).
+    _dup=
+    if [ -f "$_f" ]; then
+      while IFS= read -r _line || [ -n "$_line" ]; do
+        _keyline "$_line" || continue
+        [ "$_line" = "$_key" ] && { _dup=same; break; }
+        case " $_line " in *" $_blob "*) _dup=blob ;; esac
+      done < "$_f"
     fi
+    [ "$_dup" = same ] && { echo "ok"; exit 0; }
+    [ "$_dup" = blob ] && die "key already present (remove it first)"
     # a hand-edited file may lack the final newline: end that line first
     if [ -s "$_f" ] && [ -n "$(tail -c 1 "$_f")" ]; then echo >> "$_f" || die "append failed"; fi
     printf '%s\n' "$_key" >> "$_f" || die "append failed"
