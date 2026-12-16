@@ -3287,7 +3287,8 @@ miss = [f for f in need if not any(fnmatch.fnmatchcase(f, p) for p in pats)]
 sys.exit("not in wiki-sync paths: " + " ".join(miss)) if miss else print("ok", len(need), pats)
 PY
 }
-# the ./configure command of scripts/build.sh with its backslash-continued lines joined
+# the ./configure command of scripts/build.sh with its backslash-continued lines joined; the flags are
+# matched as whole words (" --disable-utmp "): --disable-utmpx alone must not pass for --disable-utmp
 build_configure_cmd() {
     awk '/^[[:space:]]*\.\/configure /{f=1} f{printf "%s ", $0; if ($0 !~ /\\$/) exit}' "$REPO/scripts/build.sh"
 }
@@ -3295,7 +3296,7 @@ build_configure_cmd() {
 # source gave different vddropbear bytes on different machines; the configure line disables it
 t_build_configure_no_utmp() {
     _l=$(build_configure_cmd) && [ -n "$_l" ] || { fail "no configure line"; return 1; }
-    expect_has "$_l" "--disable-utmp"
+    expect_has " $_l " " --disable-utmp "
 }
 # Android 7-10: bionic gives root the login shell /system/bin/sh and there is no /etc/shells, so
 # Dropbear's shell check (svr-auth.c) refused every login; patch 0005 accepts that shell on Android
@@ -3317,7 +3318,7 @@ t_build_rsync_host_probes_pinned() {
 # PTY login/logout. Both are disabled, and the committed vddropbear binaries are built that way.
 t_build_configure_no_wtmp_lastlog() {
     _l=$(build_configure_cmd) && [ -n "$_l" ] || { fail "no configure line"; return 1; }
-    expect_has "$_l" "--disable-wtmp" && expect_has "$_l" "--disable-lastlog" || return 1
+    expect_has " $_l " " --disable-wtmp " && expect_has " $_l " " --disable-lastlog " || return 1
     for _a in arm64-v8a armeabi-v7a x86 x86_64; do
         ! grep -a -q -E '/var/log/(wtmp|lastlog)' "$REPO/module/bin/$_a/vddropbear" || { fail "$_a vddropbear still records wtmp/lastlog"; return 1; }
     done
