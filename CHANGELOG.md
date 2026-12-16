@@ -86,6 +86,10 @@ module (`module.prop`) and on GitHub Releases.
   from the same TweetNaCl 20140427 sources and build script (VDLiveUpdate 23c27ad, API 28); two builds give
   the same bytes. Its PROVENANCE names the new hashes and toolchain and now gives the sha256 of the `main.c`
   it is built from.
+- The static curl the VDLU updater fetches with (`bin/<abi>/curl`, every ABI) is now built by this fork
+  with Android NDK r30 from VDLiveUpdate's build script and the same pinned curl 8.11.1 and Mbed TLS 3.6.7
+  tarballs (API 28); two builds give the same bytes. `.forgejo/vdlu/PROVENANCE.json` names the new hashes
+  and the recipe.
 
 ## [v1.18] (2026-12-11)
 
