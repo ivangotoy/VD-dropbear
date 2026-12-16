@@ -275,8 +275,8 @@ t_webui_port_range() {
     expect_eq "$(webui_in "$(printf 'PORT=\nLISTEN_ALL=0')" set-config)" ok
 }
 t_webui_keys() {
-    k1="ssh-ed25519 AAAAexample1 one@example"
-    k2="ssh-rsa AAAAexample2 two@example"
+    k1="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+    k2="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example"
     expect_eq "$(webui_in "$k1" add-key)" ok || return 1
     expect_eq "$(webui_in "$k2" add-key)" ok || return 1
     expect_eq "$(webui_in "$k1" add-key)" ok || return 1
@@ -286,13 +286,13 @@ t_webui_keys() {
     [ "$rc" != 0 ] || fail "exit 0 on error" || return 1
     # a paste of several lines is refused whole and adds nothing; one trailing newline is no second line
     s=$(cksum < "$CE/authorized_keys")
-    out=$(webui_in "$(printf '%s\nssh-ed25519 AAAAinjected x' "ssh-ed25519 AAAAexample3 three@example")" add-key); rc=$?
+    out=$(webui_in "$(printf '%s\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4O x' "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz three@example")" add-key); rc=$?
     expect_eq "$out" "err: one key per line" || return 1
     [ "$rc" != 0 ] || fail "exit 0 on error" || return 1
     expect_eq "$(cksum < "$CE/authorized_keys")" "$s" || { fail "a multi-line paste changed authorized_keys"; return 1; }
-    expect_eq "$(webui_in "ssh-ed25519 AAAAexample3 three@example
+    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz three@example
 " add-key)" ok || return 1
-    expect_eq "$(tail -n 1 "$CE/authorized_keys")" "ssh-ed25519 AAAAexample3 three@example" || return 1
+    expect_eq "$(tail -n 1 "$CE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz three@example" || return 1
     expect_eq "$(mode_of "$CE/authorized_keys")" "-rw-------" || return 1
     expect_eq "$(mode_of "$CE")" "drwx------" || return 1
     l=$(webui list-keys)
@@ -303,7 +303,7 @@ t_webui_keys() {
 }
 # F2: a key present only as a commented-out line is added again (it does not authenticate as a comment)
 t_webui_add_key_commented() {
-    k="ssh-ed25519 AAAAexample4 four@example"
+    k="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIERERERERERERERERERERERERERERERERERERERERERE four@example"
     mkdir -p "$CE"; printf '# %s\n' "$k" > "$CE/authorized_keys"
     expect_eq "$(webui_in "$k" add-key)" ok || return 1
     expect_eq "$(grep -cxF "$k" "$CE/authorized_keys")" 1 || return 1
@@ -314,7 +314,7 @@ t_webui_add_key_commented() {
 # a key already in a longer line (one with options) is refused, not appended: the server takes the
 # first line that holds the key, so the second line would never apply; the file is left as it was
 t_webui_add_key_inside_options_line() {
-    k="ssh-ed25519 AAAAexample5 five@example"
+    k="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV five@example"
     mkdir -p "$CE"; printf 'from="192.0.2.1" %s\n' "$k" > "$CE/authorized_keys"
     out=$(webui_in "$k" add-key); rc=$?
     expect_eq "$out" "err: key already present (remove it first)" || return 1
@@ -328,27 +328,46 @@ t_webui_add_key_inside_options_line() {
 # inside it, and the same key on another line in either direction; the same line again is a no-op.
 # Made-up keys.
 t_webui_add_key_options() {
-    k1='restrict,command="uptime" ssh-ed25519 AAAAexample7 agent@example'
-    k2='no-pty,permitopen="192.0.2.1:22",permitlisten="8022",command="echo \"a\" b \"c\"" ssh-rsa AAAAexample9 nine@example'
+    k1='restrict,command="uptime" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3 agent@example'
+    k2='no-pty,permitopen="192.0.2.1:22",permitlisten="8022",command="echo \"a\" b \"c\"" ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQCZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQ== nine@example'
     expect_eq "$(webui_in "$k1" add-key)" ok || return 1
     expect_eq "$(webui_in "$k2" add-key)" ok || return 1
     expect_eq "$(webui list-keys | cut -f2 | while read -r l; do printf '%s' "$l" | base64 -d; echo; done)" "$k1
 $k2" || return 1
     expect_eq "$(webui_in "$k1" add-key)" ok || return 1
     expect_eq "$(grep -c . "$CE/authorized_keys")" 2 || return 1
-    for b in 'from="192.0.2.1" ssh-ed25519 AAAAexample8 x@example' 'restricted ssh-ed25519 AAAAexample8 x@example' \
-             'permitlisten="70000" ssh-ed25519 AAAAexample8 x@example' 'command="a",command="b" ssh-ed25519 AAAAexample8 x@example' \
-             'restrict,from="192.0.2.1" ssh-ed25519 AAAAexample8 x@example' \
-             'command="echo \"a b\"" ssh-ed25519 AAAAexample8 x@example' 'command="echo a\" b" ssh-ed25519 AAAAexample8 x@example'; do
+    for b in 'from="192.0.2.1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' 'restricted ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' \
+             'permitlisten="70000" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' 'command="a",command="b" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' \
+             'restrict,from="192.0.2.1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' \
+             'command="echo \"a b\"" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example' 'command="echo a\" b" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI x@example'; do
         out=$(webui_in "$b" add-key); rc=$?
         expect_eq "$out" "err: unsupported key option" || { fail "[$b]"; return 1; }
         [ "$rc" != 0 ] || { fail "[$b] exit 0"; return 1; }
     done
-    for d in 'ssh-ed25519 AAAAexample7 other@example' 'no-pty ssh-rsa AAAAexample9 nine@example'; do
+    for d in 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3 other@example' 'no-pty ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQCZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmQ== nine@example'; do
         expect_eq "$(webui_in "$d" add-key)" "err: key already present (remove it first)" || { fail "[$d]"; return 1; }
     done
     expect_eq "$(grep -c . "$CE/authorized_keys")" 2 || return 1
     expect_eq "$(webui_in 'not a key' add-key)" "err: not a public key"
+}
+# add-key refuses a key whose blob is not base64 or does not start with the line's own key type (a
+# broken paste or another type's key never authenticates), and leaves the file as it was; made-up keys
+t_webui_add_key_blob_checked() {
+    e=AAAAC3NzaC1lZDI1NTE5AAAAIGZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZm
+    for b in "ssh-rsa $e x@example" "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo= x@example" \
+             "ssh-ed25519 AAAAexample1 x@example" "ssh-ed25519 ${e}== x@example" "ssh-ed25519 AAAA!C3Nz x@example" \
+             'restrict ssh-ed25519 Zm9v x@example'; do
+        out=$(webui_in "$b" add-key); rc=$?
+        expect_eq "$out" "err: bad key data" || { fail "[$b]"; return 1; }
+        [ "$rc" != 0 ] || { fail "[$b] exit 0"; return 1; }
+    done
+    [ ! -s "$CE/authorized_keys" ] || { fail "a refused key was written"; return 1; }
+    for k in "ssh-ed25519 $e ok@example" \
+             "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo= ec@example" \
+             "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIFtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbAAAABHNzaDo= sk@example"; do
+        expect_eq "$(webui_in "$k" add-key)" ok || { fail "[$k]"; return 1; }
+    done
+    expect_eq "$(grep -c . "$CE/authorized_keys")" 3
 }
 t_webui_passwords() {
     spec='pbkdf2-sha256$600000$00112233445566778899aabbccddeeff$0011223344556677889900112233445566778899001122334455667788990011'
@@ -368,14 +387,14 @@ t_webui_passwords() {
 # F3: a hand-edited file whose last line has no trailing newline
 t_webui_unterminated_last_line() {
     mkdir -p "$CE"; chmod 700 "$CE"
-    printf 'ssh-ed25519 AAAAexample1 one@example\nssh-ed25519 AAAAexample2 two@example' > "$CE/authorized_keys"
+    printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi two@example' > "$CE/authorized_keys"
     expect_eq "$(webui list-keys | wc -l | tr -d ' ')" 2 || return 1
-    expect_eq "$(webui_in "ssh-rsa AAAAexample3 three@example" add-key)" ok || return 1
-    expect_eq "$(sed -n 2p "$CE/authorized_keys")" "ssh-ed25519 AAAAexample2 two@example" || return 1
-    expect_eq "$(sed -n 3p "$CE/authorized_keys")" "ssh-rsa AAAAexample3 three@example" || return 1
-    printf 'ssh-ed25519 AAAAexample1 one@example\nssh-ed25519 AAAAexample2 two@example' > "$CE/authorized_keys"
+    expect_eq "$(webui_in "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw== three@example" add-key)" ok || return 1
+    expect_eq "$(sed -n 2p "$CE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi two@example" || return 1
+    expect_eq "$(sed -n 3p "$CE/authorized_keys")" "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw== three@example" || return 1
+    printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi two@example' > "$CE/authorized_keys"
     expect_eq "$(webui del-key 1)" ok || return 1
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-ed25519 AAAAexample2 two@example" || return 1
+    expect_eq "$(cat "$CE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi two@example" || return 1
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     printf 'root:%s\nshell:%s' "$h" "$h" > "$CE/passwd"
     expect_eq "$(webui list-pw | wc -l | tr -d ' ')" 2 || return 1
@@ -498,7 +517,7 @@ t_webui_args_quoted() {
 t_webui_write_failure() {
     [ "$(id -u)" = 0 ] && return 77
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
-    expect_eq "$(webui_in "ssh-ed25519 AAAAexample1 one@example" add-key)" ok || return 1
+    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" ok || return 1
     expect_eq "$(webui_in "$h" set-pw root)" ok || return 1
     k=$(cat "$CE/authorized_keys"); p=$(cat "$CE/passwd")
     chmod 500 "$CE"
@@ -528,7 +547,7 @@ t_webui_write_failure() {
 # never overwrites a secret already there, and a plain start moves nothing
 t_bfu_toggle_moves_secrets() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
-    expect_eq "$(webui_in "ssh-ed25519 AAAAexample1 one@example" add-key)" ok || return 1
+    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" ok || return 1
     expect_eq "$(webui_in "$h" set-pw root)" ok || return 1
     printf 'FAKEKEY ed25519\n' > "$CE/hostkey_ed25519"; chmod 600 "$CE/hostkey_ed25519"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config)" ok || return 1
@@ -538,18 +557,18 @@ t_bfu_toggle_moves_secrets() {
         expect_eq "$(mode_of "$DE/$f")" "-rw-------" || return 1
     done
     expect_eq "$(mode_of "$DE")" "drwx------" || return 1
-    expect_eq "$(webui list-keys | cut -f2 | base64 -d)" "ssh-ed25519 AAAAexample1 one@example" || return 1
+    expect_eq "$(webui list-keys | cut -f2 | base64 -d)" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
     # a key already in the target store wins; the other copy stays where it was
-    mkdir -p "$CE"; printf 'ssh-rsa AAAAexample2 two@example\n' > "$CE/authorized_keys"
+    mkdir -p "$CE"; printf 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example\n' > "$CE/authorized_keys"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAexample2 two@example" || return 1
-    expect_eq "$(cat "$DE/authorized_keys")" "ssh-ed25519 AAAAexample1 one@example" || return 1
+    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example" || return 1
+    expect_eq "$(cat "$DE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
     [ -f "$CE/passwd" ] && [ ! -e "$DE/passwd" ] || { fail "passwd not moved back"; return 1; }
     # same mode saved again, and a start: nothing moves
-    printf 'ssh-ed25519 AAAAdormant x@example\n' > "$DE/authorized_keys"
+    printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N x@example\n' > "$DE/authorized_keys"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
     sh "$MOD/action.sh" >/dev/null
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAexample2 two@example" || return 1
+    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example" || return 1
     [ -f "$DE/authorized_keys" ] || fail "dormant DE key touched"
 }
 # F37: a START_IN_BFU switch whose secrets cannot be moved answers an error and changes
@@ -558,7 +577,7 @@ t_bfu_toggle_moves_secrets() {
 t_bfu_move_failure_reported() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
-    expect_eq "$(webui_in "ssh-ed25519 AAAAexample1 one@example" add-key)" ok || return 1
+    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" ok || return 1
     expect_eq "$(webui_in "$h" set-pw root)" ok || return 1
     printf 'FAKEKEY ed25519\n' > "$CE/hostkey_ed25519"; chmod 600 "$CE/hostkey_ed25519"
     c=$(cat "$DATA/config")
@@ -605,7 +624,7 @@ t_bfu_rename_failure_reported() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     fail_stubs || return 1
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
-    expect_eq "$(webui_in "ssh-ed25519 AAAAexample1 one@example" add-key)" ok || return 1
+    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" ok || return 1
     expect_eq "$(webui_in "$h" set-pw root)" ok || return 1
     printf 'FAKEKEY ed25519\n' > "$CE/hostkey_ed25519"; chmod 600 "$CE/hostkey_ed25519"
     mkdir -p "$DE"; chmod 700 "$DE"; printf 'KEPT ed25519\n' > "$DE/hostkey_ed25519"
@@ -663,7 +682,7 @@ t_bfu_switch_nothing_to_move() {
 # the current pid) is never renamed over a kept target file, and that file's source stays put
 t_bfu_stale_temp_ignored() {
     mkdir -p "$CE" "$DE"; chmod 700 "$CE" "$DE"
-    printf 'FAKEKEY ce\n' > "$CE/hostkey_ed25519"; printf 'ssh-ed25519 AAAAexample1 one@example\n' > "$CE/authorized_keys"
+    printf 'FAKEKEY ce\n' > "$CE/hostkey_ed25519"; printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\n' > "$CE/authorized_keys"
     printf 'KEPT de\n' > "$DE/hostkey_ed25519"
     out=$(MODDIR=$MOD sh -c '. "$MODDIR/common/vddropbear.sh"
         echo STALE > "$2/hostkey_ed25519.tmp.$$"
@@ -693,7 +712,7 @@ t_webui_verbs_exit_zero() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     rc_of() { "$@" >/dev/null 2>&1; echo $?; }
     expect_eq "$(rc_of webui_in "$(printf 'PORT=2299\nLISTEN_ALL=0')" set-config)" 0 || return 1
-    expect_eq "$(rc_of webui_in "ssh-ed25519 AAAAexample1 one@example" add-key)" 0 || return 1
+    expect_eq "$(rc_of webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" 0 || return 1
     expect_eq "$(rc_of webui_in "$h" set-pw root)" 0 || return 1
     printf '# a comment\n\n' >> "$CE/authorized_keys"; printf '# a comment\n' >> "$CE/passwd"
     for v in status get-config list-keys list-pw "del-key 1" "del-pw root"; do
@@ -755,11 +774,11 @@ t_action_hostkey_fp() {
 # public-key login off the file is left alone
 t_authkeys_mode_reasserted() {
     cfg PORT=2299
-    mkdir -p "$CE"; printf 'ssh-ed25519 AAAAexample1 one@example\n' > "$CE/authorized_keys"; chmod 664 "$CE/authorized_keys"
+    mkdir -p "$CE"; printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\n' > "$CE/authorized_keys"; chmod 664 "$CE/authorized_keys"
     out=$(sh "$MOD/action.sh")
     expect_has "$out" "OK, running" || return 1
     expect_eq "$(mode_of "$CE/authorized_keys")" "-rw-------" || return 1
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-ed25519 AAAAexample1 one@example" || return 1
+    expect_eq "$(cat "$CE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
     rm -f "$CE/authorized_keys"
     sh "$MOD/action.sh" >/dev/null
     [ ! -e "$CE/authorized_keys" ] || { fail "missing keys file created"; return 1; }
@@ -3303,7 +3322,7 @@ t_build_configure_no_wtmp_lastlog() {
     done
 }
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
-t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
+t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
 t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 

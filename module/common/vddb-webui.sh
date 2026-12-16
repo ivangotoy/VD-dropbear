@@ -222,6 +222,16 @@ case "$1" in
     fi
     _blob="$(printf '%s' "$_rest" | cut -d' ' -f2)"
     [ -n "$_blob" ] || die "not a public key"
+    # the blob is the key itself, base64 of SSH strings that start with the line's own key type: a
+    # paste with broken base64 or another type's blob never authenticates. Decoded and encoded again it
+    # must read the same (base64 -d of junk differs between toybox, busybox and GNU), and its leading
+    # whole base64 groups must be those of <length><type>.
+    _kt="${_rest%% *}"
+    case "$_blob" in *[!A-Za-z0-9+/=]*) die "bad key data" ;; esac
+    [ "$(printf '%s' "$_blob" | base64 -d 2>/dev/null | base64 2>/dev/null | tr -d '\n')" = "$_blob" ] || die "bad key data"
+    _kp="$(printf "$(printf '\\000\\000\\000\\%03o' "${#_kt}")%s" "$_kt" | base64 2>/dev/null | tr -d '\n')"
+    _kn=$(( (4 + ${#_kt}) / 3 * 4 ))
+    [ "$(printf '%s' "$_blob" | cut -c1-"$_kn")" = "$(printf '%s' "$_kp" | cut -c1-"$_kn")" ] || die "bad key data"
     # the same line again is a no-op; the same key on another line is refused: the server takes the
     # first line that holds a key, so a second line (restricted or not) would never apply. A
     # commented-out line is not a key (list-keys skips it too).

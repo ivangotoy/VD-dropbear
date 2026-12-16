@@ -58,6 +58,9 @@ module (`module.prop`) and on GitHub Releases.
 - The WebUI status shows, while the server runs, the addresses it is set to listen on ("Listening on", for
   example `loopback,192.0.2.5 port 2222`), as the manager's Action button already printed them. The label
   is English in every language for now.
+- Adding a key in the WebUI now refuses a key whose data is not valid base64 or does not start with the
+  key's own type (`err: bad key data`), for example a paste cut short in the middle of a character group
+  or an `ssh-rsa` line carrying an ed25519 key; such a key never logged in. Nothing is written then.
 
 ## [v1.18] (2026-12-11)
 
