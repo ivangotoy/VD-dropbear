@@ -37,7 +37,8 @@ storage, secrets (host keys, authorized keys, password hashes) live in the secre
 
 Apply changes by restarting the daemon (the WebUI's **Save & restart** does this). A hand-edited
 number or host-key type that cannot be used takes its default, and the start says so in `daemon.log`
-(for example `config: PORT is not valid, using 2222`).
+(for example `config: PORT is not valid, using 2222`); so does an `IDENT_STRING` the server will not send
+(`config: IDENT_STRING is not valid, using SSH-2.0-ssh`).
 
 ## General
 

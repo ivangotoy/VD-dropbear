@@ -47,6 +47,10 @@ module (`module.prop`) and on GitHub Releases.
   made again on the new tip of `main` and pushed (up to five tries); before, the refused push ended the run
   with the release published but `update.json` and the VDLU feed still naming the previous version, so the
   root manager offered no update until the next release.
+- A custom `IDENT_STRING` that the server will not send (it must start with `SSH-2.0-`, be shorter than 64
+  characters and have no spaces and no `-` after that prefix) is now named at start in `daemon.log`:
+  `config: IDENT_STRING is not valid, using SSH-2.0-ssh`. Before, the server sent its neutral banner with
+  no word anywhere. The saved value is unchanged.
 
 ## [v1.18] (2026-12-11)
 

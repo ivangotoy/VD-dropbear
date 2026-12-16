@@ -132,6 +132,15 @@ vddb_load_config() {
     vddb_uint "$KEEPALIVE" || { KEEPALIVE=0; vddb_cfg_bad KEEPALIVE 0; }
     case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519; vddb_cfg_bad HOSTKEY_TYPE ed25519 ;; esac
     case "$RECEIVE_WINDOW" in *[!0-9]*) RECEIVE_WINDOW=; vddb_cfg_bad RECEIVE_WINDOW ;; esac
+    # the server sends IDENT_STRING only when it passes patch 0001's rule, else its neutral SSH-2.0-ssh;
+    # the value is kept as written (the WebUI shows it), only the fallback is logged
+    [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || vddb_cfg_bad IDENT_STRING SSH-2.0-ssh
+}
+# patch 0001's rule for DROPBEAR_IDENT: "SSH-2.0-" and more, under 64 bytes, no space, no '-' after the prefix
+vddb_ident_ok() {
+    case "$1" in SSH-2.0-?*) ;; *) return 1 ;; esac
+    case "${1#SSH-2.0-}" in *[-\ ]*) return 1 ;; esac
+    [ "$(printf '%s' "$1" | wc -c)" -lt 64 ]
 }
 vddb_cfg_bad() { VDDB_CFG_BAD="$VDDB_CFG_BAD $1=${2:-}"; }
 # one daemon.log line per config value vddb_load_config replaced: the key and the value used, never the
