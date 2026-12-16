@@ -33,7 +33,8 @@
 #   start | stop | restart -> act, then print status
 #   list-keys              -> idx<TAB>base64(authorized_keys line)
 #   add-key      < b64     -> append one public key
-#   del-key <idx>          -> remove the key at that 1-based index
+#   del-key <idx> [b64]    -> remove the key at that 1-based index; with b64 (the line as list-keys
+#                             gave it) only while that line still reads so (the page always sends it)
 #   list-pw                -> base64(username) lines
 #   set-pw  <user> < b64   -> upsert "<user>:<pbkdf2 spec>" (spec made by the WebUI)
 #   del-pw  <user>         -> remove that account's line
@@ -267,16 +268,22 @@ case "$1" in
     _f="$(vddb_secret_dir)/authorized_keys"
     _idx="$2"
     case "$_idx" in ''|*[!0-9]*) die "bad index" ;; esac
+    # the line the page listed (base64): the file may have changed since list-keys numbered it (a hand
+    # edit, or a second Remove before the list was read again), so line N goes only while it still reads so
+    _chk= _want=
+    if [ $# -ge 3 ]; then _chk=1; _want="$(printf '%s' "$3" | unb64)"; fi
     [ -f "$_f" ] || die "no keys"
     # only a line list-keys shows (a key line) is removed: an index past the end, 0, or one that names a
     # blank or comment line is refused and nothing is written
     _tmp="$_f.tmp.$$"; _i=0; _hit=
     while IFS= read -r _line || [ -n "$_line" ]; do
       _i=$((_i+1))
-      if [ "$_i" = "$_idx" ] && _keyline "$_line"; then _hit=1; continue; fi
+      if [ "$_i" = "$_idx" ] && _keyline "$_line" && { [ -z "$_chk" ] || [ "$_line" = "$_want" ]; }; then
+        _hit=1; continue
+      fi
       printf '%s\n' "$_line"
     done < "$_f" > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
-    [ -n "$_hit" ] || { rm -f "$_tmp"; die "no such key"; }
+    [ -n "$_hit" ] || { rm -f "$_tmp"; [ -n "$_chk" ] && die "key list changed, reload"; die "no such key"; }
     _install "$_tmp" "$_f"
     echo "ok"
     ;;

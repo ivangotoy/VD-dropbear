@@ -48,8 +48,8 @@ const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 // surfaced as an error string, so callers that check startsWith("err") see the failure
 function apiErr(r){ return (r.errno && !(r.stdout || "").trim().startsWith("err"))
   ? "err: command failed (exit " + r.errno + (r.stderr ? ": " + r.stderr.trim() : "") + ")" : r.stdout; }
-async function api(verb, arg) {
-  const cmd = "sh " + SH + " " + verb + (arg ? " " + shq(arg) : "");
+async function api(verb, arg, arg2) {
+  const cmd = "sh " + SH + " " + verb + (arg ? " " + shq(arg) : "") + (arg2 ? " " + shq(arg2) : "");
   return apiErr(await exec(cmd));
 }
 async function apiIn(verb, b64, arg) {
@@ -157,9 +157,11 @@ function renderKeys(rows){
   if(!rows || !rows.length){ ul.innerHTML=`<li class="empty">${esc(t("keys_empty"))}</li>`; return; }
   ul.innerHTML=rows.map(r=>{ const p=r.split("\t"); const idx=p[0]; const key=b64dec(p[1]);
     const label=key.length>54?key.slice(0,28)+"…"+key.slice(-16):key;
-    return `<li><span class="mono">${esc(label)}</span><button class="danger ghost" data-del="${esc(idx)}">${esc(t("btn_remove"))}</button></li>`;
+    return `<li><span class="mono">${esc(label)}</span><button class="danger ghost" data-del="${esc(idx)}" data-line="${esc(p[1])}">${esc(t("btn_remove"))}</button></li>`;
   }).join("");
-  ul.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const o=await api("del-key",b.dataset.del); if(o.trim().startsWith("err")){ toast(o.trim(),true); return; } toast(t("toast_key_removed")); loadKeys(); });
+  // the listed line goes along: the backend removes line idx only while it still is that line (else it
+  // answers "err: key list changed, reload" and the list is read again)
+  ul.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const o=await api("del-key",b.dataset.del,b.dataset.line); if(o.trim().startsWith("err")){ toast(o.trim(),true); loadKeys(); return; } toast(t("toast_key_removed")); loadKeys(); });
 }
 async function loadKeys(){
   const txt=await api("list-keys"); if(errOf(txt)){ toast(errOf(txt),true); return; }

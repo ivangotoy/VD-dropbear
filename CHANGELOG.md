@@ -73,6 +73,10 @@ module (`module.prop`) and on GitHub Releases.
   as keys and adding that key again answered "key already present" although the server did not use it.
 - Removing a key by a number that names no key (past the end of the list, `0`, or a blank or comment line)
   now answers `err: no such key` and changes nothing; before, it answered "ok".
+- **Changed behaviour:** the WebUI's Remove sends the key line it listed along with its number; the key is
+  removed only while that number still holds that line, else `err: key list changed, reload` and the list is
+  read again. Before, a second Remove clicked before the list was redrawn, or a hand edit of
+  `authorized_keys` in between, removed another key than the one shown.
 
 ## [v1.18] (2026-12-11)
 
