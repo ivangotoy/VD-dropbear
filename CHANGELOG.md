@@ -61,6 +61,12 @@ module (`module.prop`) and on GitHub Releases.
 - Adding a key in the WebUI now refuses a key whose data is not valid base64 or does not start with the
   key's own type (`err: bad key data`), for example a paste cut short in the middle of a character group
   or an `ssh-rsa` line carrying an ed25519 key; such a key never logged in. Nothing is written then.
+- The SSH server carries a sixth patch (`0006-authorized-keys-escaped-quote.patch`): an `authorized_keys`
+  line whose `command="..."` holds an escaped quote and a space (for example `command="echo \"a b\""`) is
+  no longer skipped; the server used to end the option list at that space. The command text is passed on
+  as written, backslashes included. Adding a key in the WebUI still refuses such lines: a server started
+  before the update keeps the old behaviour until its next start. The server binaries are rebuilt from the
+  same Dropbear 2026.95 with the merged build script; `dropbearkey` is byte-identical.
 
 ## [v1.18] (2026-12-11)
 

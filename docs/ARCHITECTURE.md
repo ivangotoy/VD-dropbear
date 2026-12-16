@@ -97,7 +97,8 @@ The SSH server stays upstream Dropbear, our changes are a few reviewable patches
   lacks (see [BUILDING.md](BUILDING.md));
 - the session's `HOME` and starting directory, and its login shell, set from environment variables
   (`HOME_DIR` and `LOGIN_SHELL` in the config);
-- `/system/bin/sh` accepted as a login shell on Android, which has no `/etc/shells`.
+- `/system/bin/sh` accepted as a login shell on Android, which has no `/etc/shells`;
+- an escaped `\"` inside an `authorized_keys` `command="..."` no longer ends the option list.
 
 ## The WebUI
 

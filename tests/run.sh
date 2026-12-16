@@ -323,9 +323,10 @@ t_webui_add_key_inside_options_line() {
 }
 # add-key takes a restriction list the shipped Dropbear knows (svr-authpubkeyoptions.c: restrict,
 # command="...", no-*-forwarding, no-pty, permitopen, permitlisten), listed verbatim; it refuses an
-# option the server would ignore the whole line for, a command="..." whose escaped quotes make the
-# server's line splitter (svr-authpubkey.c: every '"' flips its quote state) end the options at a space
-# inside it, and the same key on another line in either direction; the same line again is a no-op.
+# option the server would ignore the whole line for, a command="..." whose escaped quotes made the
+# server's line splitter before patch 0006 (svr-authpubkey.c: every '"' flipped its quote state) end the
+# options at a space inside it (still refused: a server started before the update keeps that splitter),
+# and the same key on another line in either direction; the same line again is a no-op.
 # Made-up keys.
 t_webui_add_key_options() {
     k1='restrict,command="uptime" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3 agent@example'

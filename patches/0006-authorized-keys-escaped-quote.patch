@@ -1,0 +1,17 @@
+--- a/src/svr-authpubkey.c
++++ b/src/svr-authpubkey.c
+@@ -331,10 +331,13 @@
+ 			if (!quoted && (c == ' ' || c == '\t')) {
+ 				break;
+ 			}
+-			escape = (!escape && c == '\\');
++			/* VD Dropbear: test the quote against the escape state of the previous
++			 * character, as the command= parser does, so an escaped \" inside
++			 * command="..." does not end the quoted text */
+ 			if (!escape && c == '"') {
+ 				quoted = !quoted;
+ 			}
++			escape = (!escape && c == '\\');
+ 			options_len++;
+ 		}
+ 		options_buf = buf_new(options_len);

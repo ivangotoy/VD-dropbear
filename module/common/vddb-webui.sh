@@ -210,9 +210,11 @@ case "$1" in
     if [ "$_rest" != "$_key" ]; then
       _opts="${_key%"$_rest"}"
       # The server finds the end of the option list first (svr-authpubkey.c): the first space or tab
-      # outside quotes, where every '"' flips the quote state, an escaped \" in command="..." too. Drop
-      # the "..." pairs from the left as it pairs them: a quote, space or tab left over ends its list
-      # early, and the server then skips the whole line.
+      # outside quotes. Before patch 0006 every '"' flipped the quote state, an escaped \" in
+      # command="..." too, and a server started before the update keeps that splitter until it is
+      # restarted, so such lines are still refused here. Drop the "..." pairs from the left as that
+      # splitter pairs them: a quote, space or tab left over ends its list early, and the server then
+      # skips the whole line.
       _bare="$(printf '%s' "${_opts% }" | sed 's/"[^"]*"//g')"
       case "$_bare" in *\"*|*\ *|*"$(printf '\t')"*) die "unsupported key option" ;; esac
       [ "$(printf '%s' "$_opts" | grep -o 'command="' | wc -l)" -le 1 ] || die "unsupported key option"
