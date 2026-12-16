@@ -1,71 +1,71 @@
 {
  "_comment": "Per-ABI provenance for the bundled, pre-compiled binaries beside this file (STANDARDS.md 8, HARD). Each binary's filename appears under binaries[].file; tooling/provenance-check.sh enforces presence. The aggregate module/bin/PROVENANCE.json carries the shared upstream/build context.",
  "module": "vddropbear",
- "abi": "armeabi-v7a",
+ "abi": "x86_64",
  "binaries": [
   {
    "file": "vddropbear",
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.95",
    "license": "MIT-style",
-   "sha256": "90b5f6e02bd77a88f80c9b6cdf8cb18c14f45335800d04d007f7f2b92824cfff",
-   "bytes": 234228,
+   "sha256": "e1eca0a25f77d253a27fe1949bd212a1fc8d4895c5b1f016cae9bf323d534266",
+   "bytes": 281328,
    "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear",
-   "toolchain": "Android NDK r29 (14206865), API 24",
-   "reproduce": "NDK=r29 bash scripts/build.sh"
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
   },
   {
    "file": "dropbearkey",
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.95",
    "license": "MIT-style",
-   "sha256": "6b7b6bde4ccd34a3c0a500c0aa55d98ca9316f6a1b1917d8a398528f00d390ae",
-   "bytes": 113736,
+   "sha256": "51759630fa8d722b3f9012b22cc7753f92c359fb76600ede7fe8f679cdda6d0e",
+   "bytes": 135352,
    "build_flags": "dynamic against bionic (no static-pie); host/user keygen from the same dropbear build",
-   "toolchain": "Android NDK r29 (14206865), API 24",
-   "reproduce": "NDK=r29 bash scripts/build.sh"
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
   },
   {
    "file": "sftp-server",
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "cf9f6000383c540935ae758d50c0f6696787da8c1b0a94a5591b26b7608f93fa",
-   "bytes": 138000,
+   "sha256": "042446285d833c4672a451f7cb9325104216b61de41d5a3ab18f8456a7138aff",
+   "bytes": 148344,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "scp",
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "e405795cc056dbc6d7639ee509ae435d0e5d090209e9ec5ea8df386512186094",
-   "bytes": 187312,
+   "sha256": "89b21ed9551635cb7310a6b1bc0c1f3b637f5ddc538a1e712a682da433b19849",
+   "bytes": 200464,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "rsync",
    "source": "https://github.com/RsyncProject/rsync",
    "version": "3.5.2",
    "license": "GPL-3.0-or-later",
-   "sha256": "21c37836ffc038176f9c1e3e1b8bf9efaacf8e48f36aa7e642695282c176e428",
-   "bytes": 583708,
+   "sha256": "b7cba6016e250e7e1828f0a5fd09477a9cfe9425de155a08a7d3343b54d73b92",
+   "bytes": 589376,
    "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "curl",
    "source": "https://github.com/VD171/VDLiveUpdate",
    "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
-   "path": "tools/curl/armeabi-v7a/curl",
+   "path": "tools/curl/x86_64/curl",
    "license": "curl license; Mbed TLS: Apache-2.0 (licenses/curl-NOTICE)",
-   "sha256": "1f7c2c88274e8d0e09edb673fcd189fb21b844f55723ff634766161b7e20158c",
-   "bytes": 805576,
+   "sha256": "0330fcb6c1e7dfb3f87b2ad13a7f17da1b5a57c794152bd36f45dea7497b6f1f",
+   "bytes": 1135912,
    "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), NDK r29, api 28; sources, tarball hashes and build script: tools/curl/PROVENANCE.json and tools/curl/build.sh at the commit above"
   }
  ]

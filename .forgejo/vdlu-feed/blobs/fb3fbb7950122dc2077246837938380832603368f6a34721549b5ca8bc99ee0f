@@ -8,55 +8,55 @@
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.95",
    "license": "MIT-style",
-   "sha256": "5053f9b511b36190c711d27941b37c13534cec7ec44e44b08ddeb2619f349e1e",
-   "bytes": 303664,
+   "sha256": "94c9436282bc277e0b45de43e6411d71ebf617086c8e53e29f25bad9419b8292",
+   "bytes": 301200,
    "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear",
-   "toolchain": "Android NDK r29 (14206865), API 24",
-   "reproduce": "NDK=r29 bash scripts/build.sh"
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
   },
   {
    "file": "dropbearkey",
    "source": "https://github.com/mkj/dropbear",
    "version": "DROPBEAR_2026.95",
    "license": "MIT-style",
-   "sha256": "fbb41bb6aeab915e0f89fe08ca27c3f816e7d9035ae20291d29da3c2c6dd1573",
-   "bytes": 140056,
+   "sha256": "72be828342f31a121400cbb2158ebf4e7b9a8001bb6fad60d62072d2dedff4c6",
+   "bytes": 139944,
    "build_flags": "dynamic against bionic (no static-pie); host/user keygen from the same dropbear build",
-   "toolchain": "Android NDK r29 (14206865), API 24",
-   "reproduce": "NDK=r29 bash scripts/build.sh"
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
   },
   {
    "file": "sftp-server",
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "aeeca79950810831bc5d1983a50eddb7d9ce013a2db8d7e78cf9e60a32f299b7",
-   "bytes": 148336,
+   "sha256": "ce9b3391ae4592c5a3ff489faf7cc6b5ca22b8099c8c723603a51b46d73d96af",
+   "bytes": 148224,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "scp",
    "source": "https://github.com/openssh/openssh-portable",
    "version": "9.9p2",
    "license": "BSD-style",
-   "sha256": "cbc2771c770680f1b27302ef7ed44fd7aad77491ef9412c56f9e6a1479dcfaf1",
-   "bytes": 206468,
+   "sha256": "0172e3bc151854e861bcb1508c5a4fbdb55509f5ac6152d8a0e37b25f20d9ba6",
+   "bytes": 206372,
    "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "rsync",
    "source": "https://github.com/RsyncProject/rsync",
    "version": "3.5.2",
    "license": "GPL-3.0-or-later",
-   "sha256": "2d7a7afd21585b6ae5f6ba36ad633f4fd144db4fa7502209bc3b04c89f0dc94d",
-   "bytes": 568192,
+   "sha256": "a08ed9ab470be5e486e7fdcb25474e6aefae619f8e27b5edc1615a6abe804d7d",
+   "bytes": 568400,
    "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
-   "toolchain": "Android NDK r29 (14206865), API 28",
-   "reproduce": "NDK=r29 bash scripts/build-bundles.sh"
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
   },
   {
    "file": "curl",

@@ -1,6 +1,6 @@
 {
-  "version": "v1.19-ci30",
-  "versionCode": 101906,
-  "zipUrl": "https://git.digtvbg.com/ivangotoy/VD-dropbear/releases/download/v1.19-ci30/VD-dropbear-v1.19-ci30.zip",
-  "changelog": "https://git.digtvbg.com/ivangotoy/VD-dropbear/raw/commit/e8ec837b99ce5d9d473012f0aefbf3f4bf16f633/CHANGELOG.md"
+  "version": "v1.19-ci31",
+  "versionCode": 101907,
+  "zipUrl": "https://git.digtvbg.com/ivangotoy/VD-dropbear/releases/download/v1.19-ci31/VD-dropbear-v1.19-ci31.zip",
+  "changelog": "https://git.digtvbg.com/ivangotoy/VD-dropbear/raw/commit/78213c623ff3c3ba8e8a5b4b7c0058648ea5846c/CHANGELOG.md"
 }
