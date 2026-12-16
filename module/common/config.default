@@ -72,7 +72,7 @@ LISTEN_ADDRESSES=
 # server/version (the SSH protocol requires *some* banner, so it cannot be
 # removed entirely, only made uninformative).
 HIDE_IDENT=1
-# Custom banner: SSH-2.0-<text>, no spaces, no "-" in <text>, under 64 characters.
+# Custom banner: SSH-2.0-<text>, no spaces, no "-" in <text>, under 64 bytes.
 # Empty (or invalid) = the neutral built-in "SSH-2.0-ssh". HIDE_IDENT=0 sends that too.
 IDENT_STRING=
 

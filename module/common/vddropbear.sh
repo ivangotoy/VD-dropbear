@@ -254,8 +254,8 @@ vddb_ensure_hostkey() {
 # /dev/vddropbear -> /dev -> / chain, all root-owned and non-writable by others.
 # The real key file is reachable only through that root-only 0700 shim dir, so no
 # non-root process can substitute it (the shim makes the parent walk pass; the real
-# file must itself be root-owned and not group/other-writable). tmpfs is
-# recreated each start (service.sh), so it persists across reboots in practice.
+# file must itself be root-owned and not group/other-writable). /dev is a tmpfs that a
+# reboot empties; vddb_authkeys_link (from vddb_export_env) makes the shim again at every start.
 # Falls back to the real path if the shim can't be made.
 # Dropbear 2026.95 refuses an authorized_keys file that is group/other-writable or not owned by
 # root/the user (key login stops): put the real file back to 0600 root before each start. A missing

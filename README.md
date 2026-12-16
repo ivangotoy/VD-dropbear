@@ -240,7 +240,9 @@ VD Dropbear runs entirely on your device.
 
 ## Builds from this repository
 
-Releases published here are built by `.forgejo/module-ci.sh` from this repository merged with upstream. The
+Releases published here are built by `.forgejo/module-ci.sh` from this repository's `main` at the dispatched
+commit; upstream changes reach `main` only by a reviewed merge, and the build stops while upstream has a commit
+`main` does not contain. The
 root manager's update check reads this repository's `.forgejo/update.json` (`updateJson`). The VDLU updater
 described above ships too, fed only from this repository: its keyring holds only this fork's key
 (`ivangotoy-2026`, `.forgejo/vdlu/`), its `source` is
