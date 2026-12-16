@@ -473,29 +473,38 @@ for i in 1 2 3 4 5; do curl -fsSL --connect-timeout 30 --max-time 180 -o "$REL/a
 CHECKED=1
 log "published $TAG"
 
-# update.json (and the fork-owned module.prop) in main
-git_auth fetch -q origin main
-git checkout -q -B main FETCH_HEAD
-mkdir -p "$(dirname "$UPDATE_JSON_PATH")"
-cp "$REL/update.json" "$UPDATE_JSON_PATH"
-git add -- "$UPDATE_JSON_PATH"
-if [ -n "$VDLU_FEED_PATH" ]; then
-    # the feed is this release's pack whole: blobs no longer referenced by its manifest go
-    rm -rf "$VDLU_FEED_PATH"; mkdir -p "$(dirname "$VDLU_FEED_PATH")"
-    cp -R "$REL/vdlu/feed" "$VDLU_FEED_PATH"
-    git add -A -- "$VDLU_FEED_PATH"
-fi
-if declare -F release_files >/dev/null; then
-    RELEASE_FILES="" ZIP_SIZE="$(stat -c %s "$ZIP")"
-    release_files
-    for f in $RELEASE_FILES; do git add -- "$f"; done
-fi
-if [ -n "$SYNC_ROOT_PROP" ]; then
-    sed -i -E "s|^version=.*|version=$(sedq "$VERSION")|; s|^versionCode=.*|versionCode=$VC|; s|^updateJson=.*|updateJson=$(sedq "$UPDATE_URL")|" "$SYNC_ROOT_PROP"
-    git add -- "$SYNC_ROOT_PROP"
-fi
-git commit -q -m "update.json: $VERSION (versionCode $VC)"
-git_auth push -q origin HEAD:refs/heads/main || die "push of update.json failed"
+# update.json (and the fork-owned module.prop) in main. main can move between the fetch and the push
+# (a push to main while the release ran): the push is then refused, so fetch again and redo the
+# commit on the new tip, a bounded number of times
+pushed=0
+for attempt in 1 2 3 4 5; do
+    git_auth fetch -q origin main
+    git checkout -q -B main FETCH_HEAD
+    mkdir -p "$(dirname "$UPDATE_JSON_PATH")"
+    cp "$REL/update.json" "$UPDATE_JSON_PATH"
+    git add -- "$UPDATE_JSON_PATH"
+    if [ -n "$VDLU_FEED_PATH" ]; then
+        # the feed is this release's pack whole: blobs no longer referenced by its manifest go
+        rm -rf "$VDLU_FEED_PATH"; mkdir -p "$(dirname "$VDLU_FEED_PATH")"
+        cp -R "$REL/vdlu/feed" "$VDLU_FEED_PATH"
+        git add -A -- "$VDLU_FEED_PATH"
+    fi
+    if declare -F release_files >/dev/null; then
+        RELEASE_FILES="" ZIP_SIZE="$(stat -c %s "$ZIP")"
+        release_files
+        for f in $RELEASE_FILES; do git add -- "$f"; done
+    fi
+    if [ -n "$SYNC_ROOT_PROP" ]; then
+        sed -i -E "s|^version=.*|version=$(sedq "$VERSION")|; s|^versionCode=.*|versionCode=$VC|; s|^updateJson=.*|updateJson=$(sedq "$UPDATE_URL")|" "$SYNC_ROOT_PROP"
+        git add -- "$SYNC_ROOT_PROP"
+    fi
+    # an earlier push whose reply was lost may have landed: main then already holds these files
+    if git diff --cached --quiet; then pushed=1; break; fi
+    git commit -q -m "update.json: $VERSION (versionCode $VC)"
+    if git_auth push -q origin HEAD:refs/heads/main; then pushed=1; break; fi
+    log "push of update.json refused (attempt $attempt): fetching main again"
+done
+[ "$pushed" = 1 ] || die "push of update.json failed"
 got=""
 for i in 1 2 3 4 5; do
     got="$(curl -fsS --connect-timeout 30 --max-time 60 "$UPDATE_URL" | jget versionCode || true)"

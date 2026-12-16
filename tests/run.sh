@@ -2387,7 +2387,9 @@ EOF
 # published release the forge lists; none when unset),
 # RUN_NO (run number, 7), VKEY (the PEM file given as VDLU_SIGN_KEY, default the throwaway
 # test-2026 key; "none" = no secret), HEAD_PENDING=1 (head -c goes on writing after the first
-# line). The base commit holds the conf, .forgejo/vdlu/ and module/vdlu/vdlu-verify of the build.
+# line), PUSH_RACE (the release's first push to main: "foreign" = a commit lands on main just before
+# it, "lost" = it lands but its reply is lost). The base commit holds the conf, .forgejo/vdlu/ and
+# module/vdlu/vdlu-verify of the build.
 # Sets RR (rc), RD (run dir).
 release_setup() {
     for _t in bash python3 git zip unzip openssl gzip; do command -v "$_t" >/dev/null 2>&1 || return 77; done
@@ -2476,6 +2478,21 @@ EOF
             "$RTOKEN" "$ATOKEN" "$_t" "$F" "$(command -v "$_t")" > "$RD/bin/$_t"
         chmod 755 "$RD/bin/$_t"
     done
+    if [ -n "${PUSH_RACE:-}" ]; then
+        _rg=$(command -v git)
+        cat > "$RD/bin/git" <<EOF
+#!/bin/sh
+env | grep -v "^GIT_CONFIG_VALUE_[0-9]*=" | grep -qF -e "$RTOKEN" -e "$ATOKEN" && echo git >> "$F/envleak"
+case " \$* " in *" push "*) [ -e "$F/raced" ] || {
+    : > "$F/raced"
+    if [ "$PUSH_RACE" = lost ]; then "$_rg" "\$@" || exit \$?; echo "stub git: push reply lost" >&2; exit 1; fi
+    ( "$_rg" clone -q --branch main "$RD/forge/owner/repo.git" "$F/race" && cd "$F/race" && echo foreign > race.txt && "$_rg" add race.txt \\
+      && "$_rg" -c user.name=t -c user.email=t@example.invalid commit -qm foreign && "$_rg" push -q origin HEAD:refs/heads/main ) >/dev/null 2>&1 || exit 3
+} ;; esac
+exec "$_rg" "\$@"
+EOF
+        chmod 755 "$RD/bin/git"
+    fi
     if [ "${HEAD_PENDING:-0}" = 1 ]; then   # a writer still busy when a reader that stops at line 1 has gone
         cat > "$RD/bin/head" <<EOF
 #!/bin/sh
@@ -2568,6 +2585,23 @@ t_release_failure_after_publish() {
     o=$(cat "$RD/out.log")
     expect_has "$o" "the published release failed the check above: delete release $RTAG and tag $RTAG" || return 1
     expect_not "$o" "content below"
+}
+# main moves while the release runs: a commit that lands between the release's fetch of main and its
+# push makes the push a non-fast-forward; the release fetches main again and commits update.json on
+# the new tip, keeping the other commit. A push that landed but whose reply was lost is not redone.
+t_release_update_push_race() {
+    release_setup || return $?
+    _g="git --git-dir=$W/foreign/forge/owner/repo.git"
+    PUSH_RACE=foreign release_run foreign || return 1
+    expect_eq "$RR" 0 || { fail "(foreign) $(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    expect_has "$($_g show main:.forgejo/update.json)" "\"versionCode\": $RVC" || return 1
+    expect_eq "$($_g show main:race.txt)" foreign || return 1
+    expect_eq "$($_g log -1 --format=%s main~1)" foreign || return 1
+    _g="git --git-dir=$W/lost/forge/owner/repo.git"
+    PUSH_RACE=lost release_run lost || return 1
+    expect_eq "$RR" 0 || { fail "(lost) $(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    expect_has "$($_g show main:.forgejo/update.json)" "\"versionCode\": $RVC" || return 1
+    expect_eq "$($_g log --format=%s main | grep -c '^update.json: ')" 1
 }
 
 # G6: the release's versionCode is above the one main's update.json published at the base commit:
@@ -3221,7 +3255,7 @@ t_build_configure_no_wtmp_lastlog() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_add_key_commented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

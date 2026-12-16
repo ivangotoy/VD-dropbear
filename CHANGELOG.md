@@ -42,6 +42,12 @@ module (`module.prop`) and on GitHub Releases.
 - **The reproducible build verifies every downloaded source against a pinned SHA-256** (zlib, rsync,
   OpenSSH), so a tampered or swapped archive aborts the build.
 
+### Fork build (Forgejo)
+- Release: when a commit lands on `main` while a release runs, the release's `update.json` commit is now
+  made again on the new tip of `main` and pushed (up to five tries); before, the refused push ended the run
+  with the release published but `update.json` and the VDLU feed still naming the previous version, so the
+  root manager offered no update until the next release.
+
 ## [v1.18] (2026-12-11)
 
 ### Added
