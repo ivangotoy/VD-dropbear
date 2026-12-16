@@ -107,7 +107,7 @@ car ses secrets résident sur un stockage chiffré par identifiants. Si vous ave
 le premier déverrouillage (par exemple pour déverrouiller un appareil à distance après un redémarrage),
 activez **Start before first unlock (BFU)**. Les secrets passent alors sur un stockage chiffré par
 appareil, lisible avant le déverrouillage : un compromis délibéré et documenté. Voir
-[Modèle de sécurité](#) dans le README.
+[Modèle de sécurité](../../README.fr.md#sécurité) dans le README.
 
 ## 7. Contrôler le démon
 

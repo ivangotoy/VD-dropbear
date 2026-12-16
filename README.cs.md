@@ -90,7 +90,7 @@ zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", kter
 - **Skrytý verzový banner.** Protokol SSH vyžaduje *nějaký* banner, takže jej nelze odstranit, ale VD
   Dropbear jej nahradí ničím neříkajícím, aby skenery nemohly přesně identifikovat server či verzi a
   zacílit na něj útoky na známou verzi.
-- **Tajné údaje uložené rozumně** (viz [Bezpečnostní model](#security-model)).
+- **Tajné údaje uložené rozumně** (viz [Bezpečnostní model](#bezpečnost)).
 - **Přines si vlastní přihlašovací údaje.** Přidej autorizované klíče a účty s heslem. Přihlášení běží
   jako účet, pod kterým se ověříš: ve výchozím nastavení **root**, nebo účet Androidu s nižšími
   oprávněními (`shell`, `system`). WebUI

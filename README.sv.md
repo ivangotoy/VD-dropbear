@@ -91,7 +91,7 @@ som vad som helst på enheten kan läsa.
 - **Dold versionsbanner.** SSH-protokollet kräver *en* banner, så den kan inte tas bort, men VD
   Dropbear byter ut den mot en intetsägande, så att skannrar inte kan fingeravtrycka exakt vilken
   server eller version det är och rikta kända versionsangrepp mot den.
-- **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#security-model)).
+- **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhet)).
 - **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
   inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
   med lägre behörighet (`shell`, `system`). WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.

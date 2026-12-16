@@ -104,7 +104,7 @@ Som standard startar daemonen först **efter** att du har låst upp enheten en g
 hemligheter ligger på credential-encrypted lagring. Om du behöver SSH **före** första upplåsningen
 (till exempel för att låsa upp en enhet på distans efter en omstart) slå på **Start before first
 unlock (BFU)**. Hemligheterna flyttas då till device-encrypted lagring, som är läsbar före upplåsning:
-en medveten, dokumenterad avvägning. Se [Säkerhetsmodell](#) i README.
+en medveten, dokumenterad avvägning. Se [Säkerhetsmodell](../../README.sv.md#säkerhet) i README.
 
 ## 7. Styra daemonen
 

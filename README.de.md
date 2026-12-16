@@ -95,7 +95,7 @@ alles auf dem Gerät auslesen kann.
   entfernen, aber VD Dropbear ersetzt es durch ein nichtssagendes, damit Scanner den genauen Server
   oder die genaue Version nicht per Fingerprint bestimmen und keine auf diese Version gemünzten
   Angriffe darauf richten können.
-- **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#security-model)).
+- **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#sicherheit)).
 - **Bring deine eigenen Anmeldedaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Eine
   Anmeldung läuft als das Konto, mit dem du dich authentifizierst: **root** standardmäßig oder ein
   Android-Konto mit geringeren Rechten (`shell`, `system`). Die WebUI erzwingt eine

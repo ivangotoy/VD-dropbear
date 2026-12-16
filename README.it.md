@@ -89,7 +89,7 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
 - **Banner di versione nascosto.** Il protocollo SSH richiede *un* banner, quindi non può essere rimosso,
   ma VD Dropbear lo sostituisce con uno privo di informazioni, così gli scanner non possono identificare
   il server o la versione esatti e puntargli contro attacchi mirati a versioni note.
-- **Segreti conservati con criterio** (vedi [Modello di sicurezza](#security-model)).
+- **Segreti conservati con criterio** (vedi [Modello di sicurezza](#sicurezza)).
 - **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Un login viene
   eseguito come l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account
   Android con privilegi inferiori (`shell`, `system`). La WebUI impone una

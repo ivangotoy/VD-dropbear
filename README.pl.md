@@ -90,7 +90,7 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
 - **Ukryty baner wersji.** Protokół SSH wymaga *jakiegoś* banera, więc nie można go usunąć, ale VD Dropbear
   zastępuje go nieinformatywnym, dzięki czemu skanery nie mogą zidentyfikować dokładnego serwera ani wersji
   i wycelować w niego ataków na znane wersje.
-- **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#security-model)).
+- **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#bezpieczeństwo)).
 - **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Logowanie działa jako konto,
   którym się uwierzytelniasz: domyślnie **root** albo konto Androida o niższych uprawnieniach (`shell`,
   `system`). WebUI wymusza

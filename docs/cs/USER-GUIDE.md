@@ -104,7 +104,7 @@ Ve výchozím stavu démon startuje až **poté**, co jednou odemkneš zařízen
 tajemství leží na úložišti šifrovaném přihlašovacími údaji. Pokud potřebuješ SSH **před** prvním
 odemčením (například abys zařízení po restartu odemkl na dálku), zapni
 **Start before first unlock (BFU)**. Tajemství se pak přesunou na úložiště šifrované zařízením,
-čitelné před odemčením: záměrný, zdokumentovaný kompromis. Viz [Bezpečnostní model](#) v README.
+čitelné před odemčením: záměrný, zdokumentovaný kompromis. Viz [Bezpečnostní model](../../README.cs.md#bezpečnost) v README.
 
 ## 7. Ovládání démona
 

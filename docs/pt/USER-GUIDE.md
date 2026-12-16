@@ -105,7 +105,7 @@ seus segredos ficam no armazenamento criptografado por credencial. Se você prec
 primeiro desbloqueio (por exemplo, para desbloquear um dispositivo remotamente após um reboot) ligue
 **Start before first unlock (BFU)**. Os segredos então vão para o armazenamento
 criptografado por dispositivo, que é legível antes do desbloqueio: um trade-off deliberado e
-documentado. Veja [Modelo de segurança](#) no README.
+documentado. Veja [Modelo de segurança](../../README.pt.md#segurança) no README.
 
 ## 7. Controlando o daemon
 

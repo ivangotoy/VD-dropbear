@@ -143,7 +143,7 @@ By default the daemon starts only **after** you unlock the device once (AFU), be
 on credential-encrypted storage. If you need SSH **before** first unlock (for example to unlock a
 device remotely after a reboot), turn on **Start before first unlock (BFU)** in the WebUI. The secrets then move to
 device-encrypted storage, which is readable before unlock: a deliberate, documented trade-off. See
-[Security model](#) in the README.
+[Security model](../README.md#security) in the README.
 
 At boot the daemon waits up to 15 minutes for that first unlock. If you unlock later, start it with
 **Start** in the WebUI or the manager's **Action** button. `daemon.log` records the wait and, after 15

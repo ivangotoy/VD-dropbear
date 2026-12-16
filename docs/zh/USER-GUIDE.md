@@ -99,7 +99,7 @@ scp -P 2222 file root@192.168.42.129:/sdcard/
 默认情况下，守护进程只在你解锁设备一次**之后**（AFU）才启动，因为它的 secret 存放在 credential-encrypted 存储
 上。如果你需要在首次解锁**之前**使用 SSH（例如在重启后远程解锁一台设备）请打开
 **Start before first unlock (BFU)**。于是这些 secret 会移到 device-encrypted 存储上，在解锁前即可读取：这是一个
-有意的、有文档记录的权衡。参见 README 中的[安全模型](#)。
+有意的、有文档记录的权衡。参见 README 中的[安全模型](../../README.zh.md#安全)。
 
 ## 7. 控制守护进程
 

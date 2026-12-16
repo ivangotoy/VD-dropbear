@@ -93,7 +93,7 @@ el dispositivo puede leer.
 - **Banner de versión oculto.** El protocolo SSH exige *un* banner, así que no se puede eliminar, pero
   VD Dropbear lo sustituye por uno sin información para que los escáneres no puedan identificar con
   exactitud el servidor ni la versión y dirigirle ataques conocidos para esa versión.
-- **Secretos guardados con criterio** (consulta [Modelo de seguridad](#security-model)).
+- **Secretos guardados con criterio** (consulta [Modelo de seguridad](#seguridad)).
 - **Trae tus propias credenciales.** Añade claves autorizadas y cuentas con contraseña. Un inicio de
   sesión se ejecuta como la cuenta con la que te autenticas: **root** por defecto, o una cuenta de
   Android de menor privilegio (`shell`, `system`). La WebUI exige una fortaleza mínima de contraseña y

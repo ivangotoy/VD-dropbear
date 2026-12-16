@@ -105,7 +105,7 @@ Varsayılan olarak daemon, sırları credential-encrypted depoda bulunduğu içi
 bir kez açtıktan **sonra** başlar (AFU). İlk kilit açılışından **önce** SSH'ye ihtiyacınız varsa
 (örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **Start before first
 unlock (BFU)**'yu açın. Sırlar o zaman, kilit açılmadan önce okunabilen device-encrypted depoya taşınır:
-bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](#) bölümüne bakın.
+bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.tr.md#güvenlik) bölümüne bakın.
 
 ## 7. Daemon'u denetleme
 

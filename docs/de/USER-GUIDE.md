@@ -109,7 +109,7 @@ seine Geheimnisse auf mit Zugangsdaten verschlüsseltem Speicher liegen. Wenn du
 Entsperrung brauchst (zum Beispiel, um ein Gerät nach einem Neustart aus der Ferne zu entsperren),
 schalte **Start before first unlock (BFU)** ein. Die Geheimnisse wandern dann auf
 gerätverschlüsselten Speicher, der vor der Entsperrung lesbar ist: ein bewusster, dokumentierter
-Kompromiss. Siehe [Sicherheitsmodell](#) in der README.
+Kompromiss. Siehe [Sicherheitsmodell](../../README.de.md#sicherheit) in der README.
 
 ## 7. Den Daemon steuern
 

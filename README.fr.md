@@ -94,7 +94,7 @@ que tout ce qui se trouve sur l'appareil peut lire.
   supprimée, mais VD Dropbear la remplace par une bannière sans intérêt pour que les scanners ne
   puissent pas identifier précisément le serveur ou la version et lui lancer des attaques ciblant une
   version connue.
-- **Secrets stockés judicieusement** (voir [Modèle de sécurité](#security-model)).
+- **Secrets stockés judicieusement** (voir [Modèle de sécurité](#sécurité)).
 - **Apporte tes propres identifiants.** Ajoute des clés autorisées et des comptes à mot de passe. Une
   connexion s'exécute en tant que le compte avec lequel tu t'authentifies : **root** par défaut, ou un
   compte Android de moindre privilège (`shell`, `system`). La WebUI impose une force minimale de mot de

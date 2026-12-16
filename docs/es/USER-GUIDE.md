@@ -106,7 +106,7 @@ sus secretos residen en almacenamiento cifrado por credenciales. Si necesitas SS
 desbloqueo (por ejemplo, para desbloquear un dispositivo de forma remota tras un reinicio), activa
 **Start before first unlock (BFU)**. Los secretos se mueven entonces a almacenamiento cifrado por
 dispositivo, que es legible antes del desbloqueo: un compromiso deliberado y documentado. Consulta
-[Modelo de seguridad](#) en el README.
+[Modelo de seguridad](../../README.es.md#seguridad) en el README.
 
 ## 7. Controlar el daemon
 

@@ -104,7 +104,7 @@ Theo mặc định, daemon chỉ khởi động **sau** khi bạn mở khóa thi
 nó nằm trên kho credential-encrypted. Nếu bạn cần SSH **trước** lần mở khóa đầu tiên (ví dụ để mở khóa
 một thiết bị từ xa sau khi khởi động lại) hãy bật **Start before first unlock (BFU)**. Các secret khi
 đó chuyển sang kho device-encrypted, vốn đọc được trước khi mở khóa: một sự đánh đổi có chủ đích, có tài
-liệu. Xem [Mô hình bảo mật](#) trong README.
+liệu. Xem [Mô hình bảo mật](../../README.vi.md#bảo-mật) trong README.
 
 ## 7. Điều khiển daemon
 

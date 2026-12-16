@@ -90,7 +90,7 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
 - **Banner versi tersembunyi.** Protokol SSH mewajibkan adanya *sebuah* banner, jadi ia tidak bisa
   dihapus, tetapi VD Dropbear menggantinya dengan yang tidak informatif sehingga pemindai tidak dapat
   mengenali server atau versi persisnya dan mengarahkan serangan berbasis versi yang diketahui padanya.
-- **Rahasia disimpan secara bijak** (lihat [Model keamanan](#security-model)).
+- **Rahasia disimpan secara bijak** (lihat [Model keamanan](#keamanan)).
 - **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diotorisasi dan akun berkata sandi. Sebuah
   login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara bawaan, atau akun
   Android dengan hak lebih rendah (`shell`, `system`). WebUI

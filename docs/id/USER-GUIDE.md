@@ -104,7 +104,7 @@ Secara default daemon hanya mulai **setelah** Anda membuka kunci perangkat sekal
 secret-nya berada di penyimpanan credential-encrypted. Jika Anda butuh SSH **sebelum** first unlock
 (misalnya untuk membuka kunci perangkat dari jarak jauh setelah reboot), nyalakan **Start before first
 unlock (BFU)**. Secret kemudian berpindah ke penyimpanan device-encrypted, yang dapat dibaca sebelum
-unlock: sebuah trade-off yang disengaja dan terdokumentasi. Lihat [Security model](#) di README.
+unlock: sebuah trade-off yang disengaja dan terdokumentasi. Lihat [Security model](../../README.id.md#keamanan) di README.
 
 ## 7. Mengendalikan daemon
 

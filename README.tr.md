@@ -91,7 +91,7 @@ bayrağına dönüşmez.
 - **Gizli sürüm başlığı.** SSH protokolü *bir* başlık ister, bu yüzden tümüyle kaldırılamaz, ancak
   VD Dropbear onu bilgi vermeyen bir başlıkla değiştirir, böylece tarayıcılar sunucunun ya da sürümün
   tam olarak ne olduğunu belirleyip ona bilinen sürüme özgü saldırılar yöneltemez.
-- **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#security-model)).
+- **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik)).
 - **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
   kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da daha düşük
   ayrıcalıklı bir Android hesabı (`shell`, `system`). WebUI

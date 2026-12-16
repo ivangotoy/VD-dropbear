@@ -89,7 +89,7 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
 - **Verborgen versiebanner.** Het SSH-protocol vereist *een* banner, dus die kan niet worden verwijderd, maar
   VD Dropbear vervangt hem door een nietszeggende, zodat scanners de exacte server of versie niet kunnen
   vingerafdrukken en er geen aanvallen voor bekende versies op kunnen richten.
-- **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#security-model)).
+- **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiliging)).
 - **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
   als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
   (`shell`, `system`). De WebUI dwingt een

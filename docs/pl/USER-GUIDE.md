@@ -107,7 +107,7 @@ sekrety znajdują się w magazynie szyfrowanym poświadczeniami. Jeśli potrzebu
 odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie) włącz **Start before
 first unlock (BFU)**. Sekrety trafiają wtedy do magazynu szyfrowanego na poziomie urządzenia,
 który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Zobacz
-[Model bezpieczeństwa](#) w README.
+[Model bezpieczeństwa](../../README.pl.md#bezpieczeństwo) w README.
 
 ## 7. Sterowanie demonem
 

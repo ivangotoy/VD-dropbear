@@ -89,7 +89,7 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
 - **Banner de versão oculto.** O protocolo SSH exige *um* banner, então ele não pode ser removido, mas o VD
   Dropbear o substitui por um banner sem informação, de modo que scanners não conseguem identificar o servidor
   ou a versão exatos e mirar nele ataques voltados a versões conhecidas.
-- **Segredos armazenados com bom senso** (veja [Modelo de segurança](#security-model)).
+- **Segredos armazenados com bom senso** (veja [Modelo de segurança](#segurança)).
 - **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Um login roda como a
   conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`,
   `system`). A WebUI impõe uma força mínima de senha e nunca armazena a senha em texto puro.
