@@ -56,6 +56,7 @@ window.__I18N_EN = {
   "status_ce": "CE unlocked",
   "status_abi": "ABI",
   "status_store": "Secret store",
+  "status_listen": "Listening on",
   "status_fp": "Host-key fingerprint",
   "status_fp_none": "(not generated yet)",
   "status_last_log": "Last log lines (while stopped)",

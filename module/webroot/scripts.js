@@ -117,6 +117,7 @@ function renderStatus(s){
   $("#sCe").textContent=s.ce_ready==="1"?t("yes"):t("no");
   $("#sAbi").textContent=s.abi||"-"; $("#abiPill").textContent=s.abi||"-";
   $("#sStore").textContent=s.secret_dir||"-";
+  $("#sListen").textContent=(run&&s.listen)||"-";   // configured binds, shown while running
   $("#sFp").textContent=s.hostkey_fp||t("status_fp_none");
   $("#sLog").textContent=(!run&&s.last_log)||"-";   // log text: never markup
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");

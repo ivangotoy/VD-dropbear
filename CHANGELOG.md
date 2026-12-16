@@ -55,6 +55,9 @@ module (`module.prop`) and on GitHub Releases.
   writes nothing, while `HIDE_IDENT` is on (the default); an empty value (the neutral banner) and any value
   with `HIDE_IDENT=0` (not sent at all) are saved as before. A config that already holds an invalid value
   keeps it and shows it, but each Save is refused until the field is fixed or emptied.
+- The WebUI status shows, while the server runs, the addresses it is set to listen on ("Listening on", for
+  example `loopback,192.0.2.5 port 2222`), as the manager's Action button already printed them. The label
+  is English in every language for now.
 
 ## [v1.18] (2026-12-11)
 

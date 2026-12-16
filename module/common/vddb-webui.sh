@@ -90,6 +90,8 @@ case "$1" in
     echo "password_auth=$PASSWORD_AUTH"
     echo "pubkey_auth=$PUBKEY_AUTH"
     echo "version=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
+    # the configured binds, as the Action output prints them (one line: a hand-edited value may hold CR/LF)
+    echo "listen=$(vddb_listen_summary | tr '\r\n' '  ')"
     # host-key fingerprint (informational; empty if not generated yet)
     _hk="$(vddb_hostkey_path)"
     if [ -s "$_hk" ]; then
