@@ -12,7 +12,7 @@
       "bytes": 17744,
       "build_flags": "-O2 -ffunction-sections -fdata-sections -Wl,--gc-sections, then llvm-strip",
       "toolchain": "Android NDK r30 (30.0.16248370) clang, API 28",
-      "reproduce": "verify/ed25519-mini/build.sh of https://github.com/VD171/VDLiveUpdate at 23c27ad49f4b79e678be9237cb43884da26c38be (its main.c, tweetnacl.c, tweetnacl.h), run with NDK=<NDK r30> in kernelsu-module-ci:1, offline"
+      "reproduce": "verify/ed25519-mini/build.sh of https://github.com/VD171/VDLiveUpdate at 23c27ad49f4b79e678be9237cb43884da26c38be (its main.c, tweetnacl.c, tweetnacl.h), run with NDK=<NDK r30> in a Docker container, offline"
     }
   ]
 }

@@ -36,7 +36,7 @@
       "sha256": "de9df7096dfbf5a07ecbf75c2ab46b5d9bf84160ba4a110183f4d9e0171b12bc"
     }
   },
-  "curl_build": "curl 8.11.1 + Mbed TLS 3.6.7 (static), Android NDK r30 (30.0.16248370), api 28; built by this fork offline in kernelsu-module-ci:1 with tools/curl/build.sh of the commit above (NDK=<NDK r30>, MBEDTLS_SRC and CURL_SRC unpacked from mbedtls-3.6.7.tar.bz2 sha256 a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6 and curl-8.11.1.tar.xz sha256 c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56, the hashes in tools/curl/PROVENANCE.json there); two builds give the same bytes",
+  "curl_build": "curl 8.11.1 + Mbed TLS 3.6.7 (static), Android NDK r30 (30.0.16248370), api 28; built by this fork offline in a Docker container (Ubuntu 26.04, cmake 4.2.3) with tools/curl/build.sh of the commit above (NDK=<NDK r30>, run in /w/curl, MBEDTLS_SRC=/w/curl/mbedtls-3.6.7 and CURL_SRC=/w/curl/curl-8.11.1, unpacked from mbedtls-3.6.7.tar.bz2 sha256 a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6 and curl-8.11.1.tar.xz sha256 c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56, the hashes in tools/curl/PROVENANCE.json there); two builds give the same bytes (the /w/curl source path is in the binaries' Mbed TLS strings, so the same bytes need that path)",
   "keys": {
     "ivangotoy-2026.pub": {
       "key_id": "ivangotoy-2026",
