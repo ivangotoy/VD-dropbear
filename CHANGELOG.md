@@ -77,6 +77,11 @@ module (`module.prop`) and on GitHub Releases.
   removed only while that number still holds that line, else `err: key list changed, reload` and the list is
   read again. Before, a second Remove clicked before the list was redrawn, or a hand edit of
   `authorized_keys` in between, removed another key than the one shown.
+- All bundled binaries (`vddropbear`, `dropbearkey`, `sftp-server`, `scp`, `rsync`, every ABI) are rebuilt
+  with Android NDK r30 (30.0.16248370) from the same sources and patches (Dropbear 2026.95 with patches
+  0001-0006, OpenSSH 9.9p2, rsync 3.5.2, zlib 1.3.1) and the same API levels (24 for the server and
+  `dropbearkey`, 28 for the file-transfer tools); two builds give the same bytes. `module/bin` PROVENANCE
+  names the new hashes and toolchain.
 
 ## [v1.18] (2026-12-11)
 

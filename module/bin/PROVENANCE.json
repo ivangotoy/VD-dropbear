@@ -1,23 +1,23 @@
 {
   "component": "VD Dropbear bundled binaries",
-  "purpose": "The SSH product tools shipped in the module zip. Built from source by reproducible cross-compile (fixed SOURCE_DATE_EPOCH, -ffile-prefix-map, no build-id), so the exact bytes are verifiable: a rebuild with scripts/build.sh and scripts/build-bundles.sh gives the same bytes (upstream's GitHub CI rebuilds upstream's copies and checks byte-for-byte identity against upstream's hashes, which equal these for dropbearkey, scp and sftp-server; vddropbear and rsync are built by this fork, so that check does not cover them; the Forgejo fork release checks these hashes only and does not rebuild), and the VDLU feed manifest hashes the same shipped bytes.",
+  "purpose": "The SSH product tools shipped in the module zip. Built from source by reproducible cross-compile (fixed SOURCE_DATE_EPOCH, -ffile-prefix-map, no build-id), so the exact bytes are verifiable: a rebuild with scripts/build.sh and scripts/build-bundles.sh and NDK r30 gives the same bytes. This fork builds all five with NDK r30, so upstream's GitHub CI (which rebuilds upstream's copies with its own NDK pin) does not cover these bytes; the Forgejo fork release checks these hashes only and does not rebuild, and the VDLU feed manifest hashes the same shipped bytes.",
   "built_by": {
-    "toolchain": "Android NDK r29 (29.0.14206865)",
+    "toolchain": "Android NDK r30 (30.0.16248370)",
     "scripts": [
       "scripts/build.sh (dropbear)",
       "scripts/build-bundles.sh (sftp-server, scp, rsync, zlib)"
     ],
     "linkage": "dynamic against bionic (linker64/linker); static-pie segfaults on device, so dynamic by design",
-    "reproduce": "NDK=<android-ndk-r29> bash scripts/build.sh && NDK=<android-ndk-r29> bash scripts/build-bundles.sh",
+    "reproduce": "NDK=<android-ndk-r30> bash scripts/build.sh && NDK=<android-ndk-r30> bash scripts/build-bundles.sh",
     "reproducible": {
       "source_date_epoch": 1735689600,
       "flags": "-ffile-prefix-map=<root>=. -ffile-prefix-map=<ndk>=/ndk -Wl,--build-id=none; llvm-strip",
       "ndk_pin": {
-        "version": "29.0.14206865",
-        "archive": "android-ndk-r29-linux.zip",
-        "sha1": "87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b"
+        "version": "30.0.16248370",
+        "archive": "android-ndk-r30-linux.zip",
+        "sha1": "5107f898313790e449e87eee2183d9a20602dee9"
       },
-      "verified_by": "upstream GitHub CI job rebuilds from source and asserts byte-identity of upstream's bytes, which these equal for dropbearkey, scp and sftp-server only (.github/workflows; these do not run on the Forgejo fork, whose build checks the sha256 only)"
+      "verified_by": "two independent offline builds of the same tree with NDK r30 give identical bytes for all five binaries x4; upstream's GitHub CI (.github/workflows, not run on the Forgejo fork) rebuilds with upstream's own NDK pin and does not cover these bytes"
     }
   },
   "upstream": {
@@ -32,23 +32,23 @@
       "version": "DROPBEAR_2026.95",
       "license": "MIT-style",
       "api": 24,
-      "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear; built by this fork from its patch set at DROPBEAR_2026.95, so upstream's byte-identity CI does not cover these bytes",
+      "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "74d8af448d46c7c773bf626d7562f42a60e84adfbe342f95fe2207062b4bbe89",
-          "bytes": 273792
+          "sha256": "329d5c809f39e5cda38b9db1f055c45e02dd27ef9d98bf52b5adb7cd321eb832",
+          "bytes": 273040
         },
         "armeabi-v7a": {
-          "sha256": "90b5f6e02bd77a88f80c9b6cdf8cb18c14f45335800d04d007f7f2b92824cfff",
-          "bytes": 234228
+          "sha256": "8096b2ced2630e29154273c91c327f7e159a4b2d973034f7cc47c2aac22e4ca9",
+          "bytes": 233012
         },
         "x86": {
-          "sha256": "5053f9b511b36190c711d27941b37c13534cec7ec44e44b08ddeb2619f349e1e",
-          "bytes": 303664
+          "sha256": "94c9436282bc277e0b45de43e6411d71ebf617086c8e53e29f25bad9419b8292",
+          "bytes": 301200
         },
         "x86_64": {
-          "sha256": "ffedf4274b9b0ccd4b490d11cc6959cb4bbbcb72c3ccc2a4db528a322aacb6b8",
-          "bytes": 284128
+          "sha256": "e1eca0a25f77d253a27fe1949bd212a1fc8d4895c5b1f016cae9bf323d534266",
+          "bytes": 281328
         }
       }
     },
@@ -57,23 +57,23 @@
       "version": "DROPBEAR_2026.95",
       "license": "MIT-style",
       "api": 24,
-      "note": "host/user keygen from the same dropbear build",
+      "note": "host/user keygen from the same dropbear build; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "803c3d4432a423c1c1f18bdd37ff60834588fd49bed8943cecc68e6c67dc5f1f",
-          "bytes": 134000
+          "sha256": "84f2eb396f73ac03c4c495bc8d6a03da7da553646f06b47ef6af13f4424da009",
+          "bytes": 133984
         },
         "armeabi-v7a": {
-          "sha256": "6b7b6bde4ccd34a3c0a500c0aa55d98ca9316f6a1b1917d8a398528f00d390ae",
-          "bytes": 113736
+          "sha256": "9b4e295194fb0d44d34f9707874f29b5606d7cedae46d7e591e9bd4cb6d782f0",
+          "bytes": 113896
         },
         "x86": {
-          "sha256": "fbb41bb6aeab915e0f89fe08ca27c3f816e7d9035ae20291d29da3c2c6dd1573",
-          "bytes": 140056
+          "sha256": "72be828342f31a121400cbb2158ebf4e7b9a8001bb6fad60d62072d2dedff4c6",
+          "bytes": 139944
         },
         "x86_64": {
-          "sha256": "ecf028346f1451130d514510475d0fcbad3163056b1278f2c060de2af8e1fb05",
-          "bytes": 135384
+          "sha256": "51759630fa8d722b3f9012b22cc7753f92c359fb76600ede7fe8f679cdda6d0e",
+          "bytes": 135352
         }
       }
     },
@@ -82,23 +82,23 @@
       "version": "9.9p2",
       "license": "BSD-style",
       "api": 28,
-      "note": "built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
+      "note": "built --without-openssl (builtin crypto), pw_gecos null-coalesce patch; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "430c6b66e8ed3c7d4d5d53f57c169ecc9bd9b453591c9a89f357886dee9377f1",
-          "bytes": 150320
+          "sha256": "7d2ff88be485e22329c3b7093b3117c2ac2935b3b2ef2287f30ee897d6e471d9",
+          "bytes": 150256
         },
         "armeabi-v7a": {
-          "sha256": "cf9f6000383c540935ae758d50c0f6696787da8c1b0a94a5591b26b7608f93fa",
-          "bytes": 138000
+          "sha256": "3f12f2e1457734d742024b696aacba05be0235444ccc857e83828f7868a0c2b2",
+          "bytes": 137920
         },
         "x86": {
-          "sha256": "aeeca79950810831bc5d1983a50eddb7d9ce013a2db8d7e78cf9e60a32f299b7",
-          "bytes": 148336
+          "sha256": "ce9b3391ae4592c5a3ff489faf7cc6b5ca22b8099c8c723603a51b46d73d96af",
+          "bytes": 148224
         },
         "x86_64": {
-          "sha256": "6a6611a65a40834f97dbd1c21fba9c158316b093cc984fb7e54b4c10e44939e0",
-          "bytes": 148264
+          "sha256": "042446285d833c4672a451f7cb9325104216b61de41d5a3ab18f8456a7138aff",
+          "bytes": 148344
         }
       }
     },
@@ -107,23 +107,23 @@
       "version": "9.9p2",
       "license": "BSD-style",
       "api": 28,
-      "note": "built --without-openssl",
+      "note": "built --without-openssl; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "d71dab5dec1ae0d4d65dfaf42fd9bf70b5feb6ad7eb0cd4f605d55b540d7a454",
-          "bytes": 198072
+          "sha256": "580cbd5170d5f78342a7f0198d3243d57fe0aafbe15bd10758f9495934a28ae4",
+          "bytes": 197784
         },
         "armeabi-v7a": {
-          "sha256": "e405795cc056dbc6d7639ee509ae435d0e5d090209e9ec5ea8df386512186094",
-          "bytes": 187312
+          "sha256": "e19025ea6285b892a6184074b4928b4763c87ac3e8e1dab71226dae61f8c7f48",
+          "bytes": 187472
         },
         "x86": {
-          "sha256": "cbc2771c770680f1b27302ef7ed44fd7aad77491ef9412c56f9e6a1479dcfaf1",
-          "bytes": 206468
+          "sha256": "0172e3bc151854e861bcb1508c5a4fbdb55509f5ac6152d8a0e37b25f20d9ba6",
+          "bytes": 206372
         },
         "x86_64": {
-          "sha256": "32663ba06f3d111e01b30271b9112669bfa2824e524e38164c7500db32057bd2",
-          "bytes": 200256
+          "sha256": "89b21ed9551635cb7310a6b1bc0c1f3b637f5ddc538a1e712a682da433b19849",
+          "bytes": 200464
         }
       }
     },
@@ -132,23 +132,23 @@
       "version": "3.5.2",
       "license": "GPL-3.0-or-later",
       "api": 28,
-      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork at 3.5.2 (upstream ships 3.4.1), so upstream's byte-identity CI does not cover these bytes",
+      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork with NDK r30 at 3.5.2 (upstream ships 3.4.1)",
       "abi": {
         "arm64-v8a": {
-          "sha256": "a9d8d054a95733a95afd5aa1325a3e8cf4da37e2bc5253a92873150985b038c0",
-          "bytes": 580424
+          "sha256": "ef98492314dbb3facc3e3821eed6e169e543064af2a07d5168ba542b7f995e36",
+          "bytes": 579672
         },
         "armeabi-v7a": {
-          "sha256": "21c37836ffc038176f9c1e3e1b8bf9efaacf8e48f36aa7e642695282c176e428",
-          "bytes": 583708
+          "sha256": "1c9a1e6b735f2c6d69d224c98afa612ec3951ba69a3d6a18b3e3c4c1a56386c1",
+          "bytes": 584060
         },
         "x86": {
-          "sha256": "2d7a7afd21585b6ae5f6ba36ad633f4fd144db4fa7502209bc3b04c89f0dc94d",
-          "bytes": 568192
+          "sha256": "a08ed9ab470be5e486e7fdcb25474e6aefae619f8e27b5edc1615a6abe804d7d",
+          "bytes": 568400
         },
         "x86_64": {
-          "sha256": "2eaef984a1a550f461bce258edc2e3d93883f2b15a0b923e58a22aa873465bc6",
-          "bytes": 589104
+          "sha256": "b7cba6016e250e7e1828f0a5fd09477a9cfe9425de155a08a7d3343b54d73b92",
+          "bytes": 589376
         }
       }
     }
