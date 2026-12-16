@@ -82,6 +82,10 @@ module (`module.prop`) and on GitHub Releases.
   0001-0006, OpenSSH 9.9p2, rsync 3.5.2, zlib 1.3.1) and the same API levels (24 for the server and
   `dropbearkey`, 28 for the file-transfer tools); two builds give the same bytes. `module/bin` PROVENANCE
   names the new hashes and toolchain.
+- The VDLU signature checker `vdlu/verify/<abi>/ed25519-mini` (every ABI) is rebuilt with Android NDK r30
+  from the same TweetNaCl 20140427 sources and build script (VDLiveUpdate 23c27ad, API 28); two builds give
+  the same bytes. Its PROVENANCE names the new hashes and toolchain and now gives the sha256 of the `main.c`
+  it is built from.
 
 ## [v1.18] (2026-12-11)
 

@@ -8,11 +8,11 @@
       "source": "https://tweetnacl.cr.yp.to/20140427/tweetnacl.c",
       "version": "TweetNaCl 20140427",
       "license": "public domain",
-      "sha256": "0c8304fee06ce65d3a109318de63cd44ffa21708837c8b3d6bdea4eff33928e4",
-      "bytes": 25312,
+      "sha256": "b492e579767b009e7283292d59d5376f885eb46fbcc5142e55bc6cca07f4e1d5",
+      "bytes": 25160,
       "build_flags": "-O2 -ffunction-sections -fdata-sections -Wl,--gc-sections, then llvm-strip",
-      "toolchain": "Android NDK r29 clang, API 28",
-      "reproduce": "build.sh (wrapper main.c over TweetNaCl crypto_sign_open)"
+      "toolchain": "Android NDK r30 (30.0.16248370) clang, API 28",
+      "reproduce": "verify/ed25519-mini/build.sh of https://github.com/VD171/VDLiveUpdate at 23c27ad49f4b79e678be9237cb43884da26c38be (its main.c, tweetnacl.c, tweetnacl.h), run with NDK=<NDK r30> in kernelsu-module-ci:1, offline"
     }
   ]
 }

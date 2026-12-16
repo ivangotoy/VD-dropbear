@@ -14,33 +14,33 @@
   },
   "wrapper": {
     "file": "main.c",
-    "sha256": "51e676d8154fa1011e518682063fb4294b4c76fe7da333f0e549af7738e72b2e"
+    "sha256": "23e18f0f088b44d1f5b170d571766b30674f7135e63b8942101c47e44777b58f"
   },
   "verify_primitive": "crypto_sign_open over sig||msg (detached); message NOT hashed by the tool",
   "build": {
-    "toolchain": "Android NDK r29 clang",
+    "toolchain": "Android NDK r30 (30.0.16248370) clang",
     "api": 28,
     "linkage": "dynamic against bionic libc.so/libdl.so only (no third-party .so, no closure)",
     "flags": "-O2 -ffunction-sections -fdata-sections -Wl,--gc-sections, then llvm-strip",
-    "script": "build.sh"
+    "script": "verify/ed25519-mini/build.sh of https://github.com/VD171/VDLiveUpdate at 23c27ad49f4b79e678be9237cb43884da26c38be (its main.c, tweetnacl.c, tweetnacl.h), run with NDK=<NDK r30> in kernelsu-module-ci:1, offline"
   },
   "binaries": {
     "arm64-v8a": {
-      "sha256": "a05deda8f50671b899f9ae4adaf64e28be5a7242c76e0a3273852f415180e0f7",
-      "bytes": 18152
+      "sha256": "0c93675ec1a2f7c882987bb5164e0fa6a935ddcca78c7f4a3131897c52291a1f",
+      "bytes": 17744
     },
     "armeabi-v7a": {
-      "sha256": "868a7cdc934ecdd6d502522c8c21f5fb0b1f0e2d0aabf0f59b6bad4552bf795f",
-      "bytes": 25336
+      "sha256": "f915e874a2681c758e8120c702e38c32220e093b827438d633f3d9cc71a3751b",
+      "bytes": 24948
     },
     "x86_64": {
-      "sha256": "0c8304fee06ce65d3a109318de63cd44ffa21708837c8b3d6bdea4eff33928e4",
-      "bytes": 25312
+      "sha256": "b492e579767b009e7283292d59d5376f885eb46fbcc5142e55bc6cca07f4e1d5",
+      "bytes": 25160
     },
     "x86": {
-      "sha256": "db77349009438f8b936fd2797c6e9939c1588cdcd7421653e0683e9da0991828",
-      "bytes": 25864
+      "sha256": "fd9b14e3938ef583f205bafa04e2c977a80080ec018a022ff3d8aad175c22225",
+      "bytes": 24916
     }
   },
-  "tested_on_device": "an aarch64 device: valid=rc0, tampered=rc1, wrong-size=rc2, usage=rc2"
+  "verified_by": "built twice with NDK r30, same bytes; readelf -n: API 28, NDK r30 16248370; NEEDED libc.so and libdl.so only; x86_64 run under the bionic runtime: valid signature rc 0, tampered message rc 1, wrong key size rc 2, usage rc 2"
 }
