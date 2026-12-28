@@ -39,7 +39,8 @@ working connection, including file transfer and the before-first-unlock (BFU) mo
 ## 1. Install
 
 Flash the module zip in the **KernelSU**, **APatch** or **Magisk** manager (or from a shell with
-`ksud module install` / `apd module install`), then open the module's **WebUI**.
+`ksud module install` / `apd module install`) and reboot, which is when the manager activates it. Then
+open the module's **WebUI**.
 
 ## 2. Add a key (recommended)
 
@@ -105,7 +106,9 @@ Under **Settings**, set the **Port** and choose the binds. By default VD Dropbea
 **loopback**, to reach it from your LAN or a VPN, enable the interfaces you want. Avoid
 **Listen on all interfaces** unless you understand the exposure.
 
-Press **Save & restart** to apply, then **Start** if it is not already running.
+Press **Save & restart** to apply. Open SSH sessions survive a restart. If the daemon cannot start with
+the new port or addresses, it goes back to listening on the last ones that worked, with the stricter of the
+old and new login options, and the WebUI says so.
 
 ## 5. Connect
 
@@ -127,7 +130,7 @@ For faster, steadier transfers with no network in the path, reach the daemon ove
 1. Plug in the cable, then on the phone turn on **USB tethering** (Settings -> Network -> Hotspot and
    tethering).
 2. The phone joins a small USB-only network, usually at `192.168.42.129`.
-3. Back in step 4 above, add that address to **Extra binds** (`LISTEN_ADDRESSES`) and leave **all
+3. With tethering still on, back in step 4 above, add that address to the **Extra binds** field (`LISTEN_ADDRESSES`) and leave **all
    interfaces** off, so the daemon answers only through the cable.
 
 Then connect to the USB address instead of the wireless one:
@@ -143,8 +146,9 @@ If `192.168.42.129` is not the address on your device, check the phone's USB int
 
 By default the daemon starts only **after** you unlock the device once (AFU), because its secrets live
 on credential-encrypted storage. If you need SSH **before** first unlock (for example to unlock a
-device remotely after a reboot), turn on **Start before first unlock (BFU)** in the WebUI. The secrets then move to
-device-encrypted storage, which is readable before unlock: a deliberate, documented trade-off. See
+device remotely after a reboot), turn on **Start before first unlock (BFU)**. The WebUI then moves the keys,
+passwords and host key to device-encrypted storage, which is readable before unlock: a deliberate,
+documented trade-off. Turning it off moves them back. See
 [Security model](../README.md#security-model) in the README.
 
 At boot the daemon waits up to 15 minutes for that first unlock. If you unlock later, start it with
@@ -173,17 +177,23 @@ The **Interface** section of the **Settings** tab tailors the WebUI to you, with
 Every choice is stored on the device and applied the next time you open the WebUI. None of it changes
 how the SSH daemon runs.
 
+## 9. Updates
+
+The module updates itself from a signed feed, and this is **on by default**: it checks and installs at
+boot and when you open the WebUI. The **Updates** tab has both switches, a manual check, a network
+policy (any, Wi-Fi only, mobile only) and a silent mode. See
+[Configuration](CONFIGURATION.md) for every key.
+
 ## Troubleshooting
 
-- **It will not start.** The WebUI status and the Action output show the last lines of
-  `/data/adb/vddropbear/state/daemon.log`; check the whole file for more. Make sure **Enabled at boot** is on
-  and a host key could be generated.
-- **Key rejected.** Confirm the public key line is exactly as your client offers it, and that you log
-  in as `root`: keys log in as root only (a `shell` or `system` login needs a password account).
+- **It will not start.** Check `/data/adb/vddropbear/state/daemon.log`. Make sure **Enabled** is on
+  and a host key could be generated. If the addresses it listens on do not exist yet at boot, it starts by itself once one appears.
+- **Key rejected.** Confirm the public key line is exactly as your client offers it, and that the
+  username is `root`: key login works for root only.
 - **Can't connect from another machine.** You are probably still bound to loopback only, enable the
   interface you need and restart.
-- **SFTP/scp fails but shell works.** Make sure the bundled `sftp-server` shipped for your ABI, the
-  WebUI status shows the detected ABI.
+- **SFTP/scp fails but shell works.** The file-transfer tools are built for Android 9 and newer, and are
+  available to `root` only. The WebUI status shows the detected ABI.
 
 <!-- doc-footer -->
 

@@ -67,22 +67,23 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # la configurazione attiva che tu (o la WebUI) modifichi
+├── config.good         # l'ultima configurazione che si è avviata
+├── bin/                # link agli strumenti inclusi per questa ABI
+├── state/daemon.log    # il log del daemon
+├── vdlu/               # impostazioni e stato dell'aggiornatore
+└── secret/             # segreti, SOLO quando START_IN_BFU=1 (device-encrypted)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # segreti per impostazione predefinita (credential-encrypted, solo AFU)
+    ├── hostkey_<type>  # la host key
+    ├── authorized_keys # chiavi pubbliche
+    └── passwd          # hash delle password (PBKDF2)
 ```
 
-La configurazione di runtime e i secret vengono mantenuti di proposito quando disinstalli, così una
+La configurazione di runtime e i segreti vengono mantenuti di proposito quando disinstalli, così una
 reinstallazione conserva le tue impostazioni e chiavi. Per cancellarli, rimuovi quelle directory a
-mano.
+mano. Il log del daemon e i file di lavoro dell'updater (download, copie di ripristino) vengono rimossi. Le impostazioni dell'updater restano.
 
 <!-- doc-footer -->
 

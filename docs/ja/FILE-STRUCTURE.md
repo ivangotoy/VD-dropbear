@@ -67,20 +67,21 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # あなた (または WebUI) が編集するライブ設定
+├── config.good         # 最後に起動した設定
+├── bin/                # この ABI 向け同梱ツールへのリンク
+├── state/daemon.log    # デーモンのログ
+├── vdlu/               # アップデーターの設定と状態
+└── secret/             # シークレット、START_IN_BFU=1 の場合のみ (デバイス暗号化)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # デフォルトのシークレット (認証情報で暗号化、AFU のみ)
+    ├── hostkey_<type>  # ホスト鍵
+    ├── authorized_keys # 公開鍵
+    └── passwd          # パスワードハッシュ (PBKDF2)
 ```
 
-ランタイムの設定とシークレットは、アンインストールしても意図的に保持されるため、再インストールしても設定と鍵はそのまま残ります。消去するには、それらのディレクトリを手で削除してください。
+ランタイムの設定とシークレットは、アンインストールしても意図的に保持されるため、再インストールしても設定と鍵はそのまま残ります。消去するには、それらのディレクトリを手で削除してください。デーモンのログとアップデーターの作業ファイル（ダウンロード、ロールバック用のコピー）は削除されます。アップデーター自体の設定は残ります。
 
 <!-- doc-footer -->
 

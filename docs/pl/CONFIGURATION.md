@@ -30,20 +30,24 @@
 
 # Konfiguracja
 
-Ustawienia znajdują się w `/data/adb/vddropbear/config` (tworzone z `module/common/config.default`
-przy instalacji, a przy rozruchu tylko wtedy, gdy ich brakuje). **WebUI** edytuje ten plik za Ciebie, możesz też edytować go ręcznie. Jest
-on wczytywany jako skrypt powłoki, więc używaj `KEY=value` bez spacji wokół `=`. Ustawienia nie są
+Ustawienia znajdują się w `/data/adb/vddropbear/config` (początkowo kopiowane z `module/common/config.default`
+przy instalacji). **WebUI** edytuje ten plik za Ciebie, możesz też edytować go ręcznie. Jest
+on wczytywany jako skrypt powłoki, więc używaj `KEY=value` bez spacji wokół `=`, a wartość zawierającą spacje
+lub `;` ujmij w cudzysłów. Ustawienia nie są
 sekretem i znajdują się w magazynie szyfrowanym na poziomie urządzenia, sekrety (klucze hosta,
 autoryzowane klucze, hashe haseł) znajdują się w magazynie sekretów, nigdy tutaj.
 
-Zastosuj zmiany, uruchamiając demona ponownie (robi to opcja **Save & restart** w WebUI).
+Zastosuj zmiany, uruchamiając demona ponownie (robi to opcja **Zapisz i uruchom ponownie** w WebUI). Ostatnia konfiguracja,
+która naprawdę wystartowała, jest zachowana w `config.good`: gdy nowa nie może wystartować, jej port, powiązania, okno odbioru,
+typ klucza hosta i `START_IN_BFU` są przywracane stamtąd. Mogą one być szersze niż nowe,
+więc uprawnienie do logowania lub przekierowywania pozostaje wówczas włączone tylko wtedy, gdy przyznają je obie konfiguracje.
 
 ## Ogólne
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
-| `ENABLED` | `1` | Uruchom demona przy starcie. `0` całkowicie go wyłącza. |
-| `START_IN_BFU` | `0` | `0`: uruchamiaj dopiero po pierwszym odblokowaniu (AFU), sekrety pozostają w magazynie szyfrowanym poświadczeniami (CE). `1`: uruchamiaj także przed pierwszym odblokowaniem (BFU), sekrety trafiają do magazynu szyfrowanego na poziomie urządzenia (DE), czytelnego przed odblokowaniem. |
+| `ENABLED` | `1` | Pozwala demonowi działać. `0` blokuje każde uruchomienie (rozruch, Action, WebUI), a zastosowanie tej wartości zatrzymuje działającego demona i jego sesje. |
+| `START_IN_BFU` | `0` | `0`: uruchamiaj dopiero po pierwszym odblokowaniu (AFU), sekrety pozostają w magazynie szyfrowanym poświadczeniami (CE). `1`: uruchamiaj także przed pierwszym odblokowaniem (BFU), sekrety znajdują się w magazynie szyfrowanym na poziomie urządzenia (DE), czytelnym przed odblokowaniem. Zmiana w WebUI przenosi sekrety, ręczna edycja nie. |
 | `PORT` | `2222` | Domyślny port nasłuchu (porty dla poszczególnych powiązań mogą go nadpisać w `LISTEN_ADDRESSES`). |
 
 ## Nasłuch / powiązania (składalne)
@@ -51,7 +55,7 @@ Zastosuj zmiany, uruchamiając demona ponownie (robi to opcja **Save & restart**
 Dozwolona jest dowolna kombinacja, wybrane powiązania są łączone. Jeśli wyczyścisz wszystko, VD
 Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Nasłuchuj tylko na `127.0.0.1` / `::1`. |
 | `LISTEN_ALL` | `0` | Nasłuchuj na każdym interfejsie (`0.0.0.0` / `::`), naraża urządzenie. |
@@ -59,48 +63,50 @@ Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 | `LISTEN_IPV6` | `1` | Uwzględnij powiązania IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Dodatkowe konkretne powiązania, oddzielone przecinkami: `addr` (używa `PORT`) lub `addr:port`, IPv4 lub IPv6. |
 
-> **SSH przez USB (bez wifi, bez ADB).** Włącz w telefonie **tethering USB** i dodaj jego adres USB (zwykle `192.168.42.129`) do `LISTEN_ADDRESSES`, z wyłączonym `LISTEN_ALL`. Demon jest wtedy osiągalny tylko przez kabel, co przy dużych transferach jest zwykle szybsze i stabilniejsze niż bezprzewodowo.
+Przy rozruchu adres, który jeszcze nie istnieje (na przykład Wi-Fi dopiero się łączy), demon sam wiąże, gdy tylko się pojawi, niezależnie od tego, czy czekał na niego, żeby wystartować, czy już działał na pozostałych adresach. Po ręcznym uruchomieniu status pokazuje adresy, na których nie mógł nasłuchiwać: uruchom demona ponownie, gdy będą dostępne.
+
+> **SSH przez USB (bez wifi, bez ADB).** Włącz w telefonie **tethering USB** i dodaj jego adres USB (zwykle `192.168.42.129`) do `LISTEN_ADDRESSES`, z wyłączonym `LISTEN_ALL`. Demon jest wtedy osiągalny tylko przez kabel, co przy dużych transferach jest zwykle szybsze i stabilniejsze niż bezprzewodowo. Adres jest wiązany przy starcie demona, więc najpierw włącz tethering, a potem użyj **Zapisz i uruchom ponownie**.
 
 ## Tożsamość
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Wysyłaj neutralny banner tożsamości SSH, aby skanery nie mogły rozpoznać dokładnego serwera/wersji. |
-| `IDENT_STRING` | `""` | Niestandardowy ciąg tożsamości. Pusta wartość używa neutralnego, wbudowanego domyślnego. |
+| `HIDE_IDENT` | `1` | Użyj `IDENT_STRING`, gdy jest poprawny. W każdym innym przypadku baner jest neutralny (`SSH-2.0-ssh`), `0` nigdy nie ujawnia wersji. |
+| `IDENT_STRING` | `""` | Niestandardowa tożsamość: `SSH-2.0-` i nazwa, poniżej 64 znaków, bez spacji i bez kolejnego `-`. Wartość pusta lub niepoprawna oznacza neutralną domyślną. |
 
 ## Uwierzytelnianie
 
-Logowanie działa na koncie, którym się uwierzytelniasz. Kluczem zalogujesz się tylko jako **root**; konto o niższych uprawnieniach (`shell`, `system`) wymaga konta z hasłem. Klucze są domyślne, hasła są opcjonalne.
+Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** lub konto o niższych uprawnieniach (`shell`, `system`). Klucze są domyślne i logują tylko jako root, `shell` i `system` wymagają hasła. Hasła są opcjonalne.
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Zezwól na logowanie kluczem publicznym (odczytuje autoryzowane klucze w magazynie sekretów). |
 | `PASSWORD_AUTH` | `0` | Zezwól na logowanie hasłem. Gdy wyłączone, demon jest uruchamiany z wyłączonym uwierzytelnianiem hasłem. |
-| `MAX_AUTH_TRIES` | `3` | Maksymalna liczba prób uwierzytelnienia na połączenie. |
+| `MAX_AUTH_TRIES` | `3` | Dozwolona liczba nieudanych prób na połączenie. `0`, wartość pusta lub niepoprawna oznacza `3`. |
 
 ## Sesja / środowisko
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Powłoka logowania (ścieżka bezwzględna). Pusta wartość używa domyślnej dla konta. |
 | `HOME_DIR` | `/data/adb` | `HOME` i katalog startowy sesji (ścieżka bezwzględna). Pusta wartość używa katalogu domowego roota (`/`). |
-| `PASS_ENV` | `1` | Sesja dziedziczy platformowy environment demona (BOOTCLASSPATH itp.). Wymagane przez narzędzia root-ops uruchamiane przez SSH, które odwołują się do frameworka Androida (am, content, pm). |
-| `EXTRA_ENV` | `""` | Dodatkowe środowisko, `K=V;K2=V2` (wymaga włączonego `PASS_ENV`). |
+| `PASS_ENV` | `1` | Sesja dziedziczy platformowe środowisko demona (`BOOTCLASSPATH` itp.). Wymagane przez narzędzia root-ops uruchamiane przez SSH, które odwołują się do frameworka Androida (`am`, `content`, `pm`). |
+| `EXTRA_ENV` | `""` | Dodatkowe środowisko, `'K=V;K2=V2'` (wymaga włączonego `PASS_ENV`). Wpis, który nie ma postaci `NAME=value`, jest pomijany. Nazwy zaczynające się od `DROPBEAR_` są pomijane. |
 | `IDLE_TIMEOUT` | `0` | Rozłącz po N sekundach bezczynności. `0` wyłącza. |
 | `KEEPALIVE` | `0` | Wysyłaj keepalive co N sekund. `0` wyłącza. |
 | `RECEIVE_WINDOW` | `""` | Rozmiar okna odbioru Dropbeara. Pusta wartość używa domyślnego. |
 
 ## Przekierowywanie (domyślnie wyłączone)
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Zezwól na lokalne (`-L`) przekierowywanie portów. |
 | `ALLOW_REMOTE_FORWARD` | `0` | Zezwól na zdalne (`-R`) przekierowywanie portów. |
-| `GATEWAY_PORTS` | `0` | Pozwól przekierowanym zdalnym portom wiązać się ze wszystkimi interfejsami. |
+| `GATEWAY_PORTS` | `0` | Pozwól przekierowanym zdalnym portom wiązać się ze wszystkimi interfejsami (wymaga `ALLOW_REMOTE_FORWARD`). |
 
 ## Klucz hosta
 
-| Key | Default | Meaning |
+| Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `HOSTKEY_TYPE` | `ed25519` | Typ klucza hosta: `ed25519` lub `ecdsa`. Generowany przy pierwszym uruchomieniu do magazynu sekretów. |
 
@@ -115,7 +121,23 @@ Nie konfigurowany tutaj, ustalany na podstawie `START_IN_BFU`:
 - **BFU:** `/data/adb/vddropbear/secret`: szyfrowany na poziomie urządzenia, czytelny przed pierwszym odblokowaniem.
 
 Przechowuje klucz hosta, `authorized_keys` oraz plik z hashem `passwd`. Format hashu hasła opisuje
-[BUILDING.md](../BUILDING.md).
+[BUILDING.md](BUILDING.md).
+
+## Mechanizm aktualizacji
+
+Karta **Aktualizacje** trzyma własne ustawienia w `/data/adb/vddropbear/vdlu/config`:
+
+| Klucz | Domyślnie | Znaczenie |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Sprawdzaj aktualizacje i instaluj je przy otwarciu WebUI. |
+| `auto_on_reboot` | `1` | To samo przy każdym rozruchu, nawet gdy demon jest wyłączony. Przy `0` aktualizacja, która już czeka na ponowne uruchomienie, i tak zostaje dokończona. |
+| `silent_update` | `0` | Nie pokazuj paska ponownego uruchomienia. |
+| `boot_retry_interval` | `30` | Liczba sekund między próbami, gdy urządzenie uruchamia się offline. |
+| `boot_retry_minutes` | `1440` | Jak długo ponawiać próby. `0` wyłącza ponawianie. |
+| `net_policy` | `any` | Sieć dozwolona do pobierania: `any`, `wifi` lub `mobile`. |
+| `source` | publiczny kanał | Skąd odczytywany jest podpisany kanał. |
+
+Ustaw oba klucze `auto_` na `0`, a moduł nie wykona żadnego żądania sieciowego, dopóki nie naciśniesz przycisku.
 
 ## Preferencje interfejsu
 

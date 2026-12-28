@@ -30,6 +30,78 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [v1.22] (2026-12-28)
+
+### Added
+- **The secrets follow the BFU setting.** Changing it in the WebUI moves the keys, passwords and host key
+  to the other store. Before, the keys seemed to vanish, the host key changed, and turning BFU off left a
+  readable copy behind.
+- **The daemon keeps trying at boot.** When an address does not exist yet (Wi-Fi still connecting, tethering
+  off), it retries in the background until every address is bound, also when it is already running on the
+  others. Before, it stayed down, or stayed without that address, until you restarted it by hand.
+- **The status names an address the daemon could not listen on**, and a start says so.
+- **A warning before you lock yourself out.** Removing the last key or account, or turning off the last
+  login method, asks for a second tap.
+
+### Changed
+- **Restart keeps open SSH sessions, Stop closes all of them.** Before, either one could end one session at
+  random and leave the rest.
+- **Files created over SSH are no longer writable by everyone.** Sessions now start with the usual umask 022,
+  before they could inherit 0 from the root manager. The module's own files are closed the same way.
+- **An update that waits for a reboot is always finished at the next boot**, also with the check at boot turned
+  off. Before, it stayed prepared and was never applied.
+- **Uninstalling cleans up after itself.** The daemon log and the updater's downloads and rollback copies are
+  removed. Your settings, keys and the updater's own settings stay.
+- **Switches mirror in right-to-left languages**, and several interface translations were corrected.
+- **The WebUI carries its content security policy in the page itself**, for root managers that do not read it
+  from `config.json`.
+- **`rsync`, `scp` and `sftp-server` are up to date**: rsync 3.5.2 (was 3.4.1) and OpenSSH 10.7p1 (was 9.9p2),
+  with zlib 1.4. They bring the security fixes of those releases. Update if you use rsync.
+- **Password login is two to nine times faster**, most of all on older phones, where it could take many
+  seconds. The stored hashes and their strength do not change.
+- **The WebUI on/off switches are visible on older WebViews** (before Chrome 87), where they had no size.
+- **Lists fit the screen when the phone is held sideways.** The last languages could not be reached.
+- **Dragging a list past its end no longer closes it** nor scrolls the page behind it.
+- **Updates panel:** changing the source or channel during a check no longer shows the answer of the old
+  one, a check that gets no reply gives up in reasonable time, and the reason an update waits is shown in
+  your language.
+- **The daemon log no longer grows without limit.** Past 1 MiB only its newest part is kept.
+- **Errors stay on screen long enough to be read**, and the longer the message, the longer it stays.
+- **`MAX_AUTH_TRIES=0` means the default of 3**, not Dropbear's built-in 10.
+
+### Fixed
+- **An open session is no longer mistaken for the daemon.** With the listener down, the status said Running
+  and Action refused to start it.
+- **Turning Enabled off now stops the running daemon**, not only the next boot.
+- **Secrets left readable by an earlier BFU switch are moved to encrypted storage** at the next start.
+- **Updater settings that an older version lost or never had are put back at boot**: the feed address, the
+  channel and the wait for the network. Values you set are not touched.
+- **The updater is more robust** (engine 13): stricter manifest checks, no lost settings, and every run ends with
+  a clear result.
+- **A malformed entry in Extra environment no longer keeps the daemon down** after a restart.
+- **The daemon starts however late you unlock.** It used to give up 15 minutes after boot.
+- **A failed read of the settings can no longer be saved back** over the real configuration as all-off.
+- **Two quick taps on Remove can no longer delete the wrong key**, and a double tap on Save restarts once.
+- **A port or address the daemon cannot start with is rolled back** to the last one that worked, at boot and
+  with Action too, instead of keeping it down. Of the old and new login options, the stricter ones apply.
+- **An incomplete public key is refused**, and pasting several keys adds all of them.
+- **An invalid port is refused** instead of being saved and silently replaced by 2222.
+- **Start and Restart report a failure** instead of showing Stopped with no reason, and Restart says so when
+  the daemon is disabled.
+- **Extra environment can no longer change the daemon itself.** A name such as `PORT` or `PASSWORD_AUTH` in
+  `EXTRA_ENV` reached the settings the daemon was launched with. It now only reaches the sessions, and names
+  starting with `DROPBEAR_` are ignored.
+- **Two starts can no longer run into each other.** The boot retry, the Action button and the WebUI wait
+  for one another, so a daemon switched off while a start was under way stays off.
+- **A config with a syntax error no longer takes the module down.** Nothing is started from it and the
+  daemon that is running keeps serving.
+- **A status that answers late no longer repaints a newer one**, a failed restart is no longer hidden by
+  the reload that follows a save, and repeated taps on Stop make one stop.
+- **A custom identity that was switched off no longer survives** a restart issued from an SSH session.
+- **The page no longer freezes while it opens** in managers that block it during each command.
+- **Changing the language keeps unsaved settings**, and the Updates panel returns to English.
+- **A full disk can no longer truncate the key or password file** while an entry is being changed.
+
 ## [v1.21] (2026-12-22)
 
 ### Added

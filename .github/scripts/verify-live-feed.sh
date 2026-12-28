@@ -2,7 +2,7 @@
 # ======================================================================
 #  VD Dropbear  ::  standalone, configurable rooted SSH daemon
 #  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
-#  Manager "Action" button: (re)launch the single daemon.
+#  Prove the live VDLU feed head advanced to the released versionCode.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -23,7 +23,7 @@
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
 #
-# verify-live-feed <feed-name> <expected_versionCode> - run at the END of a VDLU release ritual, AFTER
+# verify-live-feed <feed-name> <expected_versionCode>, run at the END of a VDLU release ritual, AFTER
 # publishing the feed: a 0 exit is the only proof the feed actually moved. Running the publish command is
 # NOT enough: a ritual that "published" but left the GitHub Pages feed head on the previous versionCode
 # makes every device DOWNGRADE on boot (the live manifest.json is older than the installed build). This
@@ -34,7 +34,17 @@
 # id=vdinstaller feeds VD-Installer, id=vdbackup feeds VD-Backup; only COPG-VD matches. Pass the feed dir.
 #
 # Usage: verify-live-feed.sh <feed-name> <expected_versionCode>
-# Exit: 0 head == released code - 1 feed STALE (head != code) - 2 usage / feed unreachable or malformed.
+# Checks BOTH the GitHub Pages manifest head AND every raw per-variant update feed the repo ships
+# (module/update*.json, cross-checked against the live raw.githubusercontent head), fail-closed.
+# Exit: 0 Pages head AND every raw per-variant feed == released code; 1 any feed STALE/unpublished;
+#       2 usage / Pages feed unreachable or malformed.
+#
+# MANUAL-RITUAL gate (by design): the Pages/VDLU feed is packed+signed OFF-CI and pushed by the release
+# ritual, NOT by CI (the signing key never touches CI). So this cannot meaningfully run inside a CI
+# auto-publish (e.g. bin-refresh): the Pages head would still be stale at CI time. A CI auto-publish that
+# changes the shipped version therefore needs a FOLLOW-UP manual feed ritual (pack+sign off-CI, push,
+# run_sync=Yes, then this verify). A "raw-only" CI mode is deliberately NOT offered: passing on the raw
+# per-ABI feeds while the Pages head is stale would be false confidence, a loosening of the gate.
 set -eu
 
 if [ "${1:-}" = "--self-test" ]; then

@@ -79,25 +79,25 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
 - **Eén daemon, altijd.** Hij start bij het opstarten en vanaf de **Action**-knop van de manager, en je kunt
   hem op elk moment **starten / stoppen / herstarten** vanuit de WebUI, nooit meer dan één instantie.
 - **Alles is configureerbaar** vanuit de WebUI (of `/data/adb/vddropbear/config`):
-  - poort, en bind op loopback / all / IPv4 / IPv6 / specifieke adressen
+  - poort, en bind op loopback / alle / IPv4 / IPv6 / specifieke adressen
   - **starten vóór de eerste ontgrendeling (BFU) of pas erna (AFU)**, één enkele schakelaar
   - authenticatie met publieke sleutel en/of wachtwoord, maximaal aantal auth-pogingen
   - login-shell, `HOME`, extra environment
   - idle timeout, keepalive, receive window
   - lokale / remote port forwarding en gateway ports (allemaal standaard **uit**)
-  - type host-key (ed25519 / ecdsa)
+  - type hostsleutel (ed25519 / ecdsa)
 - **Verborgen versiebanner.** Het SSH-protocol vereist *een* banner, dus die kan niet worden verwijderd, maar
   VD Dropbear vervangt hem door een nietszeggende, zodat scanners de exacte server of versie niet kunnen
   vingerafdrukken en er geen aanvallen voor bekende versies op kunnen richten.
 - **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiligingsmodel)).
-- **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Met een sleutel
-  log je alleen in als **root**; een wachtwoordaccount is voor **root** of een Android-account met minder rechten
-  (`shell`, `system`). De WebUI dwingt een
+- **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
+  als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
+  (`shell`, `system`) met een wachtwoord. Inloggen met een sleutel werkt alleen voor root. De WebUI dwingt een
   minimale wachtwoordsterkte af en bewaart een wachtwoord nooit in platte tekst.
 - **Bestandsoverdracht en synchronisatie ingebouwd.** De bundel bevat `sftp-server`, `scp` en `rsync`, zodat
   SFTP, sshfs, GUI-clients en back-ups allemaal over dezelfde verbinding werken.
 - **SSH via USB, zonder ADB.** Zet USB-tethering aan en bind de daemon aan het USB-adres: dezelfde sessie via de kabel, sneller en stabieler dan wifi voor grote overdrachten.
-- **Elk toestel en elke emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Elk toestel en elke emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. De daemon is gebouwd voor Android 7.0 en nieuwer, de tools voor bestandsoverdracht voor Android 9.
 - **Gelokaliseerde, thematiseerbare WebUI.** De interface spreekt 22 talen (herkent van rechts naar
   links geschreven schrift voor Arabisch en Perzisch), met de thema's **Systeem / Donker / Licht** en
   een aanpasbare interfaceschaal. Elke keuze wordt op het toestel onthouden, allemaal onder **Interface** in het tabblad **Instellingen**.
@@ -118,19 +118,19 @@ Omdat het project **AI-vriendelijk** is gebouwd (een gedocumenteerd configuratie
 runtime-[env-contract](patches/README.md), voorspelbare paden en status in platte tekst), kan een agent
 ontdekken hoe hij het gebruikt zonder te gissen.
 
-> **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en met een
-> sleutel log je alleen in als root. Een account met minder rechten (`shell`, `system`) heeft een
-> wachtwoordaccount nodig, zie de waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
-> persoonlijke sleutel), maak een wachtwoordaccount voor `shell` voor hem aan als je zijn bereik wilt
-> beperken, beperk de binds tot de netwerken die je vertrouwt (loopback of een VPN in plaats van het open internet), houd
-> wachtwoordauthenticatie zonder zo'n account uit, en onthoud dat je op elk moment vanuit de WebUI een sleutel kunt intrekken of de
-> daemon kunt stoppen.
+> **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en je kunt je ook
+> aanmelden met een account met minder rechten (`shell`, `system`), zie de
+> waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
+> persoonlijke sleutel) en beperk de binds tot de netwerken die je vertrouwt (loopback of een VPN in plaats van
+> het open internet). Wil je zijn bereik beperken, wijs hem dan naar een account met minder rechten zoals `shell`,
+> dat inloggen met een wachtwoord vereist. Houd wachtwoordauthenticatie anders uit. Een sleutel verwijderen
+> blokkeert nieuwe logins, en **Stoppen** in de WebUI sluit ook alle open sessies.
 
 ## Installatie
 
 Flash de module-zip in de KernelSU-, APatch- of Magisk-manager (of vanaf de opdrachtregel met
-`ksud module install` / `apd module install`), open de **WebUI** van de module om de poort in te stellen en je
-sleutels toe te voegen, en start daarna opnieuw op (of druk op **Action** om hem nu te starten).
+`ksud module install` / `apd module install`) en start het toestel opnieuw op, want pas dan activeert de manager de module. Open daarna
+de **WebUI**, stel de poort in en voeg je sleutels toe.
 
 ## Beveiligingsmodel
 
@@ -140,7 +140,7 @@ sleutels toe te voegen, en start daarna opnieuw op (of druk op **Action** om hem
 ontgrendelt (Before First Unlock), dus alles daar is vóór ontgrendeling leesbaar. `/data/misc_ce` is
 **credential-encrypted (CE)**: Android houdt het versleuteld totdat de gebruiker ontgrendelt (After First Unlock).
 
-- **AFU-modus (standaard, `START_IN_BFU=0`):** de daemon wacht op ontgrendeling en leest zijn host key,
+- **AFU-modus (standaard, `START_IN_BFU=0`):** de daemon wacht op ontgrendeling en leest zijn hostsleutel,
   `authorized_keys` en wachtwoord-hashes uit CE-opslag. Maximale bescherming, SSH werkt pas nadat het toestel
   sinds het opstarten één keer is ontgrendeld.
 - **BFU-modus (`START_IN_BFU=1`):** de daemon start vóór ontgrendeling zodat je vroeg via SSH kunt inloggen
@@ -148,19 +148,22 @@ ontgrendelt (Before First Unlock), dus alles daar is vóór ontgrendeling leesba
   ontgrendeling leesbaar, een bewuste en gedocumenteerde afweging. Schakel het alleen in als je SSH vóór
   ontgrendeling nodig hebt.
 
+Als je in de WebUI van modus wisselt, verhuizen de sleutels, wachtwoorden en hostsleutel naar de andere opslag,
+zodat er niets leesbaars achterblijft. Bewerk je het configuratiebestand met de hand, verplaats ze dan zelf.
+
 We voegen bewust **geen** eigen versleuteling bovenop CE toe: het is al versleuteld met de inloggegevens van de
-gebruiker, en er nog een cijfer overheen leggen zou een sleutel vereisen die ergens moet staan (op DE zou die
+gebruiker, en er nog een versleuteling overheen leggen zou een sleutel vereisen die ergens moet staan (op DE zou die
 worden blootgesteld, hem afleiden uit de inloggegevens van de gebruiker is slechts CE opnieuw implementeren). Dat
-koopt een vals gevoel van veiligheid, geen echte bescherming.
+geeft een vals gevoel van veiligheid, geen echte bescherming.
 
 ### Wachtwoorden
 
 Inloggen met wachtwoord staat **standaard uit**, omdat een login standaard root is en sleutels veel veiliger zijn. Wanneer
 je wel een wachtwoord instelt, dwingt de WebUI een minimale sterkte af en bewaart alleen een hash, nooit platte tekst.
 
-## Build
+## Bouwen
 
-Het serverbinaire wordt gebouwd uit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** met een
+De serverbinary wordt gebouwd uit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** met een
 kleine, controleerbare set patches (zie [`patches/`](patches/)): een neutrale/configureerbare identiteitsstring,
 config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, een patch voor de sessie-home
 en login-shell, `/system/bin/sh` die op Android als login-shell wordt geaccepteerd, en een ge-escapet
@@ -230,7 +233,7 @@ VD Dropbear is een onafhankelijk, niet-officieel project, niet gelieerd aan of o
 partij. "Android" is een handelsmerk van Google LLC. "SSH" is een geregistreerd handelsmerk van SSH Communications
 Security. VD Dropbear draait volledig op je toestel.
 
-## Tags
+## Labels
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

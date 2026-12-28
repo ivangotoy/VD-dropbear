@@ -38,15 +38,18 @@
 #     opts into START_IN_BFU, in which case they live on DE storage and are readable
 #     before first unlock, a deliberate, documented exposure trade-off.
 
+# Root managers run module scripts with umask 0, which would leave everything writable by all.
+umask 022
+
 VDDB_NAME="vddropbear"
 VDDB_PROC="vddropbear"          # process name (comm) of the daemon (status/stop match this exactly)
 
 # --- locations -------------------------------------------------------------
-# MODDIR is passed by the caller when known; fall back to the standard module path.
+# MODDIR is passed by the caller when known, fall back to the standard module path.
 [ -n "$MODDIR" ] || MODDIR="/data/adb/modules/$VDDB_NAME"
 # Pick the binary dir for this device/emulator ABI. ro.product.cpu.abi already
 # reports one of arm64-v8a / armeabi-v7a / x86_64 / x86, which are exactly our dir
-# names; fall back to armeabi-v7a if that ABI was not shipped.
+# names, fall back to armeabi-v7a if that ABI was not shipped.
 VDDB_ABI="$(getprop ro.product.cpu.abi 2>/dev/null)"
 [ -d "$MODDIR/bin/$VDDB_ABI" ] || VDDB_ABI="armeabi-v7a"
 VDDB_BIN_DIR="$MODDIR/bin/$VDDB_ABI"
@@ -63,8 +66,12 @@ if [ -x "$VDDB_BIN_DIR/toybox" ]; then VDDB_TOYBOX="$VDDB_BIN_DIR/toybox"; else 
 # Lives outside the module dir so it survives module updates/removal.
 VDDB_DATA="${VDDB_ROOT:-}/data/adb/$VDDB_NAME"
 VDDB_CONFIG="$VDDB_DATA/config"
+VDDB_GOOD="$VDDB_DATA/config.good"         # the last config the daemon really started with
 VDDB_STATE="$VDDB_DATA/state"
 VDDB_LOG="$VDDB_STATE/daemon.log"
+VDDB_LOG_MAX=1048576                        # past this size only the newest quarter is kept
+VDDB_BOOT_RETRY="$VDDB_STATE/boot-retry"   # marks the background retry of a failed start at boot
+VDDB_PIDFILE="$VDDB_STATE/vddropbear.pid"  # written by the listener itself, removed when it exits
 VDDB_DE_SECRET="$VDDB_DATA/secret"          # used only when START_IN_BFU=1
 
 # Credential-encrypted store: the secure default home for secrets (AFU only).
@@ -86,7 +93,7 @@ vddb_defaults() {
     PORT=2222
     # Listening is composable: any combination of the toggles below is allowed,
     # and they are merged into one set of binds. LISTEN_IPV4/IPV6 filter the family
-    # of the loopback/all binds; specific addresses carry their own family and may
+    # of the loopback/all binds, specific addresses carry their own family and may
     # carry their own ":port". If nothing is selected we fall back to loopback.
     LISTEN_LOOPBACK=1           # localhost only (127.0.0.1 / ::1)
     LISTEN_ALL=0               # every interface (0.0.0.0 / ::), exposes the device
@@ -117,17 +124,21 @@ vddb_uint() { case "$1" in ''|*[!0-9]*|??????????*) return 1 ;; esac; return 0; 
 vddb_load_config() {
     vddb_defaults
     # shellcheck disable=SC1090
-    [ -f "$VDDB_CONFIG" ] && . "$VDDB_CONFIG"
+    # A syntax error in a sourced file ends the shell, so a hand-edited config is checked first.
+    VDDB_CONFIG_BAD=0
+    if [ -f "$VDDB_CONFIG" ]; then
+        if sh -n "$VDDB_CONFIG" 2>/dev/null; then . "$VDDB_CONFIG"; else VDDB_CONFIG_BAD=1; fi
+    fi
     # Normalise the values that flow unquoted into the daemon argv. The numbers are checked by
     # their characters before any `[ -gt ]` sees them: mksh (Android's sh) evaluates a test operand
     # as arithmetic, so a value like 'a[$(cmd)]' ran cmd, and ' 22', '+22' or '1+1' passed and
-    # reached the argv. A value that is not a number (or a port outside 1-65535) takes the default;
-    # an empty MAX_AUTH_TRIES still leaves the server's own default.
-    # VDDB_CFG_BAD keeps "KEY=default" for each value replaced here; a start logs them (vddb_start_locked),
+    # reached the argv. A value that is not a number (or a port outside 1-65535) takes the default, and
+    # so does a MAX_AUTH_TRIES that is empty or 0: that would mean the server's laxer built-in of 10.
+    # VDDB_CFG_BAD keeps "KEY=default" for each value replaced here; a start logs them (_vddb_try),
     # a status read does not
     VDDB_CFG_BAD=""
     { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || { PORT=2222; vddb_cfg_bad PORT 2222; }
-    [ -z "$MAX_AUTH_TRIES" ] || vddb_uint "$MAX_AUTH_TRIES" || { MAX_AUTH_TRIES=3; vddb_cfg_bad MAX_AUTH_TRIES 3; }
+    { vddb_uint "$MAX_AUTH_TRIES" && [ "$MAX_AUTH_TRIES" -gt 0 ]; } || { MAX_AUTH_TRIES=3; vddb_cfg_bad MAX_AUTH_TRIES 3; }
     vddb_uint "$IDLE_TIMEOUT" || { IDLE_TIMEOUT=0; vddb_cfg_bad IDLE_TIMEOUT 0; }
     vddb_uint "$KEEPALIVE" || { KEEPALIVE=0; vddb_cfg_bad KEEPALIVE 0; }
     case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519; vddb_cfg_bad HOSTKEY_TYPE ed25519 ;; esac
@@ -161,70 +172,6 @@ vddb_secret_dir() {
     else
         echo "$VDDB_CE_SECRET"
     fi
-}
-
-# Move the secrets (host keys, authorized_keys, passwd) from store $1 to store $2
-# when START_IN_BFU is switched from the WebUI, in three steps so that a failure
-# up to the config install changes nothing: vddb_stage_secrets copies every file
-# that moves to a 0600 temp in $2 (on any failure the temps are removed and it
-# returns 1); vddb_commit_secrets renames the temps to their names, the sources
-# still in place (on a failed rename the files it renamed and the remaining temps
-# are removed and it returns 1; vddb_unmove_secrets undoes a commit the same way);
-# once the new config is installed, vddb_drop_sources removes the moved sources.
-# A file that already exists in $2 is kept and its counterpart stays in $1.
-# Only the names staged by this call are renamed or removed: a stale temp left by an
-# earlier run whose pid this one reuses is never renamed over a kept file.
-# VDDB_STAGED and VDDB_MOVED list file names as /name1/name2/ ("/" cannot occur in a name).
-# Needs CE storage unlocked.
-vddb_listed() { case "$1" in */"$2"/*) return 0 ;; esac; return 1; }
-vddb_drop_temps() {
-    for _s in "$1"/hostkey_* "$1/authorized_keys" "$1/passwd"; do
-        vddb_listed "$VDDB_STAGED" "${_s##*/}" && rm -f "$2/${_s##*/}.tmp.$$" 2>/dev/null
-    done
-    VDDB_STAGED=/
-}
-vddb_stage_secrets() {
-    VDDB_STAGED=/
-    vddb_ce_ready || { vddb_log "secrets not moved: CE storage is locked"; return 1; }
-    [ -d "$1" ] || return 0
-    mkdir -p "$2" 2>/dev/null; chmod 700 "$2" 2>/dev/null
-    for _s in "$1"/hostkey_* "$1/authorized_keys" "$1/passwd"; do
-        [ -f "$_s" ] || continue
-        _t="$2/${_s##*/}"
-        if [ -e "$_t" ]; then vddb_log "secret store: kept $_t, left $_s"; continue; fi
-        VDDB_STAGED="$VDDB_STAGED${_s##*/}/"
-        cp "$_s" "$_t.tmp.$$" 2>/dev/null && chmod 600 "$_t.tmp.$$" 2>/dev/null && continue
-        vddb_log "secret store: could not copy $_s to $2, nothing moved"
-        vddb_drop_temps "$1" "$2"
-        return 1
-    done
-}
-vddb_commit_secrets() {
-    VDDB_MOVED=/
-    for _s in "$1"/hostkey_* "$1/authorized_keys" "$1/passwd"; do
-        vddb_listed "$VDDB_STAGED" "${_s##*/}" || continue
-        _t="$2/${_s##*/}"
-        if mv -f "$_t.tmp.$$" "$_t" 2>/dev/null; then VDDB_MOVED="$VDDB_MOVED${_t##*/}/"; continue; fi
-        vddb_log "secret store: could not rename $_t.tmp.$$, nothing moved"
-        vddb_unmove_secrets "$2"
-        vddb_drop_temps "$1" "$2"
-        return 1
-    done
-    VDDB_STAGED=/
-}
-vddb_moved() { vddb_listed "$VDDB_MOVED" "$1"; }
-vddb_unmove_secrets() {
-    for _f in "$1"/hostkey_* "$1/authorized_keys" "$1/passwd"; do
-        [ -f "$_f" ] && vddb_moved "${_f##*/}" && rm -f "$_f" 2>/dev/null
-    done
-    VDDB_MOVED=/
-}
-vddb_drop_sources() {
-    for _f in "$1"/hostkey_* "$1/authorized_keys" "$1/passwd"; do
-        [ -f "$_f" ] && vddb_moved "${_f##*/}" || continue
-        if rm -f "$_f" 2>/dev/null; then vddb_log "secret store: moved $_f to $2/${_f##*/}"
-        else vddb_log "secret store: copied $_f to $2/${_f##*/}, could not remove $_f"; fi
-    done
 }
 
 # --- host key --------------------------------------------------------------
@@ -311,10 +258,10 @@ vddb_build_args() {
     # Foreground + log to stderr (vddb_spawn sends it to daemon.log). The pid file MUST go to the state
     # dir, never /dev/null: dropbear unlinks its pid file on exit, so `-P /dev/null` deleted
     # the /dev/null char device each restart -> every app died at launch until reboot.
-    printf '%s\n' -F -P "$VDDB_STATE/vddropbear.pid"
+    printf '%s\n' -F -P "$VDDB_PIDFILE"
     # pass the server process environment on to login sessions (dropbear -e). A rooted ops
     # daemon is started by the module service with the platform environment set (on Android:
-    # BOOTCLASSPATH, ANDROID_ROOT/DATA, etc.); tools launched over SSH that fork app_process
+    # BOOTCLASSPATH, ANDROID_ROOT/DATA, etc.), tools launched over SSH that fork app_process
     # (am, content, pm instrument) need it, and a bare login env silently breaks them.
     [ "$PASS_ENV" = "1" ] && printf '%s\n' -e
     # auth policy
@@ -364,7 +311,9 @@ vddb_unset_dropped_env() {
     [ -n "$(pgrep -x "$VDDB_PROC" 2>/dev/null)" ] || VDDB_ENV_KEEP=""
 }
 
-# Environment the daemon inherits (and passes to login sessions).
+# Environment the daemon inherits (and passes to login sessions). Only ever called in the
+# child that becomes the daemon: EXTRA_ENV may name anything, the settings included, and
+# must not reach the shell that builds the arguments and reports the status.
 vddb_export_env() {
     _sdir="$(vddb_secret_dir)"
     vddb_unset_dropped_env
@@ -373,7 +322,10 @@ vddb_export_env() {
     # absolute HOME_DIR overrides root's passwd home (/); blank keeps /. Absolute only.
     case "$HOME_DIR" in /*) export DROPBEAR_HOME="$HOME_DIR" ;; *) unset DROPBEAR_HOME ;; esac
     # the bundled tools (scp/rsync/sftp-server) live under the module's stable bin dir
-    export PATH="$VDDB_DATA/bin:${PATH:-/system/bin:/system/xbin}"
+    case ":$PATH:" in
+        *":$VDDB_DATA/bin:"*) ;;
+        *) export PATH="$VDDB_DATA/bin:${PATH:-/system/bin:/system/xbin}" ;;
+    esac
     # Public-key auth: point dropbear at the keys file only when the toggle is on.
     # With it off, the keys path below names a file that does not exist, so no key authenticates.
     if [ "$PUBKEY_AUTH" = "1" ]; then
@@ -428,65 +380,90 @@ vddb_export_env() {
 }
 
 # --- daemon lifecycle (single instance) ------------------------------------
-# Dropbear forks one child per connection and the children keep the process name,
-# so `pgrep -x vddropbear` also lists live SSH sessions. The listener is the pid
-# recorded at spawn (VDDB_PIDFILE); a pid only counts while it is a live (not
-# zombie) vddropbear process, or the launcher that wrote the record and has not
-# exec'd the daemon yet. Parentage cannot tell the listener from a session
-# orphaned by a dead listener, so there is no pgrep-based guess. Starts and stops
-# run one at a time under start.lock (see vddb_lock); the launcher also creates the
-# record exclusively, so a launcher that finds another start's record does not exec.
-VDDB_PIDFILE="$VDDB_STATE/daemon.pid"
-vddb_pid_alive() {
-    _st="$(cat "/proc/$1/stat" 2>/dev/null)"; _st="${_st##*) }"
-    case "$_st" in Z*|X*|'') return 1 ;; esac
-    [ "$(cat "/proc/$1/comm" 2>/dev/null)" = "$VDDB_PROC" ] && return 0
-    tr '\0' '\n' 2>/dev/null < "/proc/$1/cmdline" | grep -qxF "$VDDB_PIDFILE"
+# Every open SSH session is a fork of the listener with the same process name, and it
+# outlives the listener. "Running" therefore means the LISTENER is up, never merely
+# that some process carries the name.
+_vddb_comm() { cat "/proc/$1/comm" 2>/dev/null; }
+_vddb_ppid() { sed -n 's/^PPid:[[:space:]]*//p' "/proc/$1/status" 2>/dev/null; }
+
+# True if the process owns a listening TCP socket (state 0A).
+_vddb_listens() {
+    for _ino in $(ls -l "/proc/$1/fd" 2>/dev/null | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p'); do
+        awk -v i="$_ino" '$4 == "0A" && $10 == i { f = 1 } END { exit !f }' /proc/net/tcp /proc/net/tcp6 2>/dev/null && return 0
+    done
+    return 1
 }
+
+# Pid of the listener, empty when it is down.
 vddb_pid() {
-    _p="$(cat "$VDDB_PIDFILE" 2>/dev/null)"
-    case "$_p" in ''|*[!0-9]*) return 1 ;; esac
-    vddb_pid_alive "$_p" && echo "$_p"
+    _lp=""
+    [ -f "$VDDB_PIDFILE" ] && read -r _lp < "$VDDB_PIDFILE" 2>/dev/null
+    case "$_lp" in
+        ''|*[!0-9]*) ;;
+        *)  if [ "$(_vddb_comm "$_lp")" = "$VDDB_PROC" ] && [ "$(_vddb_comm "$(_vddb_ppid "$_lp")")" != "$VDDB_PROC" ]; then
+                echo "$_lp"; return 0
+            fi ;;
+    esac
+    # Pid file lost or stale: identify the listener by its socket.
+    for _lp in $(pgrep -x "$VDDB_PROC" 2>/dev/null); do
+        [ "$(_vddb_comm "$(_vddb_ppid "$_lp")")" = "$VDDB_PROC" ] && continue
+        _vddb_listens "$_lp" && { echo "$_lp"; return 0; }
+    done
 }
 vddb_is_running() { [ -n "$(vddb_pid)" ]; }
 
-# drop the record only while it still names $1 (another start may own it by now)
-vddb_drop_record() { [ "$(cat "$VDDB_PIDFILE" 2>/dev/null)" = "$1" ] && rm -f "$VDDB_PIDFILE" 2>/dev/null; return 0; }
-
-# Stop the listener only: open SSH sessions stay up, so a restart issued from an
-# SSH session does not cut the session that issued it.
-vddb_stop() {
-    _r="$(cat "$VDDB_PIDFILE" 2>/dev/null)"
-    _p="$(vddb_pid)"
-    [ -n "$_p" ] || { [ -e "$VDDB_PIDFILE" ] && vddb_drop_record "$_r"; return 0; }
-    vddb_log "stopping daemon pid $_p"
-    kill "$_p" 2>/dev/null
-    # give it a moment, then force
-    _i=0; while [ "$_i" -lt 10 ] && vddb_pid_alive "$_p"; do _i=$((_i+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null; done
-    vddb_pid_alive "$_p" && kill -9 "$_p" 2>/dev/null
-    vddb_drop_record "$_p"
-    ! vddb_pid_alive "$_p"
+# Terminate the given pids, forcing whatever is left after two seconds.
+_vddb_kill() {
+    [ "$#" -gt 0 ] || return 0
+    kill "$@" 2>/dev/null
+    _i=0
+    while [ "$_i" -lt 10 ]; do
+        _left=""
+        for _q in "$@"; do [ "$(_vddb_comm "$_q")" = "$VDDB_PROC" ] && _left="$_left $_q"; done
+        [ -n "$_left" ] || return 0
+        _i=$((_i+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
+    done
+    kill -9 $_left 2>/dev/null
 }
 
-# Stop the listener and end every open SSH session (WebUI Stop).
-vddb_stop_all() {
-    vddb_lock
-    vddb_stop
-    pkill -x "$VDDB_PROC" 2>/dev/null
-    vddb_unlock
-    return 0
+# The IPv4 addresses of LISTEN_ADDRESSES the listener does not hold, as addr:port. One
+# address can be absent (Wi-Fi down, tethering off) while the rest is up and the daemon
+# runs. IPv6 entries are not checked.
+vddb_missing_binds() {
+    _p="$(vddb_pid)"; [ -n "$_p" ] || return 0
+    _inos="$(ls -l "/proc/$_p/fd" 2>/dev/null | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | tr '\n' ' ')"
+    _miss=""
+    for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
+        case "$_b" in *:*:*|\[*) continue ;; *:*) _bp="${_b##*:}"; _ba="${_b%:*}" ;; *) _bp="$PORT"; _ba="$_b" ;; esac
+        case "$_ba.$_bp" in *[!0-9.]*) continue ;; esac
+        _IFS="$IFS"; IFS=.; set -f; set -- $_ba; set +f; IFS="$_IFS"
+        [ "$#" = 4 ] || continue
+        _hex="$(printf '%02X%02X%02X%02X:%04X' "$4" "$3" "$2" "$1" "$_bp" 2>/dev/null)" || continue
+        awk -v h="$_hex" -v inos="$_inos" 'BEGIN { n = split(inos, a, " "); for (i = 1; i <= n; i++) s[a[i]] = 1 }
+            $4 == "0A" && $2 == h && ($10 in s) { f = 1 } END { exit !f }' /proc/net/tcp 2>/dev/null \
+            || _miss="$_miss${_miss:+,}$_ba:$_bp"
+    done
+    echo "$_miss"
+}
+# True when one of those addresses is on the device now, so a restart can bind it.
+_vddb_addr_present() { # addr:port,addr:port
+    command -v ip >/dev/null 2>&1 || return 0
+    _have="$(ip -4 -o addr show 2>/dev/null)"
+    for _b in $(echo "$1" | tr ',' ' '); do
+        case "$_have" in *"inet ${_b%:*}/"*) return 0 ;; esac
+    done
+    return 1
 }
 
 # --- start lock --------------------------------------------------------------
-# One start or stop at a time: a stop compares the record and then removes it, so an
-# overlapping start (Action, WebUI, boot) could remove the record of a daemon another start
-# had just launched and launch a second one. start.lock holds "pid boot_id"; it is written
+# One start or stop at a time. The boot retry, the Action button and the WebUI can meet,
+# and two of them half way through each other leave a daemon nobody asked for. start.lock holds "pid boot_id"; it is written
 # whole to a temp file and linked into place (ln fails when the lock exists), so it is never
 # seen empty. A lock whose holder is dead or from an earlier boot is taken over under
-# start.lock.take, judged again inside it. A lock still held by the same holder after
-# ~15 s (several times a start's longest hold) is taken over too (a reused pid), and no start
-# waits more than ~30 s in all. A lock that cannot be written at all (a full disk) does not
-# stop a start: it runs unlocked.
+# start.lock.take, judged again inside it. A lock still held by the same holder after ~40 s
+# (more than twice a start's longest hold, a roll back included) is taken over too (a reused
+# pid), and no start waits more than ~60 s in all. A lock that cannot be written at all (a full
+# disk) does not stop a start: it runs unlocked.
 VDDB_LOCK="$VDDB_STATE/start.lock"
 vddb_boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 # vddb_lock_put <file>: 0 = created holding $VDDB_LOCK_ME, 1 = it exists, 2 = cannot write
@@ -523,9 +500,9 @@ vddb_lock() {
         esac
         _lc="$(cat "$VDDB_LOCK" 2>/dev/null)"
         [ "$_lc" = "$_lw" ] || { _lw="$_lc"; _li=0; }
-        if vddb_lock_dead "$VDDB_LOCK" || [ "$_li" -ge 75 ]; then
+        if vddb_lock_dead "$VDDB_LOCK" || [ "$_li" -ge 200 ]; then
             if vddb_lock_put "$VDDB_LOCK.take"; then
-                if vddb_lock_dead "$VDDB_LOCK" || { [ "$_li" -ge 75 ] && [ "$(cat "$VDDB_LOCK" 2>/dev/null)" = "$_lw" ]; }; then
+                if vddb_lock_dead "$VDDB_LOCK" || { [ "$_li" -ge 200 ] && [ "$(cat "$VDDB_LOCK" 2>/dev/null)" = "$_lw" ]; }; then
                     vddb_log "start lock: taking over from ${_lw:-a lock without holder}"
                     rm -f "$VDDB_LOCK" 2>/dev/null
                     vddb_lock_put "$VDDB_LOCK" && VDDB_LOCKED=1
@@ -536,14 +513,94 @@ vddb_lock() {
                 rm -f "$VDDB_LOCK.take" 2>/dev/null
             fi
         fi
-        # never wait forever (a stuck takeover): after ~30 s in all, go on unlocked
-        [ "$_la" -lt 150 ] || { vddb_log "start lock: still held after 30 s, going on unlocked"; return 0; }
+        # never wait forever (a stuck takeover): after ~60 s in all, go on unlocked
+        [ "$_la" -lt 300 ] || { vddb_log "start lock: still held after 60 s, going on unlocked"; return 0; }
         _li=$((_li+1)); _la=$((_la+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
     done
 }
 vddb_unlock() {
     [ -n "$VDDB_LOCKED" ] && [ "$(cat "$VDDB_LOCK" 2>/dev/null)" = "$VDDB_LOCK_ME" ] && rm -f "$VDDB_LOCK" 2>/dev/null
     VDDB_LOCKED=
+    return 0
+}
+
+# Stop the listener only: open sessions survive, so a restart never cuts the
+# connection it may have been issued from.
+vddb_stop() {
+    _p="$(vddb_pid)"
+    [ -n "$_p" ] || return 0
+    vddb_log "stopping daemon pid $_p"
+    _vddb_kill "$_p"
+    vddb_is_running && return 1
+    rm -f "$VDDB_PIDFILE" 2>/dev/null
+    return 0
+}
+
+# Stop everything, listener first so nothing new gets in, then every open session.
+vddb_stop_all() { vddb_lock || return 1; _vddb_stop_all; _r=$?; vddb_unlock; return "$_r"; }
+_vddb_stop_all() {
+    vddb_stop
+    _s="$(pgrep -x "$VDDB_PROC" 2>/dev/null)"
+    [ -n "$_s" ] && { vddb_log "closing open sessions:" $_s; _vddb_kill $_s; }
+    ! vddb_is_running
+}
+
+# The daemon starts in its own session and takes a moment to come up. Wait a short,
+# bounded window so callers report what really happened.
+vddb_wait_up() {
+    _i=0
+    while [ "$_i" -lt 25 ]; do
+        vddb_is_running && return 0
+        _i=$((_i+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
+    done
+    vddb_is_running
+}
+
+# --- moving the secret store ------------------------------------------------
+# START_IN_BFU selects the store, so changing it must carry the secrets along:
+# otherwise the keys seem to vanish, the host key changes, and turning BFU off would
+# leave a readable copy behind on DE storage. Two steps, so the config is switched
+# only once the copy is complete, and the source is removed only after that.
+vddb_copy_secrets() { # from to
+    mkdir -p "$1" "$2" 2>/dev/null && chmod 700 "$1" "$2" 2>/dev/null || return 1
+    for _f in "$1"/hostkey_* "$1"/authorized_keys "$1"/passwd; do
+        [ -f "$_f" ] || continue
+        case "$_f" in *.bak|*.new) continue ;; esac
+        _t="$2/${_f##*/}"
+        cp "$_f" "$_t.new" 2>/dev/null && chmod 600 "$_t.new" && cmp -s "$_f" "$_t.new" || { rm -f "$2"/*.new; return 1; }
+    done
+    # Set aside whatever an earlier switch left there, also what has no counterpart: an
+    # old account must not become valid again. Kept on encrypted storage only. A host key
+    # with no counterpart opens nothing, so it stays.
+    for _t in "$2"/hostkey_* "$2"/authorized_keys "$2"/passwd; do
+        [ -f "$_t" ] || continue
+        case "$_t" in *.bak|*.new) continue ;; esac
+        case "$_t" in */hostkey_*) [ -f "$_t.new" ] || continue ;; esac
+        cp "$_t" "$VDDB_CE_SECRET/${_t##*/}.bak" 2>/dev/null && rm -f "$_t" || { rm -f "$2"/*.new; return 1; }
+    done
+    for _t in "$2"/*.new; do
+        [ -f "$_t" ] || continue
+        mv "$_t" "${_t%.new}" || return 1
+    done
+}
+# With BFU off nothing belongs on DE storage, but switching it off used to leave the
+# secrets there, readable before unlock. Move such leftovers to encrypted storage.
+vddb_clear_de_leftovers() {
+    [ "$START_IN_BFU" != "1" ] && [ -d "$VDDB_DE_SECRET" ] && vddb_ce_ready || return 0
+    [ -s "$VDDB_CE_SECRET/authorized_keys" ] || [ -s "$VDDB_CE_SECRET/passwd" ] || return 0
+    for _f in "$VDDB_DE_SECRET"/hostkey_* "$VDDB_DE_SECRET"/authorized_keys* "$VDDB_DE_SECRET"/passwd*; do
+        [ -f "$_f" ] || continue
+        _t="$VDDB_CE_SECRET/${_f##*/}"
+        cp "$_f" "${_t%.bak}.bak" 2>/dev/null && rm -f "$_f" && vddb_log "moved leftover ${_f##*/} off DE storage"
+    done
+}
+vddb_drop_secrets() {
+    for _f in "$1"/hostkey_* "$1"/authorized_keys "$1"/passwd; do
+        case "$_f" in *.bak) continue ;; esac
+        rm -f "$_f" 2>/dev/null
+    done
+    # copies set aside may stay on encrypted storage, never on DE
+    [ "$1" = "$VDDB_DE_SECRET" ] && rm -f "$1"/*.bak 2>/dev/null
     return 0
 }
 
@@ -600,41 +657,37 @@ vddb_escape_freezer() {
     return 1
 }
 
+# The log only grows, so keep its tail. Rewritten in place: an open session that still
+# holds the file keeps appending to it.
+vddb_trim_log() {
+    _sz="$(wc -c < "$VDDB_LOG" 2>/dev/null | tr -dc '0-9')"
+    [ "${_sz:-0}" -gt "$VDDB_LOG_MAX" ] || return 0
+    # never from an empty copy: on a full disk the tail is lost and the log would be wiped
+    tail -c "$((VDDB_LOG_MAX / 4))" "$VDDB_LOG" 2>/dev/null | sed 1d > "$VDDB_LOG.tmp" 2>/dev/null
+    [ -s "$VDDB_LOG.tmp" ] && cat "$VDDB_LOG.tmp" > "$VDDB_LOG"
+    rm -f "$VDDB_LOG.tmp"
+}
+
 # Launch the single daemon in its own session (so the KSU manager's action.sh does
 # not block waiting for the process group to drain), detached from stdio and outside
 # any app freezer cgroup (see vddb_escape_freezer).
 vddb_spawn() {
     mkdir -p "$VDDB_STATE" 2>/dev/null
+    vddb_trim_log
     vddb_escape_freezer
-    # the daemon appends every connection and auth attempt: keep one old copy past 1 MiB
-    [ -f "$VDDB_LOG" ] && [ "$(wc -c 2>/dev/null < "$VDDB_LOG")" -gt 1048576 ] 2>/dev/null \
-        && mv -f "$VDDB_LOG" "$VDDB_LOG.1" 2>/dev/null
     # Word-splitting here is intentional: every token is a flag or a normalised
     # value (PORT, HOSTKEY_TYPE and RECEIVE_WINDOW are validated in
-    # vddb_load_config; binds are addr:port), none of which contain whitespace.
+    # vddb_load_config, binds are addr:port), none of which contain whitespace.
     # set -f disables globbing first: IPv6 binds like [::1]:PORT contain [ ] which
     # would otherwise be glob-expanded against the cwd.
-    # The argv and the log line are taken before vddb_export_env: an EXTRA_ENV pair
-    # named like a config key (PORT=...) is for the sessions, not for the daemon's flags.
+    # Login sessions inherit the umask of the daemon, so it must not depend on who started it.
+    umask 022
     set -f
-    set -- $(vddb_build_args | tr '\n' ' ')
+    set -- "$VDDB_TOYBOX" setsid "$VDDB_DROPBEAR" $(vddb_build_args | tr '\n' ' ')
     set +f
-    _spawned="port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU)"
-    # The launcher records its own pid (exec keeps it for the daemon). The record is
-    # created exclusively (set -C): a launcher that finds another start's record
-    # exits instead of starting a second daemon; one that cannot write it at all
-    # (e.g. a full disk) still starts the daemon, as before. The launcher runs with the
-    # session environment (EXTRA_ENV may set PATH), so it uses builtins only (read, not cat).
-    # sh is looked up in this shell's PATH, as the launcher's exec would: `command -v sh` prints
-    # just "sh" for a busybox applet in busybox ash's standalone mode
-    _sh=sh _IFS="$IFS"; IFS=:; set -f
-    for _d in $PATH; do [ -x "$_d/sh" ] && { _sh="$_d/sh"; break; }; done
-    set +f; IFS="$_IFS"
-    set -- "$VDDB_TOYBOX" setsid "$_sh" -c 'set -C; { echo "$$" > "$0"; } 2>/dev/null || { _o=; { read -r _o < "$0"; } 2>/dev/null; [ -n "$_o" ] && [ "$_o" != "$$" ] && exit 0; }; set +C; exec "$@"' "$VDDB_PIDFILE" "$VDDB_DROPBEAR" "$@"
-    # The session environment (EXTRA_ENV may set PATH) is exported in a subshell for the
-    # launcher only: the command above is complete before it, and this shell keeps its own.
-    ( vddb_export_env; "$@" & ) </dev/null >>"$VDDB_LOG" 2>&1
-    vddb_log "spawned daemon ($_spawned)"
+    # The whole command line is fixed before the environment is touched.
+    ( vddb_export_env; exec "$@" ) </dev/null >>"$VDDB_LOG" 2>&1 &
+    vddb_log "spawned daemon (port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU))"
 }
 
 # Expose the bundled file-transfer tools at a stable, ABI-correct path so the SFTP
@@ -642,45 +695,155 @@ vddb_spawn() {
 # what makes sftp, sftp-based scp and rsync work over the connection.
 vddb_link_tools() {
     mkdir -p "$VDDB_DATA/bin" 2>/dev/null
-    for _t in sftp-server scp rsync; do
+    for _t in sftp-server scp rsync dropbearconvert; do
         [ -e "$VDDB_BIN_DIR/$_t" ] && ln -sf "$VDDB_BIN_DIR/$_t" "$VDDB_DATA/bin/$_t" 2>/dev/null
     done
 }
 
-# The launcher runs in the background: wait (max ~3 s) until the recorded pid is the daemon
-# itself or has exited, so the lock is held until the launch is settled and a report taken
-# after the start is not taken mid-launch.
-vddb_wait_spawned() {
-    _i=0
-    while [ "$_i" -lt 15 ]; do
-        _p="$(cat "$VDDB_PIDFILE" 2>/dev/null)"
-        case "$_p" in ''|*[!0-9]*) ;; *)
-            [ "$(cat "/proc/$_p/comm" 2>/dev/null)" = "$VDDB_PROC" ] && return 0
-            vddb_pid_alive "$_p" || return 0 ;;
-        esac
-        _i=$((_i+1)); "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
-    done
-    return 0
-}
-
-# The config is read after the lock is taken: a start that waited reads a save made meanwhile.
-vddb_start() {
-    vddb_lock
-    vddb_start_locked; _vs_rc=$?
-    vddb_unlock
-    return "$_vs_rc"
-}
-# Full (re)start: ensure one instance, secrets present, then spawn.
-vddb_start_locked() {
+# One attempt with the config as it is now. 0 = up, 1 = could not get ready (the old
+# daemon keeps serving), 2 = launched but it did not come up, 3 = the config turns it off.
+_vddb_try() {
     vddb_load_config
     vddb_log_cfg_bad
-    [ "$ENABLED" = "1" ] || { vddb_log "disabled (ENABLED=0), not starting"; vddb_stop; return 0; }
-    vddb_stop
+    [ "$VDDB_CONFIG_BAD" = 0 ] || { vddb_log "FATAL: the config has a syntax error, aborting"; return 1; }
+    [ "$ENABLED" = "1" ] || return 3
+    # Before stopping anything: with no host key the old daemon must keep serving.
     vddb_ensure_hostkey || { vddb_log "FATAL: no host key, aborting"; return 1; }
     vddb_secure_authkeys
+    vddb_clear_de_leftovers
     vddb_link_tools
+    vddb_stop
     vddb_spawn
-    vddb_wait_spawned
+    vddb_wait_up || { vddb_log "FATAL: the daemon did not come up"; return 2; }
 }
 
+# Settings that can keep the daemon from starting: only these are rolled back.
+VDDB_LAUNCH_KEYS="PORT LISTEN_LOOPBACK LISTEN_ALL LISTEN_IPV4 LISTEN_IPV6 LISTEN_ADDRESSES RECEIVE_WINDOW HOSTKEY_TYPE START_IN_BFU"
+
+# The current config, launched the way the last working one was. The old addresses may be
+# wider than the new ones, so together with them password login and forwarding stay on only
+# if BOTH configs grant them. Key login follows the new config, and is kept from the old one
+# when the new config wanted a password that is refused here: a way in must remain.
+_vddb_merged_config() {
+    cat "$VDDB_CONFIG"; echo
+    (
+        vddb_load_config
+        _pw=$PASSWORD_AUTH; _pk=$PUBKEY_AUTH; _tries=$MAX_AUTH_TRIES
+        _lf=$ALLOW_LOCAL_FORWARD; _rf=$ALLOW_REMOTE_FORWARD; _gw=$GATEWAY_PORTS
+        VDDB_CONFIG="$VDDB_GOOD"; vddb_load_config
+        # Password login refused here but wanted by the new config: keep a way in, by key.
+        if [ "$_pw" = 1 ] && [ "$PASSWORD_AUTH" != 1 ]; then [ "$_pk" = 1 ] || _pk=$PUBKEY_AUTH; fi
+        PUBKEY_AUTH=$_pk
+        [ "$_pw" = 1 ] || PASSWORD_AUTH=0
+        [ "$_lf" = 1 ] || ALLOW_LOCAL_FORWARD=0
+        [ "$_rf" = 1 ] || ALLOW_REMOTE_FORWARD=0
+        [ "$_gw" = 1 ] || GATEWAY_PORTS=0
+        [ "$_tries" -ge "$MAX_AUTH_TRIES" ] || MAX_AUTH_TRIES=$_tries
+        for _k in $VDDB_LAUNCH_KEYS PASSWORD_AUTH PUBKEY_AUTH MAX_AUTH_TRIES ALLOW_LOCAL_FORWARD ALLOW_REMOTE_FORWARD GATEWAY_PORTS; do
+            eval "_v=\$$_k"
+            printf "%s='%s'\n" "$_k" "$(printf '%s' "$_v" | sed "s/'/'\\\\''/g")"
+        done
+    )
+}
+
+# Full (re)start of the listener. 0 = up, 1 = failed, 2 = the config disables the daemon
+# (which also closes whatever is still open), 3 = up, but with the launch settings of the
+# last config that worked, because the current ones never did. When it is up, VDDB_MISSING
+# lists the addresses it could not bind.
+vddb_start() {
+    vddb_lock || { vddb_log "another start or stop is still running"; return 1; }
+    _vddb_start; _r=$?
+    vddb_unlock
+    return "$_r"
+}
+_vddb_off() { vddb_log "disabled (ENABLED=0), not starting"; _vddb_stop_all; return 2; }
+# A config is recorded as good only when every address it names is being listened on.
+_vddb_settle() {
+    VDDB_MISSING="$(vddb_missing_binds)"
+    [ -z "$VDDB_MISSING" ] || { vddb_log "up, but not listening on $VDDB_MISSING"; return 0; }
+    [ -n "$1" ] || return 0
+    cp "$VDDB_CONFIG" "$VDDB_GOOD.new" 2>/dev/null && chmod 600 "$VDDB_GOOD.new" && mv "$VDDB_GOOD.new" "$VDDB_GOOD"
+    return 0
+}
+_vddb_start() {
+    VDDB_MISSING=""
+    # The user's own settings, left aside by a roll back that could not put them back.
+    if [ -f "$VDDB_DATA/config.failed" ]; then vddb_load_config; vddb_install_config "$VDDB_DATA/config.failed"; fi
+    vddb_load_config
+    [ "$ENABLED" = "1" ] || { _vddb_off; return 2; }
+    _vddb_try
+    case "$?" in
+        0)  _vddb_settle good; return 0 ;;
+        1)  return 1 ;;
+        3)  _vddb_off; return 2 ;;
+    esac
+    # A config that did start once is kept: the cause is passing (an address not there yet).
+    [ -f "$VDDB_GOOD" ] && ! cmp -s "$VDDB_CONFIG" "$VDDB_GOOD" || return 1
+    cp "$VDDB_CONFIG" "$VDDB_DATA/config.failed" 2>/dev/null && chmod 600 "$VDDB_DATA/config.failed" || return 1
+    _vddb_merged_config > "$VDDB_DATA/config.new.$$" 2>/dev/null && chmod 600 "$VDDB_DATA/config.new.$$" \
+        && vddb_install_config "$VDDB_DATA/config.new.$$" \
+        || { rm -f "$VDDB_DATA/config.new.$$" "$VDDB_DATA/config.failed"; vddb_load_config; return 1; }
+    vddb_log "went back to the last launch settings that worked"
+    _vddb_try; _t=$?
+    if [ "$_t" = 0 ]; then rm -f "$VDDB_DATA/config.failed"; _vddb_settle; return 3; fi
+    # Not the settings then: leave the user's own in place.
+    vddb_load_config; vddb_install_config "$VDDB_DATA/config.failed"; vddb_load_config
+    [ "$_t" = 3 ] && { _vddb_off; return 2; }
+    return 1
+}
 vddb_restart() { vddb_start; }
+
+# Start at boot. What fails then may only be waiting for an address the device does not
+# have yet (Wi-Fi still connecting, tethering off): the daemon is down, or up without one
+# of its addresses. Keep trying in the background, less and less often, until every address
+# is bound, the config turns the daemon off, or someone stops it by hand, which removes
+# the marker. A start by hand leaves the retry alone: if it fails too, the retry still has
+# to bring the daemon up. A newer loop takes the marker over.
+vddb_boot_retry_off() { rm -f "$VDDB_BOOT_RETRY" 2>/dev/null; }
+vddb_boot_start() {
+    vddb_boot_retry_off
+    vddb_start; _rc=$?
+    { [ "$_rc" = 1 ] || [ -n "$VDDB_MISSING" ]; } || return "$_rc"
+    (
+        vddb_own_pid; _me="$VDDB_OWN_PID"
+        [ -n "$_me" ] && echo "$_me" > "$VDDB_BOOT_RETRY" 2>/dev/null || exit 0
+        vddb_log "the start at boot is not complete, trying again in the background"
+        _w=5
+        while :; do
+            sleep "$_w"
+            _w=$((_w * 2)); [ "$_w" -le 300 ] || _w=300
+            vddb_lock || continue
+            # Checked with the lock held: no start or stop by hand is half way through.
+            [ "$(cat "$VDDB_BOOT_RETRY" 2>/dev/null)" = "$_me" ] || { vddb_unlock; exit 0; }
+            vddb_load_config
+            if vddb_is_running; then
+                _m="$(vddb_missing_binds)"
+                [ -n "$_m" ] || { vddb_unlock; break; }
+                # Still absent: the daemon that is serving the other addresses is left alone.
+                _vddb_addr_present "$_m" || { vddb_unlock; continue; }
+            fi
+            _vddb_start; _r=$?
+            vddb_unlock
+            { [ "$_r" = 1 ] || [ -n "$VDDB_MISSING" ]; } || break
+        done
+        [ "$(cat "$VDDB_BOOT_RETRY" 2>/dev/null)" = "$_me" ] && vddb_boot_retry_off
+    ) </dev/null >/dev/null 2>&1 &
+    return "$_rc"
+}
+
+# Put a config in place, carrying the secrets along when it selects the other store.
+vddb_install_config() { # new-file
+    _from="$(vddb_secret_dir)"
+    START_IN_BFU="$(vddb_defaults; . "$1" >/dev/null 2>&1; echo "$START_IN_BFU")"
+    _to="$(vddb_secret_dir)"
+    if [ "$_from" != "$_to" ]; then
+        vddb_ce_ready || return 2
+        vddb_copy_secrets "$_from" "$_to" || return 3
+    fi
+    mv "$1" "$VDDB_CONFIG" 2>/dev/null || {
+        [ "$_from" != "$_to" ] && [ "$_to" = "$VDDB_DE_SECRET" ] && vddb_drop_secrets "$_to"
+        return 1
+    }
+    [ "$_from" = "$_to" ] || vddb_drop_secrets "$_from"
+    return 0
+}

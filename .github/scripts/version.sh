@@ -2,7 +2,7 @@
 # ======================================================================
 #  VD Dropbear  ::  standalone, configurable rooted SSH daemon
 #  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
-#  Manager "Action" button: (re)launch the single daemon.
+#  Canonical version bumper for module.prop and update.json (fleet scheme).
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -36,6 +36,7 @@
 #    bump   feature bump (fleet: counter+1, patch->0 ; minor: minor+1)
 #    major  major + 1, lower components -> 0
 #    patch  fleet: patch + 1 (binary-refresh bump) ; minor: same as bump
+
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PROP="$ROOT/module/module.prop"
@@ -94,7 +95,7 @@ else
     _base="$(printf 'v%s.%02d' "$1" "$2")"
     if [ "$3" -gt 0 ]; then printf '%s.%d' "$_base" "$3"; else printf '%s' "$_base"; fi
   }
-  code() { printf '%d' "$(( $1*100000 + $2*100 + $3 ))"; }   # base 100000 (owner X.999.99, 30/11), era 10000
+  code() { printf '%d' "$(( $1*100000 + $2*100 + $3 ))"; }   # room for v<major>.999.99
   case "$verb" in
     read) : ;;
     bump)  counter=$((counter+1)); patch=0; if [ "$counter" -ge 1000 ]; then major=$((major+1)); counter=0; fi ;;

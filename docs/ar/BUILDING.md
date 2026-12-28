@@ -37,7 +37,7 @@
 ## بداية سريعة
 
 ```sh
-# مرة واحدة: Android NDK (الإصدار r27 أو أحدث)
+# مرة واحدة: Android NDK (يكفي r27 أو أحدث للبناء، ويعيد r29 إنتاج البايتات المُودَعة)
 export NDK=/path/to/android-ndk
 
 # ابنِ كل ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -47,7 +47,7 @@ export NDK=/path/to/android-ndk
 ABIS="arm64-v8a" ./scripts/build.sh
 ```
 
-يستنسخ `scripts/build.sh` وسم upstream المثبّت، ويطبّق `patches/*.patch` و`localoptions.h`، ثم يترجم
+يستنسخ `scripts/build.sh` وسم upstream المحدَّد، ويطبّق `patches/*.patch` و`localoptions.h`، ثم يترجم
 تقاطعيًا `vddropbear` و`dropbearkey` إلى `module/bin/<abi>/`. الناتج هو ELF **ديناميكي** (يبلّغ `file` عن
 `dynamically linked, interpreter /system/bin/linker64 … for Android 24`)، مرتبط بـ libc bionic التي
 يملكها كل جهاز Android بالفعل. يبقى libtomcrypt مُضمَّنًا داخل الملف الثنائي؛ مكتبة C وحدها ديناميكية. انظر
@@ -62,7 +62,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 
 كُتبت مصادقة كلمة المرور في Dropbear لمضيف Unix اعتيادي فيه `crypt()` و`/etc/shadow`. ولا يملك Android
 **أيًّا منهما**، وهذا يصطدم بالبناء في ثلاثة مواضع منفصلة. يوثّق هذا القسم كلًّا منها، لأنه بالضبط من النوع
-المؤلم عند إعادة اكتشافه. كل ذلك تتولّاه الرقعة
+المؤلم عند إعادة اكتشافه. كل ذلك يتولّاه التصحيح
 [`0003-password-file.patch`](../../patches/0003-password-file.patch)؛ ولا شيء مما يلي متروك للصدفة وقت
 التشغيل.
 
@@ -88,10 +88,10 @@ ABIS="arm64-v8a" ./scripts/build.sh
 ```
 
 مع كون `HAVE_CRYPT` غير معرّف (دائمًا، على bionic) ومصادقة كلمة المرور مفعّلة، يكون هذا `#error` صارمًا.
-ولأن مُحقِّقنا لا يستدعي `crypt()` أبدًا، فإن الرقعة `0003` **تُزيل هذا الحارس**. (وتترك دون مساس فحص «يجب
+ولأن مُحقِّقنا لا يستدعي `crypt()` أبدًا، فإن التصحيح `0003` **يُزيل هذا الحارس**. (ويترك دون مساس فحص «يجب
 تفعيل طريقة مصادقة واحدة على الأقل».)
 
-### 3. فخّ libtomcrypt: يُترجَم PBKDF2 *خارجًا*
+### 3. فخّ libtomcrypt: يُستبعَد PBKDF2 *عند الترجمة*
 
 يُضمّن Dropbear نسخة مقلّمة من **libtomcrypt**، تحتوي *فعلًا* على PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). الحل البديهي هو استدعاؤه. لكنه لا يعمل، لسببين متضافرين:
@@ -110,22 +110,23 @@ ABIS="arm64-v8a" ./scripts/build.sh
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> مجرد علامة بيانات، لا pkcs_5_alg2
 
-# أما HMAC فمترجَم بالكامل (يستخدمه Dropbear لرموز MAC في SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> يعرّف hmac_memory
+# أما SHA-256 فمترجَم بالكامل (يستخدمه Dropbear لرموز MAC في SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> يعرّف sha256_process
 ```
 
-**جوابنا:** بناء PBKDF2 بأنفسنا فوق البدائيات التي *يترجمها* Dropbear فعلًا. كل من `hmac_memory` وتجزئة
-`sha256` المسجّلة موجودان وقابلان للربط، لذا تنفّذ الرقعة `0003` خوارزمية PBKDF2-HMAC-SHA256 مباشرة (RFC
-2898؛ كتلة خرج واحدة بحجم 32 بايت، لأن `dkLen == hLen` لـ SHA-256). نصرّح عن `hmac_memory` بأنفسنا (نفس
-مشكلة النموذج الأولي المخفي أعلاه) ويُسحب الكائن من `libtomcrypt.a` عند الربط. والنتيجة هي PBKDF2 قياسي
-وبالتالي قابل للتشغيل البيني: التجزئة التي تحسبها الـ WebUI عبر **WebCrypto** `deriveBits` في المتصفح
-مطابقة بايتًا ببايت لما يحسبه الخادم، وقد جرى التحقق مقابل `hashlib.pbkdf2_hmac` في Python كتنفيذ ثالث
-مستقل.
+**جوابنا:** بناء PBKDF2 بأنفسنا فوق المكوّن الأولي الذي *يترجمه* Dropbear فعلًا. دالة SHA-256 الخاصة
+به (`sha256_init`, `sha256_process`, `sha256_done`) موجودة وقابلة للربط، لذا تنفّذ الرقعة `0003`
+خوارزمية PBKDF2-HMAC-SHA256 مباشرة (RFC 2898، كتلة خرج واحدة بحجم 32 بايت، لأن `dkLen == hLen` لـ
+SHA-256). تعتمد حشوتا HMAC على كلمة المرور وحدها، لذا تُجزَّآن مرة واحدة ويُعاد استخدام حالتهما في
+كل تكرار. هكذا يُتحقَّق من كلمة المرور بسرعة لا تقل عن ضعف سرعة استدعاء دالة HMAC في حلقة، وبالنتيجة
+نفسها. والنتيجة هي PBKDF2 قياسي وبالتالي قابل للتشغيل البيني: التجزئة التي يحسبها WebUI عبر
+**WebCrypto** `deriveBits` في المتصفح مطابقة بايتًا ببايت لما يحسبه الخادم، وقد جرى التحقق مقابل
+`hashlib.pbkdf2_hmac` في Python كتنفيذ ثالث مستقل.
 
 > **باختصار:** لا يمنحك Android أي `crypt()`، وPBKDF2 المُضمَّن في Dropbear يُترجَم إلى لا شيء. ومصادقة
-> كلمة المرور هنا هي PBKDF2-HMAC-SHA256 من الصفر فوق HMAC الخاص بـ libtomcrypt، مع إزالة حارس بناء
-> crypt(). بلا OpenSSL/`libcrypto`، بلا تعمية، بلا shadow للنظام.
+> كلمة المرور هنا هي PBKDF2-HMAC-SHA256 من الصفر فوق SHA-256 الخاص بـ libtomcrypt، مع إزالة حارس بناء
+> crypt(). بلا OpenSSL/`libcrypto`، بلا تمويه للشيفرة، بلا shadow للنظام.
 
 ---
 
@@ -140,23 +141,23 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
   ديناميكي عادي، وهو أيضًا أسلوب شحن كل dropbear راسخ على Android.
 - بناء **ساكن غير PIE** لا يبدأ أصلًا: ترفضه bionic بـ
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- لذا فالبناء **ديناميكي** (`make` بلا `STATIC=1`؛ `-pie`)، يربط فقط libc bionic الموجودة على كل جهاز.
+- لذا فالبناء **ديناميكي** (`make` بلا `STATIC=1`، `-pie`)، يربط فقط libc bionic الموجودة على كل جهاز.
   ويظل libtomcrypt مُضمَّنًا سكونيًا داخل الملف الثنائي، فلا توجد مكتبة إضافية للشحن.
 
 درس للاختبار: **`qemu-aarch64` (qemu-user) ليس اختبار دخان صالحًا** هنا (فهو أيضًا يُحدِث segfault على هذه
-الملفات)، ولا الترجمة+الربط الناجحان. **شغّل الملف الثنائي على جهاز Android arm64 حقيقي.** (جرى التحقق من هذا بهذه الطريقة بالضبط: أُطلق الـ daemon على منفذ بديل على جهاز
+الملفات)، ولا الترجمة+الربط الناجحان. **شغّل الملف الثنائي على جهاز Android arm64 حقيقي.** (جرى التحقق من هذا بهذه الطريقة بالضبط: أُطلق الخادم الخفي على منفذ بديل على جهاز
 حيّ وتأكّد نجاح تسجيل الدخول بكلمة المرور، مع رفض كلمة مرور خاطئة.)
 
 ## لا راية `-E`
 
 يُبنى الخادم بـ `--disable-syslog`، فيسجّل دائمًا إلى stderr، وخيار upstream المسمّى `-E` («log to stderr»)
-**غير موجود** في هذا الملف الثنائي؛ وتمريره يطبع `Invalid option -E` ولا يبدأ الـ daemon أبدًا. لذا فإن
+**غير موجود** في هذا الملف الثنائي؛ وتمريره يطبع `Invalid option -E` ولا يبدأ الخادم الخفي أبدًا. لذا فإن
 بانيَ وسائط الوحدة لا يمرّر `-E`.
 
 ## openpty
 
 تستخدم جلسات PTY التفاعلية `openpty()`. تصرّح bionic عنه في `<pty.h>`، ويكتشفه `configure` التقاطعي لـ
-Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا **لا حاجة لأي رقعة**؛ تعمل الـ PTY فورًا.
+Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا **لا حاجة لأي تصحيح**؛ تعمل الـ PTY فورًا.
 (والاستخدام غير التفاعلي مثل exec وSFTP وrsync وتوجيه المنافذ لا يعتمد عليها على أي حال.)
 
 ## الأدوات المُضمَّنة: sftp-server وscp وrsync
@@ -191,13 +192,16 @@ OpenSSH على Android صعب المراس مثل قصة crypt() أعلاه، ل
 6. **حماية `pw_gecos` من NULL في `pwcopy()`.** تُرجِع `getpwuid()` في bionic قيمة `pw_gecos` تساوي `NULL`
    (لا يحتفظ Android بحقل GECOS). ويحمي `pwcopy()` في OpenSSH الحقل `pw_passwd` من `NULL` لكن ليس
    `pw_gecos`، فيصل `sftp-server` إلى `xstrdup(NULL)` ويُحدِث SIGSEGV عند البدء، في اللحظة التي تُفتح فيها
-   جلسة. (`scp` عبر البروتوكول القديم لا يستدعي `pwcopy` أبدًا، ولهذا كان يعمل بينما لم يعمل SFTP.) يرقّع
-   البناء `pwcopy()` لدمج `pw_gecos` إلى `""`.
+   جلسة. (`scp` عبر البروتوكول القديم لا يستدعي `pwcopy` أبدًا، ولهذا كان يعمل بينما لم يعمل SFTP.) يصحّح
+   البناء `pwcopy()` ليجعل قيمة `pw_gecos` الخالية `""`.
 
-توجد الإصدارات المثبّتة في أعلى `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
+توجد الإصدارات المحدَّدة في أعلى `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## إعادة إنتاج ABI واحد يدويًا
+## بناء ABI واحد يدويًا
+
+يوضح هذا الخطوات. وللحصول على البايتات المُودَعة استخدم `ABIS=arm64-v8a ./scripts/build.sh`، فهو يضيف
+خيارات قابلية إعادة الإنتاج.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

@@ -30,7 +30,7 @@
 
 # Přispívání do VD Dropbear
 
-Díky za tvůj zájem. Tohle je malý projekt citlivý na bezpečnost (rozdává root), takže se změny
+Díky za váš zájem. Tohle je malý projekt citlivý na bezpečnost (rozdává root), takže se změny
 posuzují s ohledem na to.
 
 ## Rozvržení repozitáře
@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -68,14 +69,13 @@ voleb `authorized_keys`. Nové záplaty prosím udržuj malé, zdokumentované a
 
 ## Překlady
 
-README a dokumentace se udržují v mnoha jazycích (`README.<lang>.md`). Zdrojem pravdy je angličtina;
-překlady ji následují. Pokud vylepšíš překlad nebo přidáš jazyk, zachovej strukturu a kotvy sekcí
+README a dokumentace se udržují v mnoha jazycích (`README.<lang>.md`). Zdrojem pravdy je angličtina, překlady ji následují. Pokud vylepšíte překlad nebo přidáte jazyk, zachovejte strukturu a kotvy sekcí
 shodné s anglickou verzí.
 
 ## Hlášení chyb a bezpečnostních problémů
 
-Pro chyby a žádosti o funkce použij šablony issue. U čehokoli, co by mohlo ohrozit zařízení, se řiď
-souborem [`SECURITY.md`](SECURITY.md) a nahlas to soukromě místo otevření veřejného issue.
+Pro chyby a žádosti o funkce použijte šablony issue. U čehokoli, co by mohlo ohrozit zařízení, se řiďte
+souborem [`SECURITY.md`](SECURITY.md) a nahlaste to soukromě místo otevření veřejného issue.
 
 <!-- doc-footer -->
 

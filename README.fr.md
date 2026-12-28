@@ -52,8 +52,8 @@
 **Un serveur SSH [Dropbear](https://matt.ucc.asn.au/dropbear/) autonome et entièrement configurable**,
 empaqueté comme module KernelSU / APatch / Magisk. Il démarre tout seul et ne dépend d'aucun autre module.
 
-> ⚠️ **Par défaut, une connexion ouvre un shell ROOT complet.** Traite cela comme les clés de
-> l'appareil : préfère les clés publiques aux mots de passe, et garde le port hors de l'Internet public.
+> ⚠️ **Par défaut, une connexion ouvre un shell ROOT complet.** Traitez cela comme les clés de
+> l'appareil : préférez les clés publiques aux mots de passe, et gardez le port hors de l'Internet public.
 
 ## Captures d'écran
 
@@ -79,10 +79,10 @@ que tout ce qui se trouve sur l'appareil peut lire.
 ## Fonctionnalités
 
 - **Un seul démon, toujours.** Il démarre au boot et depuis le bouton **Action** du gestionnaire, et
-  tu peux le **démarrer / arrêter / redémarrer** depuis la WebUI à tout moment, jamais plus d'une
+  vous pouvez le **démarrer / arrêter / redémarrer** depuis la WebUI à tout moment, jamais plus d'une
   instance.
 - **Tout est configurable** depuis la WebUI (ou `/data/adb/vddropbear/config`) :
-  - le port, et la liaison à loopback / tout / IPv4 / IPv6 / adresses précises
+  - le port, et le bind sur loopback / toutes / IPv4 / IPv6 / adresses précises
   - **démarrer avant le premier déverrouillage (BFU) ou seulement après (AFU)**, un unique
     interrupteur
   - authentification par clé publique et/ou mot de passe, nombre maximal de tentatives d'authentification
@@ -91,29 +91,29 @@ que tout ce qui se trouve sur l'appareil peut lire.
   - redirection de ports locale / distante et gateway ports (tout **désactivé** par défaut)
   - type de clé d'hôte (ed25519 / ecdsa)
 - **Bannière de version masquée.** Le protocole SSH exige *une* bannière, elle ne peut donc pas être
-  supprimée, mais VD Dropbear la remplace par une bannière sans intérêt pour que les scanners ne
+  supprimée, mais VD Dropbear la remplace par une bannière qui ne révèle rien, pour que les scanners ne
   puissent pas identifier précisément le serveur ou la version et lui lancer des attaques ciblant une
   version connue.
 - **Secrets stockés judicieusement** (voir [Modèle de sécurité](#modèle-de-sécurité)).
-- **Apporte tes propres identifiants.** Ajoute des clés autorisées et des comptes à mot de passe. Une
-  clé ne connecte qu'en tant que **root** ; un compte à mot de passe vaut pour **root** ou pour un
-  compte Android de moindre privilège (`shell`, `system`). La WebUI impose une force minimale de mot de
+- **Apportez vos propres identifiants.** Ajoutez des clés autorisées et des comptes à mot de passe. Une
+  connexion s'exécute en tant que le compte avec lequel vous vous authentifiez : **root** par défaut, ou un
+  compte Android de moindre privilège (`shell`, `system`) avec un mot de passe. La connexion par clé ne fonctionne que pour root. La WebUI impose une force minimale de mot de
   passe et ne stocke jamais un mot de passe en clair.
 - **Transfert et synchronisation de fichiers intégrés.** Le paquet livre `sftp-server`, `scp` et
   `rsync`, de sorte que SFTP, sshfs, les clients graphiques et les sauvegardes fonctionnent tous par
   la même connexion.
 - **SSH par USB, sans ADB.** Activez le partage de connexion USB et liez le démon à l'adresse USB : la même session par le câble, plus rapide et plus stable que le wifi pour les gros transferts.
-- **Tout appareil et tout émulateur.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Tout appareil et tout émulateur.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Le démon est compilé pour Android 7.0 et versions ultérieures, les outils de transfert de fichiers pour Android 9.
 - **WebUI localisée et personnalisable.** L'interface parle 22 langues (avec prise en charge de
   l'écriture de droite à gauche pour l'arabe et le persan), avec les thèmes **Système / Sombre /
   Clair** et une échelle d'interface réglable. Chaque choix est mémorisé sur l'appareil, le tout sous
-  **Interface** dans l'onglet **Paramètres**.
+  **Interface**, dans l'onglet **Paramètres**.
 
 ## Agents IA
 
-Un point d'accès SSH permanent transforme ton téléphone en quelque chose qu'un **agent IA autonome
+Un point d'accès SSH permanent transforme votre téléphone en quelque chose qu'un **agent IA autonome
 peut piloter directement**. Tout agent capable de conduire un shell ou une connexion SSH (Claude
-Code, aider, un script avec un LLM dans la boucle, ta propre automatisation) obtient une vraie
+Code, aider, un script avec un LLM dans la boucle, votre propre automatisation) obtient une vraie
 session root sur l'appareil, par le réseau, sans câble USB et sans aucun des drapeaux de débogage
 révélateurs d'ADB. L'agent voit un shell normal, à la manière de Linux, et peut :
 
@@ -126,36 +126,41 @@ Parce que le projet est conçu pour être **compatible avec l'IA** (un fichier d
 documenté, un [contrat d'environnement](patches/README.md) d'exécution explicite, des chemins
 prévisibles et un état en texte clair), un agent peut découvrir comment l'utiliser sans deviner.
 
-> **Root par défaut, alors traite-le comme du root.** Une connexion par défaut arrive en root, et une
-> clé ne connecte qu'en root. Un compte de moindre privilège (`shell`, `system`) nécessite un compte à mot
-> de passe, voir l'avertissement ci-dessous. Quand tu confies l'accès à un agent, donne-lui son propre identifiant
-> (pas ta clé personnelle), crée-lui un compte à mot de passe pour `shell` si tu veux
-> limiter sa portée, limite les liaisons aux réseaux auxquels tu fais confiance (loopback ou un VPN plutôt
-> que l'internet ouvert), sans un tel compte laisse l'authentification par mot de passe désactivée, et souviens-toi que
-> tu peux révoquer une clé ou arrêter le démon à tout moment depuis la WebUI.
+> **Root par défaut, alors traitez-le comme du root.** Une connexion par défaut arrive en root, et vous
+> pouvez aussi vous connecter avec un compte de moindre privilège (`shell`, `system`), voir
+> l'avertissement ci-dessous. Quand vous confiez l'accès à un agent, donnez-lui son propre identifiant
+> (pas votre clé personnelle) et limitez les binds aux réseaux auxquels vous faites confiance (loopback ou un VPN
+> plutôt que l'internet ouvert). Pour limiter sa portée, pointez-le vers un compte de moindre privilège comme
+> `shell`, qui exige la connexion par mot de passe. Sinon, laissez l'authentification par mot de passe
+> désactivée. Retirer une clé bloque les nouvelles connexions, et **Arrêter** dans la WebUI ferme aussi toutes
+> les sessions ouvertes.
 
 ## Installation
 
-Flashe le zip du module dans le gestionnaire KernelSU, APatch ou Magisk (ou en ligne de commande avec
-`ksud module install` / `apd module install`), ouvre la **WebUI** du module pour régler le port et
-ajouter tes clés, puis redémarre (ou appuie sur **Action** pour le lancer tout de suite).
+Flashez le zip du module dans le gestionnaire KernelSU, APatch ou Magisk (ou en ligne de commande avec
+`ksud module install` / `apd module install`) et redémarrez, car c'est à ce moment que le gestionnaire l'active. Ouvrez
+ensuite sa **WebUI**, réglez le port et ajoutez vos clés.
 
 ## Modèle de sécurité
 
 ### Où vivent les secrets : BFU vs AFU
 
-`/data/adb` est un stockage **chiffré au niveau de l'appareil (DE)** : il est déchiffré *avant* que
+`/data/adb` est un stockage **chiffré par appareil (DE)** : il est déchiffré *avant* que
 l'utilisateur déverrouille le téléphone (Before First Unlock), donc tout ce qui s'y trouve est lisible
-avant le déverrouillage. `/data/misc_ce` est **chiffré par identifiant (CE)** : Android le garde
+avant le déverrouillage. `/data/misc_ce` est **chiffré par identifiants (CE)** : Android le garde
 chiffré jusqu'à ce que l'utilisateur déverrouille (After First Unlock).
 
 - **Mode AFU (par défaut, `START_IN_BFU=0`) :** le démon attend le déverrouillage et lit sa clé
-  d'hôte, `authorized_keys` et les empreintes de mots de passe depuis le stockage CE. Protection
+  d'hôte, `authorized_keys` et les hachages de mots de passe depuis le stockage CE. Protection
   maximale, SSH ne fonctionne qu'après que l'appareil a été déverrouillé une fois depuis le boot.
-- **Mode BFU (`START_IN_BFU=1`) :** le démon démarre avant le déverrouillage pour que tu puisses te
+- **Mode BFU (`START_IN_BFU=1`) :** le démon démarre avant le déverrouillage pour que vous puissiez vous
   connecter en SSH tôt (par exemple, pour déverrouiller l'appareil à distance). Ses secrets vivent
   alors sur le stockage DE et sont lisibles avant le déverrouillage, un compromis délibéré et
-  documenté. Ne l'active que si tu as besoin de SSH avant le déverrouillage.
+  documenté. Ne l'activez que si vous avez besoin de SSH avant le déverrouillage.
+
+Changer de mode dans la WebUI déplace les clés, les mots de passe et la clé d'hôte vers l'autre stockage, de
+sorte que rien de lisible ne reste derrière. Si vous modifiez le fichier de configuration à la main, déplacez-les
+vous-même.
 
 Nous n'ajoutons délibérément **pas** notre propre chiffrement par-dessus CE : il est déjà chiffré avec
 l'identifiant de l'utilisateur, et superposer un autre chiffrement nécessiterait une clé qui doit
@@ -165,8 +170,8 @@ que réimplémenter CE). Cela donnerait un faux sentiment de sécurité, pas une
 ### Mots de passe
 
 La connexion par mot de passe est **désactivée par défaut**, car une connexion est root par défaut et les clés
-sont bien plus sûres. Quand tu définis malgré tout un mot de passe, la WebUI impose une force minimale
-et ne stocke qu'une empreinte, jamais de texte en clair.
+sont bien plus sûres. Quand vous définissez malgré tout un mot de passe, la WebUI impose une force minimale
+et ne stocke qu'un hachage, jamais de texte en clair.
 
 ## Compilation
 
@@ -181,12 +186,12 @@ leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assemb
 
 ## Mises à jour incrémentielles (VDLU)
 
-VD Dropbear embarque le moteur **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (intégré dans `vdlu/`): le module se met à jour lui-même en ne récupérant que les fichiers modifiés (blobs adressés par contenu + un `manifest.json` signé), au lieu de retélécharger tout le `.zip`. Profil **Hardened**: la signature ed25519 est obligatoire et les downgrades sont bloqués, le `.zip` complet reste valide comme solution de repli.
+VD Dropbear embarque le moteur **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (intégré dans `vdlu/`) : le module se met à jour lui-même en ne récupérant que les fichiers modifiés (blobs adressés par contenu + un `manifest.json` signé), au lieu de retélécharger tout le `.zip`. Profil **Hardened** : la signature ed25519 est obligatoire et les downgrades sont bloqués, le `.zip` complet reste valide comme solution de repli.
 
-- **Activé par défaut :** il vérifie le flux signé et installe ce qui a changé au démarrage (en arrière-plan, sans jamais le bloquer) et quand tu ouvres la WebUI. Les deux interrupteurs se trouvent dans l'onglet **Mises à jour**.
+- **Activé par défaut :** il vérifie le flux signé et installe ce qui a changé au démarrage (en arrière-plan, sans jamais le bloquer) et quand vous ouvrez la WebUI. Les deux interrupteurs se trouvent dans l'onglet **Mises à jour**.
 - **LIVE** (sans redémarrage) : les fichiers sont remplacés sur place. Un no-op quand aucun flux n'est joignable.
 - **État** dans `/data/adb/<module>/vdlu/`, hors du module, pour qu'il survive à un reflash.
-- **WebUI:** un panneau **Mises à jour** avec un toast de progression et une annulation, une politique réseau et un mode silencieux.
+- **WebUI :** un panneau **Mises à jour** avec un toast de progression et une annulation, une politique réseau et un mode silencieux.
 
 ## Documentation
 
@@ -240,9 +245,9 @@ rsync. Notre code Apache-2.0 n'en est pas affecté (le binaire GPL est simplemen
 
 VD Dropbear est un projet indépendant et non officiel, ni affilié à un tiers ni approuvé par un tiers.
 « Android » est une marque de Google LLC. « SSH » est une marque déposée de SSH Communications
-Security. VD Dropbear s'exécute entièrement sur ton appareil.
+Security. VD Dropbear s'exécute entièrement sur votre appareil.
 
-## Tags
+## Étiquettes
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

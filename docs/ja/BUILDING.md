@@ -37,7 +37,7 @@ VD Dropbear は **[Dropbear](https://github.com/mkj/dropbear) upstream**（[`UPS
 ## クイックスタート
 
 ```sh
-# 一度だけ: Android NDK（r27 以降）
+# 一度だけ: Android NDK（ビルドは r27 以降、r29 はコミット済みのバイトを再現）
 export NDK=/path/to/android-ndk
 
 # すべての ABI をビルド (arm64-v8a armeabi-v7a x86 x86_64)
@@ -50,8 +50,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 `scripts/build.sh` はピン留めされた upstream タグをクローンし、`patches/*.patch` と `localoptions.h`
 を適用して、`vddropbear` と `dropbearkey` を `module/bin/<abi>/` へクロスコンパイルします。出力は
 **動的な** ELF で（`file` は `dynamically linked, interpreter /system/bin/linker64 … for Android 24`
-と報告します）、すべての Android 端末がすでに持つ bionic libc にリンクされます。libtomcrypt はバイナ
-リ内に埋め込まれたままで、動的なのは C ライブラリだけです。[動的、static-PIE ではない](#動的static-pie-ではない)
+と報告します）、すべての Android 端末がすでに持つ bionic libc にリンクされます。libtomcrypt はバイナリ内に埋め込まれたままで、動的なのは C ライブラリだけです。[動的、static-PIE ではない](#動的static-pie-ではない)
 を参照してください。
 
 バイナリは `module/bin/<abi>/` に **コミットされています**。sha256 は `module/bin/PROVENANCE.json` にあり、CI はそれと照合するだけで再ビルドしません。
@@ -61,11 +60,8 @@ ABIS="arm64-v8a" ./scripts/build.sh
 
 ## crypt()/libcrypto の話（なぜパスワード認証に本当の作業が必要だったか）
 
-Dropbear のパスワード認証は、`crypt()` と `/etc/shadow` を備えた通常の Unix ホスト向けに書かれていま
-す。Android には **どちらもありません**。これはビルドと三つの別々の箇所で衝突します。本節はそのそれぞ
-れを記録します。まさに再発見するのが苦痛な類いのものだからです。これらはすべてパッチ
-[`0003-password-file.patch`](../../patches/0003-password-file.patch) が処理し、以下の何ひとつ実行時に運任
-せにしていません。
+Dropbear のパスワード認証は、`crypt()` と `/etc/shadow` を備えた通常の Unix ホスト向けに書かれています。Android には **どちらもありません**。これはビルドと三つの別々の箇所で衝突します。本節はそのそれぞれを記録します。まさに再発見するのが苦痛な類いのものだからです。これらはすべてパッチ
+[`0003-password-file.patch`](../../patches/0003-password-file.patch) が処理し、以下の何ひとつ実行時に運任せにしていません。
 
 ### 1. bionic には使える `crypt()` がない
 
@@ -76,9 +72,7 @@ Dropbear の標準パスワード経路は、Android ではそもそもビルド
 く不格好な依存になります。
 
 **私たちの答え:** `crypt()` をまったく使わないことです。パスワード認証は、提示されたパスワードを
-**PBKDF2-HMAC-SHA256** でハッシュファイル（`DROPBEAR_PASSWD_FILE`）に対して検証します。これは公開・標
-準・ソルト付き・反復の KDF です。ファイル形式は [`patches/README.md`](../../patches/README.md) に記載して
-います。
+**PBKDF2-HMAC-SHA256** でハッシュファイル（`DROPBEAR_PASSWD_FILE`）に対して検証します。これは公開・標準・ソルト付き・反復の KDF です。ファイル形式は [`patches/README.md`](../../patches/README.md) に記載しています。
 
 ### 2. `sysoptions.h` のコンパイル時ガード
 
@@ -90,22 +84,15 @@ Dropbear の標準パスワード経路は、Android ではそもそもビルド
 #endif
 ```
 
-`HAVE_CRYPT` が未定義（bionic では常に）でパスワード認証が有効だと、これは強い `#error` です。私たち
-の検証器は `crypt()` を決して呼ばないので、パッチ `0003` は **このガードを削除します**。（「少なくとも
-一つの認証方式が有効でなければならない」という検査はそのまま残します。）
+`HAVE_CRYPT` が未定義（bionic では常に）でパスワード認証が有効だと、これは強い `#error` です。私たちの検証器は `crypt()` を決して呼ばないので、パッチ `0003` は **このガードを削除します**。（「少なくとも一つの認証方式が有効でなければならない」という検査はそのまま残します。）
 
-### 3. libtomcrypt の罠: PBKDF2 がコンパイルで *外に* される
+### 3. libtomcrypt の罠: PBKDF2 はコンパイルから *除外* される
 
 Dropbear は切り詰めた **libtomcrypt** を埋め込んでおり、そこには PBKDF2 が *実際に* 含まれています
-（`pkcs_5_alg2`, `src/misc/pkcs5/pkcs_5_2.c`）。当然の修正はそれを呼ぶことです。それは動きません。重な
-り合う二つの理由からです:
+（`pkcs_5_alg2`, `src/misc/pkcs5/pkcs_5_2.c`）。当然の修正はそれを呼ぶことです。それは動きません。重なり合う二つの理由からです:
 
-- **プロトタイプが隠れている。** `pkcs_5_alg2` は `tomcrypt_pkcs.h` 内の `#ifdef LTC_PKCS_5` の中でしか
-  宣言されません。Dropbear *自身の* ソースファイルは `LTC_PKCS_5` を定義してコンパイルされないため、宣
-  言は不可視で、コンパイラは *implicit function declaration* で失敗します。
-- **シンボルが存在しない。** さらに悪いことに、`pkcs_5_alg2` の *本体* 自体も `#ifdef LTC_PKCS_5` の後
-  ろにあります。Dropbear の libtomcrypt ビルドはそれを定義しないので、`pkcs_5_2.o` は **空のオブジェク
-  ト** にコンパイルされます。`libtomcrypt.a` の中にはありますが、`pkcs_5_alg2` シンボルを含みません。
+- **プロトタイプが隠れている。** `pkcs_5_alg2` は `tomcrypt_pkcs.h` 内の `#ifdef LTC_PKCS_5` の中でしか宣言されません。Dropbear *自身の* ソースファイルは `LTC_PKCS_5` を定義してコンパイルされないため、宣言は不可視で、コンパイラは *implicit function declaration* で失敗します。
+- **シンボルが存在しない。** さらに悪いことに、`pkcs_5_alg2` の *本体* 自体も `#ifdef LTC_PKCS_5` の後ろにあります。Dropbear の libtomcrypt ビルドはそれを定義しないので、`pkcs_5_2.o` は **空のオブジェクト** にコンパイルされます。`libtomcrypt.a` の中にはありますが、`pkcs_5_alg2` シンボルを含みません。
   リンクは `undefined symbol: pkcs_5_alg2` で失敗します。
 
 自分で確認できます:
@@ -115,59 +102,42 @@ Dropbear は切り詰めた **libtomcrypt** を埋め込んでおり、そこに
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> データマーカーのみ、pkcs_5_alg2 なし
 
-# 対照的に HMAC は完全にコンパイルされている（Dropbear は SSH の MAC に使う）:
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> hmac_memory を定義
+# 対照的に SHA-256 は完全にコンパイルされている（Dropbear は SSH の MAC に使う）:
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> sha256_process を定義
 ```
 
-**私たちの答え:** Dropbear が *実際に* コンパイルするプリミティブの上に PBKDF2 を自分で構築することで
-す。`hmac_memory` と登録済みの `sha256` ハッシュはどちらも存在しリンク可能なので、パッチ `0003` は
-PBKDF2-HMAC-SHA256 を直接実装します（RFC 2898。SHA-256 では `dkLen == hLen` なので、32 バイトの出力ブ
-ロック一つ）。`hmac_memory` を自分で宣言し（上と同じ隠れプロトタイプの問題）、オブジェクトはリンク時に
-`libtomcrypt.a` から引き出されます。結果は標準の PBKDF2 であり、したがって相互運用可能です。WebUI がブ
-ラウザの **WebCrypto** `deriveBits` で計算するハッシュは、サーバーが計算するものとバイト単位で一致し、
+**私たちの答え:** Dropbear が *実際に* コンパイルするプリミティブの上に PBKDF2 を自分で構築することです。その SHA-256（`sha256_init`, `sha256_process`, `sha256_done`）は存在しリンク可能なので、パッチ `0003` は PBKDF2-HMAC-SHA256 を直接実装します（RFC 2898。SHA-256 では `dkLen == hLen` なので、32 バイトの出力ブロック一つ）。HMAC の 2 つのパッドはパスワードだけで決まるため、一度だけハッシュし、その状態を各反復で再利用します。これにより、HMAC 関数をループで呼び出す場合の 2 倍以上の速さで、同じ結果のままパスワードを検証できます。
+結果は標準の PBKDF2 であり、したがって相互運用可能です。WebUI がブラウザの **WebCrypto** `deriveBits` で計算するハッシュは、サーバーが計算するものとバイト単位で一致し、
 第三の独立実装として Python の `hashlib.pbkdf2_hmac` に対して検証されています。
 
-> **要するに:** Android は `crypt()` を何も与えず、Dropbear の埋め込み PBKDF2 は無に等しくコンパイルさ
-> れます。ここでのパスワード認証は libtomcrypt の HMAC の上にゼロから作った PBKDF2-HMAC-SHA256 で、
-> crypt() のビルドガードは除去されています。OpenSSL/`libcrypto` なし、難読化なし、システムの shadow な
-> し。
+> **要するに:** Android は `crypt()` を何も与えず、Dropbear の埋め込み PBKDF2 は中身が空のままコンパイルされます。ここでのパスワード認証は libtomcrypt の SHA-256 の上にゼロから作った PBKDF2-HMAC-SHA256 で、
+> crypt() のビルドガードは除去されています。OpenSSL/`libcrypto` なし、難読化なし、システムの shadow なし。
 
 ---
 
 ## 動的、static-PIE ではない
 
-バイナリは **動的** です（`/system/bin/linker64` 経由でシステムの bionic にリンク）。静的ではありませ
-ん。これは重要で、CI ではなく **実機で** 苦労して学びました:
+バイナリは **動的** です（`/system/bin/linker64` 経由でシステムの bionic にリンク）。静的ではありません。これは重要で、CI ではなく **実機で** 苦労して学びました:
 
-- **static-PIE** ビルドは一見問題なく見え（`file` はきれいな `static-pie executable` を報告）、エラーな
-  くリンクしますが、**端末で実行した瞬間に SIGSEGV します**（arm64 の Android 16 端末で確認、exit 139、
-  有用な tombstone なし）。Android の静的実行ファイルは脆く、信頼できる形は通常の動的バイナリです。これ
-  は定着したすべての Android 版 dropbear の配布形態でもあります。
+- **static-PIE** ビルドは一見問題なく見え（`file` はきれいな `static-pie executable` を報告）、エラーなくリンクしますが、**端末で実行した瞬間に SIGSEGV します**（arm64 の Android 16 端末で確認、exit 139、
+  有用な tombstone なし）。Android の静的実行ファイルは脆く、信頼できる形は通常の動的バイナリです。これは定着したすべての Android 版 dropbear の配布形態でもあります。
 - **静的・非 PIE** ビルドは起動すらしません。bionic が
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic` で拒否します。
-- したがってビルドは **動的** です（`STATIC=1` なしの `make`, `-pie`）。あらゆる端末に存在する bionic
-  libc だけをリンクします。libtomcrypt は今も静的にバイナリへ埋め込まれるので、配布する追加ライブラリは
-  ありません。
+- したがってビルドは **動的** です（`STATIC=1` なしの `make`、`-pie`）。あらゆる端末に存在する bionic
+  libc だけをリンクします。libtomcrypt は今も静的にバイナリへ埋め込まれるので、配布する追加ライブラリはありません。
 
-テストの教訓: **`qemu-aarch64`（qemu-user）はここでは有効なスモークテストではありません**（これらのバ
-イナリでも segfault します）。コンパイル+リンクの成功も同様です。**実機の arm64 Android 端末でバイナ
-リを実行してください。** （これはまさにこの方法で検証しました。デ
-ーモンを稼働中の端末の代替ポートで起動し、パスワードログインの成功を確認し、誤ったパスワードは拒否され
-ました。）
+テストの教訓: **`qemu-aarch64`（qemu-user）はここでは有効なスモークテストではありません**（これらのバイナリでも segfault します）。コンパイル+リンクの成功も同様です。**実機の arm64 Android 端末でバイナリを実行してください。** （これはまさにこの方法で検証しました。デーモンを稼働中の端末の代替ポートで起動し、パスワードログインの成功を確認し、誤ったパスワードは拒否されました。）
 
 ## `-E` フラグはない
 
 サーバーは `--disable-syslog` でビルドされるため常に stderr へログ出力し、upstream の `-E`（「log to
-stderr」）オプションはこのバイナリに **存在しません**。渡すと `Invalid option -E` が出力され、デーモン
-は決して起動しません。そのためモジュールの引数ビルダーは `-E` を渡しません。
+stderr」）オプションはこのバイナリに **存在しません**。渡すと `Invalid option -E` が出力され、デーモンは決して起動しません。そのためモジュールの引数ビルダーは `-E` を渡しません。
 
 ## openpty
 
 対話的な PTY セッションは `openpty()` を使います。bionic は `<pty.h>` でそれを宣言し、Dropbear のクロス
-`configure` は NDK でそれを検出します（`HAVE_OPENPTY` が設定され、`HAVE_PTY_H 1`）。そのため **パッチは
-不要** で、PTY はそのまま動きます。（exec、SFTP、rsync、ポートフォワーディングのような非対話的な用途は
-どのみちそれに依存しません。）
+`configure` は NDK でそれを検出します（`HAVE_OPENPTY` が設定され、`HAVE_PTY_H 1`）。そのため **パッチは不要** で、PTY はそのまま動きます。（exec、SFTP、rsync、ポートフォワーディングのような非対話的な用途はどのみちそれに依存しません。）
 
 ## 同梱ツール: sftp-server, scp, rsync
 
@@ -176,12 +146,10 @@ stderr」）オプションはこのバイナリに **存在しません**。渡
 
 - **rsync**（同梱の popt + zlib 付き）は、configure に bionic は `lutimes` を持たないと伝えれば
   （`ac_cv_func_lutimes=no`）きれいにコンパイルされます。
-- **sftp-server** と **scp** は **OpenSSH portable** 由来で、`--without-openssl` でビルドされ（この二つ
-  には OpenSSH 内蔵の暗号で十分）、このスクリプトが最初にビルドする小さな静的 **zlib** を伴います。
+- **sftp-server** と **scp** は **OpenSSH portable** 由来で、`--without-openssl` でビルドされ（この二つには OpenSSH 内蔵の暗号で十分）、このスクリプトが最初にビルドする小さな静的 **zlib** を伴います。
 
 Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくいです。クロスコンパイル時に `configure`
-がいくつかの libc 関数を誤検出するからです。スクリプトはその修正を符号化しています。記録として、その断
-片は次のとおりです:
+がいくつかの libc 関数を誤検出するからです。スクリプトはその修正を組み込んでいます。記録として、その断片は次のとおりです:
 
 1. **bionic に欠けているが configure があると思い込む関数のキャッシュ seed**。代わりに compat 版がコン
    パイルされるようにします: `recallocarray`, `close_range`,
@@ -190,8 +158,7 @@ Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくい
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`。** これらがないと OpenSSH の
    `defines.h` が `#define __sentinel__`（空）を行い、すると `<unistd.h>` にある bionic 自身の
    `__attribute__((__sentinel__(1)))` を壊し、すべてのコンパイルが `expected ')'` で失敗します。
-3. **`memset` を使う `explicit_bzero` の compat。** bionic の `bzero` は関数風マクロ（本物のシンボルで
-   はない）なので、`&bzero` を関数ポインタとして取る OpenSSH の既定の compat はコンパイルできません。
+3. **`memset` を使う `explicit_bzero` の compat。** bionic の `bzero` は関数風マクロ（本物のシンボルではない）なので、`&bzero` を関数ポインタとして取る OpenSSH の既定の compat はコンパイルできません。
    bionic には自前の `explicit_bzero` がありません。
 4. **compat ライブラリから `xcrypt.o` と `getrrsetbyname.o` を除外。** `xcrypt.c` は無条件に
    `getpwent()`/`crypt()` を呼び（bionic にはどちらもない）、`getrrsetbyname.c` は bionic が公開しない
@@ -210,7 +177,10 @@ Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくい
 ピン留めされたバージョンは `scripts/build-bundles.sh` の先頭にあります（`ZLIB_VERSION`,
 `RSYNC_VERSION`, `OPENSSH_VERSION`）。
 
-## 単一の ABI を手で再現する
+## 単一の ABI を手でビルドする
+
+ここでは手順を示します。コミット済みのバイトを得るには、再現性のためのフラグを加える
+`ABIS=arm64-v8a ./scripts/build.sh` を使ってください。
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

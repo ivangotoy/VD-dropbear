@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # sizin (ya da WebUI'nin) düzenlediği canlı yapılandırma
+├── config.good         # başlayan son yapılandırma
+├── bin/                # bu ABI için paketlenen araçlara bağlantılar
+├── state/daemon.log    # daemon günlüğü
+├── vdlu/               # güncelleyicinin ayarları ve durumu
+└── secret/             # sırlar, YALNIZCA START_IN_BFU=1 olduğunda (cihaz şifrelemeli)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # varsayılan olarak sırlar (kimlik bilgisi şifrelemeli, yalnızca AFU)
+    ├── hostkey_<type>  # host key
+    ├── authorized_keys # açık anahtarlar
+    └── passwd          # parola özetleri (PBKDF2)
 ```
 
 Çalışma zamanı yapılandırması ve sırlar, kaldırdığınızda bilinçli olarak korunur, böylece yeniden
-kurulum ayarlarınızı ve anahtarlarınızı saklar. Bunları silmek için o dizinleri elle kaldırın.
+kurulum ayarlarınızı ve anahtarlarınızı saklar. Bunları silmek için o dizinleri elle kaldırın. Daemon günlüğü ve güncelleyicinin çalışma dosyaları (indirilenler, geri alma kopyaları) kaldırılır. Güncelleyicinin kendi ayarları kalır.
 
 <!-- doc-footer -->
 

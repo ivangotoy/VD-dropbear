@@ -50,11 +50,11 @@ Kabul edilemez şeyler:
 - taciz, hakaret veya aşağılayıcı yorumlar, kamuya açık ya da özel;
 - cinselleştirilmiş dil veya görseller ya da istenmeyen cinsel ilgi;
 - başkalarının özel bilgilerini izinsiz yayımlamak;
-- tartışmaları, sorunları veya pull request'leri sürekli olarak baltalamak.
+- tartışmaları, issue'ları veya pull request'leri sürekli olarak baltalamak.
 
 ## Kapsam
 
-Bu Davranış Kuralları tüm proje alanlarında (depo, sorunlar, pull request'ler ve README'de listelenen
+Bu Davranış Kuralları tüm proje alanlarında (depo, issue'lar, pull request'ler ve README'de listelenen
 her resmi kanal) ve biri projeyi kamuya açık olarak temsil ederken geçerlidir.
 
 ## Uygulama

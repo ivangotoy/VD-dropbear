@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -70,13 +71,13 @@ tutun.
 ## Çeviriler
 
 README ve belgeler birçok dilde tutulur (`README.<lang>.md`). İngilizce gerçeğin kaynağıdır, çeviriler
-onu izler. Bir çeviriyi geliştirir veya bir dil eklerseniz, yapıyı ve bölüm bağlantı noktalarını
+onu izler. Bir çeviriyi geliştirir veya bir dil eklerseniz, yapıyı ve bölüm bağlantılarını (anchor)
 İngilizce sürümle aynı tutun.
 
 ## Hataları ve güvenlik sorunlarını bildirme
 
-Hatalar ve özellik istekleri için sorun şablonlarını kullanın. Bir cihazı tehlikeye atabilecek her şey
-için, [`SECURITY.md`](SECURITY.md)'yi izleyin ve kamuya açık bir sorun açmak yerine özel olarak
+Hatalar ve özellik istekleri için issue şablonlarını kullanın. Bir cihazı tehlikeye atabilecek her şey
+için, [`SECURITY.md`](SECURITY.md)'yi izleyin ve herkese açık bir issue açmak yerine özel olarak
 bildirin.
 
 <!-- doc-footer -->

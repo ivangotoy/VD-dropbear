@@ -31,20 +31,23 @@
 # Konfiguration
 
 Einstellungen liegen in `/data/adb/vddropbear/config` (bei der Installation aus
-`module/common/config.default` angelegt, beim Booten nur, wenn sie fehlt). Die **WebUI** bearbeitet diese Datei für dich, du kannst sie
+`module/common/config.default` befüllt). Die **WebUI** bearbeitet diese Datei für dich, du kannst sie
 auch von Hand bearbeiten. Sie wird als Shell eingelesen, verwende also `KEY=value` ohne Leerzeichen um
-`=`. Einstellungen sind nicht geheim und liegen auf gerätverschlüsseltem Speicher, Geheimnisse
+`=` und setze einen Wert mit Leerzeichen oder `;` in Anführungszeichen. Einstellungen sind nicht geheim und liegen auf geräteverschlüsseltem Speicher, Geheimnisse
 (Host-Schlüssel, autorisierte Schlüssel, Passwort-Hashes) liegen im Geheimnisspeicher, nie hier.
 
-Änderungen werden durch einen Neustart des Daemons wirksam (das **Save & restart** der WebUI erledigt
-das).
+Änderungen werden durch einen Neustart des Daemons wirksam (das **Speichern & neu starten** der WebUI erledigt
+das). Die letzte Konfiguration, die wirklich gestartet ist, wird in `config.good` aufbewahrt: Kann eine neue nicht
+starten, werden Port, Bindungen, Empfangsfenster, Host-Schlüsseltyp und `START_IN_BFU` von dort übernommen. Diese
+können weiter gefasst sein als die neuen, daher bleibt eine Anmelde- oder Weiterleitungserlaubnis nur aktiv, wenn
+beide Konfigurationen sie gewähren.
 
 ## Allgemein
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
-| `ENABLED` | `1` | Den Daemon beim Booten starten. `0` deaktiviert ihn vollständig. |
-| `START_IN_BFU` | `0` | `0`: erst nach der ersten Entsperrung starten (AFU), Geheimnisse bleiben auf mit Zugangsdaten verschlüsseltem (CE) Speicher. `1`: auch vor der ersten Entsperrung starten (BFU), Geheimnisse wandern auf gerätverschlüsselten (DE) Speicher, lesbar vor der Entsperrung. |
+| `ENABLED` | `1` | Erlaubt dem Daemon zu laufen. `0` blockiert jeden Start (Booten, Action, WebUI), und beim Anwenden werden ein laufender Daemon und seine Sitzungen beendet. |
+| `START_IN_BFU` | `0` | `0`: erst nach der ersten Entsperrung starten (AFU), Geheimnisse bleiben auf mit Zugangsdaten verschlüsseltem (CE) Speicher. `1`: auch vor der ersten Entsperrung starten (BFU), Geheimnisse liegen auf geräteverschlüsseltem (DE) Speicher, lesbar vor der Entsperrung. Eine Änderung in der WebUI verschiebt die Geheimnisse, eine Bearbeitung von Hand nicht. |
 | `PORT` | `2222` | Standard-Lauschport (Ports einzelner Bindungen können ihn in `LISTEN_ADDRESSES` überschreiben). |
 
 ## Lauschen / Bindungen (kombinierbar)
@@ -55,29 +58,31 @@ leerst, bindet VD Dropbear an Loopback statt an jede Schnittstelle.
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Nur auf `127.0.0.1` / `::1` lauschen. |
-| `LISTEN_ALL` | `0` | Auf jeder Schnittstelle lauschen (`0.0.0.0` / `::`), macht das Gerät angreifbar. |
+| `LISTEN_ALL` | `0` | Auf jeder Schnittstelle lauschen (`0.0.0.0` / `::`), macht das Gerät in jedem Netzwerk erreichbar. |
 | `LISTEN_IPV4` | `1` | IPv4-Bindungen einbeziehen. |
 | `LISTEN_IPV6` | `1` | IPv6-Bindungen einbeziehen. |
 | `LISTEN_ADDRESSES` | `""` | Zusätzliche konkrete Bindungen, durch Kommas getrennt: `addr` (nutzt `PORT`) oder `addr:port`, IPv4 oder IPv6. |
 
-> **SSH über USB (ohne WLAN, ohne ADB).** Schalte am Telefon **USB-Tethering** ein und füge seine USB-Adresse (meist `192.168.42.129`) zu `LISTEN_ADDRESSES` hinzu, mit `LISTEN_ALL` aus. Der Daemon ist dann nur über das Kabel erreichbar, was bei großen Übertragungen meist schneller und stabiler ist als drahtlos.
+Beim Booten bindet der Daemon eine Adresse, die es noch nicht gibt (etwa weil das WLAN noch verbindet), von selbst, sobald sie erscheint, egal ob er zum Starten auf sie gewartet hat oder schon auf seinen anderen Adressen lief. Nach einem Start von Hand zeigt der Status die Adressen, auf denen er nicht lauschen konnte: Starte den Daemon neu, sobald es sie gibt.
+
+> **SSH über USB (ohne WLAN, ohne ADB).** Schalte am Telefon **USB-Tethering** ein und füge seine USB-Adresse (meist `192.168.42.129`) zu `LISTEN_ADDRESSES` hinzu, mit `LISTEN_ALL` aus. Der Daemon ist dann nur über das Kabel erreichbar, was bei großen Übertragungen meist schneller und stabiler ist als drahtlos. Die Adresse wird beim Start des Daemons gebunden, schalte also zuerst das Tethering ein und wähle dann **Speichern & neu starten**.
 
 ## Identität
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Einen neutralen SSH-Identitäts-Banner senden, damit Scanner Server/Version nicht genau per Fingerprint erkennen können. |
-| `IDENT_STRING` | `""` | Eine benutzerdefinierte Identitätszeichenfolge. Leer nutzt den neutralen eingebauten Standard. |
+| `HIDE_IDENT` | `1` | Nutzt `IDENT_STRING`, wenn der Wert gültig ist. In allen anderen Fällen ist das Banner neutral (`SSH-2.0-ssh`), auch `0` verrät nie die Version. |
+| `IDENT_STRING` | `""` | Eine eigene Identität: `SSH-2.0-` plus ein Name, unter 64 Zeichen, ohne Leerzeichen und ohne weiteres `-`. Leer oder ungültig nutzt den neutralen Standard. |
 
 ## Authentifizierung
 
-Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst. Mit einem Schlüssel meldest du dich nur als **root** an; ein Konto mit geringeren Rechten (`shell`, `system`) braucht ein Passwort-Konto. Schlüssel sind der Standard, Passwörter sind optional.
+Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standardmäßig **root**, oder ein Konto mit geringeren Rechten (`shell`, `system`). Schlüssel sind der Standard und melden nur als root an, `shell` und `system` brauchen ein Passwort. Passwörter sind optional.
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Anmeldung per öffentlichem Schlüssel erlauben (liest die autorisierten Schlüssel im Geheimnisspeicher). |
 | `PASSWORD_AUTH` | `0` | Anmeldung per Passwort erlauben. Wenn aus, wird der Daemon mit deaktivierter Passwort-Authentifizierung gestartet. |
-| `MAX_AUTH_TRIES` | `3` | Maximale Anzahl an Authentifizierungsversuchen pro Verbindung. |
+| `MAX_AUTH_TRIES` | `3` | Erlaubte Fehlversuche pro Verbindung. `0`, leer oder ungültig bedeutet `3`. |
 
 ## Sitzung / Umgebung
 
@@ -85,8 +90,8 @@ Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst. Mit ein
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login-Shell (absoluter Pfad). Leer nutzt den Standard des Kontos. |
 | `HOME_DIR` | `/data/adb` | `HOME` und Startverzeichnis der Sitzung (absoluter Pfad). Leer nutzt das Home von root (`/`). |
-| `PASS_ENV` | `1` | Die Sitzung erbt die Plattformumgebung des Daemons (`BOOTCLASSPATH` usw.). Nötig für root-Ops-Tools über SSH, die auf das Android-Framework zugreifen (`am`, `content`, `pm`). |
-| `EXTRA_ENV` | `""` | Zusätzliche Umgebung, `K=V;K2=V2` (benötigt aktives `PASS_ENV`). |
+| `PASS_ENV` | `1` | Gibt die Plattformumgebung des Daemons (`BOOTCLASSPATH` usw.) an Login-Sitzungen weiter, nötig für Root-Ops-Tools, die über SSH laufen und auf das Android-Framework zugreifen (`am`, `content`, `pm`). |
+| `EXTRA_ENV` | `""` | Zusätzliche Umgebung, `'K=V;K2=V2'` (benötigt aktives `PASS_ENV`). Ein Eintrag, der nicht `NAME=value` entspricht, wird übersprungen. Namen, die mit `DROPBEAR_` beginnen, werden ignoriert. |
 | `IDLE_TIMEOUT` | `0` | Nach N Leerlaufsekunden trennen. `0` deaktiviert. |
 | `KEEPALIVE` | `0` | Alle N Sekunden ein Keepalive senden. `0` deaktiviert. |
 | `RECEIVE_WINDOW` | `""` | Größe des Dropbear-Empfangsfensters. Leer nutzt den Standard. |
@@ -97,7 +102,7 @@ Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst. Mit ein
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Lokale (`-L`) Portweiterleitung erlauben. |
 | `ALLOW_REMOTE_FORWARD` | `0` | Entfernte (`-R`) Portweiterleitung erlauben. |
-| `GATEWAY_PORTS` | `0` | Weitergeleiteten entfernten Ports erlauben, an alle Schnittstellen zu binden. |
+| `GATEWAY_PORTS` | `0` | Weitergeleiteten entfernten Ports erlauben, an alle Schnittstellen zu binden (benötigt `ALLOW_REMOTE_FORWARD`). |
 
 ## Host-Schlüssel
 
@@ -113,10 +118,26 @@ Wird nicht hier konfiguriert, wird aus `START_IN_BFU` abgeleitet:
 
 - **AFU (Standard):** `/data/misc_ce/0/vddropbear/secret`: mit Zugangsdaten verschlüsselt, erst
   verfügbar, nachdem du das Gerät entsperrt hast.
-- **BFU:** `/data/adb/vddropbear/secret`: gerätverschlüsselt, lesbar vor der ersten Entsperrung.
+- **BFU:** `/data/adb/vddropbear/secret`: geräteverschlüsselt, lesbar vor der ersten Entsperrung.
 
 Er enthält den Host-Schlüssel, `authorized_keys` und die `passwd`-Hash-Datei. Zum Format des
-Passwort-Hashes siehe [BUILDING.md](../BUILDING.md).
+Passwort-Hashes siehe [BUILDING.md](BUILDING.md).
+
+## Updater
+
+Der Tab **Aktualisierungen** hält seine eigenen Einstellungen in `/data/adb/vddropbear/vdlu/config`:
+
+| Schlüssel | Standard | Bedeutung |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Beim Öffnen der WebUI nach Updates suchen und sie installieren. |
+| `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet, trotzdem abgeschlossen. |
+| `silent_update` | `0` | Die Neustart-Leiste nicht anzeigen. |
+| `boot_retry_interval` | `30` | Sekunden zwischen den Versuchen, wenn das Gerät offline bootet. |
+| `boot_retry_minutes` | `1440` | Wie lange weiter versucht wird. `0` deaktiviert die Wiederholung. |
+| `net_policy` | `any` | Für Downloads erlaubtes Netzwerk: `any`, `wifi` oder `mobile`. |
+| `source` | der öffentliche Feed | Woher der signierte Feed gelesen wird. |
+
+Setze beide `auto_`-Schlüssel auf `0`, und das Modul stellt keine Netzwerkanfragen, solange du keine Schaltfläche drückst.
 
 ## Oberflächeneinstellungen
 

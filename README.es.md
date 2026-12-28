@@ -79,11 +79,11 @@ el dispositivo puede leer.
 
 ## Características
 
-- **Un demonio, siempre.** Arranca en el inicio y desde el botón **Action** del gestor, y puedes
+- **Un daemon, siempre.** Arranca en el inicio y desde el botón **Action** del gestor, y puedes
   **iniciarlo / detenerlo / reiniciarlo** desde la WebUI en cualquier momento, nunca más de una
   instancia.
 - **Todo es configurable** desde la WebUI (o `/data/adb/vddropbear/config`):
-  - puerto, y enlace a loopback / todos / IPv4 / IPv6 / direcciones concretas
+  - puerto, y bind a loopback / todas / IPv4 / IPv6 / direcciones concretas
   - **iniciar antes del primer desbloqueo (BFU) o solo después (AFU)**, un único interruptor
   - autenticación por clave pública y/o contraseña, intentos máximos de autenticación
   - shell de inicio de sesión, `HOME`, entorno adicional
@@ -94,18 +94,18 @@ el dispositivo puede leer.
   VD Dropbear lo sustituye por uno sin información para que los escáneres no puedan identificar con
   exactitud el servidor ni la versión y dirigirle ataques conocidos para esa versión.
 - **Secretos guardados con criterio** (consulta [Modelo de seguridad](#modelo-de-seguridad)).
-- **Trae tus propias credenciales.** Añade claves autorizadas y cuentas con contraseña. Con una clave
-  solo se entra como **root**; una cuenta con contraseña es para **root** o para una cuenta de
-  Android de menor privilegio (`shell`, `system`). La WebUI exige una fortaleza mínima de contraseña y
+- **Trae tus propias credenciales.** Añade claves autorizadas y cuentas con contraseña. Un inicio de
+  sesión se ejecuta como la cuenta con la que te autenticas: **root** por defecto, o una cuenta de
+  Android de menor privilegio (`shell`, `system`) con contraseña. El inicio de sesión por clave funciona solo para root. La WebUI exige una fortaleza mínima de contraseña y
   nunca guarda una contraseña en texto plano.
 - **Transferencia y sincronización de archivos integradas.** El paquete incluye `sftp-server`, `scp` y
   `rsync`, de modo que SFTP, sshfs, los clientes gráficos y las copias de seguridad funcionan todos por
   la misma conexión.
 - **SSH por USB, sin ADB.** Activa el anclaje USB y vincula el daemon a la dirección USB: la misma sesión por el cable, más rápida y estable que el wifi para transferencias grandes.
-- **Todo dispositivo y emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Todo dispositivo y emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. El daemon se compila para Android 7.0 y posteriores, las herramientas de transferencia de archivos para Android 9.
 - **WebUI localizada y con temas.** La interfaz habla 22 idiomas (con soporte de derecha a izquierda
   para árabe y persa), con temas **Sistema / Oscuro / Claro** y una escala de interfaz ajustable. Cada
-  elección se recuerda en el dispositivo, todo en **Interfaz**, en la pestaña **Ajustes**.
+  elección se recuerda en el dispositivo, todo en **Interfaz**, dentro de la pestaña **Ajustes**.
 
 ## Agentes de IA
 
@@ -125,18 +125,18 @@ documentado, un [contrato de entorno](patches/README.md) explícito en tiempo de
 predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin adivinar.
 
 > **Root por defecto, así que trátalo como root.** Un inicio de sesión por defecto entra como root, y
-> con una clave solo se entra como root. Una cuenta de menor privilegio (`shell`, `system`) necesita una
-> cuenta con contraseña, consulta la advertencia de abajo. Cuando entregues el acceso a un agente, dale su propia credencial (no tu clave
-> personal), créale una cuenta con contraseña para `shell` si quieres limitar su alcance, acota
-> los enlaces a las redes en las que confías (loopback o una VPN en vez de la
-> internet abierta), sin esa cuenta mantén la autenticación por contraseña desactivada, y recuerda que puedes revocar
-> una clave o detener el demonio en cualquier momento desde la WebUI.
+> también puedes entrar como una cuenta de menor privilegio (`shell`, `system`), consulta la
+> advertencia de abajo. Cuando entregues el acceso a un agente, dale su propia credencial (no tu clave
+> personal) y acota los binds a las redes en las que confías (loopback o una VPN en vez de la internet
+> abierta). Para limitar su alcance, apúntalo a una cuenta de menor privilegio como `shell`, que necesita el
+> inicio de sesión por contraseña. Si no, mantén la autenticación por contraseña desactivada. Quitar una clave
+> bloquea los nuevos inicios de sesión, y **Detener** en la WebUI también cierra todas las sesiones abiertas.
 
 ## Instalación
 
 Flashea el zip del módulo en el gestor de KernelSU, APatch o Magisk (o desde la línea de comandos con
-`ksud module install` / `apd module install`), abre la **WebUI** del módulo para fijar el puerto y
-añadir tus claves, y luego reinicia (o pulsa **Action** para iniciarlo ahora).
+`ksud module install` / `apd module install`) y reinicia, que es cuando el gestor lo activa. Luego abre su
+**WebUI**, fija el puerto y añade tus claves.
 
 ## Modelo de seguridad
 
@@ -144,16 +144,19 @@ añadir tus claves, y luego reinicia (o pulsa **Action** para iniciarlo ahora).
 
 `/data/adb` es almacenamiento **cifrado por dispositivo (DE)**: se descifra *antes* de que el usuario
 desbloquee el teléfono (Before First Unlock), así que cualquier cosa ahí es legible antes del
-desbloqueo. `/data/misc_ce` está **cifrado por credencial (CE)**: Android lo mantiene cifrado hasta que
+desbloqueo. `/data/misc_ce` está **cifrado por credenciales (CE)**: Android lo mantiene cifrado hasta que
 el usuario desbloquea (After First Unlock).
 
-- **Modo AFU (predeterminado, `START_IN_BFU=0`):** el demonio espera al desbloqueo y lee su clave de
+- **Modo AFU (predeterminado, `START_IN_BFU=0`):** el daemon espera al desbloqueo y lee su clave de
   host, `authorized_keys` y los hashes de contraseña desde el almacenamiento CE. Máxima protección, SSH
   funciona solo después de que el dispositivo se haya desbloqueado una vez desde el arranque.
-- **Modo BFU (`START_IN_BFU=1`):** el demonio arranca antes del desbloqueo para que puedas entrar por
+- **Modo BFU (`START_IN_BFU=1`):** el daemon arranca antes del desbloqueo para que puedas entrar por
   SSH temprano (por ejemplo, para desbloquear el dispositivo de forma remota). Sus secretos viven
   entonces en el almacenamiento DE y son legibles antes del desbloqueo, un compromiso deliberado y
   documentado. Actívalo solo si necesitas SSH antes del desbloqueo.
+
+Cambiar el modo en la WebUI traslada las claves, las contraseñas y la clave de host al otro almacenamiento, de
+modo que no queda atrás nada legible. Si editas el archivo de configuración a mano, trasládalas tú mismo.
 
 Deliberadamente **no** añadimos nuestro propio cifrado encima de CE: ya está cifrado con la credencial
 del usuario, y superponer otro cifrado necesitaría una clave que tendría que vivir en algún sitio (en
@@ -192,7 +195,7 @@ VD Dropbear incluye el motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUpd
 - **[Wiki](https://github.com/VD171/VD-dropbear/wiki/es-Home)**: la documentación completa, para consultar en línea.
 - **[Guía de usuario](https://github.com/VD171/VD-dropbear/wiki/es-USER-GUIDE)**: instalación, claves, contraseñas, conexión, transferencia de archivos, BFU/AFU.
 - **[Configuración](https://github.com/VD171/VD-dropbear/wiki/es-CONFIGURATION)**: cada ajuste, con sus valores por defecto.
-- **[Arquitectura](https://github.com/VD171/VD-dropbear/wiki/es-ARCHITECTURE)** y **[Estructura de archivos](https://github.com/VD171/VD-dropbear/wiki/es-FILE-STRUCTURE)**: cómo funcionan el módulo y el demonio, y dónde está cada cosa.
+- **[Arquitectura](https://github.com/VD171/VD-dropbear/wiki/es-ARCHITECTURE)** y **[Estructura de archivos](https://github.com/VD171/VD-dropbear/wiki/es-FILE-STRUCTURE)**: cómo funcionan el módulo y el daemon, y dónde está cada cosa.
 - **[Agentes de IA](https://github.com/VD171/VD-dropbear/wiki/es-AI-AGENTS)**: usar un agente autónomo por SSH, con seguridad.
 - **[Compilación](https://github.com/VD171/VD-dropbear/wiki/es-BUILDING)**: la compilación y la historia de crypt()/compilación cruzada en Android.
 - **[Cómo contribuir](CONTRIBUTING.md)** y **[Seguridad](SECURITY.md)**.
@@ -230,7 +233,7 @@ Cada página de la wiki también está traducida a cada idioma del selector de a
 
 El código propio de VD Dropbear es **Apache-2.0**, consulta [LICENSE](LICENSE). El módulo también
 incluye binarios de terceros: [Dropbear](https://matt.ucc.asn.au/dropbear/) (estilo MIT), el
-`sftp-server` y `scp` de OpenSSH (BSD), y `rsync` (GPL-3.0), cada uno bajo su propia licencia;
+`sftp-server` y `scp` de OpenSSH (BSD), y `rsync` (GPL-3.0), cada uno bajo su propia licencia,
 consulta [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), incluido cómo cumplimos la GPL para rsync.
 Nuestro código Apache-2.0 no se ve afectado (el binario GPL está meramente agregado, no enlazado).
 
@@ -240,7 +243,7 @@ VD Dropbear es un proyecto independiente y no oficial, sin afiliación ni respal
 "Android" es una marca de Google LLC. "SSH" es una marca registrada de SSH Communications Security.
 VD Dropbear se ejecuta por completo en tu dispositivo.
 
-## Tags
+## Etiquetas
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

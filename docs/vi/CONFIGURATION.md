@@ -30,28 +30,31 @@
 
 # Cấu hình
 
-Các thiết lập nằm trong `/data/adb/vddropbear/config` (được tạo từ `module/common/config.default`
-khi cài đặt, còn khi khởi động thì chỉ tạo nếu bị thiếu). **WebUI** chỉnh sửa tệp này giúp bạn, bạn cũng có thể chỉnh sửa nó bằng tay.
-Nó được source như shell, nên hãy dùng `KEY=value` không có khoảng trắng quanh `=`. Các thiết lập không
-phải là secret và nằm trên kho device-encrypted, các secret (host keys, authorized keys, các hash mật
-khẩu) nằm trong kho secret, không bao giờ ở đây.
+Các thiết lập nằm trong `/data/adb/vddropbear/config` (được tạo ban đầu từ `module/common/config.default`
+khi cài đặt). **WebUI** chỉnh sửa tệp này giúp bạn, bạn cũng có thể chỉnh sửa nó bằng tay.
+Nó được source như shell, nên hãy dùng `KEY=value` không có khoảng trắng quanh `=`, và đặt trong dấu nháy những
+giá trị có khoảng trắng hoặc `;`. Các thiết lập không
+phải là bí mật và nằm trên kho mã hóa theo thiết bị, các bí mật (host key, khóa được ủy quyền, các hash mật
+khẩu) nằm trong kho bí mật, không bao giờ ở đây.
 
-Áp dụng thay đổi bằng cách khởi động lại daemon (**Save & restart** của WebUI làm điều này).
+Áp dụng thay đổi bằng cách khởi động lại daemon (**Lưu và khởi động lại** của WebUI làm điều này). Cấu hình cuối cùng
+thực sự khởi động được sẽ được giữ trong `config.good`: khi một cấu hình mới không khởi động được, cổng, các bind, cửa sổ nhận,
+loại host key và `START_IN_BFU` được khôi phục từ đó. Chúng có thể rộng hơn
+những giá trị mới, nên khi đó một quyền đăng nhập hoặc chuyển tiếp chỉ còn bật nếu cả hai cấu hình đều cho phép.
 
 ## Chung
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
-| `ENABLED` | `1` | Khởi động daemon khi boot. `0` vô hiệu hóa nó hoàn toàn. |
-| `START_IN_BFU` | `0` | `0`: chỉ khởi động sau lần mở khóa đầu tiên (AFU), các secret vẫn ở kho credential-encrypted (CE). `1`: cũng khởi động trước lần mở khóa đầu tiên (BFU), các secret chuyển sang kho device-encrypted (DE), đọc được trước khi mở khóa. |
+| `ENABLED` | `1` | Cho phép daemon chạy. `0` chặn mọi lần khởi động (khi boot, Action, WebUI), và khi được áp dụng sẽ dừng daemon đang chạy cùng các phiên của nó. |
+| `START_IN_BFU` | `0` | `0`: chỉ khởi động sau lần mở khóa đầu tiên (AFU), các bí mật vẫn ở kho mã hóa theo thông tin đăng nhập (CE). `1`: cũng khởi động trước lần mở khóa đầu tiên (BFU), các bí mật nằm trên kho mã hóa theo thiết bị (DE), đọc được trước khi mở khóa. Thay đổi trong WebUI sẽ di chuyển các bí mật, sửa bằng tay thì không. |
 | `PORT` | `2222` | Cổng lắng nghe mặc định (các cổng theo từng bind có thể ghi đè nó trong `LISTEN_ADDRESSES`). |
 
 ## Lắng nghe / bind (kết hợp được)
 
-Cho phép bất kỳ tổ hợp nào, các bind được chọn sẽ được gộp lại. Nếu bạn xóa hết, VD Dropbear bind
-loopback thay vì mọi giao diện.
+Cho phép bất kỳ tổ hợp nào, các bind được chọn sẽ được gộp lại. Nếu bạn xóa hết, VD Dropbear bind vào loopback thay vì mọi giao diện.
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Chỉ lắng nghe trên `127.0.0.1` / `::1`. |
 | `LISTEN_ALL` | `0` | Lắng nghe trên mọi giao diện (`0.0.0.0` / `::`), phơi bày thiết bị. |
@@ -59,69 +62,87 @@ loopback thay vì mọi giao diện.
 | `LISTEN_IPV6` | `1` | Bao gồm các bind IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Các bind cụ thể bổ sung, phân tách bằng dấu phẩy: `addr` (dùng `PORT`) hoặc `addr:port`, IPv4 hoặc IPv6. |
 
-> **SSH qua USB (không wifi, không ADB).** Bật **chia sẻ kết nối USB** trên điện thoại và thêm địa chỉ USB của nó (thường là `192.168.42.129`) vào `LISTEN_ADDRESSES`, với `LISTEN_ALL` tắt. Khi đó daemon chỉ truy cập được qua cáp, thường nhanh và ổn định hơn không dây cho các lần truyền lớn.
+Khi khởi động, một địa chỉ chưa tồn tại (ví dụ Wi-Fi vẫn đang kết nối) sẽ được chính daemon gắn ngay khi nó xuất hiện, dù daemon đang chờ địa chỉ đó để khởi chạy hay đã chạy trên các địa chỉ khác. Sau khi khởi chạy bằng tay, trạng thái hiển thị những địa chỉ mà nó không lắng nghe được: hãy khởi động lại daemon khi các địa chỉ đó đã có.
+
+> **SSH qua USB (không wifi, không ADB).** Bật **chia sẻ kết nối USB** trên điện thoại và thêm địa chỉ USB của nó (thường là `192.168.42.129`) vào `LISTEN_ADDRESSES`, với `LISTEN_ALL` tắt. Khi đó daemon chỉ truy cập được qua cáp, thường nhanh và ổn định hơn không dây cho các lần truyền lớn. Địa chỉ được bind khi daemon khởi động, nên hãy bật chia sẻ kết nối trước, rồi nhấn **Lưu và khởi động lại**.
 
 ## Nhận dạng
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Gửi một banner nhận dạng SSH trung tính để các trình quét không thể lập dấu vân tay chính xác máy chủ/phiên bản. |
-| `IDENT_STRING` | `""` | Một chuỗi nhận dạng tùy chỉnh. Để trống thì dùng mặc định tích hợp trung tính. |
+| `HIDE_IDENT` | `1` | Dùng `IDENT_STRING` khi giá trị đó hợp lệ. Trong mọi trường hợp khác banner là trung tính (`SSH-2.0-ssh`), `0` không bao giờ để lộ phiên bản. |
+| `IDENT_STRING` | `""` | Danh tính tùy chỉnh: `SSH-2.0-` kèm một tên, dưới 64 ký tự, không có khoảng trắng hay thêm `-` nào. Để trống hoặc không hợp lệ thì dùng mặc định trung tính. |
 
 ## Xác thực
 
-Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực. Khóa chỉ đăng nhập được với tư cách **root**; tài khoản có đặc quyền thấp hơn (`shell`, `system`) cần một tài khoản mật khẩu. Khóa là mặc định, mật khẩu là tùy chọn bật thêm.
+Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: mặc định là **root**, hoặc một tài khoản có đặc quyền thấp hơn (`shell`, `system`). Khóa là mặc định và chỉ đăng nhập với tư cách root, `shell` và `system` cần mật khẩu. Mật khẩu là tùy chọn bật thêm.
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
-| `PUBKEY_AUTH` | `1` | Cho phép đăng nhập bằng khóa công khai (đọc các authorized keys trong kho secret). |
+| `PUBKEY_AUTH` | `1` | Cho phép đăng nhập bằng khóa công khai (đọc các khóa được ủy quyền trong kho bí mật). |
 | `PASSWORD_AUTH` | `0` | Cho phép đăng nhập bằng mật khẩu. Khi tắt, daemon được khởi động với xác thực mật khẩu bị vô hiệu hóa. |
-| `MAX_AUTH_TRIES` | `3` | Số lần thử xác thực tối đa trên mỗi kết nối. |
+| `MAX_AUTH_TRIES` | `3` | Số lần thử thất bại được phép trên mỗi kết nối. `0`, để trống hoặc không hợp lệ nghĩa là `3`. |
 
 ## Phiên / môi trường
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell đăng nhập (đường dẫn tuyệt đối). Để trống thì dùng mặc định của tài khoản. |
 | `HOME_DIR` | `/data/adb` | `HOME` và thư mục khởi đầu của phiên (đường dẫn tuyệt đối). Để trống thì dùng home của root (`/`). |
 | `PASS_ENV` | `1` | Truyền môi trường nền tảng của daemon (`BOOTCLASSPATH`, v.v.) cho các phiên đăng nhập, cần cho các công cụ thao tác root chạy qua SSH mà gọi đến framework Android (`am`, `content`, `pm`). |
-| `EXTRA_ENV` | `""` | Môi trường bổ sung, `K=V;K2=V2` (cần bật `PASS_ENV`). |
+| `EXTRA_ENV` | `""` | Môi trường bổ sung, `'K=V;K2=V2'` (cần bật `PASS_ENV`). Mục nào không có dạng `NAME=value` sẽ bị bỏ qua. Các tên bắt đầu bằng `DROPBEAR_` bị bỏ qua. |
 | `IDLE_TIMEOUT` | `0` | Ngắt kết nối sau N giây không hoạt động. `0` vô hiệu hóa. |
 | `KEEPALIVE` | `0` | Gửi một keepalive mỗi N giây. `0` vô hiệu hóa. |
 | `RECEIVE_WINDOW` | `""` | Kích thước cửa sổ nhận của Dropbear. Để trống thì dùng mặc định. |
 
 ## Chuyển tiếp (tắt theo mặc định)
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Cho phép chuyển tiếp cổng cục bộ (`-L`). |
 | `ALLOW_REMOTE_FORWARD` | `0` | Cho phép chuyển tiếp cổng từ xa (`-R`). |
-| `GATEWAY_PORTS` | `0` | Cho phép các cổng từ xa được chuyển tiếp bind vào mọi giao diện. |
+| `GATEWAY_PORTS` | `0` | Cho phép các cổng từ xa được chuyển tiếp bind vào mọi giao diện (cần `ALLOW_REMOTE_FORWARD`). |
 
 ## Host key
 
-| Key | Default | Meaning |
+| Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
-| `HOSTKEY_TYPE` | `ed25519` | Loại host key: `ed25519` hoặc `ecdsa`. Được tạo ở lần khởi động đầu tiên vào kho secret. |
+| `HOSTKEY_TYPE` | `ed25519` | Loại host key: `ed25519` hoặc `ecdsa`. Được tạo ở lần khởi động đầu tiên vào kho bí mật. |
 
 > **RSA đã bị loại bỏ khỏi các loại host key**: chữ ký `ssh-rsa` (SHA-1) cũ không an toàn, và `ed25519` và `ECDSA` hiện đại, mạnh hơn và nhanh hơn nhiều.
 
-## Kho secret
+## Kho bí mật
 
 Không được cấu hình ở đây, được xác định từ `START_IN_BFU`:
 
-- **AFU (mặc định):** `/data/misc_ce/0/vddropbear/secret`: credential-encrypted, chỉ khả dụng sau khi
+- **AFU (mặc định):** `/data/misc_ce/0/vddropbear/secret`: mã hóa theo thông tin đăng nhập, chỉ khả dụng sau khi
   bạn mở khóa thiết bị.
-- **BFU:** `/data/adb/vddropbear/secret`: device-encrypted, đọc được trước lần mở khóa đầu tiên.
+- **BFU:** `/data/adb/vddropbear/secret`: mã hóa theo thiết bị, đọc được trước lần mở khóa đầu tiên.
 
-Nó chứa host key, `authorized_keys`, và tệp hash `passwd`. Xem [BUILDING.md](../BUILDING.md) để biết
+Nó chứa host key, `authorized_keys`, và tệp hash `passwd`. Xem [BUILDING.md](BUILDING.md) để biết
 định dạng hash mật khẩu.
+
+## Trình cập nhật
+
+Thẻ **Cập nhật** giữ các thiết lập riêng trong `/data/adb/vddropbear/vdlu/config`:
+
+| Khóa | Mặc định | Ý nghĩa |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Kiểm tra bản cập nhật và cài đặt chúng khi mở WebUI. |
+| `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại vẫn được hoàn tất. |
+| `silent_update` | `0` | Không hiển thị thanh khởi động lại. |
+| `boot_retry_interval` | `30` | Số giây giữa các lần thử khi thiết bị khởi động lúc ngoại tuyến. |
+| `boot_retry_minutes` | `1440` | Thử lại trong bao lâu. `0` tắt việc thử lại. |
+| `net_policy` | `any` | Mạng được phép dùng để tải xuống: `any`, `wifi` hoặc `mobile`. |
+| `source` | feed công khai | Nơi đọc feed đã ký. |
+
+Đặt cả hai khóa `auto_` thành `0` thì mô-đun không thực hiện yêu cầu mạng nào trừ khi bạn nhấn một nút.
 
 ## Tùy chọn giao diện
 
 Ngôn ngữ, giao diện và tỷ lệ giao diện của WebUI **không** phải là một phần của cấu hình này. Chúng là
-các thiết lập hiển thị cá nhân, được WebUI giữ trên thiết bị và chọn trong mục **Hiển thị** của thẻ **Cài đặt**, không
-ảnh hưởng đến daemon hay tệp cấu hình. Xem [hướng dẫn người dùng](USER-GUIDE.md).
+các thiết lập hiển thị cá nhân, được WebUI giữ trên thiết bị và chọn trong mục **Hiển thị** ở thẻ **Cài đặt** của nó, không
+ảnh hưởng đến daemon hay tệp cấu hình. Xem [hướng dẫn sử dụng](USER-GUIDE.md).
 
 <!-- doc-footer -->
 

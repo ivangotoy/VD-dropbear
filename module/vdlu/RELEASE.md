@@ -71,8 +71,11 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
 .github/scripts/version.sh patch   # patch bump (patch+1), e.g. a catalog-only immutable re-release
 ```
 
-> Note: v1.15 shipped as versionCode `10015` under the earlier `minor` scheme. v1.15.1 (`11501`) is the
-> first release on the fleet scheme. The one-time jump is expected and stays monotonic.
+> Note: v1.15 shipped as versionCode `10015` under the earlier `minor` scheme, and v1.15.1 (`11501`)
+> under an intermediate `major*10000` scheme. v1.15.2 (`101502`) is the first on the current base-100000
+> fleet scheme. The one-time jumps are expected and stay monotonic.
+
+0. Write the CHANGELOG section of the new version (rename `[Unreleased]`).
 
 1. Build the module exactly as for a normal release so `module/` is the final flashable tree (same tree
    the `.zip` carries, bins included):
@@ -82,7 +85,7 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
    NDK=/path/to/ndk bash scripts/build-bundles.sh
    ```
 
-2. Pack and sign the tree. **Preferred: `scripts/repack-baseline.sh`** does steps 2-3 in one command -
+2. Pack and sign the tree. **Preferred: `scripts/repack-baseline.sh`** does the pack and the sign in one command:
    it exports the tree with git's canonical modes, copies the license notices and forces them back to
    0644 (a recurring umask bug otherwise shipped them 0664 and drifted the baseline from the zip), packs,
    signs, verifies the signature on the PC, and writes `module/vdlu/baseline.json`:
@@ -92,11 +95,14 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
    ```
 
    It reads the version from `module/module.prop`. `--out` also stages the feed (`manifest.json` + `blobs/`),
-and when a baseline for this versionCode is already committed it pins the feed `manifest.json` to that
-committed baseline (a re-pack stamps a new build time, so its canon would otherwise diverge the live feed
-from the released zip). Blobs are content-addressed, so they are identical either way.
+   and when a baseline for this versionCode is already committed it pins the feed `manifest.json` to that
+   committed baseline (a re-pack stamps a new build time, so its canon would otherwise diverge the live feed
+   from the released zip). Blobs are content-addressed, so they are identical either way. **`--out` empties the
+   directory first**: give it a fresh staging dir, never the persistent feed (its `manifests/` history is what
+   `vdlu-gc` relies on).
 
-   The manual equivalent (`<versionCode>` is `versionCode` from `module.prop`, monotonic, hardened blocks
+   The two commands it wraps, for reference (they skip the notices, the mode fix and the signature check,
+   so do not release from them. `<versionCode>` is `versionCode` from `module.prop`, monotonic, hardened blocks
    downgrades, `--prev` is the previous release manifest so paths gone since then land in `delete[]`):
 
    ```sh
@@ -107,7 +113,11 @@ from the released zip). Blobs are content-addressed, so they are identical eithe
    vdlu-sign  out/manifest.json  /path/to/keys/vd-2026.pem  vd-2026
    ```
 
-4. Publish `out/manifest.json` and `out/blobs/` to the feed, which is the `source` seeded in
+   Then run `bash scripts/preflight.sh` until it passes, commit the version, the CHANGELOG and
+   `baseline.json`, push `main`, and dispatch the release workflow (`release.yml`). Do this before the feed:
+   step 4 also checks `module/update.json` on GitHub `main`.
+
+3. Publish `out/manifest.json` and `out/blobs/` to the feed, which is the `source` seeded in
    `config.default`:
 
    ```
@@ -118,7 +128,7 @@ from the released zip). Blobs are content-addressed, so they are identical eithe
    at a missing blob. Push to the VD-Modules Pages repo in one spaced batch, never a burst (GitHub spam
    flag).
 
-5. **MANDATORY after the push (HARD, STANDARDS 7.2):** prove the LIVE feed head actually advanced, else a
+4. **MANDATORY after the push:** prove the LIVE feed head actually advanced, else a
    stale feed downgrades devices on boot. Run:
 
    ```
@@ -191,7 +201,8 @@ Covers `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86`.
 
 ## Packaging
 
-Nothing to wire: the release zip is the whole `module/` tree (`.github/workflows/release.yml`), so
+Nothing to wire: the release zip is the `module/` tree plus the license notices and a `.sha256` beside each
+file, without this document (`.github/workflows/release.yml`), so
 `vdlu/` and `webroot/vdlu.js` + `webroot/vdlu.css` ship automatically.
 
 ---

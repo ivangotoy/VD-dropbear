@@ -42,7 +42,7 @@ ras, religion eller sexuell identitet och läggning.
 Saker som hjälper projektet:
 
 - att vara respektfull och välkomnande;
-- att ta emot konstruktiv återkoppling med gott omdöme;
+- att ta emot konstruktiv återkoppling på ett bra sätt;
 - att fokusera på vad som är bäst för gemenskapen och användarna;
 - att visa empati mot andra.
 
@@ -55,7 +55,7 @@ Saker som inte är acceptabla:
 
 ## Omfattning
 
-Den här uppförandekoden gäller i alla projektets utrymmen (förvaret, ärenden, pull-förfrågningar och
+Den här uppförandekoden gäller i alla projektets utrymmen (repot, ärenden, pull-förfrågningar och
 varje officiell kanal som listas i README) och när någon representerar projektet offentligt.
 
 ## Efterlevnad

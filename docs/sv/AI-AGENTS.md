@@ -55,24 +55,25 @@ inloggningsuppgifter du styr och en banner som inte avslöjar något.
 - styra en hel flotta av root-enheter från ett ställe, var och en nåbar med sin egen nyckel.
 
 Eftersom projektet är byggt för att vara **AI-vänligt** (en dokumenterad konfigurationsfil, ett
-uttryckligt [env-kontrakt](../../patches/README.md) vid körning, förutsägbara sökvägar och status i
+uttryckligt [miljökontrakt](../../patches/README.md) vid körning, förutsägbara sökvägar och status i
 klartext) kan en agent lista ut hur den ska användas utan gissningar.
 
 ## Att göra det säkert
 
 Det här är root, så behandla det som root:
 
-- ge agenten sin **egen autentiseringsuppgift**, inte din personliga; med en nyckel loggar den bara in som root, så ge den ett lösenordskonto för `shell` om du vill begränsa dess räckvidd;
+- ge agenten sin **egen autentiseringsuppgift**, inte din personliga;
+- om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet (`shell`): det kräver ett lösenordskonto, nyckelinloggning fungerar bara för root;
 - begränsa bindningarna till nätverk du litar på: loopback eller ett VPN snarare än det öppna
   internet (se [Konfiguration](CONFIGURATION.md));
-- håll lösenordsautentisering avstängd om inte agenten har ett sådant lösenordskonto för `shell`, en nyckel går att återkalla och skrivs aldrig in;
-- du kan återkalla en nyckel eller stoppa daemonen när som helst från WebUI;
+- håll annars lösenordsautentisering avstängd, en nyckel går att återkalla och skrivs aldrig in;
+- att ta bort en nyckel blockerar nya inloggningar, **Stoppa** i WebUI:et stänger också alla öppna sessioner;
 - kom ihåg att en standardanslutning är en fullständig root-session. Ge agenten bara den räckvidd den behöver.
 
 ## En minimal uppsättning
 
 1. Generera ett nyckelpar enbart för agenten.
-2. Lägg till dess publika nyckel i WebUI (**Authorized keys**).
+2. Lägg till dess publika nyckel i WebUI (**Auktoriserade nycklar**).
 3. Bind endast till loopback eller ditt VPN, på en icke-standardport.
 4. Rikta agentens SSH-konfiguration mot enheten och låt den arbeta.
 

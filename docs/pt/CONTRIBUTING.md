@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```

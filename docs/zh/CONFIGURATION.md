@@ -30,26 +30,27 @@
 
 # 配置
 
-设置存放在 `/data/adb/vddropbear/config` 中（安装时从 `module/common/config.default` 创建，开机时仅在缺失时创建）。**WebUI**
-会替你编辑这个文件；你也可以手动编辑它。它以 shell 方式被 source，因此请使用 `KEY=value`，`=` 两侧不留空格。设置
-并非 secret，存放在 device-encrypted 存储中；secret（host keys、authorized keys、密码哈希）存放在 secret 存储中，
+设置存放在 `/data/adb/vddropbear/config` 中（安装时从 `module/common/config.default` 初始填充）。**WebUI**
+会替你编辑这个文件；你也可以手动编辑它。它以 shell 方式被 source，因此请使用 `KEY=value`，`=` 两侧不留空格，包含空格或 `;` 的值要加引号。设置并非机密，存放在设备加密存储中；机密（主机密钥、已授权的密钥、密码哈希）存放在机密存储中，
 绝不在此处。
 
-通过重启守护进程来应用更改（WebUI 的 **Save & restart** 会执行此操作）。
+通过重启守护进程来应用更改（WebUI 的 **保存并重启** 会执行此操作）。最近一次真正启动成功的配置保存在
+`config.good` 中：当新配置无法启动时，端口、绑定、接收窗口、主机密钥类型和 `START_IN_BFU` 会从那里恢复。这些值的范围可能比新值更宽，
+因此此时某项登录或转发权限只有在新旧两份配置都允许时才会保持开启。
 
 ## 常规
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
-| `ENABLED` | `1` | 启动时运行守护进程。`0` 将其完全禁用。 |
-| `START_IN_BFU` | `0` | `0`：仅在首次解锁后启动（AFU）；secret 保留在 credential-encrypted（CE）存储中。`1`：也在首次解锁前启动（BFU）；secret 移到 device-encrypted（DE）存储中，解锁前即可读取。 |
+| `ENABLED` | `1` | 允许守护进程运行。`0` 会阻止一切启动（开机、Action、WebUI），应用后会停止正在运行的守护进程及其会话。 |
+| `START_IN_BFU` | `0` | `0`：仅在首次解锁后启动（AFU）；机密保留在凭据加密（CE）存储中。`1`：也在首次解锁前启动（BFU）；机密存放在设备加密（DE）存储中，解锁前即可读取。在 WebUI 中更改会移动这些机密，手动编辑则不会。 |
 | `PORT` | `2222` | 默认监听端口（各绑定的端口可在 `LISTEN_ADDRESSES` 中覆盖它）。 |
 
 ## 监听 / 绑定（可组合）
 
 允许任意组合；所选的绑定会被合并。如果你把全部清空，VD Dropbear 会绑定 loopback，而不是每个接口。
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | 仅监听 `127.0.0.1` / `::1`。 |
 | `LISTEN_ALL` | `0` | 在每个接口上监听（`0.0.0.0` / `::`）；会暴露设备。 |
@@ -57,66 +58,85 @@
 | `LISTEN_IPV6` | `1` | 包含 IPv6 绑定。 |
 | `LISTEN_ADDRESSES` | `""` | 额外的特定绑定，以逗号分隔：`addr`（使用 `PORT`）或 `addr:port`，IPv4 或 IPv6。 |
 
+开机时，尚不存在的地址（例如 Wi-Fi 仍在连接）一旦出现，守护进程会自行绑定，无论它是在等这个地址才能启动，还是已经在其他地址上运行。手动启动后，状态会显示它未能监听的地址：地址出现后请重启守护进程。
+
 > **通过 USB 的 SSH（无需 wifi，无需 ADB）。** 打开手机的 **USB 网络共享**，在 `LISTEN_ALL` 关闭的情况下，把它的 USB 地址（通常是 `192.168.42.129`）加入 `LISTEN_ADDRESSES`。这样守护进程只能通过数据线访问，对于大文件传输通常比无线更快更稳定。
+> 地址在守护进程启动时绑定，因此请先打开网络共享，再按 **保存并重启**。
 
-## 身份
+## 标识
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | 发送一个中性的 SSH 身份横幅，使扫描器无法指纹识别出确切的服务器/版本。 |
-| `IDENT_STRING` | `""` | 自定义身份字符串。留空则使用中性的内置默认值。 |
+| `HIDE_IDENT` | `1` | 当 `IDENT_STRING` 有效时使用它。其他任何情况下横幅都是中性的（`SSH-2.0-ssh`），`0` 也绝不会透露版本。 |
+| `IDENT_STRING` | `""` | 自定义标识：`SSH-2.0-` 加一个名称，少于 64 个字符，不含空格或更多的 `-`。留空或无效则使用中性的默认值。 |
 
 ## 认证
 
-登录会以你用于认证的账户身份运行。密钥只能以 **root** 身份登录；权限更低的账户（`shell`、`system`）需要密码账户。密钥是默认方式；密码则需主动启用。
+登录会以你用于认证的账户身份运行：默认为 **root**，也可以是权限更低的账户（`shell`、`system`）。密钥是默认方式，且只能以 root 身份登录，`shell` 和 `system` 需要密码。密码则需主动启用。
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
-| `PUBKEY_AUTH` | `1` | 允许公钥登录（读取 secret 存储中的 authorized keys）。 |
+| `PUBKEY_AUTH` | `1` | 允许公钥登录（读取机密存储中的已授权的密钥）。 |
 | `PASSWORD_AUTH` | `0` | 允许密码登录。关闭时，守护进程将在禁用密码认证的情况下启动。 |
-| `MAX_AUTH_TRIES` | `3` | 每个连接的最大认证尝试次数。 |
+| `MAX_AUTH_TRIES` | `3` | 每个连接允许的失败尝试次数。`0`、留空或无效值均表示 `3`。 |
 
 ## 会话 / 环境
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | 登录 shell（绝对路径）。留空则使用账户默认值。 |
 | `HOME_DIR` | `/data/adb` | 会话的 `HOME` 和起始目录（绝对路径）。留空则使用 root 的主目录（`/`）。 |
 | `PASS_ENV` | `1` | 会话会继承守护进程的平台环境（`BOOTCLASSPATH` 等）。通过 SSH 运行并调用 Android 框架（`am`、`content`、`pm`）的 root 操作工具需要它。 |
-| `EXTRA_ENV` | `""` | 额外环境变量，`K=V;K2=V2`（需开启 `PASS_ENV`）。 |
+| `EXTRA_ENV` | `""` | 额外环境变量，`'K=V;K2=V2'`（需开启 `PASS_ENV`）。不符合 `NAME=value` 形式的条目会被跳过。以 `DROPBEAR_` 开头的名称会被忽略。 |
 | `IDLE_TIMEOUT` | `0` | 空闲 N 秒后断开连接。`0` 表示禁用。 |
 | `KEEPALIVE` | `0` | 每 N 秒发送一次 keepalive。`0` 表示禁用。 |
 | `RECEIVE_WINDOW` | `""` | Dropbear 接收窗口大小。留空则使用默认值。 |
 
 ## 转发（默认关闭）
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | 允许本地（`-L`）端口转发。 |
 | `ALLOW_REMOTE_FORWARD` | `0` | 允许远程（`-R`）端口转发。 |
-| `GATEWAY_PORTS` | `0` | 允许被转发的远程端口绑定到所有接口。 |
+| `GATEWAY_PORTS` | `0` | 允许被转发的远程端口绑定到所有接口（需开启 `ALLOW_REMOTE_FORWARD`）。 |
 
-## Host key
+## 主机密钥
 
-| Key | Default | Meaning |
+| 键 | 默认值 | 含义 |
 |-----|---------|---------|
-| `HOSTKEY_TYPE` | `ed25519` | host key 类型：`ed25519` 或 `ecdsa`。首次启动时生成到 secret 存储中。 |
+| `HOSTKEY_TYPE` | `ed25519` | 主机密钥类型：`ed25519` 或 `ecdsa`。首次启动时生成到机密存储中。 |
 
-> **RSA 已不再作为 host key 类型**：其旧式 `ssh-rsa`（SHA-1）签名不安全，而 `ed25519` 和 `ECDSA` 更现代，强度和速度都高得多。
+> **RSA 已不再作为主机密钥类型**：其旧式 `ssh-rsa`（SHA-1）签名不安全，而 `ed25519` 和 `ECDSA` 更现代，强度和速度都高得多。
 
-## secret 存储
+## 机密存储
 
 此处不作配置，由 `START_IN_BFU` 决定：
 
-- **AFU（默认）：** `/data/misc_ce/0/vddropbear/secret`：credential-encrypted，仅在你解锁设备后才可用。
-- **BFU：** `/data/adb/vddropbear/secret`：device-encrypted，首次解锁前即可读取。
+- **AFU（默认）：** `/data/misc_ce/0/vddropbear/secret`：凭据加密，仅在你解锁设备后才可用。
+- **BFU：** `/data/adb/vddropbear/secret`：设备加密，首次解锁前即可读取。
 
-它保存 host key、`authorized_keys` 以及 `passwd` 哈希文件。密码哈希格式见
-[BUILDING.md](../BUILDING.md)。
+它保存主机密钥、`authorized_keys` 以及 `passwd` 哈希文件。密码哈希格式见
+[BUILDING.md](BUILDING.md)。
+
+## 更新程序
+
+**更新** 标签页将自己的设置保存在 `/data/adb/vddropbear/vdlu/config` 中：
+
+| 键 | 默认值 | 含义 |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | 打开 WebUI 时检查并安装更新。 |
+| `auto_on_reboot` | `1` | 每次开机时执行同样的操作，即使守护进程已禁用。设为 `0` 时，已在等待重启的更新仍会完成。 |
+| `silent_update` | `0` | 不显示重启栏。 |
+| `boot_retry_interval` | `30` | 设备离线开机时两次尝试之间的秒数。 |
+| `boot_retry_minutes` | `1440` | 持续尝试的时长（分钟）。`0` 表示禁用重试。 |
+| `net_policy` | `any` | 允许用于下载的网络：`any`、`wifi` 或 `mobile`。 |
+| `source` | 公共订阅源 | 从何处读取已签名的订阅源。 |
+
+将两个 `auto_` 键都设为 `0`，除非你按下按钮，否则模块不会发出任何网络请求。
 
 ## 界面首选项
 
-WebUI 的语言、主题和界面缩放**不**属于本配置的一部分。它们是个人显示设置，由 WebUI 保存在设备上，并在其 **设置** 标签页的 **界面** 部分选择，不会影响守护进程或配置文件。参见[用户指南](USER-GUIDE.md)。
+WebUI 的语言、主题和界面缩放**不**属于本配置的一部分。它们是个人显示设置，由 WebUI 保存在设备上，并在其 **设置** 标签页的 **界面** 下选择，不会影响守护进程或配置文件。参见[用户指南](USER-GUIDE.md)。
 
 <!-- doc-footer -->
 

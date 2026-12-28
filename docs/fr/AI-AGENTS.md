@@ -63,17 +63,18 @@ Comme le projet est conçu pour être **compatible avec l'IA** (un fichier de co
 
 C'est du root, alors traitez-le comme du root :
 
-- donnez à l'agent son **propre identifiant**, pas le vôtre ; une clé ne le connecte qu'en root, donnez-lui donc un compte à mot de passe pour `shell` si vous voulez limiter sa portée ;
+- donnez à l'agent son **propre identifiant**, pas le vôtre ;
+- pour limiter sa portée, dirigez-le vers un compte à privilèges réduits (`shell`) : cela demande un compte avec mot de passe, la connexion par clé ne fonctionne que pour root ;
 - limitez les binds aux réseaux de confiance : loopback ou un VPN plutôt que l'Internet ouvert
   (voir [Configuration](CONFIGURATION.md)) ;
-- laissez l'authentification par mot de passe désactivée, sauf si l'agent a un tel compte à mot de passe pour `shell`, une clé est révocable et ne se tape jamais ;
-- vous pouvez révoquer une clé ou arrêter le démon à tout moment depuis la WebUI ;
-- rappelez-vous que une connexion par défaut est une session root complète : ne donnez à l'agent que la portée dont il a besoin.
+- sinon, laissez l'authentification par mot de passe désactivée, une clé est révocable et ne se tape jamais ;
+- retirer une clé bloque les nouvelles connexions, **Arrêter** dans la WebUI ferme aussi toutes les sessions ouvertes ;
+- rappelez-vous qu'une connexion par défaut est une session root complète : ne donnez à l'agent que la portée dont il a besoin.
 
 ## Une configuration minimale
 
 1. Générez une paire de clés rien que pour l'agent.
-2. Ajoutez sa clé publique dans la WebUI (**Authorized keys**).
+2. Ajoutez sa clé publique dans la WebUI (**Clés autorisées**).
 3. Faites le bind uniquement sur loopback ou votre VPN, sur un port non par défaut.
 4. Pointez la configuration SSH de l'agent vers l'appareil et laissez-le travailler.
 

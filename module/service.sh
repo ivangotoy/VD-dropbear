@@ -24,14 +24,19 @@
 # ======================================================================
 # Starts exactly one daemon, honouring the BFU/AFU start policy.
 
+umask 022
 MODDIR=${0%/*}
 . "$MODDIR/common/vddropbear.sh"
 
-# No config (customize.sh writes it at install): materialise it from the shipped default.
+# Older versions created files here with the umask 0 of the manager: close them.
+find "$MODDIR" "$VDDB_DATA" \( -type f -o -type d \) -perm /022 -exec chmod go-w {} + 2>/dev/null
+
+# First boot: materialise the persistent, editable config from the shipped default.
 if [ ! -f "$VDDB_CONFIG" ]; then
     mkdir -p "$VDDB_DATA" 2>/dev/null
     cp "$MODDIR/common/config.default" "$VDDB_CONFIG" 2>/dev/null
 fi
+chmod 600 "$VDDB_CONFIG" 2>/dev/null
 
 vddb_load_config
 
@@ -42,7 +47,21 @@ VDLU_DIR="$VDDB_DATA/vdlu"
 if [ -f "$MODDIR/vdlu/update.sh" ]; then
     mkdir -p "$VDLU_DIR" 2>/dev/null
     [ -f "$VDLU_DIR/config" ] || cp -f "$MODDIR/vdlu/config.default" "$VDLU_DIR/config" 2>/dev/null
-    if grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+    # The config is created once: a key added to the default later never reaches an older
+    # install, and an earlier WebUI could rewrite the file with only the key it touched. Put
+    # back what the engine needs to update at all. fork: the values come from the config.default
+    # of the flashed zip, which names this build's own feed. A value already there is never
+    # changed, not even an empty one, and the auto_ switches are the user's choice.
+    [ -n "$(tail -c 1 "$VDLU_DIR/config" 2>/dev/null)" ] && echo >> "$VDLU_DIR/config"
+    for _k in source channel boot_retry_minutes; do
+        grep -q "^$_k=" "$VDLU_DIR/config" 2>/dev/null && continue
+        _kv="$(grep "^$_k=" "$MODDIR/vdlu/config.default" 2>/dev/null | head -n 1)"
+        [ -n "$_kv" ] && echo "$_kv" >> "$VDLU_DIR/config" 2>/dev/null
+    done
+    # auto_on_reboot=0 only stops the search for updates. One already prepared (sepolicy.rule
+    # needs a reboot) is always finished, or it would wait forever. A failed one waits for the user.
+    if grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' \
+       || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
         (
             export VDLU_DIR MODULE_DIR="$MODDIR" MODID="$VDDB_NAME"
             export PATH="$VDDB_BIN_DIR:/system/bin:/system/xbin:$PATH"
@@ -54,22 +73,21 @@ fi
 [ "$ENABLED" = "1" ] || exit 0
 
 if [ "$START_IN_BFU" = "1" ]; then
-    # Secrets live on device-encrypted storage; readable now.
-    vddb_start
+    # Secrets live on device-encrypted storage, readable now.
+    vddb_boot_start
 else
     # AFU only: wait (in the background, so we never stall boot) for the user's
     # credential-encrypted storage to unlock, then start with CE secrets.
-    # The wait and its give-up are logged, so the WebUI status and the Action output can say why
-    # the server is not running.
     (
-        vddb_ce_ready || vddb_log "AFU: waiting up to 15 min for the first unlock before starting"
-        i=0
-        while [ "$i" -lt 900 ] && ! vddb_ce_ready; do
-            "$VDDB_TOYBOX" sleep 1 2>/dev/null || sleep 1
-            i=$((i + 1))
+        # No upper limit: a device left locked for hours must still get its daemon.
+        # Check less often after the first minutes. The wait is logged, so the WebUI status and
+        # the Action output can say why the server is not running.
+        vddb_ce_ready || vddb_log "AFU: waiting for the first unlock before starting"
+        i=0; step=1
+        while ! vddb_ce_ready; do
+            sleep "$step"
+            i=$((i + 1)); [ "$i" -ge 300 ] && step=5
         done
-        if vddb_ce_ready; then vddb_start
-        else vddb_log "AFU: still locked after 15 min, not started: unlock, then use Start in the WebUI or the Action button"
-        fi
+        vddb_boot_start
     ) &
 fi

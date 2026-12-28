@@ -97,7 +97,7 @@ globally-readable "I am being debugged" flag that anything on the device can rea
 - **File transfer and sync built in.** The bundle ships `sftp-server`, `scp` and `rsync`, so SFTP,
   sshfs, GUI clients and backups all work over the same connection.
 - **SSH over USB, no ADB.** Turn on USB tethering and bind the daemon to the USB address: the same session over the cable, faster and steadier than wifi for large transfers.
-- **Every device and emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Every device and emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. The daemon is built for Android 7.0 and newer, the file-transfer tools for Android 9.
 - **Localized, themeable WebUI.** The interface speaks 22 languages (right-to-left aware for Arabic
   and Persian), with **System / Dark / Light** themes and an adjustable interface scale. Each choice
   is remembered on the device, all under **Interface** in the **Settings** tab.
@@ -125,13 +125,13 @@ discover how to use it without guesswork.
 > hand access to an agent, give it its own credential (not your personal key); to limit its reach to
 > `shell`, that credential has to be a `shell` password account, otherwise keep password auth off. Scope
 > the binds to the networks you trust (loopback or a VPN rather than the open internet), and remember
-> you can revoke a key or stop the daemon at any time from the WebUI.
+> that removing a key blocks new logins, and **Stop** in the WebUI also closes every open session.
 
 ## Install
 
 Flash the module zip in the KernelSU, APatch or Magisk manager (or from the command line with
-`ksud module install` / `apd module install`), open the module's
-**WebUI** to set the port and add your keys, then reboot (or press **Action** to start it now).
+`ksud module install` / `apd module install`) and reboot, which is when the manager activates it. Then open its
+**WebUI**, set the port and add your keys.
 
 ## Security model
 
@@ -147,6 +147,9 @@ Flash the module zip in the KernelSU, APatch or Magisk manager (or from the comm
 - **BFU mode (`START_IN_BFU=1`):** the daemon starts before unlock so you can SSH in early (for
   example, to unlock the device remotely). Its secrets then live on DE storage and are readable before
   unlock, a deliberate and documented trade-off. Enable it only if you need pre-unlock SSH.
+
+Switching the mode in the WebUI moves the keys, passwords and host key to the other store, so nothing
+readable stays behind. If you edit the config file by hand, move them yourself.
 
 We deliberately do **not** add our own encryption on top of CE: it is already encrypted with the
 user's credential, and layering another cipher would need a key that has to live somewhere (on DE it

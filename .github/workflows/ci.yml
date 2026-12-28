@@ -22,9 +22,9 @@
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
 #
-#  STANDARDS.md §7: canonical split into ci.yml (this, push/PR) + release.yml (tag, publish).
+#  Split into ci.yml (this, push/PR) + release.yml (tag, publish).
 #  The real build/publish lives in release.yml. This one stays cheap and build-free-ish.
-#  Actions are first-party GitHub only (checkout, upload-artifact), pinned to a major-version tag. No third-party actions are used (STANDARDS §7.1, supply-chain safety).
+#  Actions are first-party GitHub only (checkout, upload-artifact), pinned to a major-version tag. No third-party actions are used (supply-chain safety).
 
 name: CI
 
@@ -52,10 +52,10 @@ jobs:
         run: |
           for f in module/update.json module/vdlu/baseline.json module/webroot/*.json module/webroot/lang/*.json; do
             [ -e "$f" ] || continue
-            python3 -c "import json,sys; json.load(open('$f'))" && echo "ok $f" || exit 1
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" || { echo "invalid JSON: $f"; exit 1; }
           done
 
-      # i18n accent-fold guard (STANDARDS §4, HARD rule): catches a translation whose diacritics were
+      # i18n accent-fold guard: catches a translation whose diacritics were
       # ASCII-folded by a sync/pipeline. Self-contained vendored guard, so it ACTUALLY GATES in CI.
       - name: i18n accent-fold guard
         run: |
@@ -65,8 +65,20 @@ jobs:
           done
           if [ -n "$acc" ]; then sh "$acc" .; else echo "i18n-accents: not vendored here; enforced in the local pre-push ritual"; fi
 
-      # Vendored-guard self-tests (STANDARDS: "a checker that cannot fail proves nothing"). The kit is
-      # unreachable in CI, so a vendored guard's "OK" is only trustworthy if the guard can still FAIL.
+      # a11y guard: the WebUI's own custom controls must keep complete WAI-ARIA
+      # (role=dialog with aria-modal+label, role=tab with aria-selected, role=button with tabindex) and
+      # carry no bare inline onclick on a non-native element. Self-contained vendored guard over webroot,
+      # so it ACTUALLY GATES in CI, and skips clean if not vendored (deferred to the local ritual).
+      - name: a11y guard (WebUI WAI-ARIA)
+        run: |
+          a11y=""
+          for c in .github/scripts/a11y-lint.sh tooling/a11y-lint.sh; do
+            [ -f "$c" ] && { a11y="$c"; break; }
+          done
+          if [ -n "$a11y" ]; then sh "$a11y" .; else echo "a11y-lint not vendored here (enforced in the local pre-push ritual)"; fi
+
+      # Vendored-guard self-tests ("a checker that cannot fail proves nothing"). The canonical
+      # copies are unreachable in CI, so a vendored guard's "OK" is only trustworthy if the guard can still FAIL.
       # Every vendored guard that supports --self-test injects a known violation into a throwaway fixture
       # and asserts it is caught; this step fails CI if any vendored guard's self-test fails. Covers the
       # flash-time sha256-gate (module/.vd/) and the CI guards (.github/scripts/). Skips cleanly if none
@@ -83,7 +95,7 @@ jobs:
           [ "$ran" = 0 ] && echo "no vendored guard exposes --self-test here (nothing to prove)"
           exit $rc
 
-      # Release-workflow lint (STANDARDS §8): self-contained, so it gates in CI. The vendor-parity and
+      # Release-workflow lint: self-contained, so it gates in CI. The vendor-parity and
       # engine-parity checks (vendored tooling / VDLU engine vs the canonical) run in the local pre-push
       # ritual, where the reference repos are present; bare github CI cannot reach them, so they are not
       # attempted here.

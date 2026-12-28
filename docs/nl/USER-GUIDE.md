@@ -30,13 +30,13 @@
 
 # Gebruikershandleiding
 
-VD Dropbear geeft je geroote toestel een private SSH-server. Deze handleiding neemt je mee van installatie tot een werkende verbinding, inclusief bestandsoverdracht en de before-first-unlock (BFU) modus.
+VD Dropbear geeft je geroote toestel een private SSH-server. Deze handleiding neemt je mee van installatie tot een werkende verbinding, inclusief bestandsoverdracht en de modus vóór de eerste ontgrendeling (BFU).
 
 > **Een login geeft standaard een volledige root-shell.** Geef de voorkeur aan sleutels boven wachtwoorden, bind alleen aan netwerken die je vertrouwt, en stel de poort nooit zonder reden bloot aan het open internet.
 
 ## 1. Installeren
 
-Flash de module-zip in de **KernelSU**-, **APatch**- of **Magisk**-manager (of vanuit een shell met `ksud module install` / `apd module install`), en open dan de **WebUI** van de module.
+Flash de module-zip in de **KernelSU**-, **APatch**- of **Magisk**-manager (of vanuit een shell met `ksud module install` / `apd module install`) en start het toestel opnieuw op, want pas dan activeert de manager de module. Open daarna de **WebUI** van de module.
 
 ## 2. Een sleutel toevoegen (aanbevolen)
 
@@ -57,7 +57,7 @@ Wachtwoordlogin staat standaard uit (een login is standaard root, dus sleutels v
 
 Stel onder **Instellingen** de **Poort** in en kies de binds. Standaard luistert VD Dropbear alleen op **loopback**, om het vanaf je LAN of een VPN te bereiken, schakel de interfaces in die je wilt. Vermijd **Luisteren op alle interfaces** tenzij je de blootstelling begrijpt.
 
-Druk op **Opslaan en herstarten** om toe te passen, en dan op **Starten** als het nog niet draait.
+Druk op **Opslaan en herstarten** om toe te passen. Open SSH-sessies overleven een herstart van de daemon. Als de daemon niet kan starten met de nieuwe poort of adressen, luistert hij weer op de laatste die werkten, met de strengste van de oude en nieuwe loginopties, en de WebUI meldt dat.
 
 ## 5. Verbinden
 
@@ -76,7 +76,7 @@ Voor snellere, stabielere overdrachten zonder netwerk ertussen bereik je de daem
 
 1. Sluit de kabel aan en zet op de telefoon **USB-tethering** aan (Instellingen -> Netwerk -> Hotspot en tethering).
 2. De telefoon komt in een klein USB-only netwerk, meestal op `192.168.42.129`.
-3. Voeg dat adres bij stap 4 hierboven toe aan **Extra bindings** (`LISTEN_ADDRESSES`) en laat **alle interfaces** uit, zodat de daemon alleen via de kabel antwoordt.
+3. Voeg dat adres, met tethering nog steeds aan, bij stap 4 hierboven toe aan het veld **Extra bindings** (`LISTEN_ADDRESSES`) en laat **alle interfaces** uit, zodat de daemon alleen via de kabel antwoordt.
 
 Maak dan verbinding met het USB-adres in plaats van het draadloze:
 
@@ -88,19 +88,19 @@ scp -P 2222 file root@192.168.42.129:/sdcard/
 Als `192.168.42.129` niet het adres op jouw apparaat is, bekijk dan de USB-interface van de telefoon met `ip addr`.
 
 
-## 6. Before first unlock (BFU)
+## 6. Vóór de eerste ontgrendeling (BFU)
 
-Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (AFU), omdat de geheimen op credential-encrypted opslag staan. Als je SSH **voor** de eerste ontgrendeling nodig hebt (bijvoorbeeld om een toestel na een herstart op afstand te ontgrendelen) zet dan **Starten vóór eerste ontgrendeling (BFU)** aan. De geheimen verhuizen dan naar device-encrypted opslag, die leesbaar is vóór ontgrendeling: een bewuste, gedocumenteerde afweging. Zie [Beveiligingsmodel](../../README.nl.md#beveiligingsmodel) in de README.
+Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (AFU), omdat de geheimen op credential-encrypted opslag staan. Als je SSH **voor** de eerste ontgrendeling nodig hebt (bijvoorbeeld om een toestel na een herstart op afstand te ontgrendelen) zet dan **Starten vóór eerste ontgrendeling (BFU)** aan. De WebUI verplaatst de sleutels, wachtwoorden en hostsleutel dan naar device-encrypted opslag, die leesbaar is vóór ontgrendeling: een bewuste, gedocumenteerde afweging. Zet je het uit, dan verhuizen ze terug. Zie [Beveiligingsmodel](../../README.nl.md#beveiligingsmodel) in de README.
 
 ## 7. De daemon besturen
 
-- **WebUI:** Starten / Stoppen / Herstarten, en live status (draait, PID, poort, modus, vingerafdruk van de hostsleutel).
-- **Action-knop van de manager:** start een gestopte daemon.
+- **WebUI:** **Starten**, **Herstarten** (open sessies blijven bestaan), **Stoppen** (sluit ook die), en live status (draait, PID, poort, modus, vingerafdruk van de hostsleutel).
+- **Action-knop van de manager:** start de daemon, of meldt de status als die al draait.
 - Die start ook automatisch bij het opstarten (tenzij je het uitschakelt).
 
 ## 8. Personaliseer de interface
 
-Het onderdeel **Interface** in het tabblad **Instellingen** stemt de WebUI op jou af, zonder de daemon aan te raken:
+De sectie **Interface**, bovenaan **Instellingen**, stemt de WebUI op jou af zonder de daemon aan te raken:
 
 - **Taal.** Kies uit 22 talen. De lay-out volgt automatisch van rechts naar links geschreven schrift
   (Arabisch, Perzisch).
@@ -110,12 +110,16 @@ Het onderdeel **Interface** in het tabblad **Instellingen** stemt de WebUI op jo
 Elke keuze wordt op het toestel bewaard en toegepast de volgende keer dat je de WebUI opent. Niets
 daarvan verandert hoe de SSH-daemon draait.
 
+## 9. Updates
+
+De module werkt zichzelf bij vanuit een ondertekende feed, en dat staat **standaard aan**: hij controleert en installeert bij het opstarten en wanneer je de WebUI opent. Het tabblad **Updates** bevat beide schakelaars, een handmatige controle, een netwerkbeleid (alles, alleen Wi-Fi, alleen mobiel) en een stille modus. Zie [Configuratie](CONFIGURATION.md) voor alle sleutels.
+
 ## Problemen oplossen
 
-- **Het start niet.** Controleer `/data/adb/vddropbear/state/daemon.log`. Zorg dat **Ingeschakeld bij opstarten** aan staat en dat er een hostsleutel gegenereerd kon worden.
-- **Sleutel geweigerd.** Bevestig dat de regel met de publieke sleutel exact is zoals je client die aanbiedt, en dat je inlogt als `root`: met sleutels log je alleen in als root (`shell` of `system` heeft een wachtwoordaccount nodig).
+- **Het start niet.** Controleer `/data/adb/vddropbear/state/daemon.log`. Zorg dat **Ingeschakeld** aan staat en dat er een hostsleutel gegenereerd kon worden. Bestaan de adressen waarop hij luistert bij het opstarten nog niet, dan start hij vanzelf zodra er een verschijnt.
+- **Sleutel geweigerd.** Bevestig dat de regel met de publieke sleutel exact is zoals je client die aanbiedt, en dat de gebruikersnaam `root` is: inloggen met een sleutel werkt alleen voor root.
 - **Kan niet verbinden vanaf een andere machine.** Je bent waarschijnlijk nog alleen aan loopback gebonden. Schakel de interface in die je nodig hebt en herstart.
-- **SFTP/scp mislukt maar de shell werkt.** Zorg dat de meegeleverde `sftp-server` voor jouw ABI is uitgeleverd, de WebUI-status toont de gedetecteerde ABI.
+- **SFTP/scp mislukt maar de shell werkt.** De tools voor bestandsoverdracht zijn gebouwd voor Android 9 en nieuwer, en zijn alleen beschikbaar voor `root`. De WebUI-status toont de gedetecteerde ABI.
 
 <!-- doc-footer -->
 

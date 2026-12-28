@@ -26,6 +26,7 @@
 # the daemon is spawned in its own session so the manager's action tree drains.
 
 exec 0</dev/null
+umask 022
 MODDIR=${0%/*}
 . "$MODDIR/common/vddropbear.sh"
 
@@ -70,14 +71,15 @@ if [ "$ENABLED" != "1" ]; then
 fi
 
 echo "VD Dropbear: starting the daemon..."
-# fork: no wait of its own here, vddb_start returns once the launch is settled (vddb_wait_spawned)
-vddb_start
-
-if vddb_is_running; then
-    echo "VD Dropbear is running."
-    _report
-    exit 0
-fi
+vddb_start; _rc=$?
+case "$_rc" in
+    0|3)
+        [ "$_rc" = 3 ] && echo "The new port or addresses could not start: listening on the previous ones again."
+        echo "VD Dropbear is running."
+        [ -z "$VDDB_MISSING" ] || echo "It could not listen on $VDDB_MISSING: that address is not on the device right now."
+        _report
+        exit 0 ;;
+esac
 
 echo "FAILED: the daemon did not come up within the grace window."
 echo "  see the log: $VDDB_LOG"

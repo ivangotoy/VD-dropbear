@@ -41,7 +41,7 @@ an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu h
 - **Đừng phơi bày cổng ra Internet công cộng.** Bind vào loopback hoặc một LAN tin cậy, hoặc truy cập
   nó qua một VPN / đường hầm.
 - Hiểu **sự đánh đổi BFU**: bật khởi động trước khi mở khóa đặt host key và thông tin xác thực lên kho
-  device-encrypted, đọc được trước khi thiết bị được mở khóa. Hãy để nó tắt trừ khi bạn cần SSH trước
+  mã hóa theo thiết bị, đọc được trước khi thiết bị được mở khóa. Hãy để nó tắt trừ khi bạn cần SSH trước
   khi mở khóa.
 - Giữ chuyển tiếp tắt trừ khi bạn cần nó (nó tắt theo mặc định).
 
@@ -49,7 +49,7 @@ an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu h
 
 - Một banner phiên bản trung tính, không cung cấp thông tin, để các trình quét mạng không thể lập dấu
   vân tay chính xác máy chủ và phiên bản.
-- Thông tin xác thực nằm trên kho credential-encrypted theo mặc định (chỉ được giải mã sau khi bạn mở
+- Thông tin xác thực nằm trên kho mã hóa theo thông tin đăng nhập theo mặc định (chỉ được giải mã sau khi bạn mở
   khóa).
 - Daemon SSH không thực hiện lời gọi mạng nào của riêng nó, không telemetry, không phân tích. Trình cập
   nhật tăng dần (VDLU) **được bật theo mặc định**: khi khởi động và khi WebUI được mở, nó tải feed đã ký của mình

@@ -28,7 +28,7 @@
 
 ---
 
-# VD Dropbear derleme
+# VD Dropbear'ı derleme
 
 VD Dropbear, **[Dropbear](https://github.com/mkj/dropbear) upstream**'ini
 ([`UPSTREAM_VERSION`](../../UPSTREAM_VERSION) içinde sabitlenen etiket) ve [`patches/`](../../patches/)
@@ -37,7 +37,7 @@ içindeki küçük, denetlenebilir yama setini sunar. İkili dosyalar yerelde de
 ## Hızlı başlangıç
 
 ```sh
-# bir kez: bir Android NDK (r27 veya daha yeni)
+# bir kez: bir Android NDK (r27 veya daha yenisi derler, r29 commit edilen baytları yeniden üretir)
 export NDK=/path/to/android-ndk
 
 # her ABI'yi derle (arm64-v8a armeabi-v7a x86 x86_64)
@@ -63,8 +63,7 @@ dosyanın içinde gömülü kalır, yalnızca C kütüphanesi dinamiktir. Bkz. [
 Dropbear'ın parola kimlik doğrulaması, `crypt()` ve `/etc/shadow` olan normal bir Unix ana makinesi için
 yazılmıştır. Android'de **ikisi de yoktur** ve bu, derlemeyle üç ayrı yerde çakışır. Bu bölüm her birini
 belgeler, çünkü tam da yeniden keşfetmesi acı veren türden bir şeydir. Hepsi
-[`0003-password-file.patch`](../../patches/0003-password-file.patch) yaması tarafından ele alınır;
-aşağıdaki hiçbir şey çalışma zamanında şansa bırakılmaz.
+[`0003-password-file.patch`](../../patches/0003-password-file.patch) yaması tarafından ele alınır, aşağıdaki hiçbir şey çalışma zamanında şansa bırakılmaz.
 
 ### 1. bionic'te kullanılabilir bir `crypt()` yok
 
@@ -92,7 +91,7 @@ Herhangi bir kod çalışmadan önce bile Dropbear derlemeyi reddeder:
 `#error`'dur. Doğrulayıcımız `crypt()`'i asla çağırmadığından, `0003` yaması **bu korumayı kaldırır**.
 («En az bir kimlik doğrulama yöntemi etkin olmalı» denetimini dokunulmadan bırakır.)
 
-### 3. libtomcrypt tuzağı: PBKDF2 derlemeyle *dışarı* alınır
+### 3. libtomcrypt tuzağı: PBKDF2 derleme *dışı* bırakılır
 
 Dropbear, PBKDF2'yi *gerçekten* içeren kırpılmış bir **libtomcrypt** gömer (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). Bariz çözüm onu çağırmaktır. Bu, birbirini pekiştiren iki nedenle işe
@@ -113,22 +112,23 @@ Bunu kendiniz görebilirsiniz:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> yalnızca bir veri işaretçisi, pkcs_5_alg2 yok
 
-# HMAC ise tam derlenmiştir (Dropbear onu SSH MAC'leri için kullanır):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> hmac_memory tanımlar
+# SHA-256 ise tam derlenmiştir (Dropbear onu SSH MAC'leri için kullanır):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> sha256_process tanımlar
 ```
 
-**Yanıtımız:** PBKDF2'yi Dropbear'ın *gerçekten* derlediği ilkeller üzerine kendimiz inşa etmek.
-`hmac_memory` ve kayıtlı `sha256` özeti ikisi de mevcut ve bağlanabilir, bu yüzden `0003` yaması
-PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898, tek bir 32 baytlık çıktı bloğu, çünkü SHA-256 için
-`dkLen == hLen`). `hmac_memory`'yi kendimiz bildiririz (yukarıdakiyle aynı gizli prototip sorunu) ve
-nesne bağlama anında `libtomcrypt.a`'dan çekilir. Sonuç standart PBKDF2'dir ve dolayısıyla
-birlikte çalışabilirdir: WebUI'nin tarayıcının **WebCrypto** `deriveBits`'iyle hesapladığı özet,
-sunucunun hesapladığıyla bayt bayt aynıdır, üçüncü, bağımsız bir uygulama olarak Python'ın
-`hashlib.pbkdf2_hmac`'ine karşı doğrulanmıştır.
+**Yanıtımız:** PBKDF2'yi Dropbear'ın *gerçekten* derlediği ilkelin üzerine kendimiz kurmak. Onun
+SHA-256'sı (`sha256_init`, `sha256_process`, `sha256_done`) mevcuttur ve bağlanabilir, bu yüzden
+`0003` yaması PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898, SHA-256 için `dkLen == hLen`
+olduğundan tek bir 32 baytlık çıktı bloğu). İki HMAC dolgusu yalnızca parolaya bağlıdır, bu yüzden
+bir kez özetlenir ve durumları her yinelemede yeniden kullanılır. Böylece bir parola, döngü içinde
+bir HMAC işlevi çağırmaya göre en az iki kat hızlı ve aynı sonuçla denetlenir. Sonuç standart
+PBKDF2'dir ve dolayısıyla birlikte çalışabilirdir: WebUI'nin tarayıcının **WebCrypto**
+`deriveBits`'iyle hesapladığı özet, sunucunun hesapladığıyla bayt bayt aynıdır, üçüncü, bağımsız bir
+uygulama olarak Python'ın `hashlib.pbkdf2_hmac`'ine karşı doğrulanmıştır.
 
 > **Kısacası:** Android size hiçbir `crypt()` vermez ve Dropbear'ın gömülü PBKDF2'si hiçliğe derlenir.
-> Buradaki parola kimlik doğrulaması, crypt() derleme koruması kaldırılmış olarak libtomcrypt'in HMAC'i
+> Buradaki parola kimlik doğrulaması, crypt() derleme koruması kaldırılmış olarak libtomcrypt'in SHA-256'sı
 > üzerine sıfırdan bir PBKDF2-HMAC-SHA256'dır. OpenSSL/`libcrypto` yok, gizleme yok, sistem shadow'u yok.
 
 ---
@@ -177,7 +177,7 @@ zaten ona bağlı değildir.)
 - **sftp-server** ve **scp**, `--without-openssl` ile derlenen **OpenSSH portable**'dan gelir (OpenSSH'in
   yerleşik kriptosu bu ikisi için yeterlidir), bu betiğin önce derlediği küçük, statik bir **zlib** ile.
 
-Android'de OpenSSH, yukarıdaki crypt() hikâyesi kadar müşküldür, çünkü `configure`'u çapraz derlerken
+Android'de OpenSSH, yukarıdaki crypt() hikâyesi kadar müşkülpesenttir, çünkü `configure`'u çapraz derlerken
 birkaç libc işlevini yanlış algılar. Betik düzeltmeyi kodlar, kayıt için parçalar şunlardır:
 
 1. **bionic'te eksik olan ama configure'un var sandığı işlevlerin bir önbellek seed'i**, böylece onların
@@ -208,7 +208,10 @@ birkaç libc işlevini yanlış algılar. Betik düzeltmeyi kodlar, kayıt için
 Sabitlenmiş sürümler `scripts/build-bundles.sh`'in en üstündedir (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## Tek bir ABI'yi elle yeniden üretme
+## Tek bir ABI'yi elle derleme
+
+Burada adımlar gösterilir. Commit edilen baytları elde etmek için yeniden üretilebilirlik bayraklarını ekleyen
+`ABIS=arm64-v8a ./scripts/build.sh` komutunu kullanın.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

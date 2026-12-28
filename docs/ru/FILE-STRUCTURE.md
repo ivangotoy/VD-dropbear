@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # действующая конфигурация, которую редактируете вы (или WebUI)
+├── config.good         # последняя запустившаяся конфигурация
+├── bin/                # ссылки на входящие в комплект инструменты для этого ABI
+├── state/daemon.log    # лог демона
+├── vdlu/               # настройки и состояние апдейтера
+└── secret/             # секреты, ТОЛЬКО когда START_IN_BFU=1 (шифрование на уровне устройства)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # секреты по умолчанию (шифрование учётными данными, только AFU)
+    ├── hostkey_<type>  # ключ хоста
+    ├── authorized_keys # открытые ключи
+    └── passwd          # хеши паролей (PBKDF2)
 ```
 
 Конфигурация времени выполнения и секреты намеренно сохраняются при удалении, поэтому переустановка
-сохраняет ваши настройки и ключи. Чтобы стереть их, удалите эти каталоги вручную.
+сохраняет ваши настройки и ключи. Чтобы стереть их, удалите эти каталоги вручную. Журнал демона и рабочие файлы обновлятора (загрузки, копии для отката) удаляются. Настройки самого обновлятора остаются.
 
 <!-- doc-footer -->
 

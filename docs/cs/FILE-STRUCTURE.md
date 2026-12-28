@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # živá konfigurace, kterou upravujete vy (nebo WebUI)
+├── config.good         # poslední konfigurace, která naběhla
+├── bin/                # odkazy na přibalené nástroje pro tuto ABI
+├── state/daemon.log    # log démona
+├── vdlu/               # nastavení a stav aktualizátoru
+└── secret/             # tajemství, POUZE když START_IN_BFU=1 (šifrováno zařízením)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # výchozí umístění tajemství (šifrováno přihlašovacími údaji, pouze AFU)
+    ├── hostkey_<type>  # hostitelský klíč
+    ├── authorized_keys # veřejné klíče
+    └── passwd          # hashe hesel (PBKDF2)
 ```
 
-Běhová konfigurace a tajemství se při odinstalaci záměrně zachovávají, takže přeinstalace ponechá tvá
-nastavení a klíče. Chceš-li je vymazat, odstraň tyto adresáře ručně.
+Běhová konfigurace a tajemství se při odinstalaci záměrně zachovávají, takže přeinstalace ponechá vaše
+nastavení a klíče. Chcete-li je vymazat, odstraňte tyto adresáře ručně. Log démona a pracovní soubory aktualizátoru (stažené soubory, kopie pro obnovení) se odstraní. Vlastní nastavení aktualizátoru zůstává.
 
 <!-- doc-footer -->
 

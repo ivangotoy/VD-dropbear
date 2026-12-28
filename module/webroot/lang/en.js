@@ -20,7 +20,7 @@
  * ======================================================================
  *
  *  English base strings (window.__I18N_EN). Every lang/<code>.json overrides a
- *  subset of these keys; i18n.js merges {EN, <code>} so a missing key falls back
+ *  subset of these keys. i18n.js merges {EN, <code>} so a missing key falls back
  *  to English. ${var} marks an interpolation slot (I18N.t("key", {var:...})).
  */
 window.__I18N_EN = {
@@ -82,7 +82,8 @@ window.__I18N_EN = {
   "set_sub_1": "Changes are saved to the config, press",
   "set_sub_2": "to apply.",
 
-  "set_ENABLED": "Enabled at boot",
+  "set_ENABLED": "Enabled",
+  "set_ENABLED_help": "Off blocks every start, at boot too.",
   "set_START_IN_BFU": "Start before first unlock (BFU)",
   "set_START_IN_BFU_help": "Off: start only after you unlock (AFU), secrets stay on encrypted CE storage. On: also run before unlock, secrets move to DE storage, readable before unlock.",
   "set_LISTEN_LOOPBACK": "Listen on loopback",
@@ -94,6 +95,7 @@ window.__I18N_EN = {
   "set_HIDE_IDENT": "Hide version banner",
   "set_HIDE_IDENT_help": "Send a neutral SSH identity so scanners cannot fingerprint the version.",
   "set_PUBKEY_AUTH": "Public-key login",
+  "set_PUBKEY_AUTH_help": "Keys log in as root only.",
   "set_PASSWORD_AUTH": "Password login",
   "set_PASSWORD_AUTH_help": "Logins default to root, keys are safer.",
   "set_PASS_ENV": "Pass environment to sessions",
@@ -161,7 +163,7 @@ window.__I18N_EN = {
   "about_source": "Source",
   "about_license": "License",
   "about_contacts": "Contacts",
-  "about_sib_copg": "Global device fingerprint and Play Integrity spoofing, whole-device with per-app scope and a WebUI.",
+  "about_sib_copg": "Global device fingerprint spoofing, whole-device with per-app scope and a WebUI.",
   "about_sib_vdbackup": "Full app and data backup and restore as root, driven entirely from a WebUI.",
   "about_sib_vdgoogle": "Your Google services (RCS, Wallet, Play Integrity attestations), read on your device via root.",
   "about_sib_vdinstaller": "A frictionless root sideload installer for single, batch and split APKs, with a Play Protect verifier toggle and install-source spoofing.",
@@ -175,5 +177,18 @@ window.__I18N_EN = {
   "toast_stopping": "Stopping…",
   "toast_restarting": "Restarting…",
   "toast_saving": "Saved, restarting…",
-  "err_webui": "This page must be opened from the root manager's WebUI."
+  "err_webui": "This page must be opened from the root manager's WebUI.",
+  "err_timeout": "The root manager did not answer in time. Try again.",
+  "err_disabled": "The daemon is disabled. Turn on Enabled in Settings, then save.",
+  "err_start": "The daemon did not start. See /data/adb/vddropbear/state/daemon.log",
+  "err_port": "The port must be between 1 and 65535.",
+  "err_restored": "The daemon could not start with the new port or addresses, so it is listening on the previous ones again. Review the settings.",
+  "status_missing": "Not listening on",
+  "err_partial": "The daemon is running, but it could not listen on ${addrs}: that address is not on the device right now. Restart the daemon once it is.",
+  "err_busy": "Another start or stop is still running. Try again in a moment.",
+  "err_lockout": "This would leave no way to log in. Tap again to confirm.",
+  "keys_invalid": "That is not a complete public key. Paste the whole line.",
+  "err_list": "The list had changed and was reloaded. Try again.",
+  "err_move": "The keys and passwords could not be moved. Unlock the device and try again.",
+  "err_config": "The settings could not be read. Try Reload."
 };

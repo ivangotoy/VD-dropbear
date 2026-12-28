@@ -67,14 +67,14 @@ verpackt als Modul für KernelSU / APatch / Magisk. Er startet von allein und h�
 Androids eingebauter Weg, eine Shell auf dem eigenen Telefon zu bekommen, ist ADB (USB-Debugging),
 und es einzuschalten ist invasiv und verrät dich selbst. `adb_enabled` und
 `development_settings_enabled` sind von jedem lesbare Einstellungen: jede App, jedes SDK oder jede
-Betrugs- bzw. RASP-Bibliothek kann sie auslesen, die Verbindung wird protokolliert, und es gibt keinen
+Anti-Betrugs- bzw. RASP-Bibliothek kann sie auslesen, die Verbindung wird protokolliert, und es gibt keinen
 unterstützten Weg zu verbergen, dass ADB aktiviert ist oder je war. Diese Preisgabe verfolgt dich
 sogar auf einem werkseitigen, nicht gerooteten Telefon: Um eine Shell zu bekommen, musst du es
 ankündigen.
 
 VD Dropbear ist die private Alternative. Auf einem gerooteten Gerät gibt es dir einen echten
 SSH-Server: Root-Shell, SFTP und rsync über das Netzwerk, ohne verräterisches `adb_enabled`, ohne
-USB-Debugging-Flag, mit einem Versionsbanner, das nichts preisgibt, und mit Anmeldedaten, die du
+USB-Debugging-Flag, mit einem Versionsbanner, das nichts preisgibt, und mit Zugangsdaten, die du
 kontrollierst. Dein Zugang bleibt deiner, statt eines global lesbaren „Ich werde debuggt"-Flags, das
 alles auf dem Gerät auslesen kann.
 
@@ -96,14 +96,14 @@ alles auf dem Gerät auslesen kann.
   oder die genaue Version nicht per Fingerprint bestimmen und keine auf diese Version gemünzten
   Angriffe darauf richten können.
 - **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#sicherheitsmodell)).
-- **Bring deine eigenen Anmeldedaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Mit
-  einem Schlüssel meldest du dich nur als **root** an; ein Passwort-Konto gilt für **root** oder ein
-  Android-Konto mit geringeren Rechten (`shell`, `system`). Die WebUI erzwingt eine
+- **Bring deine eigenen Zugangsdaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Eine
+  Anmeldung läuft als das Konto, mit dem du dich authentifizierst: **root** standardmäßig oder ein
+  Android-Konto mit geringeren Rechten (`shell`, `system`) mit Passwort. Die Anmeldung per Schlüssel funktioniert nur für root. Die WebUI erzwingt eine
   Mindest-Passwortstärke und speichert ein Passwort nie im Klartext.
 - **Dateiübertragung und Synchronisierung eingebaut.** Das Paket liefert `sftp-server`, `scp` und
   `rsync` mit, sodass SFTP, sshfs, GUI-Clients und Backups alle über dieselbe Verbindung laufen.
 - **SSH über USB, ohne ADB.** Schalte USB-Tethering ein und binde den Daemon an die USB-Adresse: dieselbe Sitzung über das Kabel, schneller und stabiler als WLAN bei großen Übertragungen.
-- **Jedes Gerät und jeder Emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Jedes Gerät und jeder Emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Der Daemon ist für Android 7.0 und neuer gebaut, die Dateiübertragungs-Tools für Android 9.
 - **Lokalisierte, anpassbare WebUI.** Die Oberfläche spricht 22 Sprachen (mit
   Rechts-nach-links-Unterstützung für Arabisch und Persisch), mit den Designs **System / Dunkel /
   Hell** und einer einstellbaren Oberflächenskalierung. Jede Wahl wird auf dem Gerät gemerkt, alles unter
@@ -126,20 +126,20 @@ Weil das Projekt **KI-freundlich** aufgebaut ist (eine dokumentierte Konfigurati
 expliziter [Umgebungs-Vertrag](patches/README.md) zur Laufzeit, vorhersehbare Pfade und Status im
 Klartext), kann ein Agent ohne Rätselraten herausfinden, wie er es benutzt.
 
-> **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und mit
-> einem Schlüssel meldest du dich nur als Root an. Ein Konto mit geringeren Rechten (`shell`, `system`)
-> braucht ein Passwort-Konto, siehe Warnung unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Anmeldedaten (nicht deinen
-> persönlichen Schlüssel), richte ihm ein Passwort-Konto für `shell` ein, wenn du seine
-> Reichweite begrenzen willst, beschränke die Bindungen auf Netzwerke, denen du vertraust (loopback oder ein VPN statt des offenen
-> Internets), lass ohne ein solches Konto die Passwort-Authentifizierung aus und denke daran, dass du einen Schlüssel jederzeit
-> widerrufen oder den Daemon über die WebUI stoppen kannst.
+> **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und du
+> kannst dich auch mit einem Konto mit geringeren Rechten (`shell`, `system`) anmelden, siehe Warnung
+> unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Zugangsdaten (nicht deinen
+> persönlichen Schlüssel) und beschränke die Bindungen auf Netzwerke, denen du vertraust (loopback oder ein VPN
+> statt des offenen Internets). Um seine Reichweite zu begrenzen, richte ihn auf ein Konto mit geringeren Rechten
+> wie `shell`, das die Passwort-Anmeldung braucht. Lass die Passwort-Authentifizierung andernfalls aus. Das
+> Entfernen eines Schlüssels blockiert neue Anmeldungen, und **Stoppen** in der WebUI schließt auch alle offenen
+> Sitzungen.
 
 ## Installation
 
-Flashe die Modul-Zip im KernelSU-, APatch- oder Magisk-Manager (oder über die Kommandozeile mit
-`ksud module install` / `apd module install`), öffne die **WebUI** des Moduls, um den Port zu setzen
-und deine Schlüssel hinzuzufügen, und starte dann neu (oder drücke **Action**, um ihn jetzt zu
-starten).
+Flashe das Modul-Zip im KernelSU-, APatch- oder Magisk-Manager (oder über die Kommandozeile mit
+`ksud module install` / `apd module install`) und starte das Gerät neu, denn erst dann aktiviert der Manager das Modul. Öffne
+danach seine **WebUI**, setze den Port und füge deine Schlüssel hinzu.
 
 ## Sicherheitsmodell
 
@@ -147,7 +147,7 @@ starten).
 
 `/data/adb` ist **geräteverschlüsselter (DE)** Speicher: Er wird entschlüsselt, *bevor* der Nutzer das
 Telefon entsperrt (Before First Unlock), alles dort ist also vor der Entsperrung lesbar.
-`/data/misc_ce` ist **anmeldedatenverschlüsselt (CE)**: Android hält ihn verschlüsselt, bis der Nutzer
+`/data/misc_ce` ist **mit Zugangsdaten verschlüsselt (CE)**: Android hält ihn verschlüsselt, bis der Nutzer
 entsperrt (After First Unlock).
 
 - **AFU-Modus (Standard, `START_IN_BFU=0`):** Der Daemon wartet auf die Entsperrung und liest seinen
@@ -158,9 +158,13 @@ entsperrt (After First Unlock).
   dann im DE-Speicher und sind vor der Entsperrung lesbar, ein bewusster und dokumentierter
   Kompromiss. Aktiviere ihn nur, wenn du SSH vor der Entsperrung brauchst.
 
-Wir fügen bewusst **keine** eigene Verschlüsselung über CE hinzu: Es ist bereits mit den Anmeldedaten
+Ein Moduswechsel in der WebUI verschiebt die Schlüssel, die Passwörter und den Host-Schlüssel in den anderen
+Speicher, sodass nichts Lesbares zurückbleibt. Wenn du die Konfigurationsdatei von Hand bearbeitest, verschiebe
+sie selbst.
+
+Wir fügen bewusst **keine** eigene Verschlüsselung über CE hinzu: Es ist bereits mit den Zugangsdaten
 des Nutzers verschlüsselt, und eine weitere Chiffre darüberzulegen bräuchte einen Schlüssel, der
-irgendwo liegen muss (im DE-Speicher wäre er offengelegt, ihn aus den Anmeldedaten des Nutzers
+irgendwo liegen muss (im DE-Speicher wäre er offengelegt, ihn aus den Zugangsdaten des Nutzers
 abzuleiten implementiert nur CE erneut). Das würde ein falsches Sicherheitsgefühl bringen, keinen
 echten Schutz.
 
@@ -245,7 +249,7 @@ VD Dropbear ist ein unabhängiges, inoffizielles Projekt, weder mit Dritten verb
 unterstützt. „Android" ist eine Marke von Google LLC. „SSH" ist eine eingetragene Marke von SSH
 Communications Security. VD Dropbear läuft vollständig auf deinem Gerät.
 
-## Tags
+## Schlagwörter
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

@@ -31,78 +31,83 @@
 # Yapılandırma
 
 Ayarlar `/data/adb/vddropbear/config` içinde bulunur (kurulumda `module/common/config.default`
-dosyasından, önyüklemede ise yalnızca eksikse oluşturulur). **WebUI** bu dosyayı sizin için düzenler, elle de düzenleyebilirsiniz. Kabuk
-olarak source edilir, bu yüzden `=` çevresinde boşluk olmadan `KEY=value` kullanın. Ayarlar sır
-değildir ve device-encrypted depoda bulunur, sırlar (host key'ler, authorized key'ler, parola
-karmaları) sır deposunda bulunur, asla burada değil.
+dosyasından oluşturulur). **WebUI** bu dosyayı sizin için düzenler, elle de düzenleyebilirsiniz. Kabuk
+olarak source edilir, bu yüzden `=` çevresinde boşluk olmadan `KEY=value` kullanın ve boşluk ya da `;` içeren
+bir değeri tırnak içine alın. Ayarlar sır
+değildir ve cihaz şifrelemeli depoda bulunur, sırlar (host key'ler, yetkili anahtarlar, parola özetleri) sır deposunda bulunur, asla burada değil.
 
-Değişiklikleri daemon'u yeniden başlatarak uygulayın (WebUI'nin **Save & restart**'ı bunu yapar).
+Değişiklikleri daemon'u yeniden başlatarak uygulayın (WebUI'deki **Kaydet ve yeniden başlat** düğmesi bunu yapar). Gerçekten başlayan son
+yapılandırma `config.good` içinde tutulur: yenisi başlayamazsa bağlantı noktası, bağlamalar, alım penceresi, host key türü ve
+`START_IN_BFU` oradan geri gelir. Bunlar yenilerinden daha geniş olabilir,
+bu yüzden bir oturum açma ya da yönlendirme izni o durumda yalnızca iki yapılandırma da izin veriyorsa açık kalır.
 
 ## Genel
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
-| `ENABLED` | `1` | Daemon'u önyüklemede başlat. `0` onu tamamen devre dışı bırakır. |
-| `START_IN_BFU` | `0` | `0`: yalnızca ilk kilit açılışından sonra başlat (AFU), sırlar credential-encrypted (CE) depoda kalır. `1`: ilk kilit açılışından önce de başlat (BFU), sırlar device-encrypted (DE) depoya taşınır, kilit açılmadan önce okunabilir. |
+| `ENABLED` | `1` | Daemon'un çalışmasına izin verir. `0` her başlatmayı (önyükleme, Action, WebUI) engeller ve uygulandığında çalışan daemon'u ve oturumlarını durdurur. |
+| `START_IN_BFU` | `0` | `0`: yalnızca ilk kilit açılışından sonra başlat (AFU), sırlar kimlik bilgisi şifrelemeli (CE) depoda kalır. `1`: ilk kilit açılışından önce de başlat (BFU), sırlar kilit açılmadan önce okunabilen cihaz şifrelemeli (DE) depoda bulunur. WebUI'de değiştirmek sırları taşır, elle düzenlemek taşımaz. |
 | `PORT` | `2222` | Varsayılan dinleme bağlantı noktası (bağlama başına bağlantı noktaları bunu `LISTEN_ADDRESSES` içinde geçersiz kılabilir). |
 
 ## Dinleme / bağlamalar (birleştirilebilir)
 
 Herhangi bir kombinasyona izin verilir, seçilen bağlamalar birleştirilir. Her şeyi temizlerseniz, VD
-Dropbear her arabirim yerine loopback'e bağlanır.
+Dropbear her arayüz yerine loopback'e bağlanır.
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Yalnızca `127.0.0.1` / `::1` üzerinde dinle. |
-| `LISTEN_ALL` | `0` | Her arabirimde dinle (`0.0.0.0` / `::`), cihazı açığa çıkarır. |
+| `LISTEN_ALL` | `0` | Her arayüzde dinle (`0.0.0.0` / `::`), cihazı açığa çıkarır. |
 | `LISTEN_IPV4` | `1` | IPv4 bağlamalarını dahil et. |
 | `LISTEN_IPV6` | `1` | IPv6 bağlamalarını dahil et. |
 | `LISTEN_ADDRESSES` | `""` | Ek belirli bağlamalar, virgülle ayrılmış: `addr` (`PORT` kullanır) veya `addr:port`, IPv4 ya da IPv6. |
 
-> **USB üzerinden SSH (wifi yok, ADB yok).** Telefonda **USB bağlantı paylaşımı**'nı açın ve USB adresini (genellikle `192.168.42.129`) `LISTEN_ALL` kapalıyken `LISTEN_ADDRESSES`'e ekleyin. Daemon'a o zaman yalnızca kablo üzerinden ulaşılır, bu büyük aktarımlarda genelde kablosuzdan daha hızlı ve kararlıdır.
+Önyüklemede henüz var olmayan bir adresi (örneğin Wi-Fi hâlâ bağlanıyorsa), daemon başlamak için onu bekliyor olsa da diğer adreslerinde zaten çalışıyor olsa da, adres ortaya çıkar çıkmaz kendisi bağlar. Elle başlatmadan sonra durum, dinleyemediği adresleri gösterir: adresler var olduğunda daemon'u yeniden başlatın.
+
+> **USB üzerinden SSH (wifi yok, ADB yok).** Telefonda **USB bağlantı paylaşımı**'nı açın ve USB adresini (genellikle `192.168.42.129`) `LISTEN_ALL` kapalıyken `LISTEN_ADDRESSES`'e ekleyin. Daemon'a o zaman yalnızca kablo üzerinden ulaşılır, bu büyük aktarımlarda genelde kablosuzdan daha hızlı ve kararlıdır. Adres, daemon başlarken bağlanır, bu yüzden önce bağlantı paylaşımını açın, sonra **Kaydet ve yeniden başlat** düğmesine basın.
 
 ## Kimlik
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Tarayıcıların tam sunucu/sürümü parmak izleyememesi için nötr bir SSH kimlik banner'ı gönder. |
-| `IDENT_STRING` | `""` | Özel bir kimlik dizesi. Boş bırakılırsa nötr yerleşik varsayılan kullanılır. |
+| `HIDE_IDENT` | `1` | Geçerliyse `IDENT_STRING` değerini kullan. Diğer her durumda başlık nötrdür (`SSH-2.0-ssh`), `0` sürümü asla açığa çıkarmaz. |
+| `IDENT_STRING` | `""` | Özel bir kimlik: `SSH-2.0-` ve bir ad, 64 karakterden kısa, boşluksuz ve başka `-` olmadan. Boş ya da geçersizse nötr varsayılan kullanılır. |
 
 ## Kimlik doğrulama
 
-Oturum açma, kimlik doğruladığınız hesap olarak çalışır. Anahtarla yalnızca **root** olarak oturum açılır; daha düşük ayrıcalıklı bir hesap (`shell`, `system`) için parolalı hesap gerekir. Anahtarlar varsayılandır, parolalar isteğe bağlıdır.
+Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan olarak **root** veya daha düşük ayrıcalıklı bir hesap (`shell`, `system`). Anahtarlar varsayılandır ve yalnızca root olarak oturum açar, `shell` ve `system` parola gerektirir. Parolalar isteğe bağlıdır.
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
-| `PUBKEY_AUTH` | `1` | Genel anahtarla oturum açmaya izin ver (sır deposundaki authorized key'leri okur). |
+| `PUBKEY_AUTH` | `1` | Açık anahtarla oturum açmaya izin ver (sır deposundaki yetkili anahtarları okur). |
 | `PASSWORD_AUTH` | `0` | Parolayla oturum açmaya izin ver. Kapalıyken daemon, parola kimlik doğrulaması devre dışı olarak başlatılır. |
-| `MAX_AUTH_TRIES` | `3` | Bağlantı başına en fazla kimlik doğrulama denemesi. |
+| `MAX_AUTH_TRIES` | `3` | Bağlantı başına izin verilen başarısız deneme sayısı. `0`, boş ya da geçersiz değer `3` anlamına gelir. |
 
 ## Oturum / ortam
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Oturum açma kabuğu (mutlak yol). Boş bırakılırsa hesabın varsayılanı kullanılır. |
 | `HOME_DIR` | `/data/adb` | Oturumun `HOME` değeri ve başlangıç dizini (mutlak yol). Boş bırakılırsa root'un ev dizini (`/`) kullanılır. |
-| `PASS_ENV` | `1` | Daemon'ın platform ortamını (`BOOTCLASSPATH` vb.) oturum açma oturumlarına geçirir. SSH üzerinden çalıştırılan ve Android çerçevesine (`am`, `content`, `pm`) komut gönderen root işlem araçları için gereklidir. |
-| `EXTRA_ENV` | `""` | Ek ortam, `K=V;K2=V2` (`PASS_ENV` açık olmalı). |
+| `PASS_ENV` | `1` | Daemon'un platform ortamını (`BOOTCLASSPATH` vb.) oturum açma oturumlarına geçirir. SSH üzerinden çalıştırılan ve Android çerçevesine (`am`, `content`, `pm`) komut gönderen root işlem araçları için gereklidir. |
+| `EXTRA_ENV` | `""` | Ek ortam, `'K=V;K2=V2'` (`PASS_ENV` açık olmalı). `NAME=value` biçiminde olmayan bir girdi atlanır. `DROPBEAR_` ile başlayan adlar yok sayılır. |
 | `IDLE_TIMEOUT` | `0` | N saniye boşta kaldıktan sonra bağlantıyı kes. `0` devre dışı bırakır. |
 | `KEEPALIVE` | `0` | Her N saniyede bir keepalive gönder. `0` devre dışı bırakır. |
 | `RECEIVE_WINDOW` | `""` | Dropbear alım penceresi boyutu. Boş bırakılırsa varsayılan kullanılır. |
 
 ## Yönlendirme (varsayılan olarak kapalı)
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Yerel (`-L`) bağlantı noktası yönlendirmesine izin ver. |
 | `ALLOW_REMOTE_FORWARD` | `0` | Uzak (`-R`) bağlantı noktası yönlendirmesine izin ver. |
-| `GATEWAY_PORTS` | `0` | Yönlendirilen uzak bağlantı noktalarının tüm arabirimlere bağlanmasına izin ver. |
+| `GATEWAY_PORTS` | `0` | Yönlendirilen uzak bağlantı noktalarının tüm arayüzlere bağlanmasına izin ver (`ALLOW_REMOTE_FORWARD` gerektirir). |
 
 ## Host key
 
-| Key | Default | Meaning |
+| Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
-| `HOSTKEY_TYPE` | `ed25519` | Host key türü: `ed25519` veya `ecdsa`. İlk başlatmada sır deposuna oluşturulur. |
+| `HOSTKEY_TYPE` | `ed25519` | Host key türü: `ed25519` veya `ecdsa`. İlk başlatmada sır deposunda oluşturulur. |
 
 > **RSA, host key türü olarak kaldırıldı**: eski `ssh-rsa` (SHA-1) imzaları güvensizdir, `ed25519` ve `ECDSA` ise moderndir, çok daha güçlü ve hızlıdır.
 
@@ -110,12 +115,28 @@ Oturum açma, kimlik doğruladığınız hesap olarak çalışır. Anahtarla yal
 
 Burada yapılandırılmaz, `START_IN_BFU`'dan çözümlenir:
 
-- **AFU (varsayılan):** `/data/misc_ce/0/vddropbear/secret`: credential-encrypted, yalnızca cihazın
+- **AFU (varsayılan):** `/data/misc_ce/0/vddropbear/secret`: kimlik bilgisi şifrelemeli, yalnızca cihazın
   kilidini açtıktan sonra kullanılabilir.
-- **BFU:** `/data/adb/vddropbear/secret`: device-encrypted, ilk kilit açılışından önce okunabilir.
+- **BFU:** `/data/adb/vddropbear/secret`: cihaz şifrelemeli, ilk kilit açılışından önce okunabilir.
 
-Host key'i, `authorized_keys`'i ve `passwd` karma dosyasını barındırır. Parola karma biçimi için bkz.
-[BUILDING.md](../BUILDING.md).
+Host key'i, `authorized_keys`'i ve `passwd` özet dosyasını barındırır. Parola özeti biçimi için bkz.
+[BUILDING.md](BUILDING.md).
+
+## Güncelleyici
+
+**Güncellemeler** sekmesi kendi ayarlarını `/data/adb/vddropbear/vdlu/config` içinde tutar:
+
+| Anahtar | Varsayılan | Anlam |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | WebUI açıldığında güncellemeleri denetle ve kur. |
+| `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen bir güncelleme yine de tamamlanır. |
+| `silent_update` | `0` | Yeniden başlatma çubuğunu gösterme. |
+| `boot_retry_interval` | `30` | Cihaz çevrimdışı açıldığında denemeler arasındaki saniye sayısı. |
+| `boot_retry_minutes` | `1440` | Denemeye ne kadar devam edileceği. `0` yeniden denemeyi kapatır. |
+| `net_policy` | `any` | İndirmeler için izin verilen ağ: `any`, `wifi` ya da `mobile`. |
+| `source` | genel besleme | İmzalı beslemenin okunduğu yer. |
+
+İki `auto_` anahtarını da `0` yaparsanız modül, siz bir düğmeye basmadıkça hiçbir ağ isteği yapmaz.
 
 ## Arayüz tercihleri
 

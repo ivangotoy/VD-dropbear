@@ -82,6 +82,8 @@ while ! mkdir "$FAKE/port" 2>/dev/null; do
     rm -rf "$FAKE/port"
 done
 echo "\$\$" > "$FAKE/port/owner"
+# like the real server: the file named by -P is written once the port is held
+_a=""; for a in "\$@"; do [ "\$_a" != -P ] || echo "\$\$" > "\$a"; _a=\$a; done
 for a in "\$@"; do printf '%s\n' "\$a"; done > "$FAKE/argv.\$\$"
 env | grep -E '^(DROPBEAR_[A-Z_]*|HOME|PATH|SHELL|FOO|BAZ|PORT)=' > "$FAKE/env.\$\$"
 echo "\$\$" >> "$FAKE/started"

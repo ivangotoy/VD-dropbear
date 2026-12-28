@@ -28,11 +28,11 @@
 
 ---
 
-# Agenti umělé inteligence na tvém zařízení
+# Agenti umělé inteligence na vašem zařízení
 
-Trvale běžící koncový bod SSH promění tvůj telefon v něco, co **může autonomní agent umělé
+Trvale běžící koncový bod SSH promění váš telefon v něco, co **může autonomní agent umělé
 inteligence ovládat přímo**. Každý agent, který umí řídit shell nebo spojení SSH (Claude Code,
-aider, skript s jazykovým modelem ve smyčce, tvoje vlastní automatizace) získá na zařízení
+aider, skript s jazykovým modelem ve smyčce, vaše vlastní automatizace), získá na zařízení
 skutečnou root relaci, přes síť, bez USB kabelu a bez ladicích příznaků ADB, které samy sebe
 prozrazují.
 
@@ -44,7 +44,7 @@ ADB se samo ohlašuje: hodnoty `adb_enabled` a `development_settings_enabled` js
 kohokoli, spojení se zaznamenává a neexistuje podporovaný způsob, jak skrýt, že je (nebo bylo) ladění
 zapnuté. Agent pracující přes ADB zanechává na zařízení tuto stopu, kterou si může přečíst jakákoli
 aplikace nebo antipodvodové SDK. VD Dropbear je soukromá alternativa: běžné přihlášení přes SSH
-s přihlašovacími údaji, které ovládáš ty, a s bannerem, jenž nic neprozradí.
+s přihlašovacími údaji, které ovládáte vy, a s bannerem, jenž nic neprozradí.
 
 ## Co agent dokáže
 
@@ -61,23 +61,24 @@ cesty a stav v prostém textu), může agent zjistit, jak jej používat, bez h�
 
 ## Jak na to bezpečně
 
-Tohle je root, tak s tím zacházej jako s rootem:
+Tohle je root, tak s tím zacházejte jako s rootem:
 
-- dej agentovi **vlastní přihlašovací údaj**, ne ten svůj osobní; klíčem se přihlásí jen jako root, takže pokud chceš omezit jeho dosah, dej mu účet s heslem pro `shell`;
-- omez vazby na sítě, kterým důvěřuješ: loopback nebo VPN místo otevřeného internetu
+- dejte agentovi **vlastní přihlašovací údaj**, ne ten svůj osobní;
+- chcete-li omezit jeho dosah, nasměrujte ho na účet s nižšími oprávněními (`shell`): k tomu je potřeba účet s heslem, přihlášení klíčem funguje jen pro roota;
+- omezte vazby na sítě, kterým důvěřujete: loopback nebo VPN místo otevřeného internetu
   (viz [Konfigurace](CONFIGURATION.md));
-- nech ověřování heslem vypnuté, pokud agent nemá takový účet s heslem pro `shell`, klíč lze odvolat a nikdy se nepíše;
-- klíč můžeš kdykoli odvolat nebo démona zastavit z WebUI;
-- pamatuj, že výchozí spojení je plná root relace: dej agentovi jen takový dosah, jaký potřebuje.
+- jinak nechte ověřování heslem vypnuté, klíč lze odvolat a nikdy se nepíše;
+- odebrání klíče zablokuje nová přihlášení, **Zastavit** ve WebUI navíc ukončí všechny otevřené relace;
+- pamatujte, že výchozí spojení je plná root relace: dejte agentovi jen takový dosah, jaký potřebuje.
 
 ## Minimální nastavení
 
-1. Vygeneruj pár klíčů jen pro agenta.
-2. Přidej jeho veřejný klíč ve WebUI (**Authorized keys**).
-3. Nastav vazbu jen na loopback nebo svou VPN, na jiném než výchozím portu.
-4. Nasměruj konfiguraci SSH agenta na zařízení a nech ho pracovat.
+1. Vygenerujte pár klíčů jen pro agenta.
+2. Přidejte jeho veřejný klíč ve WebUI (**Autorizované klíče**).
+3. Nastavte vazbu jen na loopback nebo svou VPN, na jiném než výchozím portu.
+4. Nasměrujte konfiguraci SSH agenta na zařízení a nechte ho pracovat.
 
-Přes USB, bez ADB: zapněte USB tethering a navažte na USB adresu pro spojení jen přes kabel, hodí se pro agenta na připojeném notebooku. Viz uživatelská příručka.
+Přes USB, bez ADB: zapněte USB tethering a nastavte vazbu na USB adresu pro spojení jen přes kabel, hodí se pro agenta na připojeném notebooku. Viz uživatelská příručka.
 
 <!-- doc-footer -->
 

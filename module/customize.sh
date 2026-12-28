@@ -35,9 +35,10 @@ ui_print "   public Internet. Configure it from the WebUI."
 ui_print "  **************************************************"
 ui_print " "
 
-# Flash-time integrity gate (STANDARDS 8): verify every shipped file against its
+# Flash-time integrity gate: verify every shipped file against its
 # .sha256 companion and ABORT on a mismatch (a corrupted or truncated download),
 # before any install side-effect. Skips cleanly if the env has no `sha256sum -c`.
+[ -f "$MODPATH/.vd/sha256-gate.sh" ] || abort "! The integrity gate is missing from this zip (cut short?). Flash aborted, re-download the zip."
 . "$MODPATH/.vd/sha256-gate.sh"
 
 # Executable bits on the shipped binaries and scripts.
@@ -59,6 +60,7 @@ else
     ui_print "- Existing config kept ($VDDB_DATA/config)"
 fi
 chmod 700 "$VDDB_DATA" 2>/dev/null
+chmod 600 "$VDDB_DATA/config" 2>/dev/null
 
 # VDLU flashless updater: seed its config once (lives in Tier-2, survives updates/removal).
 VDLU_DIR="$VDDB_DATA/vdlu"
@@ -68,4 +70,4 @@ if [ ! -f "$VDLU_DIR/config" ]; then
     ui_print "- VDLU updater seeded ($VDLU_DIR/config)"
 fi
 
-ui_print "- Done. Open the WebUI to set port/keys, then reboot (or use Action)."
+ui_print "- Done. Reboot, then open the WebUI to set the port and your keys."

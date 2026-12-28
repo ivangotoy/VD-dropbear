@@ -32,15 +32,16 @@
 
 VD Dropbear dà al tuo dispositivo con root un server SSH privato. Questa guida ti porta
 dall'installazione a una connessione funzionante, incluso il trasferimento di file e la modalità
-before-first-unlock (BFU).
+prima del primo sblocco (BFU).
 
 > **Un accesso è per impostazione predefinita una shell root completa.** Preferisci le chiavi alle password, fai il
-> bind solo su reti di cui ti fidi e non esporre mai la porta all'Internet aperto senza un motivo.
+> bind solo su reti di cui ti fidi e non esporre mai la porta all'Internet aperta senza un motivo.
 
 ## 1. Installazione
 
 Flasha lo zip del modulo nel manager **KernelSU**, **APatch** o **Magisk** (oppure da una shell con
-`ksud module install` / `apd module install`), poi apri la **WebUI** del modulo.
+`ksud module install` / `apd module install`) e riavvia, perché è allora che il manager lo attiva. Poi
+apri la **WebUI** del modulo.
 
 ## 2. Aggiungi una chiave (consigliato)
 
@@ -67,7 +68,9 @@ Sotto **Impostazioni**, imposta la **Porta** e scegli i bind. Per impostazione p
 ascolta solo su **loopback**, per raggiungerlo dalla tua LAN o da una VPN, abilita le interfacce che
 vuoi. Evita **Ascolta su tutte le interfacce** a meno che tu non comprenda l'esposizione.
 
-Premi **Salva e riavvia** per applicare, poi **Avvia** se non è già in esecuzione.
+Premi **Salva e riavvia** per applicare. Le sessioni SSH aperte sopravvivono a un riavvio del daemon. Se il
+daemon non riesce ad avviarsi con la nuova porta o i nuovi indirizzi, torna in ascolto sugli ultimi che funzionavano, con
+le opzioni di accesso più restrittive tra le vecchie e le nuove, e la WebUI lo segnala.
 
 ## 5. Connetti
 
@@ -87,7 +90,7 @@ Per trasferimenti più veloci e stabili, senza alcuna rete di mezzo, raggiungi i
 
 1. Collega il cavo, poi sul telefono attiva il **tethering USB** (Impostazioni -> Rete -> Hotspot e tethering).
 2. Il telefono entra in una piccola rete solo-USB, di solito a `192.168.42.129`.
-3. Al passo 4 qui sopra, aggiungi quell'indirizzo a **Collegamenti aggiuntivi** (`LISTEN_ADDRESSES`) e lascia **tutte le interfacce** disattivato, così il daemon risponde solo tramite il cavo.
+3. Con il tethering ancora attivo, torna al passo 4 qui sopra, aggiungi quell'indirizzo al campo **Bind aggiuntivi** (`LISTEN_ADDRESSES`) e lascia **tutte le interfacce** disattivato, così il daemon risponde solo tramite il cavo.
 
 Poi connettiti all'indirizzo USB invece che a quello wireless:
 
@@ -102,21 +105,22 @@ Se `192.168.42.129` non è l'indirizzo sul tuo dispositivo, controlla l'interfac
 ## 6. Prima del primo sblocco (BFU)
 
 Per impostazione predefinita il daemon si avvia solo **dopo** che hai sbloccato il dispositivo una
-volta (AFU), perché i suoi secret risiedono sullo storage credential-encrypted. Se hai bisogno di SSH
+volta (AFU), perché i suoi segreti risiedono sullo storage credential-encrypted. Se hai bisogno di SSH
 **prima** del primo sblocco (per esempio per sbloccare un dispositivo da remoto dopo un riavvio),
-attiva **Avvia prima del primo sblocco (BFU)**. I secret passano allora allo storage device-encrypted, che
-è leggibile prima dello sblocco: un compromesso deliberato e documentato. Vedi [Modello di sicurezza](../../README.it.md#modello-di-sicurezza) nel
+attiva **Avvia prima del primo sblocco (BFU)**. La WebUI sposta allora le chiavi, le password e la host key sullo
+storage device-encrypted, che è leggibile prima dello sblocco: un compromesso deliberato e documentato.
+Disattivandolo tornano al loro posto. Vedi [Modello di sicurezza](../../README.it.md#modello-di-sicurezza) nel
 README.
 
 ## 7. Controllare il daemon
 
-- **WebUI:** Avvia / Arresta / Riavvia, e stato in tempo reale (in esecuzione, PID, porta, modalità, fingerprint della host key).
-- **Pulsante Action del manager:** avvia il daemon se è fermo.
-- Si avvia anche automaticamente all'avvio (a meno che tu non lo disabiliti).
+- **WebUI:** **Avvia**, **Riavvia** (le sessioni aperte sopravvivono), **Arresta** (chiude anche quelle), e stato in tempo reale (in esecuzione, PID, porta, modalità, fingerprint della host key).
+- **Pulsante Action del manager:** avvia il daemon, o ne riporta lo stato se è già in esecuzione.
+- Si avvia anche automaticamente al boot (a meno che tu non lo disabiliti).
 
 ## 8. Personalizza l'interfaccia
 
-La sezione **Interfaccia** della scheda **Impostazioni** adatta la WebUI a te, senza toccare il daemon:
+La sezione **Interfaccia**, in cima a **Impostazioni**, adatta la WebUI a te senza toccare il daemon:
 
 - **Lingua.** Scegli tra 22 lingue. Il layout segue automaticamente le scritture da destra a sinistra
   (arabo, persiano).
@@ -127,17 +131,23 @@ La sezione **Interfaccia** della scheda **Impostazioni** adatta la WebUI a te, s
 Ogni scelta viene salvata sul dispositivo e applicata alla successiva apertura della WebUI. Niente di
 tutto ciò cambia il modo in cui gira il daemon SSH.
 
+## 9. Aggiornamenti
+
+Il modulo si aggiorna da solo da un feed firmato, e questo è **attivo per impostazione predefinita**: controlla e
+installa al boot e quando apri la WebUI. La scheda **Aggiornamenti** contiene entrambi gli interruttori, un
+controllo manuale, un criterio di rete (qualsiasi, solo Wi-Fi, solo dati mobili) e una modalità silenziosa. Vedi
+la [Configurazione](CONFIGURATION.md) per tutte le chiavi.
+
 ## Risoluzione dei problemi
 
-- **Non si avvia.** Controlla `/data/adb/vddropbear/state/daemon.log`. Assicurati che **Abilitato all'avvio** sia
-  attivo e che sia stato possibile generare una host key.
+- **Non si avvia.** Controlla `/data/adb/vddropbear/state/daemon.log`. Assicurati che **Abilitato** sia
+  attivo e che sia stato possibile generare una host key. Se gli indirizzi su cui ascolta non esistono ancora all'avvio, parte da solo appena ne compare uno.
 - **Chiave rifiutata.** Verifica che la riga della chiave pubblica sia esattamente quella che il tuo
-  client offre, e che tu acceda come `root`: con le chiavi si accede solo come root (`shell` o `system`
-  richiede un account con password).
+  client offre, e che il nome utente sia `root`: l'accesso con chiave funziona solo per root.
 - **Non riesco a connettermi da un'altra macchina.** Probabilmente sei ancora in bind solo su loopback:
   abilita l'interfaccia che ti serve e riavvia.
-- **SFTP/scp fallisce ma la shell funziona.** Assicurati che il `sftp-server` incluso sia stato
-  distribuito per la tua ABI, lo stato della WebUI mostra l'ABI rilevata.
+- **SFTP/scp fallisce ma la shell funziona.** Gli strumenti di trasferimento file sono compilati per Android 9 e versioni
+  successive, e sono disponibili solo per `root`. Lo stato della WebUI mostra l'ABI rilevata.
 
 <!-- doc-footer -->
 

@@ -37,22 +37,27 @@ dispositivo concreto, todo lo específico es configuración en tiempo de ejecuci
 ## Piezas
 
 - `module/common/vddropbear.sh`, la biblioteca central: carga la configuración (con valores por
-  defecto integrados y seguros), resuelve el almacén de secretos, garantiza una host key, construye el
+  defecto integrados y seguros), resuelve el almacén de secretos, garantiza una clave de host, construye el
   vector de argumentos de Dropbear y gestiona una única instancia del daemon (start / stop / status /
   restart).
 - `module/service.sh`: punto de entrada en el arranque. Respeta la política de inicio BFU/AFU, en modo
   AFU espera a que se desbloquee el almacenamiento cifrado por credenciales sin bloquear el arranque.
-- `module/action.sh`, el botón **Action** del gestor: inicia el daemon si está detenido. Nunca lee stdin y separa el
+- `module/action.sh`, el botón **Action** del gestor: inicia el daemon o, si ya está en ejecución, informa de su estado. Nunca lee stdin y separa el
   daemon en su propia sesión, de modo que el gestor no se queda colgado.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: el backend y la página de la WebUI.
 - `patches/`: parches pequeños y auditables aplicados a Dropbear upstream en tiempo de compilación.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: la compilación. `.github/workflows/release.yml`: un
-  dispatch manual que empaqueta el árbol commiteado en un zip y publica la release.
+  dispatch manual que reconstruye los binarios, demuestra que coinciden con los commiteados, empaqueta el árbol en
+  un zip y publica la release.
 
 ## Ciclo de vida del daemon (una sola instancia)
 
-`vddb_start` carga la configuración, detiene cualquier instancia en marcha, garantiza que exista una
-host key y luego lanza un único daemon. El binario se distribuye como `vddropbear`, de modo que su
+`vddb_start` carga la configuración, garantiza que exista una clave de host, detiene
+cualquier listener en marcha, lanza un único daemon y espera a que esté activo. Cada sesión abierta es un fork
+del listener con el mismo nombre de proceso, así que el listener se identifica por su archivo de pid. Un reinicio
+reemplaza solo el listener y las sesiones abiertas sobreviven, mientras que `vddb_stop_all` (el **Detener** de la
+WebUI, o `ENABLED=0`) también las cierra. Cuando una configuración que nunca llegó a arrancar falla, el daemon se inicia de nuevo con los ajustes de arranque de la
+última que funcionó (`config.good`), tanto en el arranque como desde Action y desde la WebUI. El binario se distribuye como `vddropbear`, de modo que su
 nombre de proceso coincide exactamente con `pgrep -x` (el `mksh` de Android no tiene `exec -a`). Se
 lanza con `setsid` para que se separe del grupo de procesos de quien lo invoca: eso es lo que evita
 que el botón Action del gestor se bloquee.
@@ -69,15 +74,17 @@ mueve el shell que hace el spawn al cgroup raíz (que el freezer nunca toca) ant
 que el daemon hereda esa salida. Es un no-op en el arranque (ya está en `/`) y en plataformas sin
 freezer, no "simplifiques" el spawn de vuelta a un `setsid` pelado.
 
+Un inicio en el arranque que falla, o que deja sin enlazar una dirección de `LISTEN_ADDRESSES`, se reintenta en segundo plano, cada vez con menos frecuencia, hasta que todas las direcciones están enlazadas o alguien detiene el daemon. Los inicios y las paradas nunca se solapan: un único bloqueo pone en fila el reintento del arranque, el botón Action y la WebUI. El registro del daemon se recorta a su parte más reciente cuando supera 1 MiB.
+
 ## El almacén de secretos (CE vs DE, BFU vs AFU)
 
 Los ajustes no son secretos y residen en almacenamiento cifrado por dispositivo
-(`/data/adb/vddropbear`), legible en el arranque. Los secretos (host key, `authorized_keys`, hashes de
+(`/data/adb/vddropbear`), legible en el arranque. Los secretos (clave de host, `authorized_keys`, hashes de
 contraseñas) residen por defecto en almacenamiento **cifrado por credenciales**
 (`/data/misc_ce/0/vddropbear`), que solo se desbloquea tras autenticarse el usuario. Activar
 `START_IN_BFU` mueve los secretos al almacenamiento cifrado por dispositivo para que el daemon pueda
-ejecutarse antes del primer desbloqueo, a costa de que esos secretos sean legibles antes. El módulo
-calcula qué almacén usar en cada etapa del arranque.
+ejecutarse antes del primer desbloqueo, a costa de que esos secretos sean legibles antes. Cuando la
+WebUI cambia este ajuste, lleva los secretos al nuevo almacén y elimina la copia antigua.
 
 ## El conjunto de parches
 
@@ -88,7 +95,7 @@ El servidor SSH se mantiene como Dropbear upstream, nuestros cambios son unos po
 - `authorized_keys` leído desde una ruta fijada por el entorno (para que las claves vivan en el almacén
   de secretos);
 - autenticación por contraseña contra un archivo de hash PBKDF2 en lugar de la función `crypt()`/shadow
-  del sistema, de la que Android carece (consulta [BUILDING.md](../BUILDING.md));
+  del sistema, de la que Android carece (consulta [BUILDING.md](BUILDING.md));
 - un parche de home de sesión y shell de inicio de sesión para que `HOME_DIR` y `LOGIN_SHELL` surtan
   efecto (bionic no tiene `/etc/passwd`, así que sin él el home y el shell de root quedaban fijos);
 - `/system/bin/sh` aceptada como shell de inicio de sesión en Android, que no tiene `/etc/shells`;
@@ -98,8 +105,8 @@ El servidor SSH se mantiene como Dropbear upstream, nuestros cambios son unos po
 
 Una página estática en la WebUI del gestor (KernelSU / APatch / WebUI-X). Gobierna
 `module/common/vddb-webui.sh` a través del puente `ksu.exec`: estado, start/stop/restart, lectura y
-escritura de la configuración, y gestión de claves y cuentas con contraseña. Todos los datos cruzan el
-puente codificados en base64, de modo que la shell nunca los interpreta, los hashes de contraseña se
+escritura de la configuración, y gestión de claves y cuentas con contraseña. Los datos cruzan el
+puente codificados en base64 o entrecomillados para la shell, de modo que la shell nunca los interpreta, los hashes de contraseña se
 calculan en el navegador con WebCrypto, así que la contraseña en texto claro nunca sale de la página.
 
 <!-- doc-footer -->

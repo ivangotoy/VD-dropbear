@@ -39,7 +39,7 @@ Wij willen dat deelname aan dit project voor iedereen een intimidatievrije ervar
 Dingen die het project helpen:
 
 - respectvol en gastvrij zijn;
-- constructieve feedback gracieus aanvaarden;
+- constructieve feedback welwillend aanvaarden;
 - je richten op wat het beste is voor de gemeenschap en de gebruikers;
 - empathie tonen tegenover anderen.
 

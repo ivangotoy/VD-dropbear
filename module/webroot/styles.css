@@ -37,7 +37,7 @@ header .brand { display:flex; flex-direction:column; }
 header .brand b { font-size:20px; letter-spacing:-.3px; }
 header .brand b span { color:var(--accent); }
 header .brand small { color:var(--muted); }
-.pill { margin-inline-start:auto; font-size:12px; color:var(--muted); border:1px solid var(--line);
+.pill { margin-inline-start:auto; white-space:nowrap; font-size:12px; color:var(--muted); border:1px solid var(--line);
   padding:3px 9px; border-radius:var(--r-pill); }
 
 .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
@@ -57,7 +57,11 @@ header .brand small { color:var(--muted); }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:13.5px; }
 .grid div { display:flex; justify-content:space-between; gap:8px; border-bottom:1px dashed var(--line); padding:5px 0; }
 .grid span { color:var(--muted); }
-.grid b { font-weight:600; word-break:break-all; text-align:end; }
+.grid b { font-weight:600; text-align:end; }
+.grid .wide { grid-column:1/-1; }
+.grid .wide b { overflow-wrap:anywhere; }
+.grid div[hidden] { display:none; }
+.grid .miss b { color:var(--danger); }
 
 .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
 button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--bg-2);
@@ -84,14 +88,18 @@ textarea { resize:vertical; min-height:70px; font-family:"Roboto Mono",ui-monosp
 
 .sw { position:relative; width:46px; height:26px; flex:0 0 auto; }
 .sw input { opacity:0; width:0; height:0; position:absolute; }
-.sw .track { position:absolute; inset:0; background:var(--surface-2); border-radius:var(--r-pill); transition:.15s; }
+.sw .track { position:absolute; top:0; right:0; bottom:0; left:0; background:var(--surface-2); border-radius:var(--r-pill); transition:.15s; }
 .sw .track::before { content:""; position:absolute; width:20px; height:20px; left:3px; top:3px;
   background:var(--silver); border-radius:50%; transition:.15s; }
 .sw input:focus-visible + .track { outline:2px solid var(--accent); outline-offset:2px; }
 .sw input:checked + .track { background:var(--accent); }
 .sw input:checked + .track::before { transform:translateX(20px); background:var(--accent-ink); }
+[dir=rtl] .sw .track::before { left:auto; right:3px; }
+[dir=rtl] .sw input:checked + .track::before { transform:translateX(-20px); }
 
-input[type=range] { accent-color:var(--accent); }
+input[type=range] { accent-color:var(--accent); width:100%; margin:0; }
+label.field .cs-trigger { display:block; width:100%; font-size:14px; }
+.toggle > button { flex:0 0 auto; white-space:nowrap; }
 
 .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .list { margin:0; padding:0; list-style:none; }

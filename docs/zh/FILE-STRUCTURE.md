@@ -67,21 +67,21 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # 你（或 WebUI）编辑的实时配置
+├── config.good         # 最近一次启动成功的配置
+├── bin/                # 指向适用于此 ABI 的随附工具的链接
+├── state/daemon.log    # 守护进程日志
+├── vdlu/               # 更新程序的设置和状态
+└── secret/             # 机密，仅当 START_IN_BFU=1 时（设备加密）
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # 默认存放机密的位置（凭据加密，仅 AFU）
+    ├── hostkey_<type>  # 主机密钥
+    ├── authorized_keys # 公钥
+    └── passwd          # 密码哈希（PBKDF2）
 ```
 
-运行时配置和 secret 在你卸载时会被有意保留，因此重新安装会保留你的设置和密钥。若要清除它们，请手动删除那些
-目录。
+运行时配置和机密在你卸载时会被有意保留，因此重新安装会保留你的设置和密钥。若要清除它们，请手动删除那些目录。守护进程日志和更新器的工作文件（下载内容、回滚副本）会被删除。更新器自身的设置会保留。
 
 <!-- doc-footer -->
 

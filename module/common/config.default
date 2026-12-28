@@ -31,14 +31,15 @@
 #
 # It is sourced as a shell script: KEY=value, no spaces around '='.
 # It holds SETTINGS ONLY. Secrets (host keys, authorized_keys, password hashes)
-# never live here; see the "secret store" note at the bottom.
+# never live here, see the "secret store" note at the bottom.
 #
 # ---------------------------------------------------------------------------
 # !! SECURITY !! A login defaults to a full ROOT shell.
-#    Prefer public keys over passwords. Keep the port off the public internet.
+#    Prefer public keys over passwords (key login works for root only). Keep the port off the public internet.
 # ---------------------------------------------------------------------------
 
 # --- Launch ----------------------------------------------------------------
+# 0 blocks every start (boot, Action, WebUI).
 ENABLED=1
 # Start the daemon BEFORE the user unlocks the device (Before First Unlock).
 #   0 = AFU only (default, most secure): the daemon waits for unlock and reads
@@ -54,18 +55,19 @@ START_IN_BFU=0
 
 # --- Network ---------------------------------------------------------------
 PORT=2222
-# Listening is composable: mix any of these freely; they merge into one set of
-# binds. IPV4/IPV6 filter the family of the loopback/all binds; specific
+# Listening is composable: mix any of these freely, they merge into one set of
+# binds. IPV4/IPV6 filter the family of the loopback/all binds, specific
 # addresses carry their own family and may carry their own ":port".
 LISTEN_LOOPBACK=1      # localhost only (127.0.0.1 / ::1)  -> "local only"
-LISTEN_ALL=0           # every interface (0.0.0.0 / ::)    -> "any"; exposes the device
+LISTEN_ALL=0           # every interface (0.0.0.0 / ::)    -> "any", exposes the device
 LISTEN_IPV4=1
 LISTEN_IPV6=1
-# Extra specific binds, comma-separated; each "ADDR" (uses PORT) or "ADDR:PORT",
+# Extra specific binds, comma-separated, each "ADDR" (uses PORT) or "ADDR:PORT",
 # IPv6 literals in brackets. Examples:
 #   LISTEN_ADDRESSES=192.168.1.10
-#   LISTEN_ADDRESSES=192.168.1.10:2200,[fe80::1]:22
+#   LISTEN_ADDRESSES=192.168.1.10:2200,[fd00::10]:22
 # Tip: for "external only", leave LOOPBACK and ALL off and list your LAN IP here.
+# At boot the daemon keeps trying in the background until every address here exists.
 LISTEN_ADDRESSES=
 
 # --- Identity / stealth ----------------------------------------------------
@@ -73,8 +75,8 @@ LISTEN_ADDRESSES=
 # server/version (the SSH protocol requires *some* banner, so it cannot be
 # removed entirely, only made uninformative).
 HIDE_IDENT=1
-# Custom banner: SSH-2.0-<text>, no spaces, no "-" in <text>, under 64 bytes.
-# Empty (or invalid) = the neutral built-in "SSH-2.0-ssh". HIDE_IDENT=0 sends that too.
+# Custom banner: "SSH-2.0-" plus a name, under 64 characters, no space or further
+# "-". Empty or invalid = the neutral "SSH-2.0-ssh".
 IDENT_STRING=
 
 # --- Authentication --------------------------------------------------------
@@ -86,6 +88,8 @@ MAX_AUTH_TRIES=3
 LOGIN_SHELL=
 # Session HOME and starting directory (absolute path). Blank = root's home (/).
 HOME_DIR=/data/adb
+# Extra environment for sessions, quoted: EXTRA_ENV='K=V;K2=V2' (needs PASS_ENV=1).
+# Names starting with DROPBEAR_ are ignored.
 EXTRA_ENV=
 # Pass the daemon's own process environment on to login sessions (dropbear -e).
 #   1 = (default) the session inherits the platform environment the module
@@ -99,7 +103,7 @@ PASS_ENV=1
 IDLE_TIMEOUT=0
 KEEPALIVE=0
 
-# --- Port forwarding (attack surface; off by default) ----------------------
+# --- Port forwarding (attack surface, off by default) ----------------------
 ALLOW_LOCAL_FORWARD=0
 ALLOW_REMOTE_FORWARD=0
 GATEWAY_PORTS=0

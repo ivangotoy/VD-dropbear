@@ -79,24 +79,24 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
 - **Um daemon, sempre.** Ele inicia no boot e pelo botão **Action** do gerenciador, e você pode
   **iniciar / parar / reiniciar** pela WebUI a qualquer momento, nunca mais de uma instância.
 - **Tudo é configurável** pela WebUI (ou por `/data/adb/vddropbear/config`):
-  - porta, e bind em loopback / all / IPv4 / IPv6 / endereços específicos
-  - **iniciar antes do primeiro desbloqueio (BFU) ou só depois dele (AFU)**, um único botão
+  - porta, e bind em loopback / todas / IPv4 / IPv6 / endereços específicos
+  - **iniciar antes do primeiro desbloqueio (BFU) ou só depois dele (AFU)**, um único interruptor
   - autenticação por chave pública e/ou senha, número máximo de tentativas de autenticação
-  - shell de login, `HOME`, environment extra
+  - shell de login, `HOME`, ambiente extra
   - idle timeout, keepalive, receive window
   - encaminhamento de portas local / remoto e gateway ports (tudo **desligado** por padrão)
-  - tipo de host-key (ed25519 / ecdsa)
+  - tipo de chave de host (ed25519 / ecdsa)
 - **Banner de versão oculto.** O protocolo SSH exige *um* banner, então ele não pode ser removido, mas o VD
   Dropbear o substitui por um banner sem informação, de modo que scanners não conseguem identificar o servidor
   ou a versão exatos e mirar nele ataques voltados a versões conhecidas.
 - **Segredos armazenados com bom senso** (veja [Modelo de segurança](#modelo-de-segurança)).
-- **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Com uma chave só se
-  entra como **root**; uma conta com senha vale para **root** ou para uma conta Android de menor privilégio (`shell`,
-  `system`). A WebUI impõe uma força mínima de senha e nunca armazena a senha em texto puro.
+- **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Um login roda como a
+  conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`,
+  `system`) com senha. O login por chave funciona somente para root. A WebUI impõe uma força mínima de senha e nunca armazena a senha em texto puro.
 - **Transferência e sincronização de arquivos embutidas.** O pacote inclui `sftp-server`, `scp` e `rsync`,
   então SFTP, sshfs, clientes gráficos e backups funcionam todos pela mesma conexão.
 - **SSH por USB, sem ADB.** Ative o tethering USB e faça o bind do daemon no endereço USB: a mesma sessão pelo cabo, mais rápida e estável que o wifi para transferências grandes.
-- **Todo aparelho e emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Todo aparelho e emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. O daemon é compilado para Android 7.0 e mais novos, as ferramentas de transferência de arquivos para Android 9.
 - **WebUI localizada e com temas.** A interface fala 22 idiomas (reconhece a escrita da direita para
   a esquerda no árabe e no persa), com os temas **Sistema / Escuro / Claro** e uma escala da interface
   ajustável. Cada escolha é lembrada no aparelho, tudo em **Interface**, na aba **Configurações**.
@@ -118,38 +118,41 @@ Como o projeto é feito para ser **amigável a IA** (um arquivo de configuraçã
 [contrato de env](patches/README.md) de runtime explícito, caminhos previsíveis e status em texto puro), um
 agente consegue descobrir como usá-lo sem ter que adivinhar.
 
-> **Root por padrão, então trate como root.** Um login padrão entra como root, e com uma chave só se entra como
-> root. Uma conta de menor privilégio (`shell`, `system`) precisa de uma conta com senha, veja o aviso abaixo. Quando entregar o acesso a um agente,
-> dê a ele uma credencial própria (não a sua chave pessoal), crie para ele uma conta com senha para
-> `shell` se quiser limitar seu alcance, restrinja os binds às
-> redes em que você confia (loopback ou uma VPN, em vez da internet aberta), sem essa conta mantenha a autenticação por senha
-> desligada, e lembre-se de que você pode revogar uma chave ou parar o daemon a qualquer momento pela WebUI.
+> **Root por padrão, então trate como root.** Um login padrão entra como root, e você também pode entrar como
+> uma conta de menor privilégio (`shell`, `system`), veja o aviso abaixo. Quando entregar o acesso a um agente,
+> dê a ele uma credencial própria (não a sua chave pessoal) e restrinja os binds às redes em que você confia
+> (loopback ou uma VPN, em vez da internet aberta). Para limitar o alcance dele, aponte-o para uma conta de menor
+> privilégio como `shell`, que precisa do login por senha. Caso contrário, mantenha a autenticação por senha
+> desligada. Remover uma chave bloqueia novos logins, e **Parar** na WebUI também encerra todas as sessões abertas.
 
 ## Instalação
 
 Instale o zip do módulo no gerenciador do KernelSU, APatch ou Magisk (ou pela linha de comando com
-`ksud module install` / `apd module install`), abra a **WebUI** do módulo para definir a porta e adicionar suas
-chaves, e então reinicie (ou aperte **Action** para iniciá-lo agora).
+`ksud module install` / `apd module install`) e reinicie o aparelho, que é quando o gerenciador ativa o módulo. Depois abra a
+**WebUI** dele, defina a porta e adicione suas chaves.
 
 ## Modelo de segurança
 
 ### Onde os segredos vivem: BFU vs AFU
 
-`/data/adb` é armazenamento **device-encrypted (DE)**: ele é descriptografado *antes* de o usuário desbloquear
+`/data/adb` é armazenamento **criptografado por dispositivo (DE)**: ele é descriptografado *antes* de o usuário desbloquear
 o celular (Before First Unlock), então qualquer coisa ali é legível antes do desbloqueio. `/data/misc_ce` é
-**credential-encrypted (CE)**: o Android o mantém criptografado até o usuário desbloquear (After First Unlock).
+**criptografado por credencial (CE)**: o Android o mantém criptografado até o usuário desbloquear (After First Unlock).
 
-- **Modo AFU (padrão, `START_IN_BFU=0`):** o daemon espera o desbloqueio e lê sua host key, o
+- **Modo AFU (padrão, `START_IN_BFU=0`):** o daemon espera o desbloqueio e lê sua chave de host, o
   `authorized_keys` e os hashes de senha a partir do armazenamento CE. Proteção máxima, o SSH só funciona
   depois que o aparelho tiver sido desbloqueado ao menos uma vez desde o boot.
 - **Modo BFU (`START_IN_BFU=1`):** o daemon inicia antes do desbloqueio para você poder entrar via SSH cedo
   (por exemplo, para desbloquear o aparelho remotamente). Seus segredos passam então a ficar no armazenamento DE
-  e são legíveis antes do desbloqueio, um compromisso deliberado e documentado. Ative apenas se você precisar de
+  e são legíveis antes do desbloqueio, um trade-off deliberado e documentado. Ative apenas se você precisar de
   SSH antes do desbloqueio.
+
+Trocar o modo na WebUI move as chaves, as senhas e a chave de host para o outro armazenamento, de modo que
+nada legível fica para trás. Se você editar o arquivo de configuração à mão, mova-as você mesmo.
 
 Deliberadamente **não** adicionamos criptografia nossa por cima do CE: ele já está criptografado com a
 credencial do usuário, e sobrepor outra cifra exigiria uma chave que teria que morar em algum lugar (no DE ela
-ficaria exposta, derivá-la da credencial do usuário apenas reimplementa o CE). Isso compraria uma falsa sensação
+ficaria exposta, derivá-la da credencial do usuário apenas reimplementa o CE). Isso daria uma falsa sensação
 de segurança, não proteção de verdade.
 
 ### Senhas
@@ -157,7 +160,7 @@ de segurança, não proteção de verdade.
 O login por senha vem **desligado por padrão**, porque um login, por padrão, é root e as chaves são muito mais seguras.
 Quando você define uma senha, a WebUI impõe uma força mínima e armazena apenas um hash, nunca texto puro.
 
-## Build
+## Compilação
 
 O binário do servidor é compilado a partir do **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 com um conjunto de patches pequeno e auditável (veja [`patches/`](patches/)): uma string de identidade
@@ -230,7 +233,7 @@ O VD Dropbear é um projeto independente e não oficial, sem afiliação ou endo
 é marca registrada da Google LLC. "SSH" é marca registrada da SSH Communications Security. O VD Dropbear roda
 inteiramente no seu aparelho.
 
-## Tags
+## Etiquetas
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

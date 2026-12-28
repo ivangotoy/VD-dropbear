@@ -56,24 +56,25 @@ Melalui satu koneksi, agen melihat shell mirip Linux yang biasa dan dapat:
 - mengendalikan seluruh armada perangkat ter-root dari satu tempat, masing-masing dapat dijangkau dengan kuncinya sendiri.
 
 Karena proyek ini dibangun agar **ramah AI** (berkas konfigurasi yang terdokumentasi, sebuah
-[env contract](../../patches/README.md) runtime yang eksplisit, jalur yang dapat diprediksi, dan status
+[kontrak environment](../../patches/README.md) runtime yang eksplisit, jalur yang dapat diprediksi, dan status
 dalam teks biasa), sebuah agen dapat menemukan cara menggunakannya tanpa menebak-nebak.
 
 ## Melakukannya dengan aman
 
 Ini adalah root, jadi perlakukan seperti root:
 
-- berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda; kunci hanya bisa masuk sebagai root, jadi berikan akun kata sandi untuk `shell` jika Anda ingin membatasi jangkauannya;
+- berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda;
+- untuk membatasi jangkauannya, arahkan ke akun dengan privilese lebih rendah (`shell`): itu memerlukan akun kata sandi, login dengan kunci hanya berlaku untuk root;
 - batasi bind hanya ke jaringan yang Anda percayai: loopback atau VPN alih-alih Internet terbuka
-  (lihat [Configuration](CONFIGURATION.md));
-- biarkan autentikasi kata sandi tetap mati, kecuali agen memiliki akun kata sandi untuk `shell` seperti itu, sebuah kunci dapat dicabut dan tidak pernah diketik;
-- Anda dapat mencabut kunci atau menghentikan daemon kapan saja dari WebUI;
+  (lihat [Konfigurasi](CONFIGURATION.md));
+- jika tidak, biarkan autentikasi kata sandi tetap mati, sebuah kunci dapat dicabut dan tidak pernah diketik;
+- menghapus kunci memblokir login baru, **Hentikan** di WebUI juga menutup semua sesi yang terbuka;
 - ingat koneksi default adalah sesi root penuh: berikan agen hanya jangkauan yang ia butuhkan.
 
 ## Pengaturan minimal
 
 1. Buat sepasang kunci khusus untuk agen.
-2. Tambahkan kunci publiknya di WebUI (**Authorized keys**).
+2. Tambahkan kunci publiknya di WebUI (**Kunci yang diizinkan**).
 3. Bind hanya ke loopback atau VPN Anda, pada port non-default.
 4. Arahkan konfigurasi SSH agen ke perangkat dan biarkan ia bekerja.
 

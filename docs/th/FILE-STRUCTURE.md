@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # คอนฟิกที่ใช้งานจริงซึ่งคุณ (หรือ WebUI) แก้ไข
+├── config.good         # การกำหนดค่าล่าสุดที่เริ่มได้
+├── bin/                # ลิงก์ไปยังเครื่องมือที่รวมมาสำหรับ ABI นี้
+├── state/daemon.log    # ล็อกของเดมอน
+├── vdlu/               # การตั้งค่าและสถานะของตัวอัปเดต
+└── secret/             # ความลับ เฉพาะเมื่อ START_IN_BFU=1 เท่านั้น (เข้ารหัสระดับอุปกรณ์)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # ความลับโดยค่าเริ่มต้น (เข้ารหัสด้วยข้อมูลรับรอง, AFU เท่านั้น)
+    ├── hostkey_<type>  # host key
+    ├── authorized_keys # คีย์สาธารณะ
+    └── passwd          # แฮชรหัสผ่าน (PBKDF2)
 ```
 
 การกำหนดค่าขณะรันไทม์และความลับจะถูกเก็บไว้โดยเจตนาเมื่อคุณถอนการติดตั้ง ดังนั้นการติดตั้งใหม่
-จะคงการตั้งค่าและคีย์ของคุณไว้ หากต้องการล้างมัน ให้ลบไดเรกทอรีเหล่านั้นด้วยมือ
+จะคงการตั้งค่าและคีย์ของคุณไว้ หากต้องการล้างมัน ให้ลบไดเรกทอรีเหล่านั้นด้วยมือบันทึกของเดมอนและไฟล์ทำงานของตัวอัปเดต (ไฟล์ที่ดาวน์โหลด สำเนาสำหรับย้อนกลับ) จะถูกลบ ส่วนการตั้งค่าของตัวอัปเดตเองจะยังอยู่
 
 <!-- doc-footer -->
 

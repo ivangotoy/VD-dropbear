@@ -40,7 +40,8 @@ od instalacji do działającego połączenia, w tym transferu plików i trybu pr
 ## 1. Instalacja
 
 Wgraj zip modułu w menedżerze **KernelSU**, **APatch** lub **Magisk** (albo z powłoki poleceniem
-`ksud module install` / `apd module install`), a następnie otwórz **WebUI** modułu.
+`ksud module install` / `apd module install`) i uruchom urządzenie ponownie, bo dopiero wtedy menedżer aktywuje moduł. Potem
+otwórz **WebUI** modułu.
 
 ## 2. Dodaj klucz (zalecane)
 
@@ -63,12 +64,13 @@ nie opuszcza strony.
 
 ## 4. Wybierz port i gdzie nasłuchiwać
 
-W sekcji **Ustawienia** ustaw **Port** i wybierz powiązania. Domyślnie VD Dropbear nasłuchuje tylko na
+Na karcie **Ustawienia** ustaw **Port** i wybierz powiązania. Domyślnie VD Dropbear nasłuchuje tylko na
 **loopbacku**, aby dotrzeć do niego z sieci LAN lub VPN, włącz interfejsy, których potrzebujesz. Unikaj
 opcji **Nasłuchuj na wszystkich interfejsach**, chyba że rozumiesz związane z tym narażenie.
 
-Naciśnij **Zapisz i uruchom ponownie**, aby zastosować zmiany, a następnie **Uruchom**, jeśli jeszcze
-nie działa.
+Naciśnij **Zapisz i uruchom ponownie**, aby zastosować zmiany. Otwarte sesje SSH przetrwają restart. Jeśli demon nie może wystartować z nowym
+portem lub adresami, wraca do nasłuchiwania na ostatnich działających, z bardziej restrykcyjnymi spośród starych i nowych
+opcji logowania, a WebUI o tym informuje.
 
 ## 5. Połącz się
 
@@ -88,7 +90,7 @@ Aby przesyłać szybciej i stabilniej, zupełnie bez sieci, połącz się z demo
 
 1. Podłącz kabel, a w telefonie włącz **tethering USB** (Ustawienia -> Sieć -> Hotspot i tethering).
 2. Telefon dołącza do małej sieci tylko-USB, zwykle pod `192.168.42.129`.
-3. W kroku 4 powyżej dodaj ten adres do pola **Dodatkowe bindowania** (`LISTEN_ADDRESSES`) i zostaw **wszystkie interfejsy** wyłączone, aby demon odpowiadał tylko przez kabel.
+3. Przy wciąż włączonym tetheringu w kroku 4 powyżej dodaj ten adres do pola **Dodatkowe adresy nasłuchu** (`LISTEN_ADDRESSES`) i zostaw **wszystkie interfejsy** wyłączone, aby demon odpowiadał tylko przez kabel.
 
 Następnie połącz się z adresem USB zamiast bezprzewodowego:
 
@@ -104,20 +106,20 @@ Jeśli `192.168.42.129` to nie jest adres na Twoim urządzeniu, sprawdź interfe
 
 Domyślnie demon uruchamia się dopiero **po** jednokrotnym odblokowaniu urządzenia (AFU), ponieważ jego
 sekrety znajdują się w magazynie szyfrowanym poświadczeniami. Jeśli potrzebujesz SSH **przed** pierwszym
-odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie) włącz **Uruchom przed pierwszym odblokowaniem (BFU)**. Sekrety trafiają wtedy do magazynu szyfrowanego na poziomie urządzenia,
-który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Zobacz
+odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie), włącz **Uruchom przed pierwszym odblokowaniem (BFU)**. WebUI przenosi wtedy klucze, hasła i klucz hosta do magazynu szyfrowanego na poziomie urządzenia,
+który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Wyłączenie tej opcji przenosi je z powrotem. Zobacz
 [Model bezpieczeństwa](../../README.pl.md#model-bezpieczeństwa) w README.
 
 ## 7. Sterowanie demonem
 
-- **WebUI:** Uruchom / Zatrzymaj / Uruchom ponownie oraz status na żywo (działa, PID, port, tryb,
-  odcisk klucza hosta).
-- **Przycisk Action menedżera:** uruchamia zatrzymanego demona.
+- **WebUI:** **Uruchom**, **Uruchom ponownie** (otwarte sesje trwają dalej), **Zatrzymaj** (zamyka również je) oraz
+  status na żywo (działa, PID, port, tryb, odcisk klucza hosta).
+- **Przycisk Action menedżera:** uruchamia demona albo podaje jego stan, jeśli już działa.
 - Uruchamia się także automatycznie przy starcie (chyba że to wyłączysz).
 
 ## 8. Spersonalizuj interfejs
 
-Sekcja **Interfejs** na karcie **Ustawienia** dopasowuje WebUI do Ciebie, bez dotykania demona:
+Sekcja **Interfejs**, na górze karty **Ustawienia**, dopasowuje WebUI do Ciebie, bez dotykania demona:
 
 - **Język.** Wybierz spośród 22 języków. Układ automatycznie podąża za pismem od prawej do lewej
   (arabski, perski).
@@ -127,17 +129,23 @@ Sekcja **Interfejs** na karcie **Ustawienia** dopasowuje WebUI do Ciebie, bez do
 Każdy wybór jest zapisywany na urządzeniu i stosowany przy następnym otwarciu WebUI. Nic z tego nie
 zmienia sposobu działania demona SSH.
 
+## 9. Aktualizacje
+
+Moduł aktualizuje się sam z podpisanego kanału i jest to **domyślnie włączone**: sprawdza i instaluje aktualizacje przy
+rozruchu oraz przy otwarciu WebUI. Na karcie **Aktualizacje** są oba przełączniki, ręczne sprawdzanie, polityka
+sieci (dowolna, tylko Wi-Fi, tylko komórkowa) i tryb cichy. Wszystkie klucze opisuje
+[Konfiguracja](CONFIGURATION.md).
+
 ## Rozwiązywanie problemów
 
 - **Nie chce się uruchomić.** Sprawdź `/data/adb/vddropbear/state/daemon.log`. Upewnij się, że opcja
-  **Włączony przy starcie** jest aktywna i że klucz hosta mógł zostać wygenerowany.
+  **Włączony** jest aktywna i że klucz hosta mógł zostać wygenerowany. Jeśli adresy, na których nasłuchuje, jeszcze nie istnieją przy rozruchu, uruchomi się sam, gdy tylko któryś się pojawi.
 - **Klucz odrzucony.** Potwierdź, że linia klucza publicznego jest dokładnie taka, jaką oferuje Twój
-  klient, oraz że logujesz się jako `root`: kluczem zalogujesz się tylko jako root (`shell` lub `system`
-  wymaga konta z hasłem).
+  klient, oraz że nazwa użytkownika, pod którą się logujesz, to `root`: logowanie kluczem działa tylko dla roota.
 - **Nie można połączyć się z innego komputera.** Prawdopodobnie wciąż jesteś powiązany tylko z
   loopbackiem. Włącz potrzebny interfejs i uruchom ponownie.
-- **SFTP/scp zawodzi, ale powłoka działa.** Upewnij się, że dołączony `sftp-server` został dostarczony
-  dla Twojego ABI, status WebUI pokazuje wykryte ABI.
+- **SFTP/scp zawodzi, ale powłoka działa.** Narzędzia do transferu plików są zbudowane dla Androida 9 i nowszych
+  i dostępne tylko dla użytkownika `root`. Status w WebUI pokazuje wykryte ABI.
 
 <!-- doc-footer -->
 

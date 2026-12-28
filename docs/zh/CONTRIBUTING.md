@@ -39,6 +39,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -65,8 +66,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 ## 翻译
 
-README 和文档以多种语言维护（`README.<lang>.md`）。英文是事实来源；译文随之而动。如果你改进某份译文或新增一种
-语言，请保持结构和章节锚点与英文版本完全一致。
+README 和文档以多种语言维护（`README.<lang>.md`）。英文是事实来源；译文随之而动。如果你改进某份译文或新增一种语言，请保持结构和章节锚点与英文版本完全一致。
 
 ## 报告缺陷和安全问题
 

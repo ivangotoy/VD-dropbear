@@ -81,7 +81,8 @@ docs/                       documentation (this folder) + per-language subdirs
   vdlu/                     VDLU tools (pack, sign, verify), public key, curl per ABI, installer addition
   vdlu-feed/                the published VDLU feed: manifest.json + blobs/
 tests/run.sh                this fork's test suite (POSIX sh)
-tools/                      gen-update-json.sh (writes module/update.json), screenshots/shoot.py
+tools/                      gen-update-json.sh (writes module/update.json), screenshots/shoot.py, webui-test.py
+                            (browser tests of the WebUI), rollback-test.sh (tests of the start logic)
 screenshots/                WebUI screenshots
 module.yaml                 module metadata for module catalogues
 README.md, README.<lang>.md, CHANGELOG.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md
@@ -96,12 +97,11 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 /data/adb/vddropbear/
   config                    the live configuration you (or the WebUI) edit
+  config.good               the last configuration that started
   bin/                      links to the bundled scp, rsync, sftp-server for this ABI (made at each start)
   state/daemon.log          the daemon log
-  state/daemon.log.1        the previous log (moved there at start once the log passes 1 MiB)
-  state/daemon.pid          pid of the listening daemon (sessions are its children)
   state/start.lock          held while a start or stop runs (pid and boot id of the holder)
-  state/vddropbear.pid      pid file Dropbear itself writes (its -P option)
+  state/vddropbear.pid      pid of the listening daemon (sessions are its children), written by Dropbear (-P)
   state/extra_env           single-line EXTRA_ENV pairs a start exported (a dropped one is unset at the next start)
   secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
   vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
@@ -119,7 +119,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 
 The runtime config and secrets are intentionally kept when you uninstall, so a reinstall keeps your
-settings and keys. To wipe them, remove those directories by hand.
+settings and keys. To wipe them, remove those directories by hand. The daemon log and the updater's working files (downloads, rollback copies) are removed. The updater's own settings stay.
 
 <!-- doc-footer -->
 

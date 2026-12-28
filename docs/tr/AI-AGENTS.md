@@ -31,7 +31,7 @@
 # Cihazınızdaki yapay zeka ajanları
 
 Sürekli açık bir SSH uç noktası, telefonunuzu **otonom bir yapay zeka ajanının doğrudan
-işletebileceği** bir şeye dönüştürür. Bir kabuğu veya bir SSH bağlantısını sürebilen herhangi bir
+işletebileceği** bir şeye dönüştürür. Bir kabuğu veya bir SSH bağlantısını yönetebilen herhangi bir
 ajan (Claude Code, aider, döngüde-LLM bulunan bir betik, kendi otomasyonunuz) cihazda, ağ
 üzerinden, USB kablosu olmadan ve ADB'nin kendini ele veren hata ayıklama bayrakları olmadan gerçek
 bir root oturumu elde eder.
@@ -43,8 +43,8 @@ Bu sayfa, README'de tanıtılan fikri genişletir.
 ADB kendini ilan eder: `adb_enabled` ve `development_settings_enabled` herkes tarafından okunabilir,
 bağlantı günlüğe kaydedilir ve hata ayıklamanın açık olduğunu (ya da olmuş olduğunu) gizlemenin
 desteklenen bir yolu yoktur. ADB üzerinden çalışan bir ajan, bu izi cihazda herhangi bir uygulamanın
-veya dolandırıcılık karşıtı SDK'nın okuyabileceği şekilde bırakır. VD Dropbear özel alternatiftir:
-sizin denetlediğiniz kimlik bilgileriyle ve hiçbir şey açığa vurmayan bir banner ile sıradan bir SSH
+veya dolandırıcılık karşıtı SDK'nın okuyabileceği şekilde bırakır. VD Dropbear gizliliğinizi koruyan alternatiftir:
+sizin denetlediğiniz kimlik bilgileriyle ve hiçbir şey açığa vurmayan bir başlık ile sıradan bir SSH
 oturum açması.
 
 ## Bir ajan neler yapabilir
@@ -53,32 +53,33 @@ Tek bir bağlantı üzerinden, bir ajan sıradan, Linux benzeri bir kabuk görü
 
 - dosyaları okuyup düzenleyebilir, ayarları değiştirebilir ve modülleri, paketleri ve hizmetleri yönetebilir;
 - günlükleri ayıklayabilir, artefaktları çekebilir ve istek üzerine tanılama veya adli inceleme çalıştırabilir;
-- dosyaları `scp` / `sftp` / `rsync` üzerinden her iki yönde taşıyıp eşitleyebilir: yedeklemeler, taşımalar, hazırlık;
-- tek bir yerden, her biri kendi anahtarıyla erişilebilen bütün bir root cihaz filosunu sürebilir.
+- dosyaları `scp` / `sftp` / `rsync` üzerinden her iki yönde taşıyıp eşitleyebilir: yedeklemeler, taşımalar, ilk kurulum;
+- tek bir yerden, her biri kendi anahtarıyla erişilebilen bütün bir root cihaz filosunu yönetebilir.
 
 Proje **yapay zeka dostu** olacak şekilde inşa edildiği için (belgelenmiş bir yapılandırma dosyası,
-açık bir çalışma zamanı [env sözleşmesi](../../patches/README.md), öngörülebilir yollar ve düz metin
+açık bir çalışma zamanı [ortam sözleşmesi](../../patches/README.md), öngörülebilir yollar ve düz metin
 durum bilgisi) bir ajan onu nasıl kullanacağını tahmin yürütmeden keşfedebilir.
 
 ## Bunu güvenli yapmak
 
 Bu root'tur, o yüzden ona root gibi davranın:
 
-- ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin; anahtarla yalnızca root olarak oturum açar, bu yüzden erişimini sınırlamak istiyorsanız ona `shell` için parolalı bir hesap verin;
+- ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin;
+- erişimini sınırlamak için onu daha düşük ayrıcalıklı bir hesaba (`shell`) yönlendirin: bunun için parolalı bir hesap gerekir, anahtarla oturum açma yalnızca root için çalışır;
 - bağlamaları güvendiğiniz ağlarla sınırlandırın: açık internet yerine loopback veya bir VPN
   (bkz. [Yapılandırma](CONFIGURATION.md));
-- ajanın `shell` için böyle bir parolalı hesabı yoksa parola kimlik doğrulamasını kapalı tutun, bir anahtar geri alınabilir ve asla yazılmaz;
-- bir anahtarı istediğiniz zaman WebUI'den geri alabilir veya daemon'u durdurabilirsiniz;
+- aksi hâlde parola kimlik doğrulamasını kapalı tutun, bir anahtar geri alınabilir ve asla yazılmaz;
+- bir anahtarı kaldırmak yeni oturumları engeller, WebUI'deki **Durdur** açık olan tüm oturumları da kapatır;
 - varsayılan bir bağlantının tam bir root oturumu olduğunu unutmayın. Ajana yalnızca ihtiyaç duyduğu erişimi verin.
 
 ## Asgari bir kurulum
 
 1. Yalnızca ajan için bir anahtar çifti oluşturun.
-2. Genel anahtarını WebUI'de ekleyin (**Authorized keys**).
+2. Açık anahtarını WebUI'de ekleyin (**Yetkili anahtarlar**).
 3. Yalnızca loopback'e veya VPN'inize, varsayılan olmayan bir bağlantı noktasında bağlayın.
 4. Ajanın SSH yapılandırmasını cihaza yönlendirin ve çalışmasına izin verin.
 
-USB üzerinden, ADB olmadan: USB bağlantı paylaşımını açın ve yalnızca kablo bağlantısı için USB adresine bağlayın, kabloyla bağlı bir dizüstünde çalışan bir aracı için kullanışlıdır. Kullanıcı kılavuzuna bakın.
+USB üzerinden, ADB olmadan: USB bağlantı paylaşımını açın ve yalnızca kablo bağlantısı için USB adresine bağlayın, kabloyla bağlı bir dizüstünde çalışan bir ajan için kullanışlıdır. Kullanıcı kılavuzuna bakın.
 
 <!-- doc-footer -->
 

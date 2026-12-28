@@ -52,7 +52,7 @@
 Sebuah **server SSH [Dropbear](https://matt.ucc.asn.au/dropbear/) yang mandiri dan sepenuhnya dapat dikonfigurasi**,
 dikemas sebagai modul KernelSU / APatch / Magisk. Ia berjalan sendiri dan tidak bergantung pada modul lain.
 
-> ⚠️ **Sebuah login secara bawaan memberikan shell ROOT penuh.** Perlakukan ini seperti
+> ⚠️ **Sebuah login secara default memberikan shell ROOT penuh.** Perlakukan ini seperti
 > kunci perangkat Anda: utamakan kunci publik daripada kata sandi, dan jauhkan port dari Internet publik.
 
 ## Tangkapan layar
@@ -78,27 +78,27 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
 ## Fitur
 
 - **Satu daemon, selalu.** Ia mulai saat boot dan dari tombol **Action** di manajer, dan Anda dapat
-  **start / stop / restart** dari WebUI kapan saja, tidak pernah lebih dari satu instance.
+  **memulai / menghentikan / memulai ulang** daemon dari WebUI kapan saja, tidak pernah lebih dari satu instance.
 - **Semuanya dapat dikonfigurasi** dari WebUI (atau `/data/adb/vddropbear/config`):
-  - port, dan bind ke loopback / all / IPv4 / IPv6 / alamat tertentu
-  - **mulai sebelum first unlock (BFU) atau hanya setelahnya (AFU)**, satu sakelar saja
+  - port, dan bind ke loopback / semua / IPv4 / IPv6 / alamat tertentu
+  - **mulai sebelum buka kunci pertama (BFU) atau hanya setelahnya (AFU)**, satu sakelar saja
   - autentikasi dengan kunci publik dan/atau kata sandi, jumlah maksimal percobaan autentikasi
   - shell login, `HOME`, environment tambahan
-  - idle timeout, keepalive, receive window
-  - port forwarding lokal / remote dan gateway ports (semua **nonaktif** secara bawaan)
-  - tipe host-key (ed25519 / ecdsa)
+  - batas waktu idle, keepalive, jendela terima
+  - penerusan port lokal / jarak jauh dan port gateway (semua **nonaktif** secara default)
+  - tipe host key (ed25519 / ecdsa)
 - **Banner versi tersembunyi.** Protokol SSH mewajibkan adanya *sebuah* banner, jadi ia tidak bisa
   dihapus, tetapi VD Dropbear menggantinya dengan yang tidak informatif sehingga pemindai tidak dapat
   mengenali server atau versi persisnya dan mengarahkan serangan berbasis versi yang diketahui padanya.
 - **Rahasia disimpan secara bijak** (lihat [Model keamanan](#model-keamanan)).
-- **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diotorisasi dan akun berkata sandi. Kunci
-  hanya bisa masuk sebagai **root**; akun berkata sandi berlaku untuk **root** atau akun
-  Android dengan hak lebih rendah (`shell`, `system`). WebUI
+- **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diizinkan dan akun berkata sandi. Sebuah
+  login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau, dengan kata sandi,
+  akun Android dengan hak lebih rendah (`shell`, `system`). Login dengan kunci hanya berlaku untuk root. WebUI
   menerapkan kekuatan kata sandi minimum dan tidak pernah menyimpan kata sandi dalam teks biasa.
-- **Transfer dan sinkronisasi file bawaan.** Paket ini menyertakan `sftp-server`, `scp`, dan `rsync`,
+- **Transfer dan sinkronisasi berkas bawaan.** Paket ini menyertakan `sftp-server`, `scp`, dan `rsync`,
   sehingga SFTP, sshfs, klien GUI, dan pencadangan semuanya bekerja melalui koneksi yang sama.
 - **SSH lewat USB, tanpa ADB.** Nyalakan tethering USB dan ikat daemon ke alamat USB: sesi yang sama lewat kabel, lebih cepat dan stabil daripada wifi untuk transfer besar.
-- **Setiap perangkat dan emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Setiap perangkat dan emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Daemon dibangun untuk Android 7.0 dan yang lebih baru, alat transfer berkas untuk Android 9.
 - **WebUI yang dilokalkan dan dapat diubah temanya.** Antarmukanya berbicara 22 bahasa (mengenali
   aksara kanan-ke-kiri untuk bahasa Arab dan Persia), dengan tema **Sistem / Gelap / Terang** dan
   skala antarmuka yang dapat disesuaikan. Setiap pilihan diingat di perangkat, semuanya di bagian **Antarmuka** pada tab **Pengaturan**.
@@ -111,45 +111,46 @@ aider, skrip LLM-in-the-loop, otomasi buatan Anda sendiri) mendapatkan sesi root
 melalui jaringan, tanpa tether USB dan tanpa satu pun flag debug ADB yang membuka diri. Agen melihat
 shell mirip Linux yang normal dan dapat:
 
-- membaca dan menyunting file, mengubah pengaturan, serta mengelola modul, paket, dan layanan;
+- membaca dan menyunting berkas, mengubah pengaturan, serta mengelola modul, paket, dan layanan;
 - menyaring log, mengambil artefak, dan menjalankan diagnostik atau forensik sesuai permintaan;
-- memindahkan dan menyinkronkan file dua arah melalui `scp` / `sftp` / `rsync`, untuk pencadangan, migrasi, atau provisioning;
+- memindahkan dan menyinkronkan berkas dua arah melalui `scp` / `sftp` / `rsync`, untuk pencadangan, migrasi, atau provisioning;
 - menggerakkan seluruh armada perangkat yang di-root dari satu tempat, masing-masing dapat dijangkau dengan kuncinya sendiri.
 
 Karena proyek ini dibangun agar **ramah AI** (berkas konfigurasi yang terdokumentasi, sebuah
-[kontrak env](patches/README.md) runtime yang eksplisit, jalur yang dapat diprediksi, dan status
+[kontrak environment](patches/README.md) runtime yang eksplisit, jalur yang dapat diprediksi, dan status
 teks-biasa), sebuah agen dapat menemukan cara memakainya tanpa menebak-nebak.
 
-> **Root secara bawaan, jadi perlakukan seperti root.** Sebuah login bawaan masuk sebagai root, dan
-> kunci hanya bisa masuk sebagai root. Akun dengan hak lebih rendah (`shell`, `system`) memerlukan akun
-> berkata sandi, lihat peringatan di bawah.
+> **Root secara default, jadi perlakukan seperti root.** Sebuah login default masuk sebagai root, dan Anda
+> juga bisa masuk sebagai akun dengan hak lebih rendah (`shell`, `system`), lihat peringatan di bawah.
 > Ketika Anda menyerahkan akses kepada sebuah agen, berikan kredensialnya sendiri (bukan kunci pribadi
-> Anda), buatkan akun berkata sandi untuk `shell` jika Anda ingin membatasi jangkauannya,
-> batasi bind ke jaringan yang Anda percayai (loopback atau VPN alih-alih
-> internet terbuka), tanpa akun seperti itu biarkan autentikasi kata sandi tetap nonaktif, dan ingat bahwa Anda bisa mencabut
-> kunci atau menghentikan daemon kapan saja dari WebUI.
+> Anda) dan batasi bind ke jaringan yang Anda percayai (loopback atau VPN alih-alih internet terbuka).
+> Untuk membatasi jangkauannya, arahkan ke akun dengan hak lebih rendah seperti `shell`, yang memerlukan
+> login kata sandi, jika tidak, biarkan autentikasi kata sandi tetap nonaktif. Menghapus kunci memblokir
+> login baru, dan **Hentikan** di WebUI juga menutup semua sesi yang terbuka.
 
 ## Instalasi
 
 Flash zip modul di manajer KernelSU, APatch, atau Magisk (atau dari baris perintah dengan
-`ksud module install` / `apd module install`), buka **WebUI** modul untuk mengatur port dan
-menambahkan kunci Anda, lalu reboot (atau tekan **Action** untuk menjalankannya sekarang).
+`ksud module install` / `apd module install`) lalu reboot, karena saat itulah manajer mengaktifkan modul. Kemudian buka **WebUI**-nya,
+atur port dan tambahkan kunci Anda.
 
 ## Model keamanan
 
 ### Di mana rahasia berada: BFU vs AFU
 
-`/data/adb` adalah penyimpanan **device-encrypted (DE)**: ia didekripsi *sebelum* pengguna membuka kunci
-ponsel (Before First Unlock), jadi apa pun di sana dapat dibaca sebelum unlock. `/data/misc_ce` adalah
-**credential-encrypted (CE)**: Android menjaganya tetap terenkripsi sampai pengguna membuka kunci (After First Unlock).
+`/data/adb` adalah penyimpanan **terenkripsi perangkat (DE)**: ia didekripsi *sebelum* pengguna membuka kunci
+ponsel (Before First Unlock), jadi apa pun di sana dapat dibaca sebelum buka kunci. `/data/misc_ce` adalah
+**terenkripsi kredensial (CE)**: Android menjaganya tetap terenkripsi sampai pengguna membuka kunci (After First Unlock).
 
-- **Mode AFU (bawaan, `START_IN_BFU=0`):** daemon menunggu unlock dan membaca host key-nya,
+- **Mode AFU (default, `START_IN_BFU=0`):** daemon menunggu perangkat dibuka kuncinya dan membaca host key-nya,
   `authorized_keys`, serta hash kata sandi dari penyimpanan CE. Perlindungan maksimal, SSH hanya bekerja
   setelah perangkat dibuka kuncinya sekali sejak boot.
-- **Mode BFU (`START_IN_BFU=1`):** daemon mulai sebelum unlock sehingga Anda bisa SSH masuk lebih awal
+- **Mode BFU (`START_IN_BFU=1`):** daemon mulai sebelum buka kunci sehingga Anda bisa SSH masuk lebih awal
   (misalnya, untuk membuka kunci perangkat dari jarak jauh). Rahasianya lalu berada di penyimpanan DE dan
-  dapat dibaca sebelum unlock, sebuah kompromi yang disengaja dan terdokumentasi. Aktifkan hanya jika Anda
-  butuh SSH pra-unlock.
+  dapat dibaca sebelum buka kunci, sebuah kompromi yang disengaja dan terdokumentasi. Aktifkan hanya jika Anda
+  butuh SSH sebelum buka kunci.
+
+Mengganti mode di WebUI memindahkan kunci, kata sandi, dan host key ke penyimpanan yang lain, sehingga tidak ada yang tertinggal dalam keadaan terbaca. Jika Anda menyunting berkas konfigurasi secara manual, pindahkan sendiri semuanya.
 
 Kami sengaja **tidak** menambahkan enkripsi kami sendiri di atas CE: ia sudah terenkripsi dengan
 kredensial pengguna, dan melapisi cipher lain akan membutuhkan kunci yang harus disimpan di suatu tempat
@@ -158,7 +159,7 @@ hanya akan memberi rasa aman yang palsu, bukan perlindungan yang sebenarnya.
 
 ### Kata sandi
 
-Login dengan kata sandi **nonaktif secara bawaan**, karena sebuah login secara bawaan adalah root dan kunci jauh lebih
+Login dengan kata sandi **nonaktif secara default**, karena sebuah login secara default adalah root dan kunci jauh lebih
 aman. Ketika Anda memang mengatur kata sandi, WebUI menerapkan kekuatan minimum dan hanya menyimpan hash,
 tidak pernah teks biasa.
 
@@ -177,7 +178,7 @@ dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa
 
 VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (tertanam di `vdlu/`): modul memperbarui dirinya sendiri dengan hanya mengambil berkas yang berubah (blob beralamat konten + `manifest.json` bertanda tangan), alih-alih mengunduh ulang seluruh `.zip`. Profil **Hardened**: tanda tangan ed25519 wajib dan downgrade diblokir, `.zip` penuh tetap valid sebagai cadangan.
 
-- **Aktif secara bawaan:** mesin ini memeriksa feed yang ditandatangani dan memasang yang berubah, saat boot (di latar, tidak pernah menghambatnya) dan saat Anda membuka WebUI. Kedua sakelarnya ada di tab **Pembaruan**.
+- **Aktif secara default:** mesin ini memeriksa feed yang ditandatangani dan memasang yang berubah, saat boot (di latar, tidak pernah menghambatnya) dan saat Anda membuka WebUI. Kedua sakelarnya ada di tab **Pembaruan**.
 - **LIVE** (tanpa reboot): berkas diganti di tempat. No-op bila tidak ada feed yang terjangkau.
 - **Status** di `/data/adb/<module>/vdlu/`, di luar modul, sehingga bertahan dari reflash.
 - **WebUI:** panel **Pembaruan** dengan toast kemajuan dan batal, kebijakan jaringan, dan mode senyap.
@@ -186,9 +187,9 @@ VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUp
 
 <!-- vd-docs -->
 - **[Wiki](https://github.com/VD171/VD-dropbear/wiki/id-Home)**: dokumentasi lengkap, dapat dibaca online.
-- **[Panduan pengguna](https://github.com/VD171/VD-dropbear/wiki/id-USER-GUIDE)**: instalasi, kunci, kata sandi, menghubungkan, transfer file, BFU/AFU.
-- **[Konfigurasi](https://github.com/VD171/VD-dropbear/wiki/id-CONFIGURATION)**: setiap pengaturan, beserta nilai bawaannya.
-- **[Arsitektur](https://github.com/VD171/VD-dropbear/wiki/id-ARCHITECTURE)** dan **[Struktur file](https://github.com/VD171/VD-dropbear/wiki/id-FILE-STRUCTURE)**: cara kerja modul dan daemon, serta lokasi setiap berkas.
+- **[Panduan pengguna](https://github.com/VD171/VD-dropbear/wiki/id-USER-GUIDE)**: instalasi, kunci, kata sandi, menghubungkan, transfer berkas, BFU/AFU.
+- **[Konfigurasi](https://github.com/VD171/VD-dropbear/wiki/id-CONFIGURATION)**: setiap pengaturan, beserta nilai default-nya.
+- **[Arsitektur](https://github.com/VD171/VD-dropbear/wiki/id-ARCHITECTURE)** dan **[Struktur berkas](https://github.com/VD171/VD-dropbear/wiki/id-FILE-STRUCTURE)**: cara kerja modul dan daemon, serta lokasi setiap berkas.
 - **[Agen AI](https://github.com/VD171/VD-dropbear/wiki/id-AI-AGENTS)**: menggunakan agen otonom melalui SSH, dengan aman.
 - **[Build](https://github.com/VD171/VD-dropbear/wiki/id-BUILDING)**: proses build, dan kisah crypt()/kompilasi silang di Android.
 - **[Berkontribusi](CONTRIBUTING.md)** dan **[Keamanan](SECURITY.md)**.
@@ -236,7 +237,7 @@ VD Dropbear adalah proyek independen dan tidak resmi, tidak berafiliasi dengan a
 ketiga mana pun. "Android" adalah merek dagang Google LLC. "SSH" adalah merek dagang terdaftar SSH
 Communications Security. VD Dropbear berjalan sepenuhnya di perangkat Anda.
 
-## Tags
+## Tag
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

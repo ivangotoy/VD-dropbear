@@ -37,7 +37,7 @@ VD Dropbear는 **[Dropbear](https://github.com/mkj/dropbear) upstream**([`UPSTRE
 ## 빠른 시작
 
 ```sh
-# 한 번: Android NDK (r27 이상)
+# 한 번: Android NDK (빌드는 r27 이상, r29는 커밋된 바이트를 재현)
 export NDK=/path/to/android-ndk
 
 # 모든 ABI 빌드 (arm64-v8a armeabi-v7a x86 x86_64)
@@ -50,8 +50,8 @@ ABIS="arm64-v8a" ./scripts/build.sh
 `scripts/build.sh`는 고정된 upstream 태그를 클론하고, `patches/*.patch`와 `localoptions.h`를 적용한 다음,
 `vddropbear`와 `dropbearkey`를 `module/bin/<abi>/`로 교차 컴파일합니다. 출력은 **동적** ELF이며(`file`은
 `dynamically linked, interpreter /system/bin/linker64 … for Android 24`로 보고), 모든 Android 기기가 이미
-가지고 있는 bionic libc에 링크됩니다. libtomcrypt는 바이너리 안에 임베드된 채로 남고, 동적인 것은 C 라이
-브러리뿐입니다. [동적, static-PIE 아님](#동적-static-pie-아님)을 참고하세요.
+가지고 있는 bionic libc에 링크됩니다. libtomcrypt는 바이너리 안에 임베드된 채로 남고, 동적인 것은 C
+라이브러리뿐입니다. [동적, static-PIE 아님](#동적-static-pie-아님)을 참고하세요.
 
 바이너리는 `module/bin/<abi>/`에 **커밋되어 있으며**, sha256은 `module/bin/PROVENANCE.json`에 있습니다. CI는 이를 검증만 하고 다시 빌드하지 않습니다. [`.gitignore`](../../.gitignore)를
 참고하세요.
@@ -113,28 +113,26 @@ Dropbear는 다듬은 **libtomcrypt**를 임베드하며, 거기에는 PBKDF2가
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> 데이터 마커뿐, pkcs_5_alg2 없음
 
-# 반면 HMAC은 완전히 컴파일됨 (Dropbear가 SSH의 MAC에 사용):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> hmac_memory를 정의
+# 반면 SHA-256은 완전히 컴파일됨 (Dropbear가 SSH의 MAC에 사용):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> sha256_process를 정의
 ```
 
-**우리의 답:** Dropbear가 *실제로* 컴파일하는 프리미티브 위에 PBKDF2를 직접 구축하는 것입니다. `hmac_memory`와
-등록된 `sha256` 해시는 둘 다 존재하고 링크 가능하므로, 패치 `0003`은 PBKDF2-HMAC-SHA256을 직접 구현합니다
-(RFC 2898, SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). `hmac_memory`를 직접 선언하고(위와
-동일한 숨겨진 프로토타입 문제), 오브젝트는 링크 시 `libtomcrypt.a`에서 끌어옵니다. 결과는 표준 PBKDF2이며
+**우리의 답:** Dropbear가 *실제로* 컴파일하는 프리미티브 위에 PBKDF2를 직접 구축하는 것입니다. 그 SHA-256(`sha256_init`, `sha256_process`, `sha256_done`)은 존재하고 링크할 수 있으므로, 패치 `0003`은 PBKDF2-HMAC-SHA256을 직접 구현합니다(RFC 2898, SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). HMAC의 두 패드는 비밀번호에만 의존하므로 한 번만 해시하고 그 상태를 매 반복에서 재사용합니다. 그래서 HMAC 함수를 루프에서 호출할 때보다 두 배 이상 빠르게, 같은 결과로 비밀번호를 확인합니다.
+결과는 표준 PBKDF2이며
 따라서 상호 운용 가능합니다. WebUI가 브라우저의 **WebCrypto** `deriveBits`로 계산하는 해시는 서버가 계산하는
 것과 바이트 단위로 동일하며, 세 번째 독립 구현으로 Python의 `hashlib.pbkdf2_hmac`에 대해 검증되었습니다.
 
-> **요컨대:** Android는 `crypt()`를 전혀 주지 않고, Dropbear의 임베드된 PBKDF2는 아무것도 아닌 것으로
-> 컴파일됩니다. 여기서의 비밀번호 인증은 libtomcrypt의 HMAC 위에 처음부터 만든 PBKDF2-HMAC-SHA256이며,
+> **요컨대:** Android는 `crypt()`를 전혀 주지 않고, Dropbear의 임베드된 PBKDF2는 빈 채로
+> 컴파일됩니다. 여기서의 비밀번호 인증은 libtomcrypt의 SHA-256 위에 처음부터 만든 PBKDF2-HMAC-SHA256이며,
 > crypt() 빌드 가드는 제거되었습니다. OpenSSL/`libcrypto` 없음, 난독화 없음, 시스템 shadow 없음.
 
 ---
 
 ## 동적, static-PIE 아님
 
-바이너리는 **동적**입니다(`/system/bin/linker64`를 통해 시스템 bionic에 링크), 정적이 아닙니다. 이는 중요
-하며, CI가 아니라 **실제 기기에서** 어렵게 배웠습니다:
+바이너리는 **동적**입니다(`/system/bin/linker64`를 통해 시스템 bionic에 링크), 정적이 아닙니다. 이는
+중요하며, CI가 아니라 **실제 기기에서** 어렵게 배웠습니다:
 
 - **static-PIE** 빌드는 *괜찮아 보이고*(`file`이 깔끔한 `static-pie executable`을 보고), 오류 없이 링크되지만,
   **기기에서 실행되는 순간 SIGSEGV합니다**(arm64 Android 16 폰에서 확인, exit 139, 유용한 tombstone 없음).
@@ -163,7 +161,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
 `configure`는 NDK로 이를 감지합니다(`HAVE_OPENPTY`가 설정되고 `HAVE_PTY_H 1`). 그래서 **패치가 필요 없고**,
 PTY는 바로 동작합니다. (exec, SFTP, rsync, 포트 포워딩 같은 비대화형 사용은 어차피 이에 의존하지 않습니다.)
 
-## 임베드 도구: sftp-server, scp, rsync
+## 함께 제공되는 도구: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh`는 파일 전송 도구들을 동적 바이너리로 `module/bin/<abi>/`에 교차 컴파일합니다.
 `build.sh` 직후에 실행하십시오.
@@ -195,11 +193,14 @@ Android에서 OpenSSH는 위의 crypt() 이야기만큼 까다롭습니다. 교�
    (Android는 GECOS 필드를 유지하지 않음). OpenSSH의 `pwcopy()`는 `pw_passwd`를 `NULL`로부터 보호하지만 `pw_gecos`는
    보호하지 않으므로, `sftp-server`는 `xstrdup(NULL)`에 도달하여 세션이 열리는 순간 시작 시 SIGSEGV합니다.
    (`scp`는 레거시 프로토콜에서 `pwcopy`를 결코 호출하지 않아, SFTP가 안 되는 동안 그것은 동작했습니다.) 빌드는
-   `pwcopy()`에 패치를 적용해 `pw_gecos`를 `""`로 합칩니다.
+   `pwcopy()`에 패치를 적용해 NULL인 `pw_gecos`를 `""`로 바꿉니다.
 
 고정된 버전은 `scripts/build-bundles.sh` 상단에 있습니다(`ZLIB_VERSION`, `RSYNC_VERSION`, `OPENSSH_VERSION`).
 
-## 단일 ABI를 손으로 재현하기
+## 단일 ABI를 수동으로 빌드하기
+
+여기서는 단계를 보여 줍니다. 커밋된 바이트를 얻으려면 재현성 플래그를 추가하는
+`ABIS=arm64-v8a ./scripts/build.sh`를 사용하세요.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

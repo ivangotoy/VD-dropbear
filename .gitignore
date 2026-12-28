@@ -54,7 +54,7 @@ TODO.local*
 *.so
 *.zip
 *.tar.*
-# Per-file .sha256 companions (STANDARDS 8): generated at build before zipping,
+# Per-file .sha256 companions: generated at build before zipping,
 # ride only in the flashable zip, never committed (vdlu-pack excludes them too).
 *.sha256
 

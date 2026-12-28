@@ -31,27 +31,31 @@
 # Konfiguration
 
 Inställningarna ligger i `/data/adb/vddropbear/config` (skapas från `module/common/config.default` vid
-installationen, och vid uppstart bara om de saknas). **WebUI:n** redigerar den här filen åt dig, du kan också redigera den för hand. Den
-läses in som skal, så använd `KEY=value` utan mellanslag runt `=`. Inställningar är inte hemliga och
-ligger på device-encrypted lagring, hemligheter (värdnycklar, authorized keys, lösenordshashar) ligger
+installationen). **WebUI:et** redigerar den här filen åt dig, du kan också redigera den för hand. Den
+läses in som skal, så använd `KEY=value` utan mellanslag runt `=`, och sätt citattecken runt ett värde som
+innehåller mellanslag eller `;`. Inställningar är inte hemliga och
+ligger på device-encrypted lagring, hemligheter (värdnycklar, auktoriserade nycklar, lösenordshashar) ligger
 i hemlighetslagret, aldrig här.
 
-Tillämpa ändringar genom att starta om daemonen (WebUI:ns **Save & restart** gör detta).
+Tillämpa ändringar genom att starta om daemonen (WebUI:ets **Spara och starta om** gör detta). Den senaste
+konfigurationen som verkligen startade sparas i `config.good`: när en ny inte kan starta hämtas port, bindningar,
+mottagningsfönster, värdnyckeltyp och `START_IN_BFU` därifrån. De kan vara vidare än de nya, så en behörighet för
+inloggning eller vidarebefordran förblir då på bara om båda konfigurationerna ger den.
 
 ## Allmänt
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
-| `ENABLED` | `1` | Starta daemonen vid uppstart. `0` inaktiverar den helt. |
-| `START_IN_BFU` | `0` | `0`: starta först efter första upplåsningen (AFU), hemligheter stannar på credential-encrypted (CE) lagring. `1`: starta även före första upplåsningen (BFU), hemligheter flyttas till device-encrypted (DE) lagring, läsbar före upplåsning. |
+| `ENABLED` | `1` | Tillåt daemonen att köra. `0` blockerar varje start (uppstart, Action, WebUI), och när det tillämpas stoppas en körande daemon och dess sessioner. |
+| `START_IN_BFU` | `0` | `0`: starta först efter första upplåsningen (AFU), hemligheter stannar på credential-encrypted (CE) lagring. `1`: starta även före första upplåsningen (BFU), hemligheter ligger på device-encrypted (DE) lagring, läsbar före upplåsning. Att ändra det i WebUI:et flyttar hemligheterna, en ändring för hand gör det inte. |
 | `PORT` | `2222` | Standardport att lyssna på (portar per bindning kan åsidosätta den i `LISTEN_ADDRESSES`). |
 
 ## Lyssning / bindningar (kombinerbara)
 
 Vilken kombination som helst är tillåten, de valda bindningarna slås samman. Om du rensar allt binder
-VD Dropbear loopback i stället för varje gränssnitt.
+VD Dropbear till loopback i stället för till varje gränssnitt.
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Lyssna endast på `127.0.0.1` / `::1`. |
 | `LISTEN_ALL` | `0` | Lyssna på varje gränssnitt (`0.0.0.0` / `::`), exponerar enheten. |
@@ -59,48 +63,50 @@ VD Dropbear loopback i stället för varje gränssnitt.
 | `LISTEN_IPV6` | `1` | Inkludera IPv6-bindningar. |
 | `LISTEN_ADDRESSES` | `""` | Extra specifika bindningar, kommaseparerade: `addr` (använder `PORT`) eller `addr:port`, IPv4 eller IPv6. |
 
-> **SSH över USB (utan wifi, utan ADB).** Slå på telefonens **USB-delning** och lägg till dess USB-adress (vanligtvis `192.168.42.129`) i `LISTEN_ADDRESSES`, med `LISTEN_ALL` av. Daemonen nås då bara via kabeln, vilket för stora överföringar oftast är snabbare och stabilare än trådlöst.
+Vid uppstart binder daemonen själv en adress som inte finns ännu (Wi-Fi ansluter fortfarande, till exempel) så snart den dyker upp, oavsett om daemonen väntade på den för att starta eller redan kördes på sina andra adresser. Efter en manuell start visar statusen de adresser den inte kunde lyssna på: starta om daemonen när de finns.
+
+> **SSH över USB (utan wifi, utan ADB).** Slå på telefonens **USB-delning** och lägg till dess USB-adress (vanligtvis `192.168.42.129`) i `LISTEN_ADDRESSES`, med `LISTEN_ALL` av. Daemonen nås då bara via kabeln, vilket för stora överföringar oftast är snabbare och stabilare än trådlöst. Adressen binds när daemonen startar, så slå på USB-delningen först och välj sedan **Spara och starta om**.
 
 ## Identitet
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Skicka en neutral SSH-identitetsbanner så att skannrar inte kan fingeravtrycka exakt server/version. |
-| `IDENT_STRING` | `""` | En anpassad identitetssträng. Tom använder det neutrala inbyggda standardvärdet. |
+| `HIDE_IDENT` | `1` | Använd `IDENT_STRING` när den är giltig. I alla andra fall är bannern neutral (`SSH-2.0-ssh`), `0` avslöjar aldrig versionen. |
+| `IDENT_STRING` | `""` | En egen identitet: `SSH-2.0-` plus ett namn, under 64 tecken, utan mellanslag eller fler `-`. Tom eller ogiltig använder det neutrala standardvärdet. |
 
 ## Autentisering
 
-En inloggning körs som det konto du autentiserar dig som. Med en nyckel loggar du bara in som **root**; ett konto med lägre behörighet (`shell`, `system`) kräver ett lösenordskonto. Nycklar är standard, lösenord är tillval.
+En inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett konto med lägre behörighet (`shell`, `system`). Nycklar är standard och loggar bara in som root, `shell` och `system` behöver ett lösenord. Lösenord är tillval.
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Tillåt inloggning med publik nyckel (läser de auktoriserade nycklarna i hemlighetslagret). |
 | `PASSWORD_AUTH` | `0` | Tillåt inloggning med lösenord. När den är av startas daemonen med lösenordsautentisering inaktiverad. |
-| `MAX_AUTH_TRIES` | `3` | Högsta antal autentiseringsförsök per anslutning. |
+| `MAX_AUTH_TRIES` | `3` | Tillåtna misslyckade försök per anslutning. `0`, tomt eller ogiltigt betyder `3`. |
 
 ## Session / miljö
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Inloggningsskal (absolut sökväg). Tom använder kontots standard. |
 | `HOME_DIR` | `/data/adb` | Sessionens `HOME` och startkatalog (absolut sökväg). Tom använder roots hem (`/`). |
 | `PASS_ENV` | `1` | Skicka daemonens plattformsmiljö (`BOOTCLASSPATH` osv.) till inloggningssessioner, behövs av root-verktyg som körs över SSH och anropar Androids ramverk (`am`, `content`, `pm`). |
-| `EXTRA_ENV` | `""` | Extra miljö, `K=V;K2=V2` (kräver att `PASS_ENV` är på). |
+| `EXTRA_ENV` | `""` | Extra miljö, `'K=V;K2=V2'` (kräver att `PASS_ENV` är på). En post som inte är `NAME=value` hoppas över. Namn som börjar med `DROPBEAR_` ignoreras. |
 | `IDLE_TIMEOUT` | `0` | Koppla ner efter N sekunders inaktivitet. `0` inaktiverar. |
 | `KEEPALIVE` | `0` | Skicka en keepalive var N:e sekund. `0` inaktiverar. |
 | `RECEIVE_WINDOW` | `""` | Storlek på Dropbears mottagningsfönster. Tom använder standardvärdet. |
 
 ## Vidarebefordran (av som standard)
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Tillåt lokal (`-L`) portvidarebefordran. |
-| `ALLOW_REMOTE_FORWARD` | `0` | Tillåt fjärr-(`-R`)-portvidarebefordran. |
-| `GATEWAY_PORTS` | `0` | Låt vidarebefordrade fjärrportar binda till alla gränssnitt. |
+| `ALLOW_REMOTE_FORWARD` | `0` | Tillåt fjärrportvidarebefordran (`-R`). |
+| `GATEWAY_PORTS` | `0` | Låt vidarebefordrade fjärrportar binda till alla gränssnitt (kräver `ALLOW_REMOTE_FORWARD`). |
 
 ## Värdnyckel
 
-| Key | Default | Meaning |
+| Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `HOSTKEY_TYPE` | `ed25519` | Typ av värdnyckel: `ed25519` eller `ecdsa`. Genereras vid första starten till hemlighetslagret. |
 
@@ -115,11 +121,27 @@ Konfigureras inte här, löses upp utifrån `START_IN_BFU`:
 - **BFU:** `/data/adb/vddropbear/secret`: device-encrypted, läsbar före första upplåsningen.
 
 Det innehåller värdnyckeln, `authorized_keys` och `passwd`-hashfilen. Se
-[BUILDING.md](../BUILDING.md) för lösenordshashens format.
+[BUILDING.md](BUILDING.md) för lösenordshashens format.
+
+## Uppdateraren
+
+Fliken **Uppdateringar** har sina egna inställningar i `/data/adb/vddropbear/vdlu/config`:
+
+| Nyckel | Standard | Betydelse |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Sök efter uppdateringar, och installera dem, när WebUI:et öppnas. |
+| `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart. |
+| `silent_update` | `0` | Visa inte omstartsfältet. |
+| `boot_retry_interval` | `30` | Sekunder mellan försöken när enheten startar offline. |
+| `boot_retry_minutes` | `1440` | Hur länge försöken ska fortsätta. `0` inaktiverar nya försök. |
+| `net_policy` | `any` | Tillåtet nätverk för nedladdningar: `any`, `wifi` eller `mobile`. |
+| `source` | den publika feeden | Varifrån den signerade feeden läses. |
+
+Sätt båda `auto_`-nycklarna till `0` så gör modulen inga nätverksanrop om du inte trycker på en knapp.
 
 ## Gränssnittsinställningar
 
-WebUI:ns språk, tema och gränssnittsskala är **inte** en del av den här konfigurationen. De är
+WebUI:ets språk, tema och gränssnittsskala är **inte** en del av den här konfigurationen. De är
 personliga visningsinställningar, som WebUI behåller på enheten och som väljs under
 **Gränssnitt** på dess flik **Inställningar**, utan påverkan på daemonen eller konfigurationsfilen. Se
 [användarguiden](USER-GUIDE.md).

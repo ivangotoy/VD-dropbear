@@ -40,7 +40,8 @@ del primer desbloqueo (BFU).
 ## 1. Instalar
 
 Flashea el zip del módulo en el gestor de **KernelSU**, **APatch** o **Magisk** (o desde una shell con
-`ksud module install` / `apd module install`), luego abre la **WebUI** del módulo.
+`ksud module install` / `apd module install`) y reinicia, que es cuando el gestor lo activa. Luego
+abre la **WebUI** del módulo.
 
 ## 2. Añadir una clave (recomendado)
 
@@ -67,7 +68,9 @@ Bajo **Ajustes**, establece el **Puerto** y elige los binds. Por defecto VD Drop
 **loopback**, para llegar a él desde tu LAN o una VPN, habilita las interfaces que quieras. Evita
 **Escuchar en todas las interfaces** salvo que entiendas la exposición que supone.
 
-Pulsa **Guardar y reiniciar** para aplicar, luego **Iniciar** si no está ya en marcha.
+Pulsa **Guardar y reiniciar** para aplicar. Las sesiones SSH abiertas sobreviven a un reinicio. Si el daemon no puede
+arrancar con el puerto o las direcciones nuevos, vuelve a escuchar en los últimos que funcionaron, con las opciones
+de inicio de sesión más estrictas entre las antiguas y las nuevas, y la WebUI te lo indica.
 
 ## 5. Conectar
 
@@ -87,7 +90,7 @@ Para transferencias más rápidas y estables, sin ninguna red de por medio, lleg
 
 1. Conecta el cable y, en el teléfono, activa el **anclaje USB** (Ajustes -> Red -> Punto de acceso y anclaje).
 2. El teléfono entra en una pequeña red solo de USB, normalmente en `192.168.42.129`.
-3. En el paso 4 de arriba, añade esa dirección a **Enlaces adicionales** (`LISTEN_ADDRESSES`) y deja **todas las interfaces** desactivado, para que el daemon responda solo por el cable.
+3. Con el anclaje aún activo, vuelve al paso 4 de arriba, añade esa dirección al campo **Binds adicionales** (`LISTEN_ADDRESSES`) y deja **todas las interfaces** desactivado, para que el daemon responda solo por el cable.
 
 Luego conéctate a la dirección USB en lugar de la inalámbrica:
 
@@ -104,20 +107,20 @@ Si `192.168.42.129` no es la dirección en tu dispositivo, mira la interfaz USB 
 Por defecto el daemon se inicia solo **después** de que desbloquees el dispositivo una vez (AFU), porque
 sus secretos residen en almacenamiento cifrado por credenciales. Si necesitas SSH **antes** del primer
 desbloqueo (por ejemplo, para desbloquear un dispositivo de forma remota tras un reinicio), activa
-**Iniciar antes del primer desbloqueo (BFU)**. Los secretos se mueven entonces a almacenamiento cifrado por
-dispositivo, que es legible antes del desbloqueo: un compromiso deliberado y documentado. Consulta
+**Iniciar antes del primer desbloqueo (BFU)**. La WebUI traslada entonces las claves, las contraseñas y la
+clave de host al almacenamiento cifrado por dispositivo, que es legible antes del desbloqueo: un compromiso
+deliberado y documentado. Al desactivarlo, vuelven a su sitio. Consulta
 [Modelo de seguridad](../../README.es.md#modelo-de-seguridad) en el README.
 
 ## 7. Controlar el daemon
 
-- **WebUI:** Iniciar / Detener / Reiniciar, y estado en vivo (en ejecución, PID, puerto, modo, huella de la host
-  key).
-- **Botón Action del gestor:** inicia el daemon si está detenido.
+- **WebUI:** **Iniciar**, **Reiniciar** (las sesiones abiertas sobreviven), **Detener** (también las cierra) y estado en vivo (en ejecución, PID, puerto, modo, huella de la clave de host).
+- **Botón Action del gestor:** inicia el daemon o, si ya está en ejecución, informa de su estado.
 - También se inicia automáticamente en el arranque (salvo que lo deshabilites).
 
 ## 8. Personaliza la interfaz
 
-La sección **Interfaz** de la pestaña **Ajustes** adapta la WebUI a ti, sin tocar el daemon:
+La sección **Interfaz**, en la parte superior de **Ajustes**, adapta la WebUI a ti sin tocar el daemon:
 
 - **Idioma.** Elige entre 22 idiomas. El diseño sigue automáticamente las escrituras de derecha a
   izquierda (árabe, persa).
@@ -127,17 +130,23 @@ La sección **Interfaz** de la pestaña **Ajustes** adapta la WebUI a ti, sin to
 Cada elección se guarda en el dispositivo y se aplica la próxima vez que abras la WebUI. Nada de esto
 cambia cómo se ejecuta el daemon SSH.
 
+## 9. Actualizaciones
+
+El módulo se actualiza solo desde un feed firmado, y esto viene **activado por defecto**: comprueba e instala en
+el arranque y cuando abres la WebUI. La pestaña **Actualizaciones** tiene los dos interruptores, una
+comprobación manual, una política de red (cualquiera, solo Wi-Fi, solo móvil) y un modo silencioso. Consulta la
+[Configuración](CONFIGURATION.md) para ver todas las claves.
+
 ## Resolución de problemas
 
-- **No arranca.** Revisa `/data/adb/vddropbear/state/daemon.log`. Asegúrate de que **Activado al arranque** esté
-  activado y de que se haya podido generar una host key.
+- **No arranca.** Revisa `/data/adb/vddropbear/state/daemon.log`. Asegúrate de que **Activado** esté
+  activado y de que se haya podido generar una clave de host. Si las direcciones en las que escucha aún no existen en el arranque, se inicia solo en cuanto aparece una.
 - **Clave rechazada.** Confirma que la línea de la clave pública es exactamente la que ofrece tu cliente,
-  y que inicias sesión como `root`: con claves solo se entra como root (`shell` o `system` necesita una
-  cuenta con contraseña).
+  y que el nombre de usuario es `root`: el inicio de sesión por clave funciona solo para root.
 - **No puedo conectar desde otra máquina.** Probablemente sigues con el bind solo a loopback: habilita
   la interfaz que necesites y reinicia.
-- **SFTP/scp falla pero la shell funciona.** Asegúrate de que el `sftp-server` incluido se distribuyó
-  para tu ABI, el estado de la WebUI muestra la ABI detectada.
+- **SFTP/scp falla pero la shell funciona.** Las herramientas de transferencia de archivos se compilan para Android 9 y
+  posteriores, y solo están disponibles para `root`. El estado de la WebUI muestra la ABI detectada.
 
 <!-- doc-footer -->
 

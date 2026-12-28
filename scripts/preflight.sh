@@ -58,17 +58,28 @@ import json,hashlib,sys
 d=json.load(open('module/bin/PROVENANCE.json'))
 bad=[f'{a}/{b}' for b,m in d['binaries'].items() for a,i in m['abi'].items()
      if hashlib.sha256(open(f'module/bin/{a}/{b}','rb').read()).hexdigest()!=i['sha256']]
+# the copy beside each ABI's binaries must say the same
+for a in sorted({a for m in d['binaries'].values() for a in m['abi']}):
+    for b in json.load(open(f'module/bin/{a}/PROVENANCE.json'))['binaries']:
+        raw=open(f"module/bin/{a}/{b['file']}",'rb').read()
+        if hashlib.sha256(raw).hexdigest()!=b['sha256'] or len(raw)!=b['bytes']: bad.append(f"{a}/PROVENANCE.json: {b['file']}")
+for x in bad: print('    ',x)
 sys.exit(1 if bad else 0)
 PY
 else info "no module/bin (slim build without committed bins)"; fi
 # Naming-provenance audit over EVERY bundled binary (module/bin/ AND module/vdlu/verify/ per-ABI):
-# each must be named in a PROVENANCE.json beside it (STANDARDS 8). [2] hashes module/bin/ only; this
+# each must be named in a PROVENANCE.json beside it. [2] hashes module/bin/ only, this
 # adds the vdlu/verify/ verify binaries that the module/bin/ loop never reaches.
 if [ -x .github/scripts/provenance-check.sh ]; then
   sh .github/scripts/provenance-check.sh module >/dev/null 2>&1 \
     && ok "every bundled binary (bin/ + vdlu/verify/) named in a PROVENANCE.json" \
     || bad "a bundled binary lacks naming provenance (see provenance-check.sh)"
 fi
+
+# service.sh repeats these because the feed never updates vdlu/: the two must not drift apart.
+for kv in $(sed -n 's/^    for _kv in \(.*\); do$/\1/p' module/service.sh); do
+  grep -qxF "$kv" module/vdlu/config.default || bad "service.sh repairs the updater config with $kv, config.default says otherwise"
+done
 
 # 3. baseline.json IS a fresh pack of the current tree: signed, versionCode matches module.prop,
 #    and every listed file's raw sha256 matches the committed tree (module/<path>, with a repo-root
@@ -142,7 +153,7 @@ done
 [ "$sherr" = 0 ] && ok "all shell scripts pass sh -n"
 if command -v node >/dev/null; then
   jserr=0
-  for j in module/webroot/*.js module/webroot/lang/*.js; do
+  for j in module/webroot/*.js module/webroot/lang/*.js module/webroot/vdlu-i18n/*.js; do
     [ -f "$j" ] || continue
     node --check "$j" 2>/dev/null || { bad "JS syntax error: $j"; jserr=1; }
   done
@@ -157,10 +168,34 @@ if command -v python3 >/dev/null; then
     python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$jq" 2>/dev/null || { bad "invalid JSON: $jq"; jsonerr=1; }
   done
   [ "$jsonerr" = 0 ] && ok "all lang/*.json + config.json valid"
+  # a string the page asks for but English lacks would show its raw key name in every language
+  miss=$(python3 - <<'PY'
+import json,re
+w='module/webroot/'; en=json.load(open(w+'lang/en.json'))
+js=open(w+'scripts.js').read(); html=open(w+'index.html').read()
+used=set(re.findall(r'\bt\("([a-z][A-Za-z0-9_]+)"\s*[,)]',js))|set(re.findall(r'data-i18n(?:-ph|-title|-aria)?="([^"]+)"',html))
+used|=set(re.findall(r'"((?:toast|err|keys|pw)_[a-z_]{2,})"',js))
+used={k for k in used if not k.endswith('_')}|{'set_'+k for k in re.findall(r'"([A-Z][A-Z0-9_]+)"',js.split('const TOGGLES')[1].split('];\nlet CFG')[0])}
+print(' '.join(sorted(k for k in used if not en.get(k))))
+PY
+)
+  [ -z "$miss" ] && ok "every string the page uses exists in English" || bad "missing strings: $miss"
 fi
 
+# A rollback must never leave the daemon more open than a config the user chose to run.
+rb=$(sh tools/rollback-test.sh 2>&1) && ok "start logic tests (rollback, retry at boot)" || { bad "start logic tests:"; echo "$rb" | grep -v '^ok'; }
+
+# The page itself, in a real browser: syntax checks cannot see a wrong flow.
+python3 tools/webui-test.py >"${TMPDIR:-/tmp}/vddb-webui-test.$$" 2>&1; ui=$?
+case "$ui" in
+  0) ok "WebUI behaviour tests ($(tail -1 "${TMPDIR:-/tmp}/vddb-webui-test.$$") passed)" ;;
+  3) info "WebUI behaviour tests skipped ($(tail -1 "${TMPDIR:-/tmp}/vddb-webui-test.$$"))" ;;
+  *) bad "WebUI behaviour tests:"; grep -v '^PASS' "${TMPDIR:-/tmp}/vddb-webui-test.$$" ;;
+esac
+rm -f "${TMPDIR:-/tmp}/vddb-webui-test.$$"
+
 # 8. Every GitHub release must be authored by github-actions[bot], never a human
-#    (owner HARD rule, auditability: github_release_sempre_bot_author). Two ways it
+#    (auditability). Two ways it
 #    regresses: `draft: true` (then a human clicks "Publish" in the UI and the release
 #    is attributed to them) or a PAT on the release step (attributed to that user).
 #    The default GITHUB_TOKEN publishing a non-draft release authors it as the bot.

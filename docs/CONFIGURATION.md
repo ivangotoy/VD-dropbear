@@ -39,15 +39,18 @@ storage, secrets (host keys, authorized keys, password hashes) live in the secre
 Apply changes by restarting the daemon (the WebUI's **Save & restart** does this). A hand-edited
 number or host-key type that cannot be used takes its default, and the start says so in `daemon.log`
 (for example `config: PORT is not valid, using 2222`); so does an `IDENT_STRING` the server will not send
-(`config: IDENT_STRING is not valid, using SSH-2.0-ssh`).
+(`config: IDENT_STRING is not valid, using SSH-2.0-ssh`). The last configuration that really started is kept in
+`config.good`: when a new one cannot start, its port, binds, receive window, host-key type and `START_IN_BFU`
+come back from there. Those may be wider than the new ones, so a login or forwarding permission then stays on
+only if both configurations grant it.
 
 ## General
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `ENABLED` | `1` | Start the daemon at boot. `0` disables it entirely. |
-| `START_IN_BFU` | `0` | `0`: start only after first unlock (AFU); secrets stay on credential-encrypted (CE) storage. `1`: also start before first unlock (BFU); secrets move to device-encrypted (DE) storage, readable before unlock. Switching it in the WebUI moves the host key, `authorized_keys` and `passwd` to the other store (with the device unlocked; a file already in the target store is kept). If they cannot be moved, the save fails with `err: secrets not moved` and nothing changes. A hand edit of this file moves nothing. |
-| `PORT` | `2222` | Default listening port (per-bind ports can override it in `LISTEN_ADDRESSES`). The WebUI accepts 1-65535 only; a hand-edited value that is not a whole number in that range starts the server on `2222`. |
+| `ENABLED` | `1` | Allow the daemon to run. `0` blocks every start (boot, Action, WebUI), and applying it stops a running daemon and its sessions. |
+| `START_IN_BFU` | `0` | `0`: start only after first unlock (AFU), secrets stay on credential-encrypted (CE) storage. `1`: also start before first unlock (BFU), secrets live on device-encrypted (DE) storage, readable before unlock. Changing it in the WebUI moves the secrets, a hand edit does not. |
+| `PORT` | `2222` | Default listening port (per-bind ports can override it in `LISTEN_ADDRESSES`). |
 
 ## Listening / binds (composable)
 
@@ -62,16 +65,19 @@ loopback rather than every interface.
 | `LISTEN_IPV6` | `1` | Include IPv6 binds. |
 | `LISTEN_ADDRESSES` | `""` | Extra specific binds, comma-separated: `addr` (uses `PORT`) or `addr:port`, IPv4 or IPv6; an IPv6 address with a port needs brackets: `[addr]:port`. |
 
+At boot, an address that does not exist yet (Wi-Fi still connecting, for example) is bound by the daemon itself once it appears, whether the daemon was waiting for it to start or was already running on its other addresses. After a start by hand, the status shows the addresses it could not listen on: restart the daemon once they exist.
+
 > **SSH over USB (no wifi, no ADB).** Turn on the phone's **USB tethering** and add its USB address
 > (usually `192.168.42.129`) to `LISTEN_ADDRESSES`, with `LISTEN_ALL` off. The daemon is then reachable
 > only through the cable, which is typically faster and steadier than wireless for large transfers.
+> The address is bound when the daemon starts, so turn tethering on first, then **Save & restart**.
 
 ## Identity
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Send a neutral SSH identity banner so scanners cannot fingerprint the exact server/version. `0` only stops passing `IDENT_STRING`: the patched binary has no product/version banner and sends its neutral built-in `SSH-2.0-ssh`. |
-| `IDENT_STRING` | `""` | A custom identity string, used when `HIDE_IDENT=1`. It must start with `SSH-2.0-`, be shorter than 64 bytes and have no spaces and no `-` after that prefix; otherwise, or when empty, the neutral built-in `SSH-2.0-ssh` is sent. The WebUI refuses to save a non-empty value that does not follow this rule while `HIDE_IDENT=1`. |
+| `HIDE_IDENT` | `1` | Use `IDENT_STRING` when it is valid. The banner is neutral (`SSH-2.0-ssh`) in every other case, `0` never reveals the version. |
+| `IDENT_STRING` | `""` | A custom identity: `SSH-2.0-` plus a name, under 64 characters, no space or further `-`. Empty or invalid uses the neutral default. |
 
 ## Authentication
 
@@ -81,7 +87,7 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Allow public-key login (reads the authorized keys in the secret store). |
 | `PASSWORD_AUTH` | `0` | Allow password login. When off, the daemon is started with password auth disabled. |
-| `MAX_AUTH_TRIES` | `3` | Maximum authentication attempts per connection. A value that is not a whole number counts as `3`; empty or `0` leaves Dropbear's own limit. |
+| `MAX_AUTH_TRIES` | `3` | Failed attempts allowed per connection. `0`, blank or invalid means `3`. |
 
 ## Session / environment
 
@@ -89,10 +95,10 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login shell (absolute path). Blank = account default. |
 | `HOME_DIR` | `/data/adb` | Session `HOME` and starting directory (absolute path). Blank = root's home (`/`). |
-| `EXTRA_ENV` | `""` | Extra environment, `K=V;K2=V2` (needs `PASS_ENV` on). A pair named `DROPBEAR_*` is skipped and logged: that prefix is reserved for the module's own settings. |
-| `PASS_ENV` | `1` | Pass the daemon's environment (the platform variables it was started with, such as `BOOTCLASSPATH`) on to login sessions (Dropbear `-e`). Tools run over SSH that call into the Android framework (`am`, `content`, `pm`) need it. `0` gives sessions a bare login environment. |
-| `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` (or a value that is not a whole number) disables. |
-| `KEEPALIVE` | `0` | Send a keepalive every N seconds. `0` (or a value that is not a whole number) disables. |
+| `PASS_ENV` | `1` | Pass the daemon's platform environment (`BOOTCLASSPATH` etc.) to login sessions, needed by root-ops tools run over SSH that shell out to the Android framework (`am`, `content`, `pm`). |
+| `EXTRA_ENV` | `""` | Extra environment, `'K=V;K2=V2'` (needs `PASS_ENV` on). An entry that is not `NAME=value` is skipped. Names starting with `DROPBEAR_` are ignored. |
+| `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` disables. |
+| `KEEPALIVE` | `0` | Send a keepalive every N seconds. `0` disables. |
 | `RECEIVE_WINDOW` | `""` | Dropbear receive window size. Empty uses the default. |
 
 ## Forwarding (off by default)
@@ -101,7 +107,7 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Allow local (`-L`) port forwarding. |
 | `ALLOW_REMOTE_FORWARD` | `0` | Allow remote (`-R`) port forwarding. |
-| `GATEWAY_PORTS` | `0` | Let forwarded remote ports bind to all interfaces. |
+| `GATEWAY_PORTS` | `0` | Let forwarded remote ports bind to all interfaces (needs `ALLOW_REMOTE_FORWARD`). |
 
 ## Host key
 
@@ -124,11 +130,27 @@ sets `authorized_keys` back to mode `0600`, owner root: the SSH server refuses a
 group- or other-writable or owned by another account. See
 [BUILDING.md](BUILDING.md) for the password hash format.
 
+## Updater
+
+The **Updates** tab keeps its own settings in `/data/adb/vddropbear/vdlu/config`:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Check for updates, and install them, when the WebUI opens. |
+| `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot is still finished. |
+| `silent_update` | `0` | Do not show the reboot bar. |
+| `boot_retry_interval` | `30` | Seconds between tries when the device boots offline. |
+| `boot_retry_minutes` | `1440` | How long to keep trying. `0` disables the retry. |
+| `net_policy` | `any` | Network allowed for downloads: `any`, `wifi` or `mobile`. |
+| `source` | the public feed | Where the signed feed is read from. |
+
+Set both `auto_` keys to `0` and the module makes no network request unless you press a button.
+
 ## Interface preferences
 
 The WebUI's language, theme and interface scale are **not** part of this configuration. They are
-personal display settings, kept by the WebUI on the device and chosen under **Interface** in its
-**Settings** tab, with no effect on the daemon or the config file. See the [user guide](USER-GUIDE.md).
+personal display settings, kept by the WebUI on the device and chosen under **Interface** in its **Settings** tab, with
+no effect on the daemon or the config file. See the [user guide](USER-GUIDE.md).
 
 <!-- doc-footer -->
 

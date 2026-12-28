@@ -36,29 +36,28 @@ VD Dropbear bir SSH sunucusu başlatır ve **oturum açma varsayılan olarak roo
 cihazınızın güvenliği, bu sunucunun yapılandırmasının ve kimlik bilgilerinin güvenliğine eşittir. Lütfen:
 
 - **Parolalar yerine açık anahtarları tercih edin.** Parolayla oturum açma varsayılan olarak kapalıdır.
-- Parola kullanmanız gerekiyorsa güçlü bir parola kullanın. WebUI bir asgari değer dayatır ve yalnızca bir karma saklar.
+- Parola kullanmanız gerekiyorsa güçlü bir parola kullanın. WebUI bir asgari değer dayatır ve yalnızca bir özet saklar.
 - **Bağlantı noktasını kamuya açık internete açmayın.** Loopback'e veya güvenilir bir LAN'a bağlayın
   ya da bir VPN / tünel üzerinden erişin.
-- **BFU takasını** anlayın: kilit açılmadan başlatmayı etkinleştirmek, host key'i ve kimlik bilgilerini
-  cihaz kilidi açılmadan önce okunabilen device-encrypted depoya yerleştirir. Kilit açılışı öncesi SSH'ye
+- **BFU ödünleşmesini** anlayın: kilit açılmadan başlatmayı etkinleştirmek, host key'i ve kimlik bilgilerini
+  cihaz kilidi açılmadan önce okunabilen cihaz şifrelemeli depoya yerleştirir. Kilit açılışı öncesi SSH'ye
   ihtiyacınız yoksa kapalı bırakın.
 - İhtiyacınız olmadıkça yönlendirmeyi kapalı tutun (varsayılan olarak kapalıdır).
 
 ## VD Dropbear yardımcı olmak için neler yapar
 
-- Ağ tarayıcılarının tam sunucu ve sürümü parmak izleyememesi için nötr, bilgi vermeyen bir sürüm
-  banner'ı.
-- Varsayılan olarak credential-encrypted depoda kimlik bilgileri (yalnızca kilidi açtıktan sonra şifresi çözülür).
-- SSH daemon'u kendine ait hiçbir ağ çağrısı yapmaz, telemetri yok, analitik yok. Artımlı güncelleyici (VDLU) **varsayılan olarak açıktır**: önyüklemede ve WebUI açıldığında imzalı beslemesini git.digtvbg.com'dan indirir ve değişenleri kurar. Bunu durdurmak için **Güncellemeler** sekmesindeki iki anahtarı da kapatın.
+- Ağ tarayıcılarının tam sunucuyu ve sürümü belirleyememesi için nötr, bilgi vermeyen bir sürüm başlığı.
+- Varsayılan olarak kimlik bilgisi şifrelemeli depoda kimlik bilgileri (yalnızca kilidi açtıktan sonra şifresi çözülür).
+- SSH daemon'u kendine ait hiçbir ağ çağrısı yapmaz, telemetri yok, analitik yok. Artımlı güncelleyici (VDLU) **varsayılan olarak açıktır**: önyüklemede ve WebUI açıldığında imzalı beslemesini GitHub Pages'ten indirir ve değişenleri kurar. Bunu durdurmak için **Güncellemeler** sekmesindeki iki anahtarı da kapatın.
 
 ## Desteklenen sürümler
 
-Güvenlik düzeltmeleri en son sürüme iner. Sunucu ikilisi upstream Dropbear'ı izler. Bir upstream
-güvenlik sürümü elle yeniden derlenip commit edilir, ardından bir sonraki sürümde gönderilir.
+Güvenlik düzeltmeleri en son sürümde yayımlanır. Sunucu ikilisi upstream Dropbear'ı izler. Bir upstream
+güvenlik sürümü elle yeniden derlenip commit edilir, ardından bir sonraki sürümle yayımlanır.
 
 ## Bir güvenlik açığını bildirme
 
-Lütfen güvenlik sorunlarını kamuya açık bir sorun olarak değil, özel olarak bildirin:
+Lütfen güvenlik sorunlarını herkese açık bir issue olarak değil, özel olarak bildirin:
 
 - **E-posta:** vd.priv8@pm.me
 - **Telegram:** [@VD_Priv8](https://t.me/VD_Priv8)

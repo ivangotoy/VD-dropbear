@@ -67,20 +67,21 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # de actieve configuratie die jij (of de WebUI) bewerkt
+├── config.good         # de laatste configuratie die is gestart
+├── bin/                # links naar de meegeleverde tools voor deze ABI
+├── state/daemon.log    # het daemon-log
+├── vdlu/               # instellingen en status van de updater
+└── secret/             # geheimen, ALLEEN wanneer START_IN_BFU=1 (device-encrypted)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # geheimen standaard (credential-encrypted, alleen AFU)
+    ├── hostkey_<type>  # de hostsleutel
+    ├── authorized_keys # publieke sleutels
+    └── passwd          # wachtwoordhashes (PBKDF2)
 ```
 
-De runtimeconfiguratie en geheimen worden bij het verwijderen bewust behouden, zodat een herinstallatie je instellingen en sleutels behoudt. Om ze te wissen, verwijder die mappen met de hand.
+De runtimeconfiguratie en geheimen worden bij het verwijderen bewust behouden, zodat een herinstallatie je instellingen en sleutels behoudt. Om ze te wissen, verwijder die mappen met de hand. Het daemonlogboek en de werkbestanden van de updater (downloads, terugzetkopieën) worden verwijderd. De instellingen van de updater blijven staan.
 
 <!-- doc-footer -->
 

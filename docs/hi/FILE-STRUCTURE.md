@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # लाइव कॉन्फ़िगरेशन जिसे आप (या WebUI) संपादित करते हैं
+├── config.good         # आखिरी कॉन्फ़िगरेशन जो शुरू हुआ
+├── bin/                # इस ABI के बंडल किए गए टूल के लिंक
+├── state/daemon.log    # डेमॉन लॉग
+├── vdlu/               # अपडेटर की सेटिंग्स और स्थिति
+└── secret/             # सीक्रेट्स, केवल तभी जब START_IN_BFU=1 (डिवाइस-एन्क्रिप्टेड)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # डिफ़ॉल्ट रूप से सीक्रेट्स (क्रेडेंशियल-एन्क्रिप्टेड, केवल AFU)
+    ├── hostkey_<type>  # होस्ट कुंजी
+    ├── authorized_keys # सार्वजनिक कुंजियाँ
+    └── passwd          # पासवर्ड हैश (PBKDF2)
 ```
 
 रनटाइम कॉन्फ़िग और सीक्रेट को जानबूझकर तब भी रखा जाता है जब आप अनइंस्टॉल करते हैं, ताकि पुनः इंस्टॉल करने
-पर आपकी सेटिंग्स और कुंजियाँ बनी रहें। इन्हें मिटाने के लिए, उन डायरेक्टरियों को हाथ से हटाएँ।
+पर आपकी सेटिंग्स और कुंजियाँ बनी रहें। इन्हें मिटाने के लिए, उन डायरेक्टरियों को हाथ से हटाएँ। डेमॉन का लॉग और अपडेटर की कार्य फ़ाइलें (डाउनलोड, रोलबैक की प्रतियाँ) हटा दी जाती हैं। अपडेटर की अपनी सेटिंग्स बनी रहती हैं।
 
 <!-- doc-footer -->
 

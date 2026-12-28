@@ -67,20 +67,21 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # 사용자(또는 WebUI)가 편집하는 라이브 설정
+├── config.good         # 마지막으로 시작된 설정
+├── bin/                # 이 ABI용으로 함께 제공되는 도구의 링크
+├── state/daemon.log    # 데몬 로그
+├── vdlu/               # 업데이터 설정과 상태
+└── secret/             # 시크릿, START_IN_BFU=1일 때만 (기기 암호화)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # 기본 시크릿 (자격 증명 암호화, AFU 전용)
+    ├── hostkey_<type>  # 호스트 키
+    ├── authorized_keys # 공개 키
+    └── passwd          # 비밀번호 해시 (PBKDF2)
 ```
 
-런타임 설정과 시크릿은 제거해도 의도적으로 유지되므로, 재설치해도 설정과 키가 그대로 남습니다. 지우려면 그 디렉터리들을 직접 삭제하십시오.
+런타임 설정과 시크릿은 제거해도 의도적으로 유지되므로, 재설치해도 설정과 키가 그대로 남습니다. 지우려면 그 디렉터리들을 직접 삭제하십시오. 데몬 로그와 업데이터의 작업 파일(다운로드, 롤백용 복사본)은 삭제됩니다. 업데이터 자체의 설정은 남습니다.
 
 <!-- doc-footer -->
 

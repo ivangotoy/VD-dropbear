@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # الإعدادات الحيّة التي تحرّرها أنت (أو الـ WebUI)
+├── config.good         # آخر إعدادات بدأ بها الخادم
+├── bin/                # روابط إلى الأدوات المُضمَّنة لهذا الـ ABI
+├── state/daemon.log    # سجلّ الخادم الخفي
+├── vdlu/               # إعدادات المُحدِّث وحالته
+└── secret/             # الأسرار، فقط عندما START_IN_BFU=1 (مشفَّرة بالجهاز)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # الأسرار افتراضيًا (مشفَّرة ببيانات الاعتماد، AFU فقط)
+    ├── hostkey_<type>  # مفتاح المضيف
+    ├── authorized_keys # المفاتيح العامة
+    └── passwd          # تجزئات كلمة المرور (PBKDF2)
 ```
 
 يُحتفَظ عمداً بإعدادات وقت التشغيل والأسرار عند إلغاء التثبيت، فتحافظ إعادة التثبيت على إعداداتك
-ومفاتيحك. ولمسحها، احذف تلك الأدلة يدوياً.
+ومفاتيحك. ولمسحها، احذف تلك الأدلة يدوياً. يُحذف سجل الخادم وملفات عمل المحدِّث (التنزيلات ونسخ الاستعادة). أما إعدادات المحدِّث نفسه فتبقى.
 
 <!-- doc-footer -->
 

@@ -80,25 +80,25 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
 - **Jeden demon, zawsze.** Uruchamia się przy starcie systemu i z przycisku **Action** w menedżerze, a z
   poziomu WebUI możesz go w dowolnej chwili **uruchomić / zatrzymać / zrestartować**, nigdy więcej niż jedna instancja.
 - **Wszystko jest konfigurowalne** z WebUI (lub `/data/adb/vddropbear/config`):
-  - port oraz bind na loopback / all / IPv4 / IPv6 / konkretne adresy
+  - port oraz powiązania: loopback / wszystkie / IPv4 / IPv6 / konkretne adresy
   - **start przed pierwszym odblokowaniem (BFU) lub dopiero po nim (AFU)**, jeden przełącznik
   - uwierzytelnianie kluczem publicznym i/lub hasłem, maksymalna liczba prób uwierzytelnienia
-  - powłoka logowania, `HOME`, dodatkowe environment
-  - idle timeout, keepalive, receive window
-  - lokalne / zdalne przekierowanie portów oraz gateway ports (wszystko domyślnie **wyłączone**)
-  - typ host-key (ed25519 / ecdsa)
+  - powłoka logowania, `HOME`, dodatkowe środowisko
+  - limit bezczynności, keepalive, okno odbioru
+  - lokalne / zdalne przekierowanie portów oraz porty bramy (wszystko domyślnie **wyłączone**)
+  - typ klucza hosta (ed25519 / ecdsa)
 - **Ukryty baner wersji.** Protokół SSH wymaga *jakiegoś* banera, więc nie można go usunąć, ale VD Dropbear
   zastępuje go nieinformatywnym, dzięki czemu skanery nie mogą zidentyfikować dokładnego serwera ani wersji
   i wycelować w niego ataków na znane wersje.
 - **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#model-bezpieczeństwa)).
-- **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Kluczem zalogujesz się
-  tylko jako **root**; konto z hasłem dotyczy **roota** albo konta Androida o niższych uprawnieniach (`shell`,
-  `system`). WebUI wymusza
+- **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Logowanie działa jako konto,
+  którym się uwierzytelniasz: domyślnie **root** albo, z hasłem, konto Androida o niższych uprawnieniach (`shell`,
+  `system`). Logowanie kluczem działa tylko dla roota. WebUI wymusza
   minimalną siłę hasła i nigdy nie przechowuje hasła jako zwykłego tekstu.
 - **Wbudowany transfer i synchronizacja plików.** Pakiet zawiera `sftp-server`, `scp` i `rsync`, więc SFTP,
   sshfs, klienci graficzni oraz kopie zapasowe, wszystko działa przez to samo połączenie.
 - **SSH przez USB, bez ADB.** Włącz tethering USB i przypnij demona do adresu USB: ta sama sesja przez kabel, szybsza i stabilniejsza niż wifi przy dużych transferach.
-- **Każde urządzenie i emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Każde urządzenie i emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Demon jest budowany dla Androida 7.0 i nowszych, a narzędzia do transferu plików dla Androida 9.
 - **Zlokalizowany WebUI z możliwością zmiany motywu.** Interfejs mówi w 22 językach (rozpoznaje pismo
   od prawej do lewej dla arabskiego i perskiego), z motywami **Systemowy / Ciemny / Jasny** oraz
   regulowaną skalą interfejsu. Każdy wybór jest zapamiętywany na urządzeniu, wszystko w sekcji **Interfejs** na karcie **Ustawienia**.
@@ -119,28 +119,29 @@ Ponieważ projekt jest zbudowany tak, aby był **przyjazny dla AI**: udokumentow
 [kontrakt env](patches/README.md) środowiska uruchomieniowego, przewidywalne ścieżki i status w zwykłym tekście,
 agent może odkryć sposób jego użycia bez zgadywania.
 
-> **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a kluczem zalogujesz się
-> tylko jako root. Konto o niższych uprawnieniach (`shell`, `system`) wymaga konta z hasłem, zobacz
-> ostrzeżenie poniżej. Przekazując dostęp agentowi, daj mu własne poświadczenia (nie swój osobisty klucz),
-> załóż mu konto z hasłem dla `shell`, jeśli chcesz ograniczyć jego zasięg, ogranicz bindy
-> do zaufanych sieci (loopback lub VPN zamiast otwartego internetu), bez takiego konta pozostaw uwierzytelnianie hasłem wyłączone i
-> pamiętaj, że w dowolnej chwili możesz z poziomu WebUI unieważnić klucz lub zatrzymać demona.
+> **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a możesz też zalogować się
+> na konto o niższych uprawnieniach (`shell`, `system`), zobacz
+> ostrzeżenie poniżej. Przekazując dostęp agentowi, daj mu własne poświadczenia (nie swój osobisty klucz) i ogranicz
+> powiązania do zaufanych sieci (loopback lub VPN zamiast otwartego internetu). Aby ograniczyć jego zasięg, skieruj go na
+> konto o niższych uprawnieniach, takie jak `shell`, które wymaga logowania hasłem, w przeciwnym razie pozostaw
+> uwierzytelnianie hasłem wyłączone. Usunięcie klucza blokuje nowe logowania, a **Zatrzymaj** w WebUI zamyka też
+> wszystkie otwarte sesje.
 
 ## Instalacja
 
 Wgraj zip modułu w menedżerze KernelSU, APatch lub Magisk (albo z wiersza poleceń za pomocą
-`ksud module install` / `apd module install`), otwórz **WebUI** modułu, aby ustawić port i dodać swoje klucze,
-a następnie uruchom ponownie (lub naciśnij **Action**, aby uruchomić go teraz).
+`ksud module install` / `apd module install`) i uruchom urządzenie ponownie, bo dopiero wtedy menedżer aktywuje moduł. Potem otwórz jego **WebUI**,
+ustaw port i dodaj swoje klucze.
 
 ## Model bezpieczeństwa
 
 ### Gdzie żyją sekrety: BFU vs AFU
 
-`/data/adb` to pamięć **device-encrypted (DE)**: jest odszyfrowywana *zanim* użytkownik odblokuje telefon
+`/data/adb` to pamięć **szyfrowana na poziomie urządzenia (DE)**: jest odszyfrowywana *zanim* użytkownik odblokuje telefon
 (Before First Unlock), więc wszystko, co się tam znajduje, jest odczytywalne przed odblokowaniem. `/data/misc_ce`
-to **credential-encrypted (CE)**: Android utrzymuje ją zaszyfrowaną, dopóki użytkownik nie odblokuje (After First Unlock).
+to pamięć **szyfrowana poświadczeniami (CE)**: Android utrzymuje ją zaszyfrowaną, dopóki użytkownik nie odblokuje (After First Unlock).
 
-- **Tryb AFU (domyślny, `START_IN_BFU=0`):** demon czeka na odblokowanie i odczytuje swój host key,
+- **Tryb AFU (domyślny, `START_IN_BFU=0`):** demon czeka na odblokowanie i odczytuje swój klucz hosta,
   `authorized_keys` oraz hashe haseł z pamięci CE. Maksymalna ochrona, SSH działa dopiero po tym, jak urządzenie
   zostanie odblokowane co najmniej raz od uruchomienia.
 - **Tryb BFU (`START_IN_BFU=1`):** demon startuje przed odblokowaniem, dzięki czemu możesz zalogować się przez SSH
@@ -148,9 +149,11 @@ to **credential-encrypted (CE)**: Android utrzymuje ją zaszyfrowaną, dopóki u
   odczytywalne przed odblokowaniem, to celowy i udokumentowany kompromis. Włączaj go tylko, jeśli potrzebujesz
   SSH przed odblokowaniem.
 
+Przełączenie trybu w WebUI przenosi klucze, hasła i klucz hosta do drugiego magazynu, więc nie zostaje po nich nic
+czytelnego. Jeśli edytujesz plik konfiguracyjny ręcznie, przenieś je samodzielnie.
+
 Celowo **nie** dodajemy własnego szyfrowania na wierzchu CE: jest już zaszyfrowane poświadczeniem użytkownika, a
-nałożenie kolejnego szyfru wymagałoby klucza, który musiałby gdzieś się znajdować (na DE byłby ujawniony;
-wyprowadzenie go z poświadczenia użytkownika to po prostu ponowna implementacja CE). To kupiłoby fałszywe poczucie
+nałożenie kolejnego szyfru wymagałoby klucza, który musiałby gdzieś się znajdować (na DE byłby ujawniony, a wyprowadzenie go z poświadczenia użytkownika to po prostu ponowna implementacja CE). To kupiłoby fałszywe poczucie
 bezpieczeństwa, a nie prawdziwą ochronę.
 
 ### Hasła
@@ -158,7 +161,7 @@ bezpieczeństwa, a nie prawdziwą ochronę.
 Logowanie hasłem jest **domyślnie wyłączone**, ponieważ logowanie domyślnie to root, a klucze są o wiele bezpieczniejsze.
 Gdy jednak ustawisz hasło, WebUI wymusza minimalną siłę i przechowuje wyłącznie hash, nigdy zwykły tekst.
 
-## Build
+## Kompilacja
 
 Binarka serwera jest budowana z **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** z niewielkim,
 audytowalnym zestawem patchy (zobacz [`patches/`](patches/)): neutralny/konfigurowalny ciąg tożsamości, sterowane
@@ -231,7 +234,7 @@ VD Dropbear to niezależny, nieoficjalny projekt, niezwiązany z żadną stroną
 „Android" jest znakiem towarowym Google LLC. „SSH" jest zarejestrowanym znakiem towarowym SSH Communications
 Security. VD Dropbear działa w całości na twoim urządzeniu.
 
-## Tags
+## Etykiety
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

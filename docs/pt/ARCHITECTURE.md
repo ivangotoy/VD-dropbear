@@ -41,17 +41,22 @@ dispositivo, tudo o que é específico é configuração de execução ou um seg
   Dropbear e gerenciar uma única instância do daemon (start / stop / status / restart).
 - `module/service.sh`: entrada de boot. Respeita a política de início BFU/AFU, no modo AFU, aguarda o
   armazenamento criptografado por credencial desbloquear sem travar o boot.
-- `module/action.sh`: o botão **Action** do gerenciador: inicia o daemon se estiver parado. Ele nunca lê o stdin e
+- `module/action.sh`: o botão **Action** do gerenciador: inicia o daemon ou, se ele já estiver em execução, informa o status. Ele nunca lê o stdin e
   desacopla o daemon em sua própria sessão, para que o gerenciador não trave.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: o backend e a página da WebUI.
 - `patches/`: patches pequenos e auditáveis aplicados ao Dropbear upstream no momento da compilação.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: a compilação. `.github/workflows/release.yml`: um
-  dispatch manual que zipa a árvore commitada e publica a release.
+  dispatch manual que recompila os binários, comprova que são iguais aos commitados, zipa a árvore e publica
+  a release.
 
 ## Ciclo de vida do daemon (instância única)
 
-`vddb_start` carrega a configuração, para qualquer instância em execução, garante que exista uma chave
-de host e então inicia um daemon. O binário é distribuído como `vddropbear`, de modo que seu nome de
+`vddb_start` carrega a configuração, garante que exista uma chave de host, encerra qualquer
+listener em execução, inicia um daemon e espera que ele suba. Cada sessão aberta é um fork do listener com o
+mesmo nome de processo, por isso o listener é identificado pelo seu arquivo de pid. Um reinício substitui só o
+listener e as sessões abertas sobrevivem, enquanto `vddb_stop_all` (o **Parar** da WebUI, ou `ENABLED=0`) também
+as encerra. Quando uma configuração que nunca iniciou falha, o daemon é iniciado de novo com as opções de início da última que
+funcionou (`config.good`), tanto no boot quanto pelo Action e pela WebUI. O binário é distribuído como `vddropbear`, de modo que seu nome de
 processo corresponde exatamente a `pgrep -x` (o `mksh` do Android não tem `exec -a`). Ele é iniciado
 com `setsid` para se desacoplar do grupo de processos do chamador: é isso que impede que o botão
 Action do gerenciador bloqueie.
@@ -67,6 +72,8 @@ erro em nenhum dos lados, e `/proc/<pid>/wchan` mostra `do_freezer_trap` em vez 
 do fork, para que o daemon herde essa saída. É um no-op no boot (já está em `/`) e em plataformas sem o
 freezer, não "simplifique" o spawn de volta para um `setsid` pelado.
 
+Um início no boot que falha, ou que deixa um endereço de `LISTEN_ADDRESSES` sem vínculo, é tentado de novo em segundo plano, com intervalos cada vez maiores, até todos os endereços estarem vinculados ou alguém parar o daemon. Inícios e paradas nunca se sobrepõem: uma única trava põe em fila a nova tentativa do boot, o botão Action e a WebUI. O log do daemon é reduzido à sua parte mais recente quando passa de 1 MiB.
+
 ## O cofre de segredos (CE vs DE, BFU vs AFU)
 
 As configurações não são segredo e ficam no armazenamento criptografado por dispositivo
@@ -74,8 +81,8 @@ As configurações não são segredo e ficam no armazenamento criptografado por 
 senha) por padrão vão para o armazenamento **criptografado por credencial**
 (`/data/misc_ce/0/vddropbear`), que só desbloqueia depois que o usuário se autentica. Ativar
 `START_IN_BFU` move os segredos para o armazenamento criptografado por dispositivo, para que o daemon
-possa rodar antes do primeiro desbloqueio, ao custo de esses segredos ficarem legíveis mais cedo. O
-módulo calcula qual cofre usar em cada etapa do boot.
+possa rodar antes do primeiro desbloqueio, ao custo de esses segredos ficarem legíveis mais cedo. Quando a WebUI
+muda essa opção, ela leva os segredos para o novo cofre e remove a cópia antiga.
 
 ## O conjunto de patches
 
@@ -85,7 +92,7 @@ O servidor SSH continua sendo o Dropbear upstream, nossas mudanças são alguns 
 - um banner de identidade neutro e configurável em tempo de execução;
 - `authorized_keys` lido de um caminho definido por ambiente (para que as chaves fiquem no cofre de segredos);
 - autenticação por senha contra um arquivo de hash PBKDF2 em vez do `crypt()`/shadow do sistema, que o
-  Android não possui (veja [BUILDING.md](../BUILDING.md));
+  Android não possui (veja [BUILDING.md](BUILDING.md));
 - um patch de home de sessão e shell de login para que `HOME_DIR` e `LOGIN_SHELL` tenham efeito (a
   bionic não tem `/etc/passwd`, então sem ele o home e o shell do root ficavam fixos);
 - `/system/bin/sh` aceito como shell de login no Android, que não tem `/etc/shells`;
@@ -95,8 +102,8 @@ O servidor SSH continua sendo o Dropbear upstream, nossas mudanças são alguns 
 
 Uma página estática na WebUI do gerenciador (KernelSU / APatch / WebUI-X). Ela controla
 `module/common/vddb-webui.sh` por meio da ponte `ksu.exec`: status, start/stop/restart, leitura/escrita
-de configuração e gerenciamento de chaves e contas de senha. Todos os dados cruzam a ponte codificados
-em base64, de modo que o shell nunca os interpreta, os hashes de senha são calculados no navegador com
+de configuração e gerenciamento de chaves e contas de senha. Os dados cruzam a ponte codificados
+em base64 ou com aspas de shell, de modo que o shell nunca os interpreta, os hashes de senha são calculados no navegador com
 WebCrypto, de modo que a senha em texto claro nunca sai da página.
 
 <!-- doc-footer -->

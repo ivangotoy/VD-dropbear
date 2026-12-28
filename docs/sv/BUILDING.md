@@ -37,7 +37,7 @@ VD Dropbear levererar **[Dropbear](https://github.com/mkj/dropbear) upstream** (
 ## Snabbstart
 
 ```sh
-# en gång: ett Android NDK (r27 eller nyare)
+# en gång: ett Android NDK (r27 eller nyare bygger, r29 reproducerar de incheckade byterna)
 export NDK=/path/to/android-ndk
 
 # bygg varje ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -50,8 +50,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 `scripts/build.sh` klonar den fästa upstream-taggen, applicerar `patches/*.patch` och `localoptions.h`,
 och korskompilerar sedan `vddropbear` och `dropbearkey` till `module/bin/<abi>/`. Utdata är en
 **dynamisk** ELF (`file` rapporterar `dynamically linked, interpreter /system/bin/linker64 … for Android
-24`), länkad mot bionic-libc som varje Android-enhet redan har. libtomcrypt förblir inbäddat i binären;
-endast C-biblioteket är dynamiskt. Se [Dynamisk, inte static-PIE](#dynamisk-inte-static-pie).
+24`), länkad mot bionic-libc som varje Android-enhet redan har. libtomcrypt förblir inbäddat i binären, endast C-biblioteket är dynamiskt. Se [Dynamisk, inte static-PIE](#dynamisk-inte-static-pie).
 
 Binärerna **är committade** i `module/bin/<abi>/`, med sin sha256 i `module/bin/PROVENANCE.json`; CI kontrollerar dem och bygger inte om dem. Se
 [`.gitignore`](../../.gitignore).
@@ -113,22 +112,24 @@ Du kan se det själv:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> bara en datamarkör, ingen pkcs_5_alg2
 
-# HMAC är däremot fullt kompilerat (Dropbear använder det för SSH-MAC:er):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> definierar hmac_memory
+# SHA-256 är däremot fullt kompilerat (Dropbear använder det för SSH-MAC:er):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> definierar sha256_process
 ```
 
-**Vårt svar:** bygga PBKDF2 själva ovanpå primitiverna som Dropbear *faktiskt* kompilerar. `hmac_memory`
-och den registrerade `sha256`-hashen finns båda och går att länka, så patchen `0003` implementerar
-PBKDF2-HMAC-SHA256 direkt (RFC 2898, ett enda 32-bytes utdatablock, eftersom `dkLen == hLen` för
-SHA-256). Vi deklarerar `hmac_memory` själva (samma dolda-prototyp-problem som ovan) och objektet dras
-ur `libtomcrypt.a` vid länkning. Resultatet är standard-PBKDF2 och därmed interoperabelt: hashen som
-WebUI beräknar med webbläsarens **WebCrypto** `deriveBits` är byte för byte identisk med vad servern
-beräknar, verifierat mot Pythons `hashlib.pbkdf2_hmac` som en tredje, oberoende implementation.
+**Vårt svar:** bygga PBKDF2 själva ovanpå primitiven som Dropbear *faktiskt* kompilerar. Dess
+SHA-256 (`sha256_init`, `sha256_process`, `sha256_done`) finns och går att länka, så patch `0003`
+implementerar PBKDF2-HMAC-SHA256 direkt (RFC 2898, ett enda utdatablock på 32 byte, eftersom `dkLen
+== hLen` för SHA-256). De två HMAC-utfyllnaderna beror bara på lösenordet, så de hashas en gång och
+deras tillstånd återanvänds i varje iteration. Det kontrollerar ett lösenord minst dubbelt så snabbt
+som att anropa en HMAC-funktion i en slinga, med samma resultat. Resultatet är standard-PBKDF2 och
+därmed interoperabelt: hashen som WebUI beräknar med webbläsarens **WebCrypto** `deriveBits` är byte
+för byte identisk med vad servern beräknar, verifierat mot Pythons `hashlib.pbkdf2_hmac` som en
+tredje, oberoende implementation.
 
 > **Kort sagt:** Android ger dig inget `crypt()`, och Dropbears inbäddade PBKDF2 kompileras till
 > ingenting. Lösenordsautentiseringen här är ett PBKDF2-HMAC-SHA256 från grunden ovanpå libtomcrypts
-> HMAC, med crypt()-byggskyddet borttaget. Inget OpenSSL/`libcrypto`, ingen obfuskering, ingen
+> SHA-256, med crypt()-byggskyddet borttaget. Inget OpenSSL/`libcrypto`, ingen obfuskering, ingen
 > system-shadow.
 
 ---
@@ -164,7 +165,7 @@ daemonen startar aldrig. Modulens argumentbyggare skickar därför inte `-E`.
 ## openpty
 
 Interaktiva PTY-sessioner använder `openpty()`. bionic deklarerar det i `<pty.h>`, och Dropbears
-kors-`configure` upptäcker det med NDK (`HAVE_OPENPTY` sätts, `HAVE_PTY_H 1`), så **ingen patch behövs**;
+kors-`configure` upptäcker det med NDK (`HAVE_OPENPTY` sätts, `HAVE_PTY_H 1`), så **ingen patch behövs**,
 PTY:er fungerar direkt. (Icke-interaktiv användning som exec, SFTP, rsync och portvidarebefordran är ändå
 inte beroende av det.)
 
@@ -208,7 +209,10 @@ flera libc-funktioner vid korskompilering. Skriptet kodar fixen, för protokolle
 De fästa versionerna ligger överst i `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## Reproducera ett enda ABI för hand
+## Bygga en enda ABI för hand
+
+Det här visar stegen. För de incheckade byterna, använd `ABIS=arm64-v8a ./scripts/build.sh`, som lägger till
+flaggorna för reproducerbarhet.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

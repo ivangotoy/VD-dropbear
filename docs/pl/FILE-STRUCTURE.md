@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # aktywna konfiguracja, którą edytujesz ty (lub WebUI)
+├── config.good         # ostatnia konfiguracja, która wystartowała
+├── bin/                # dowiązania do dołączonych narzędzi dla tego ABI
+├── state/daemon.log    # log demona
+├── vdlu/               # ustawienia i stan mechanizmu aktualizacji
+└── secret/             # sekrety, TYLKO gdy START_IN_BFU=1 (szyfrowane na poziomie urządzenia)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # sekrety domyślnie (szyfrowane poświadczeniami, tylko AFU)
+    ├── hostkey_<type>  # klucz hosta
+    ├── authorized_keys # klucze publiczne
+    └── passwd          # hashe haseł (PBKDF2)
 ```
 
 Konfiguracja uruchomieniowa i sekrety są celowo zachowywane przy odinstalowaniu, więc ponowna
-instalacja zachowuje Twoje ustawienia i klucze. Aby je usunąć, skasuj te katalogi ręcznie.
+instalacja zachowuje Twoje ustawienia i klucze. Aby je usunąć, skasuj te katalogi ręcznie. Log demona i pliki robocze aktualizatora (pobrane pliki, kopie do przywrócenia) są usuwane. Ustawienia samego aktualizatora zostają.
 
 <!-- doc-footer -->
 

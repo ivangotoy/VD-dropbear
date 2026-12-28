@@ -66,8 +66,8 @@ This is root, so treat it like root:
 - a key for one fixed job can be pinned to it with restrictions (`restrict,command="..."`, see the user guide): it still runs as root, but only that command;
 - scope the binds to networks you trust: loopback or a VPN rather than the open Internet
   (see [Configuration](CONFIGURATION.md));
-- unless the agent has a `shell` password account (above), keep password auth off, a key is revocable and never typed;
-- you can revoke a key or stop the daemon at any time from the WebUI;
+- otherwise keep password auth off, a key is revocable and never typed;
+- removing a key blocks new logins, **Stop** in the WebUI also closes every open session;
 - remember a default connection is a full root session: give the agent only the reach it needs.
 
 ## A minimal setup

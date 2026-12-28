@@ -108,7 +108,7 @@ assert not bad, f'anomalous file modes: {bad}'
 print(f"repack: signature OK, {len(d['files'])} files, canon {msg[:12]}")
 PY
 
-# 6. Install the signed manifest as the shipped baseline; optionally stage the feed.
+# 6. Install the signed manifest as the shipped baseline, optionally stage the feed.
 cp "$out/manifest.json" module/vdlu/baseline.json
 if [ -n "$FEED_OUT" ]; then
   rm -rf "$FEED_OUT"
@@ -123,7 +123,7 @@ if [ -n "$FEED_OUT" ]; then
   # are content-addressed, so they are identical either way.
   cvc=$(git show HEAD:module/vdlu/baseline.json 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
   if [ -n "$cvc" ] && [ "$cvc" = "$VC" ]; then
-    # git show preserves the exact committed bytes (trailing newline included); a
+    # git show preserves the exact committed bytes (trailing newline included), a
     # $(...) capture would strip it and leave the file byte-different from HEAD.
     git show HEAD:module/vdlu/baseline.json > "$FEED_OUT/manifest.json"
     git show HEAD:module/vdlu/baseline.json > module/vdlu/baseline.json

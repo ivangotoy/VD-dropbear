@@ -27,19 +27,33 @@ function t(k, v){ return window.I18N ? I18N.t(k, v) : k; }
 function th(k){ var s = t(k); return s === k ? "" : s; }   // optional string: "" when the key is absent
 
 /* ---- ksu.exec bridge (KernelSU / APatch / WebUI-X compatible) ---- */
+// Some managers block the page until the command returns. Commands are therefore launched one at a
+// time, each only after the page has painted, so several in a row never freeze it in one go.
+// (the timeout covers a hidden page, where animation frames do not fire)
+function afterPaint(){
+  return new Promise(done=>{ const t=setTimeout(done,100); requestAnimationFrame(()=>setTimeout(()=>{ clearTimeout(t); done(); },0)); });
+}
+let _launch=Promise.resolve();
 function exec(cmd, opts = {}) {
   return new Promise((resolve, reject) => {
-    if (typeof ksu === "undefined" || !ksu.exec) {
-      reject(new Error(t("err_webui")));
-      return;
-    }
-    const cb = "__vddb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
-    window[cb] = (errno, stdout, stderr) => {
-      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
-      resolve({ errno: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
-    };
-    try { ksu.exec(cmd, JSON.stringify(opts), cb); }
-    catch (e) { try { delete window[cb]; } catch (_) { window[cb] = undefined; } reject(e); }
+    if (typeof ksu === "undefined" || !ksu.exec) { reject(new Error(t("err_webui"))); return; }
+    // (the chain itself never rejects: one failed launch must not hold back every later command)
+    _launch=_launch.then(afterPaint).then(()=>{
+      const cb = "__vddb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+      let wd;
+      const end = fn => v => { clearTimeout(wd); delete window[cb]; fn(v); };
+      const fail = end(reject);
+      try {
+        window[cb] = (errno, stdout, stderr) => end(resolve)({ errno: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
+        ksu.exec("umask 022; " + cmd, JSON.stringify(opts), cb);   // the manager runs commands with umask 0
+      } catch (e) { fail(e); return; }
+      // a bridge that never calls back must surface as an error, not hang the caller. Armed after the
+      // launch, so the time a blocking manager takes is not counted
+      if (window[cb]) wd = setTimeout(() => {
+        window[cb] = () => { delete window[cb]; };   // a late answer is dropped quietly
+        const e=new Error(t("err_timeout")); e.timeout=true; reject(e);
+      }, 60000);
+    });
   });
 }
 // shell single-quote: the quoting, not a charset assumption, protects the ksu.exec string
@@ -48,8 +62,8 @@ const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 // surfaced as an error string, so callers that check startsWith("err") see the failure
 function apiErr(r){ return (r.errno && !(r.stdout || "").trim().startsWith("err"))
   ? "err: command failed (exit " + r.errno + (r.stderr ? ": " + r.stderr.trim() : "") + ")" : r.stdout; }
-async function api(verb, arg, arg2) {
-  const cmd = "sh " + SH + " " + verb + (arg ? " " + shq(arg) : "") + (arg2 ? " " + shq(arg2) : "");
+async function api(verb, ...args) {
+  const cmd = "sh " + SH + " " + verb + args.map(a => " " + shq(a)).join("");
   return apiErr(await exec(cmd));
 }
 async function apiIn(verb, b64, arg) {
@@ -57,13 +71,26 @@ async function apiIn(verb, b64, arg) {
   return apiErr(await exec(cmd));
 }
 
+// every backend failure is an "err: <reason>" line: turn it into a throw, so no caller can
+// mistake it for data. The reasons a user can act on are translated.
+const ERR_KEYS = { "disabled": "err_disabled", "start failed": "err_start", "bad port": "err_port",
+  "previous settings restored": "err_restored", "not a public key": "keys_invalid",
+  "bad PORT": "err_port", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
+  "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move" };
+function ok(out){
+  const s=out.trim(); if(!s.startsWith("err")) return out;
+  const k=ERR_KEYS[s.replace(/^err:\s*/,"")]; throw new Error(k?t(k):s);
+}
+
 /* ---- helpers ---- */
 const $ = s => document.querySelector(s);
 const enc = new TextEncoder(), dec = new TextDecoder();
 function b64enc(str){ const u=enc.encode(str); let s=""; u.forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
-function b64dec(b64){ const s=atob(b64); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return dec.decode(u); }
+function b64dec(b64){ try{ const s=atob(b64); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return dec.decode(u); }catch(e){ return ""; } }   // a malformed backend token degrades to empty, never throws mid-render
 let _toastTimer;
-function toast(msg, err){ const el=$("#toast"); el.textContent=msg; el.className="toast show"+(err?" err":""); clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>el.className="toast",2200); }
+// An error stays as long as a confirmation stays armed, and a long message long enough to be read.
+function toastMs(msg, err){ return Math.min(9000, Math.max(err?6000:2200, 1200+String(msg).length*45)); }
+function toast(msg, err){ const el=$("#toast"); el.textContent=msg; el.className="toast show"+(err?" err":""); clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>el.className="toast",toastMs(msg,err)); }
 function esc(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function hex(u8){ return Array.from(u8).map(b=>b.toString(16).padStart(2,"0")).join(""); }
 
@@ -75,21 +102,23 @@ const FIELDS = [
   ["LOGIN_SHELL","text"], ["HOME_DIR","text"], ["EXTRA_ENV","text"], ["IDLE_TIMEOUT","number"],
   ["KEEPALIVE","number"], ["RECEIVE_WINDOW","text"], ["HOSTKEY_TYPE","select",["ed25519","ecdsa"]],
 ];
-let CFG = {};
-let LAST_KEYS = null, LAST_PW = null;   // raw rows cached so relocalize() can re-render without a re-fetch
+let CFG = null;                          // null until a config was read: the form must never be saved before that
+// last data read, cached so relocalize() can re-render without a re-fetch.
+// undefined = still loading, null = the read failed
+let LAST_KEYS, LAST_PW, LAST_STATUS;
 
 /* ---- rendering ---- */
-function renderForm(){
+function renderForm(vals=CFG){
   $("#toggles").innerHTML = TOGGLES.map(k=>{
     const lab=esc(t("set_"+k)), help=th("set_"+k+"_help");
     return `<div class="toggle"><div><div class="tl">${lab}</div>${help?`<div class="help">${esc(help)}</div>`:""}</div>
-      <label class="sw"><input type="checkbox" role="switch" aria-label="${lab}" data-k="${k}" ${CFG[k]==="1"?"checked":""}><span class="track"></span></label>
+      <label class="sw"><input type="checkbox" role="switch" aria-label="${lab}" data-k="${k}" ${vals[k]==="1"?"checked":""}><span class="track"></span></label>
     </div>`;
   }).join("");
   $("#fields").innerHTML = FIELDS.map(f=>{
-    const [k,type,extra]=f; const v=esc(CFG[k]||""); const lab=esc(t("set_"+k)); const help=th("set_"+k+"_help");
+    const [k,type,extra]=f; const v=esc(vals[k]||""); const lab=esc(t("set_"+k)); const help=th("set_"+k+"_help");
     let ctl;
-    if(type==="select") ctl=`<select data-k="${k}" data-cs>${extra.map(o=>`<option ${CFG[k]===o?"selected":""}>${o}</option>`).join("")}</select>`;
+    if(type==="select") ctl=`<select data-k="${k}" data-cs>${extra.map(o=>`<option ${vals[k]===o?"selected":""}>${o}</option>`).join("")}</select>`;
     else ctl=`<input type="${type}" data-k="${k}" value="${v}">`;
     return `<label class="field"><span class="lab">${lab}</span>${ctl}${help?`<div class="help">${esc(help)}</div>`:""}</label>`;
   }).join("");
@@ -108,9 +137,14 @@ function collectForm(){
 
 /* ---- status ---- */
 function parseKV(txt){ const o={}; txt.split("\n").forEach(l=>{const i=l.indexOf("=");if(i>0)o[l.slice(0,i)]=l.slice(i+1);}); return o; }
-let LAST_STATUS = null;
 function renderStatus(s){
-  if(!s){ $("#sMain").textContent=t("status_unavailable"); return; }
+  if(s===undefined) return;
+  if(!s){
+    $("#dot").className="dot"; $("#sMain").textContent=t("status_unavailable");
+    ["#sPid","#sPort","#sMode","#sCe","#sStore","#sFp","#sListen","#sLog"].forEach(x=>$(x).textContent="-");
+    $("#sMissRow").hidden=true;
+    return;
+  }
   const run=s.running==="1";
   $("#dot").className="dot "+(run?"on":"off");
   $("#sMain").textContent=run?t("status_running"):t("status_stopped");
@@ -120,75 +154,132 @@ function renderStatus(s){
   $("#sCe").textContent=s.ce_ready==="1"?t("yes"):t("no");
   $("#sAbi").textContent=s.abi||"-"; $("#abiPill").textContent=s.abi||"-";
   $("#sStore").textContent=s.secret_dir||"-";
-  $("#sListen").textContent=(run&&s.listen)||"-";   // configured binds, shown while running
   $("#sFp").textContent=s.hostkey_fp||t("status_fp_none");
+  $("#sListen").textContent=(run&&s.listen)||"-";   // configured binds, shown while running
   $("#sLog").textContent=(!run&&s.last_log)||"-";   // log text: never markup
+  $("#sMiss").textContent=s.listen_missing||"-"; $("#sMissRow").hidden=!s.listen_missing;
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");
 }
-// an "err..." reply from the backend, trimmed; "" for any other reply
-function errOf(out){ out=(out||"").trim(); return out.startsWith("err")?out:""; }
+// Only the newest read may paint: an older one that answers late would show a state that is gone.
+let _statusSeq=0;
 async function refreshStatus(){
-  try { const out=await api("status"), e=errOf(out); if(e) throw new Error(e); LAST_STATUS=parseKV(out); }
-  catch(e){ LAST_STATUS=null; toast(e.message,true); }
+  const n=++_statusSeq; let s, err;
+  try { s=parseKV(ok(await api("status"))); } catch(e){ s=null; err=e; }
+  if(n!==_statusSeq) return;
+  LAST_STATUS=s; if(err) toast(err.message,true);
   renderStatus(LAST_STATUS);
 }
+// Up, but without one of the addresses asked for: the daemon is not reachable there.
+function partialErr(){ return LAST_STATUS && LAST_STATUS.running==="1" && LAST_STATUS.listen_missing ? new Error(t("err_partial",{addrs:LAST_STATUS.listen_missing})) : null; }
 
 /* ---- config load/save ---- */
-async function loadConfig(){
-  const txt=await api("get-config");
-  // a failed read keeps the form as it was: an empty form saved would blank every key
-  if(errOf(txt)){ toast(errOf(txt),true); return; }
-  CFG={};
-  txt.split("\n").forEach(l=>{ const p=l.split("\t"); if(p[0]) CFG[p[0]]=p[1]?b64dec(p[1]):""; });
-  renderForm();
+async function loadConfig(keepEdits){
+  const txt=ok(await api("get-config")), cfg={};
+  txt.split("\n").forEach(l=>{ const p=l.split("\t"); if(p[0]) cfg[p[0]]=p[1]?b64dec(p[1]):""; });
+  // a partial answer must not become a form: saving it would overwrite the real config
+  if([...TOGGLES,...FIELDS.map(f=>f[0])].some(k=>!(k in cfg))) throw new Error(t("err_config"));
+  CFG=cfg; if(!keepEdits) renderForm();
 }
 async function saveConfig(){
-  // never save a form the config was not loaded into (it would write ENABLED=0 and blank every key)
-  if(!Object.keys(CFG).length){ await loadConfig(); return; }
-  const data=collectForm();
-  const blob=Object.entries(data).map(([k,v])=>k+"="+v).join("\n");
-  const out=await apiIn("set-config",b64enc(blob));
-  if(out.trim().startsWith("err")){ toast(out.trim(),true); return; }
+  const sent=collectForm(), port=Number(sent.PORT);
+  if(!(Number.isInteger(port) && port>=1 && port<=65535)) throw new Error(t("err_port"));
+  if(!confirmLockout("save",sent,LAST_KEYS,LAST_PW)) return;
+  const blob=Object.entries(sent).map(([k,v])=>k+"="+v).join("\n");
+  ok(await apiIn("set-config",b64enc(blob)));
   toast(t("toast_saving"));
-  const r=errOf(await api("restart")); if(r) toast(r,true);
-  await refreshStatus(); await loadConfig();
+  let err; try{ ok(await api("restart")); } catch(e){ err=e; }
+  // the secret store follows START_IN_BFU, so the lists are re-read too. A failure here must
+  // not take the place of what the restart said
+  try{
+    await refreshStatus();
+    // anything typed while the daemon was restarting is newer than what was saved: keep it
+    const now=collectForm(); await loadConfig(Object.keys(sent).some(k=>sent[k]!==now[k]));
+    await loadKeys(); await loadPw();
+  } catch(e){ if(!err) err=e; }
+  err=err||partialErr();
+  if(err) throw err;
 }
 
 /* ---- keys ---- */
+// shared list painter: loading (undefined) keeps the placeholder, a failed read says so
+function renderList(sel,rows,emptyKey,row){
+  if(rows===undefined) return;
+  const msg=rows===null?t("status_unavailable"):t(emptyKey);
+  $(sel).innerHTML=(rows&&rows.map(row).join(""))||`<li class="empty">${esc(msg)}</li>`;
+}
 function renderKeys(rows){
-  const ul=$("#keyList");
-  if(!rows || !rows.length){ ul.innerHTML=`<li class="empty">${esc(t("keys_empty"))}</li>`; return; }
-  ul.innerHTML=rows.map(r=>{ const p=r.split("\t"); const idx=p[0]; const key=b64dec(p[1]);
+  renderList("#keyList",rows,"keys_empty",r=>{
+    const p=r.split("\t"), key=b64dec(p[1]||""); if(!key) return "";
     const label=key.length>54?key.slice(0,28)+"…"+key.slice(-16):key;
-    return `<li><span class="mono">${esc(label)}</span><button class="danger ghost" data-del="${esc(idx)}" data-line="${esc(p[1])}">${esc(t("btn_remove"))}</button></li>`;
-  }).join("");
-  // the listed line goes along: the backend removes line idx only while it still is that line (else it
-  // answers "err: key list changed, reload" and the list is read again)
-  ul.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ const o=await api("del-key",b.dataset.del,b.dataset.line); if(o.trim().startsWith("err")){ toast(o.trim(),true); loadKeys(); return; } toast(t("toast_key_removed")); loadKeys(); });
+    return `<li><span class="mono">${esc(label)}</span><button class="danger ghost" data-del="${esc(p[0])}" data-b64="${esc(p[1])}">${esc(t("btn_remove"))}</button></li>`;
+  });
+  $("#keyList").querySelectorAll("[data-del]").forEach(b=>b.onclick=guard(()=>delKey(b.dataset.del,b.dataset.b64),"keys"));
 }
 async function loadKeys(){
-  const txt=await api("list-keys"); if(errOf(txt)){ toast(errOf(txt),true); return; }
-  LAST_KEYS=txt.split("\n").filter(Boolean); renderKeys(LAST_KEYS);
+  try{ LAST_KEYS=ok(await api("list-keys")).split("\n").filter(Boolean); }
+  catch(e){ LAST_KEYS=null; toast(e.message,true); }
+  renderKeys(LAST_KEYS);
+}
+// true when somebody could still log in with this configuration and these credentials
+// (a list that could not be read counts as non-empty: no warning on a guess)
+function canLogin(cfg,keys,pw){
+  return (cfg.PUBKEY_AUTH==="1" && !(keys&&!keys.length)) || (cfg.PASSWORD_AUTH==="1" && !(pw&&!pw.length));
+}
+// a change that would lock everybody out needs a second tap within a few seconds
+let _armed=null, _armedAt=0;
+function confirmLockout(id,cfg,keys,pw){
+  if(!CFG || !canLogin(CFG,LAST_KEYS,LAST_PW) || canLogin(cfg,keys,pw)) return true;
+  if(_armed===id){
+    if(Date.now()-_armedAt<800) return false;   // an accidental double tap is not a confirmation
+    _armed=null; return true;
+  }
+  _armed=id; _armedAt=Date.now(); setTimeout(()=>{ if(_armed===id) _armed=null; },6000);
+  toast(t("err_lockout"),true); return false;
+}
+async function delKey(idx,b64){
+  if(!confirmLockout("key"+idx+b64,CFG,(LAST_KEYS||[]).slice(1),LAST_PW)) return;
+  try{ ok(await api("del-key",idx,b64)); toast(t("toast_key_removed")); }
+  finally{ await loadKeys(); }
+}
+// An OpenSSH public key is "<type> <base64>": the blob is a chain of length-prefixed fields that
+// starts with the same type and ends exactly at the last byte. A key cut short by a bad paste fails.
+function validKey(line){
+  const [type,b64]=line.split(/\s+/);
+  if(!/^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp\d+|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)$/.test(type)||!b64) return false;
+  let raw; try{ raw=atob(b64); }catch(e){ return false; }
+  let p=0,n=0,first="";
+  while(p+4<=raw.length){
+    let len=0; for(let i=0;i<4;i++) len=len*256+raw.charCodeAt(p+i);
+    if(!n) first=raw.substr(p+4,len);
+    p+=4+len; n++;
+  }
+  return p===raw.length && n>1 && first===type && (type!=="ssh-ed25519"||raw.length===51);
 }
 async function addKey(){
-  const v=$("#newKey").value.trim(); if(!v){ toast(t("keys_paste"),true); return; }
-  const out=await apiIn("add-key",b64enc(v));
-  if(out.trim().startsWith("err")){ toast(out.trim(),true); return; }
-  $("#newKey").value=""; toast(t("toast_key_added")); loadKeys();
+  const lines=$("#newKey").value.split("\n").map(l=>l.trim()).filter(l=>l&&l[0]!=="#");
+  if(!lines.length){ toast(t("keys_paste"),true); return; }
+  if(!lines.every(validKey)) throw new Error(t("keys_invalid"));
+  try{ for(const l of lines) ok(await apiIn("add-key",b64enc(l))); $("#newKey").value=""; toast(t("toast_key_added")); }
+  finally{ await loadKeys(); }
 }
 
 /* ---- passwords ---- */
 function renderPw(rows){
-  const ul=$("#pwList");
-  if(!rows || !rows.length){ ul.innerHTML=`<li class="empty">${esc(t("pw_empty"))}</li>`; return; }
-  ul.innerHTML=rows.map(r=>{ const u=b64dec(r);
+  renderList("#pwList",rows,"pw_empty",r=>{
+    const u=b64dec(r); if(!u) return "";
     return `<li><span class="mono">${esc(u)}</span><button class="danger ghost" data-u="${esc(u)}">${esc(t("btn_remove"))}</button></li>`;
-  }).join("");
-  ul.querySelectorAll("[data-u]").forEach(b=>b.onclick=async()=>{ const o=await api("del-pw",b.dataset.u); if(o.trim().startsWith("err")){ toast(o.trim(),true); return; } toast(t("toast_account_removed")); loadPw(); });
+  });
+  $("#pwList").querySelectorAll("[data-u]").forEach(b=>b.onclick=guard(()=>delPw(b.dataset.u),"pw"));
 }
 async function loadPw(){
-  const txt=await api("list-pw"); if(errOf(txt)){ toast(errOf(txt),true); return; }
-  LAST_PW=txt.split("\n").filter(Boolean); renderPw(LAST_PW);
+  try{ LAST_PW=ok(await api("list-pw")).split("\n").filter(Boolean); }
+  catch(e){ LAST_PW=null; toast(e.message,true); }
+  renderPw(LAST_PW);
+}
+async function delPw(user){
+  if(!confirmLockout("pw"+user,CFG,LAST_KEYS,(LAST_PW||[]).slice(1))) return;
+  try{ ok(await api("del-pw",user)); toast(t("toast_account_removed")); }
+  finally{ await loadPw(); }
 }
 function scorePw(p){
   let s=0; if(p.length>=8)s++; if(p.length>=12)s++; if(p.length>=16)s++;
@@ -223,12 +314,10 @@ async function setPw(){
   $("#btnSetPw").disabled=true;
   try{
     const spec=await pbkdf2Spec(p,iter);
-    const out=await apiIn("set-pw",b64enc(spec),user);
-    if(out.trim().startsWith("err")){ toast(out.trim(),true); return; }
-    $("#pwPass").value=""; $("#pwPass2").value=""; updatePwMeter();
-    toast(t("toast_pw_set",{user:user})); loadPw();
-  }catch(e){ toast(String(e.message||e),true); }
-  finally{ updatePwMeter(); }
+    ok(await apiIn("set-pw",b64enc(spec),user));
+    $("#pwPass").value=""; $("#pwPass2").value="";
+    toast(t("toast_pw_set",{user:user})); await loadPw();
+  }finally{ updatePwMeter(); }
 }
 
 /* ---- interface controls (theme/scale/language via window.Shell + window.I18N) ---- */
@@ -240,38 +329,61 @@ function syncThemeUI(){
   const hb=$("#themeBtn"); if(hb){ hb.textContent=g; hb.setAttribute("aria-label", t("theme_title")+": "+name); }
   const sb=$("#themeCycle"); if(sb){ sb.textContent=g+" "+name; }
 }
-// aria-labels the i18n engine cannot reach (it handles text/placeholder/title, not aria-label)
-function syncAria(){
-  const nav=$("#tabs"); if(nav) nav.setAttribute("aria-label", t("nav_sections"));
-  const m=$("#pwMeter"); if(m) m.setAttribute("aria-label", t("pw_strength"));
-}
 function buildLangSel(){
   const sel=$("#langSel"); if(!sel) return;
-  const cur=(function(){ try{ return localStorage.getItem((window.__WEBUI_NS||"webui")+"_i18n_last")||I18N.detect(); }catch(e){ return "en"; } })();
+  const cur=I18N.detect();
   sel.innerHTML=I18N.AVAILABLE.map(c=>`<option value="${c}" ${c===cur?"selected":""}>${esc(Shell.langLabel(c))}</option>`).join("");
   sel.onchange=()=>{ I18N.set(sel.value).then(relocalize); };
 }
 function relocalize(){
   I18N.apply();                               // static [data-i18n]
-  if(Object.keys(CFG).length) renderForm();   // toggles/fields labels
+  if(CFG) renderForm(collectForm());          // toggles/fields labels, keeping unsaved edits
   renderStatus(LAST_STATUS);                  // status strings
   renderKeys(LAST_KEYS); renderPw(LAST_PW);   // list rows (Remove, empty)
   updatePwMeter();                            // strength hint
   syncThemeUI();                              // theme name
-  syncAria();                                 // localized aria-labels
 }
 
 /* ---- wire up ---- */
-// a lifecycle verb answers with the status; an "err..." answer is shown, then the status is read again
-async function lifecycle(verb){ const e=errOf(await api(verb)); if(e) toast(e,true); refreshStatus(); }
-$("#btnStart").onclick=()=>{ toast(t("toast_starting")); $("#sMain").textContent="…"; lifecycle("start"); };
-$("#btnStop").onclick=()=>{ toast(t("toast_stopping")); lifecycle("stop"); };
-$("#btnRestart").onclick=()=>{ toast(t("toast_restarting")); lifecycle("restart"); };
-$("#btnRefresh").onclick=refreshStatus;
-$("#btnSave").onclick=saveConfig;
-$("#btnReload").onclick=loadConfig;
-$("#btnAddKey").onclick=addKey;
-$("#btnSetPw").onclick=setPw;
+// one action at a time per group: a second tap is ignored until the first one has finished AND
+// repainted, so it can never act on a stale list or restart the daemon twice. The buttons of a busy
+// daemon group are disabled so that shows, except Stop: it is never dropped, it waits its turn.
+const _busy=new Map(), _waiting=new Set();
+function lockDaemonUI(on){
+  ["#btnStart","#btnRestart","#btnRefresh","#btnReload"].forEach(x=>$(x).disabled=on);
+  $("#btnSave").disabled=on||!CFG;   // no config read, nothing safe to save
+}
+function guard(fn,group,queue){
+  const g=group||fn;
+  return async function(){
+    if(_busy.has(g)){
+      if(!queue || _waiting.has(fn)) return;      // one waiting Stop is enough
+      _waiting.add(fn); try{ while(_busy.has(g)) await _busy.get(g); } finally{ _waiting.delete(fn); }
+    }
+    let done; _busy.set(g,new Promise(r=>done=r));
+    if(g==="daemon") lockDaemonUI(true);
+    try{ await fn.apply(this,arguments); }
+    catch(e){ toast(String(e&&e.message||e),true); }
+    finally{ _busy.delete(g); if(g==="daemon") lockDaemonUI(false); done(); }
+  };
+}
+const daemonAction=(verb,msg,queue)=>guard(async()=>{
+  toast(t(msg)); $("#sMain").textContent="…";
+  let err; try{ ok(await api(verb)); } catch(e){ err=e; }
+  await refreshStatus();
+  // a restart with the daemon switched off only stops it: say why nothing is running
+  if(!err && verb==="restart" && LAST_STATUS && LAST_STATUS.enabled!=="1") err=new Error(t("err_disabled"));
+  if(!err && verb!=="stop") err=partialErr();
+  if(err) throw err;
+},"daemon",queue);
+$("#btnStart").onclick=daemonAction("start","toast_starting");
+$("#btnStop").onclick=daemonAction("stop","toast_stopping",true);
+$("#btnRestart").onclick=daemonAction("restart","toast_restarting");
+$("#btnRefresh").onclick=guard(refreshStatus,"daemon");
+$("#btnSave").onclick=guard(saveConfig,"daemon");
+$("#btnReload").onclick=guard(()=>loadConfig(),"daemon");
+$("#btnAddKey").onclick=guard(addKey,"keys");
+$("#btnSetPw").onclick=guard(setPw,"pw");
 ["#pwPass","#pwPass2"].forEach(s=>$(s).addEventListener("input",updatePwMeter));
 $("#themeBtn").onclick=()=>{ Shell.cycleTheme(); syncThemeUI(); };
 $("#themeCycle").onclick=()=>{ Shell.cycleTheme(); syncThemeUI(); };
@@ -298,7 +410,8 @@ tabBtns.forEach((b,i)=>{
 
 /* ---- VDLU flashless updater ---- */
 function vdluExec(cmd){
-  return exec(cmd).then(r=>{ if(r.errno===0) return r.stdout; throw new Error((r.stderr||"").trim()||("rc="+r.errno)); });
+  return exec(cmd).then(r=>{ if(r.errno===0) return r.stdout; throw new Error((r.stderr||"").trim()||("rc="+r.errno)); },
+    e=>{ throw e.timeout?"timeout":e; });   // the widget's own signal for "the answer was lost, not the command"
 }
 // VDLU panel translations: load the active language dict on demand (each file sets a global
 // window.VDLU_I18N_<UPPER>), passed to VDLU.init({i18n}). English is the widget built-in default.
@@ -314,43 +427,43 @@ function loadVdluI18n(lang){
     document.head.appendChild(s);
   });
 }
+let vdluLang=null;   // language the panel shows, null until it is mounted
 async function initVdlu(){
   if(typeof VDLU==="undefined") return;
-  var opts={
+  const lang=I18N.detect(), dict=await loadVdluI18n(lang);
+  VDLU.init({
     moduleDir:"/data/adb/modules/vddropbear",
     vdluDir:"/data/adb/vddropbear/vdlu",
     modid:"vddropbear",
     module:"VD Dropbear",
     exec:vdluExec,
-    toast:m=>toast(m)
-  };
-  var dict=await loadVdluI18n(I18N && I18N.detect());
-  if(dict) opts.i18n=dict;
-  VDLU.init(opts);
+    toast:m=>toast(m),
+    i18n:dict||VDLU.i18n
+  });
   VDLU.mountUpdatesPanel("vdlu-updates");
   VDLU.onWebUIOpen();
+  vdluLang=lang;
+  syncVdluLang();   // the language may have changed while the dictionary was loading
 }
-// re-localize the Updates panel when the UI language changes
-document.addEventListener("webui:i18n-applied", async function(){
-  if(typeof VDLU==="undefined" || typeof VDLU.applyI18n!=="function") return;
-  var dict=await loadVdluI18n(I18N && I18N.detect());
-  VDLU.applyI18n(dict || {});
-});
+// Follow the page language, which i18n.js sets before it dispatches. The event fires several times
+// per switch: rebuild the panel only on a real change, and only for the language still on screen.
+async function syncVdluLang(){
+  const lang=document.documentElement.lang;
+  if(vdluLang===null || lang===vdluLang) return;
+  const dict=await loadVdluI18n(lang);
+  if(lang!==document.documentElement.lang || lang===vdluLang) return;
+  vdluLang=lang;
+  VDLU.applyI18n(dict||VDLU.i18n);
+}
+document.addEventListener("webui:i18n-applied", syncVdluLang);
 
 /* ---- init ---- */
 I18N.primeFromCache();     // paint cached translation (no English flash) before anything renders
 buildLangSel();
 csEnhance($("#langSel")); csEnhance($("#pwUser"));   // themed dropdowns (native <select> breaks the theme)
 syncThemeUI();
-syncAria();
-(async function init(){
-  try{
-    await refreshStatus();
-    await loadConfig();
-    await loadKeys();
-    await loadPw();
-    updatePwMeter();
-  }catch(e){ toast(String(e.message||e),true); }
-  try{ await initVdlu(); }catch(e){}
-  I18N.init().then(relocalize);   // detect + fetch the device language, then re-render dynamic content
-})();
+updatePwMeter();
+I18N.init().then(relocalize);   // independent of the backend: a slow bridge must not hold the language back
+refreshStatus(); loadKeys(); loadPw();
+guard(loadConfig,"daemon")();
+initVdlu().catch(e=>toast(String(e&&e.message||e),true));

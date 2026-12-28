@@ -63,17 +63,18 @@ predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin
 
 Esto es root, así que trátalo como root:
 
-- dale al agente su **propia credencial**, no la tuya personal; con una clave solo entra como root, así que dale una cuenta con contraseña para `shell` si quieres limitar su alcance;
+- dale al agente su **propia credencial**, no la tuya personal;
+- para limitar su alcance, apúntalo a una cuenta de menor privilegio (`shell`): eso requiere una cuenta con contraseña, el inicio de sesión por clave funciona solo para root;
 - limita los binds a redes en las que confíes: loopback o una VPN en lugar de la Internet abierta
   (consulta [Configuración](CONFIGURATION.md));
-- mantén la autenticación por contraseña desactivada salvo que el agente tenga esa cuenta con contraseña para `shell`, una clave es revocable y nunca se teclea;
-- puedes revocar una clave o detener el daemon en cualquier momento desde la WebUI;
+- si no, mantén la autenticación por contraseña desactivada, una clave es revocable y nunca se teclea;
+- quitar una clave bloquea los nuevos inicios de sesión, **Detener** en la WebUI también cierra todas las sesiones abiertas;
 - recuerda que una conexión por defecto es una sesión root completa: dale al agente solo el alcance que necesita.
 
 ## Una configuración mínima
 
 1. Genera un par de claves solo para el agente.
-2. Añade su clave pública en la WebUI (**Authorized keys**).
+2. Añade su clave pública en la WebUI (**Claves autorizadas**).
 3. Haz el bind solo a loopback o a tu VPN, en un puerto no predeterminado.
 4. Apunta la configuración SSH del agente al dispositivo y déjalo trabajar.
 

@@ -78,27 +78,27 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
 ## Tính năng
 
 - **Luôn chỉ một daemon.** Nó khởi động lúc boot và từ nút **Action** của trình quản lý, và bạn có
-  thể **khởi động / dừng / khởi động lại** nó từ WebUI bất cứ lúc nào, không bao giờ có quá một thể hiện.
+  thể **khởi động / dừng / khởi động lại** nó từ WebUI bất cứ lúc nào, không bao giờ có quá một thực thể.
 - **Mọi thứ đều có thể cấu hình** từ WebUI (hoặc `/data/adb/vddropbear/config`):
-  - cổng, và gắn vào loopback / tất cả / IPv4 / IPv6 / các địa chỉ cụ thể
+  - cổng, và bind vào loopback / tất cả / IPv4 / IPv6 / các địa chỉ cụ thể
   - **khởi động trước lần mở khóa đầu tiên (BFU) hoặc chỉ sau đó (AFU)**, chỉ một công tắc
   - xác thực bằng khóa công khai và/hoặc mật khẩu, số lần thử xác thực tối đa
   - shell đăng nhập, `HOME`, biến môi trường bổ sung
   - thời gian chờ khi nhàn rỗi, keepalive, cửa sổ nhận
   - chuyển tiếp cổng cục bộ / từ xa và cổng gateway (tất cả đều **tắt** theo mặc định)
-  - loại khóa máy chủ (ed25519 / ecdsa)
+  - loại host key (ed25519 / ecdsa)
 - **Banner phiên bản được ẩn.** Giao thức SSH yêu cầu phải có *một* banner, nên không thể bỏ đi,
   nhưng VD Dropbear thay nó bằng một banner vô thưởng vô phạt để các trình quét không thể nhận diện
   chính xác máy chủ hay phiên bản mà nhắm các đòn tấn công theo phiên bản đã biết vào nó.
 - **Bí mật được lưu trữ một cách hợp lý** (xem [Mô hình bảo mật](#mô-hình-bảo-mật)).
 - **Mang theo thông tin đăng nhập của riêng bạn.** Thêm các khóa được ủy quyền và tài khoản mật khẩu.
-  Khóa chỉ đăng nhập được với tư cách **root**; tài khoản mật khẩu dành cho **root** hoặc cho một
-  tài khoản Android quyền thấp hơn (`shell`, `system`).
+  Một lần đăng nhập chạy dưới danh nghĩa tài khoản bạn dùng để xác thực: mặc định là **root**, hoặc một
+  tài khoản Android quyền thấp hơn (`shell`, `system`) nếu dùng mật khẩu. Đăng nhập bằng khóa chỉ hoạt động với root.
   WebUI buộc mật khẩu đạt độ mạnh tối thiểu và không bao giờ lưu mật khẩu ở dạng văn bản thuần.
 - **Tích hợp sẵn truyền và đồng bộ tệp.** Gói đi kèm `sftp-server`, `scp` và `rsync`, nên SFTP,
   sshfs, các trình khách giao diện đồ họa và sao lưu đều hoạt động qua cùng một kết nối.
 - **SSH qua USB, không ADB.** Bật chia sẻ kết nối USB và bind daemon vào địa chỉ USB: cùng phiên qua cáp, nhanh và ổn định hơn wifi cho các lần truyền lớn.
-- **Mọi thiết bị và trình giả lập.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **Mọi thiết bị và trình giả lập.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Daemon được build cho Android 7.0 trở lên, các công cụ truyền tệp cho Android 9.
 - **WebUI đa ngôn ngữ, tùy biến giao diện.** Giao diện hỗ trợ 22 ngôn ngữ (nhận biết văn bản viết từ
   phải sang trái cho tiếng Ả Rập và tiếng Ba Tư), với các chủ đề **Hệ thống / Tối / Sáng** và tỷ lệ
   giao diện điều chỉnh được. Mỗi lựa chọn được ghi nhớ trên thiết bị, tất cả nằm trong mục **Hiển thị** của thẻ **Cài đặt**.
@@ -121,18 +121,18 @@ Vì dự án được xây dựng để **thân thiện với AI** (một tệp 
 dạng văn bản thuần), một tác nhân có thể tự khám phá cách dùng mà không cần đoán mò.
 
 > **Mặc định là root, nên hãy đối xử với nó như root.** Một lần đăng nhập mặc định vào với quyền root,
-> và khóa chỉ đăng nhập được với tư cách root. Tài khoản quyền thấp hơn (`shell`, `system`) cần một tài
-> khoản mật khẩu, xem cảnh báo bên dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
-> khóa cá nhân của bạn), tạo cho nó một tài khoản mật khẩu cho `shell` nếu bạn muốn giới hạn phạm
-> vi của nó, giới hạn các ràng buộc vào những mạng bạn tin tưởng (loopback hoặc một VPN thay vì
-> internet mở), nếu không có tài khoản như vậy thì giữ xác thực bằng mật khẩu ở trạng thái tắt, và nhớ rằng bạn có thể thu hồi một khóa
-> hoặc dừng daemon bất cứ lúc nào từ WebUI.
+> và bạn cũng có thể đăng nhập bằng một tài khoản quyền thấp hơn (`shell`, `system`), xem cảnh báo bên
+> dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
+> khóa cá nhân của bạn) và giới hạn các bind vào những mạng bạn tin tưởng (loopback hoặc một VPN
+> thay vì internet mở). Để giới hạn phạm vi của nó, hãy trỏ nó tới một tài khoản quyền thấp hơn như
+> `shell`, tài khoản này cần đăng nhập bằng mật khẩu, còn không thì hãy giữ xác thực bằng mật khẩu ở trạng
+> thái tắt. Gỡ một khóa sẽ chặn các lần đăng nhập mới, còn **Dừng** trong WebUI đóng luôn mọi phiên đang mở.
 
 ## Cài đặt
 
 Flash tệp zip của mô-đun trong trình quản lý KernelSU, APatch hoặc Magisk (hoặc từ dòng lệnh với
-`ksud module install` / `apd module install`), mở **WebUI** của mô-đun để đặt cổng và thêm khóa của
-bạn, rồi khởi động lại (hoặc nhấn **Action** để chạy nó ngay bây giờ).
+`ksud module install` / `apd module install`) rồi khởi động lại thiết bị, chỉ khi đó trình quản lý mới kích hoạt mô-đun. Sau đó mở **WebUI** của nó,
+đặt cổng và thêm khóa của bạn.
 
 ## Mô hình bảo mật
 
@@ -143,12 +143,15 @@ bạn, rồi khởi động lại (hoặc nhấn **Action** để chạy nó nga
 **mã hóa theo thông tin đăng nhập (CE)**: Android giữ nó ở dạng mã hóa cho đến khi người dùng mở khóa
 (After First Unlock).
 
-- **Chế độ AFU (mặc định, `START_IN_BFU=0`):** daemon chờ mở khóa rồi đọc khóa máy chủ,
+- **Chế độ AFU (mặc định, `START_IN_BFU=0`):** daemon chờ mở khóa rồi đọc host key,
   `authorized_keys` và các hash mật khẩu từ bộ nhớ CE. Bảo vệ tối đa, SSH chỉ hoạt động sau khi thiết
   bị đã được mở khóa ít nhất một lần kể từ lúc boot.
 - **Chế độ BFU (`START_IN_BFU=1`):** daemon khởi động trước khi mở khóa để bạn có thể SSH vào sớm (ví
   dụ, để mở khóa thiết bị từ xa). Khi đó các bí mật của nó nằm trên bộ nhớ DE và đọc được trước khi mở
   khóa, một sự đánh đổi có chủ đích và được ghi chép rõ. Chỉ bật nó nếu bạn cần SSH trước khi mở khóa.
+
+Chuyển chế độ trong WebUI sẽ di chuyển các khóa, mật khẩu và host key sang kho còn lại, nên không để lại thứ gì
+đọc được ở chỗ cũ. Nếu bạn sửa tệp cấu hình bằng tay, hãy tự di chuyển chúng.
 
 Chúng tôi cố ý **không** thêm lớp mã hóa riêng lên trên CE: nó đã được mã hóa bằng thông tin đăng
 nhập của người dùng, và việc chồng thêm một lớp mã hóa nữa sẽ cần một khóa phải nằm ở đâu đó (trên DE
@@ -161,10 +164,10 @@ thì nó bị phơi bày, còn dẫn xuất từ thông tin đăng nhập của 
 hơn nhiều. Khi bạn thực sự đặt một mật khẩu, WebUI buộc nó đạt độ mạnh tối thiểu và chỉ lưu một hash,
 không bao giờ lưu văn bản thuần.
 
-## Build
+## Biên dịch
 
 Tệp nhị phân của máy chủ được build từ **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
-với một bộ patch nhỏ, có thể kiểm tra được (xem [`patches/`](patches/)): một chuỗi định danh
+với một bộ bản vá nhỏ, có thể kiểm tra được (xem [`patches/`](patches/)): một chuỗi định danh
 trung lập/có thể cấu hình, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu,
 một bản vá home phiên và login shell, `/system/bin/sh` được chấp nhận làm login shell trên Android, cùng
 dấu nháy kép được escape trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn. Các tệp nhị phân được build lại cục bộ bằng `scripts/build.sh`
@@ -188,7 +191,7 @@ VD Dropbear đi kèm engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpda
 - **[Cấu hình](https://github.com/VD171/VD-dropbear/wiki/vi-CONFIGURATION)**: mọi thiết lập, kèm giá trị mặc định.
 - **[Kiến trúc](https://github.com/VD171/VD-dropbear/wiki/vi-ARCHITECTURE)** và **[Cấu trúc tệp](https://github.com/VD171/VD-dropbear/wiki/vi-FILE-STRUCTURE)**: cách mô-đun và daemon hoạt động, và mọi thứ nằm ở đâu.
 - **[Tác nhân AI](https://github.com/VD171/VD-dropbear/wiki/vi-AI-AGENTS)**: sử dụng một tác nhân tự động qua SSH, một cách an toàn.
-- **[Build](https://github.com/VD171/VD-dropbear/wiki/vi-BUILDING)**: quá trình build, và câu chuyện crypt()/biên dịch chéo của Android.
+- **[Biên dịch](https://github.com/VD171/VD-dropbear/wiki/vi-BUILDING)**: quá trình build, và câu chuyện crypt()/biên dịch chéo của Android.
 - **[Đóng góp](CONTRIBUTING.md)** và **[Bảo mật](SECURITY.md)**.
 - **[Changelog](CHANGELOG.md)** và **[Quy tắc ứng xử](CODE_OF_CONDUCT.md)**.
 
@@ -234,7 +237,7 @@ VD Dropbear là một dự án độc lập, không chính thức, không liên 
 bên thứ ba nào. "Android" là nhãn hiệu của Google LLC. "SSH" là nhãn hiệu đã đăng ký của SSH
 Communications Security. VD Dropbear chạy hoàn toàn trên thiết bị của bạn.
 
-## Tags
+## Thẻ
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

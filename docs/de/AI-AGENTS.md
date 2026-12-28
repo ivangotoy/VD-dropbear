@@ -64,17 +64,18 @@ benutzt.
 
 Das ist Root, also behandle es wie Root:
 
-- gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen; ein Schlüssel meldet ihn nur als root an, gib ihm also ein Passwort-Konto für `shell`, wenn du seine Reichweite begrenzen willst;
+- gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen;
+- um seine Reichweite zu begrenzen, verweise ihn auf ein Konto mit geringeren Rechten (`shell`): Das braucht ein Passwort-Konto, die Anmeldung per Schlüssel funktioniert nur für root;
 - beschränke die Bindungen auf Netzwerke, denen du vertraust: Loopback oder ein VPN statt des
   offenen Internets (siehe [Konfiguration](CONFIGURATION.md));
-- lass die Passwort-Authentifizierung aus, sofern der Agent kein solches `shell`-Passwort-Konto hat, ein Schlüssel ist widerrufbar und wird nie eingetippt;
-- du kannst einen Schlüssel jederzeit widerrufen oder den Daemon über die WebUI stoppen;
+- lass die Passwort-Authentifizierung andernfalls aus, ein Schlüssel ist widerrufbar und wird nie eingetippt;
+- das Entfernen eines Schlüssels blockiert neue Anmeldungen, **Stoppen** in der WebUI schließt auch alle offenen Sitzungen;
 - denk daran, dass eine Standardverbindung eine vollständige Root-Sitzung ist: gib dem Agenten nur die Reichweite, die er braucht.
 
 ## Eine minimale Einrichtung
 
 1. Erzeuge ein Schlüsselpaar nur für den Agenten.
-2. Füge seinen öffentlichen Schlüssel in der WebUI hinzu (**Authorized keys**).
+2. Füge seinen öffentlichen Schlüssel in der WebUI hinzu (**Autorisierte Schlüssel**).
 3. Binde nur an Loopback oder dein VPN, auf einem nicht standardmäßigen Port.
 4. Richte die SSH-Konfiguration des Agenten auf das Gerät und lass ihn arbeiten.
 

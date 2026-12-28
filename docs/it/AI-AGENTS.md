@@ -56,24 +56,25 @@ Su un'unica connessione, un agente vede una normale shell in stile Linux e può:
 - pilotare un'intera flotta di dispositivi con root da un unico punto, ciascuno raggiungibile con la propria chiave.
 
 Poiché il progetto è costruito per essere **AI-friendly** (un file di configurazione documentato, un
-esplicito [env contract](../../patches/README.md) di runtime, percorsi prevedibili e stato in testo
+esplicito [contratto env](../../patches/README.md) di runtime, percorsi prevedibili e stato in testo
 semplice), un agente può scoprire come usarlo senza tirare a indovinare.
 
 ## Farlo in sicurezza
 
 Questo è root, quindi trattalo come root:
 
-- assegna all'agente una **credenziale propria**, non quella personale; con una chiave accede solo come root, quindi dagli un account con password per `shell` se vuoi limitarne la portata;
-- limita i bind alle reti di cui ti fidi: loopback o una VPN anziché l'Internet aperto
-  (vedi [Configuration](CONFIGURATION.md));
-- tieni disattivata l'autenticazione con password, a meno che l'agente non abbia un tale account con password per `shell`, una chiave è revocabile e non viene mai digitata;
-- puoi revocare una chiave o fermare il daemon in qualsiasi momento dalla WebUI;
+- assegna all'agente una **credenziale propria**, non quella personale;
+- per limitarne la portata, indirizzalo a un account con privilegi inferiori (`shell`): serve un account con password, l'accesso con chiave funziona solo per root;
+- limita i bind alle reti di cui ti fidi: loopback o una VPN anziché l'Internet aperta
+  (vedi [Configurazione](CONFIGURATION.md));
+- altrimenti tieni disattivata l'autenticazione con password, una chiave è revocabile e non viene mai digitata;
+- rimuovere una chiave blocca i nuovi accessi, **Arresta** nella WebUI chiude anche tutte le sessioni aperte;
 - ricorda che una connessione predefinita è una sessione root completa: concedi all'agente solo la portata di cui ha bisogno.
 
 ## Una configurazione minima
 
 1. Genera una coppia di chiavi solo per l'agente.
-2. Aggiungi la sua chiave pubblica nella WebUI (**Authorized keys**).
+2. Aggiungi la sua chiave pubblica nella WebUI (**Chiavi autorizzate**).
 3. Fai il bind solo su loopback o sulla tua VPN, su una porta non predefinita.
 4. Punta la configurazione SSH dell'agente al dispositivo e lascialo lavorare.
 

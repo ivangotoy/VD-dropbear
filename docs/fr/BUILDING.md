@@ -37,13 +37,13 @@ VD Dropbear livre le **[Dropbear](https://github.com/mkj/dropbear) upstream** (l
 ## Démarrage rapide
 
 ```sh
-# une fois : un Android NDK (r27 ou plus récent)
+# une fois : un Android NDK (r27 ou plus récent compile, r29 reproduit les octets commités)
 export NDK=/path/to/android-ndk
 
 # compile chaque ABI (arm64-v8a armeabi-v7a x86 x86_64)
 ./scripts/build.sh
 
-# ou juste un, pour itérer vite
+# ou juste une, pour itérer vite
 ABIS="arm64-v8a" ./scripts/build.sh
 ```
 
@@ -95,7 +95,7 @@ Avec `HAVE_CRYPT` non défini (toujours, sur bionic) et l'auth par mot de passe 
 `#error` dur. Comme notre vérificateur n'appelle jamais `crypt()`, le patch `0003` **supprime ce
 garde-fou**. (Il laisse intacte la vérification « au moins une méthode d'auth doit être activée ».)
 
-### 3. le piège de libtomcrypt : PBKDF2 est compilé *hors*
+### 3. le piège de libtomcrypt : PBKDF2 est *exclu* de la compilation
 
 Dropbear intègre un **libtomcrypt** allégé, qui contient *bien* PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). La correction évidente est de l'appeler. Ça ne marche pas, pour deux
@@ -117,22 +117,24 @@ Vous pouvez le constater vous-même :
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> seulement un marqueur de données, pas de pkcs_5_alg2
 
-# le HMAC, en revanche, est pleinement compilé (Dropbear l'utilise pour les MAC SSH) :
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> définit hmac_memory
+# le SHA-256, en revanche, est pleinement compilé (Dropbear l'utilise pour les MAC SSH) :
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> définit sha256_process
 ```
 
-**Notre réponse :** construire PBKDF2 nous-mêmes sur les primitives que Dropbear compile *bien*.
-`hmac_memory` et le hash `sha256` enregistré sont tous deux présents et liables, donc le patch `0003`
-implémente PBKDF2-HMAC-SHA256 directement (RFC 2898, un seul bloc de sortie de 32 octets, puisque
-`dkLen == hLen` pour SHA-256). Nous déclarons `hmac_memory` nous-mêmes (même souci de prototype caché
-que plus haut) et l'objet est tiré de `libtomcrypt.a` à l'édition de liens. Le résultat est un PBKDF2
-standard et donc interopérable : le hash que la WebUI calcule avec le **WebCrypto** `deriveBits` du
-navigateur est octet pour octet identique à celui que le serveur calcule, vérifié contre le
-`hashlib.pbkdf2_hmac` de Python comme troisième implémentation indépendante.
+**Notre réponse :** construire PBKDF2 nous-mêmes sur la primitive que Dropbear compile *bel et
+bien*. Son SHA-256 (`sha256_init`, `sha256_process`, `sha256_done`) est présent et liable, donc le
+correctif `0003` implémente PBKDF2-HMAC-SHA256 directement (RFC 2898, un seul bloc de sortie de 32
+octets, puisque `dkLen == hLen` pour SHA-256). Les deux remplissages du HMAC ne dépendent que du mot
+de passe, ils sont donc hachés une seule fois et leur état est réutilisé à chaque itération. Un mot
+de passe est ainsi vérifié au moins deux fois plus vite qu'en appelant une fonction HMAC en boucle,
+avec le même résultat. Le résultat est un PBKDF2 standard et donc interopérable : le hash que la
+WebUI calcule avec le **WebCrypto** `deriveBits` du navigateur est octet pour octet identique à
+celui que le serveur calcule, vérifié contre le `hashlib.pbkdf2_hmac` de Python comme troisième
+implémentation indépendante.
 
-> **En bref :** Android ne vous donne aucun `crypt()`, et le PBKDF2 intégré de Dropbear est compilé à
-> néant. L'auth par mot de passe ici est un PBKDF2-HMAC-SHA256 from scratch sur le HMAC de libtomcrypt,
+> **En bref :** Android ne vous donne aucun `crypt()`, et le PBKDF2 intégré de Dropbear ne
+> produit rien à la compilation. L'auth par mot de passe ici est un PBKDF2-HMAC-SHA256 écrit de zéro sur le SHA-256 de libtomcrypt,
 > avec le garde-fou de compilation de crypt() retiré. Pas d'OpenSSL/`libcrypto`, pas d'obfuscation, pas
 > de shadow système.
 
@@ -156,14 +158,14 @@ statiques. Cela compte, et cela a été appris à la dure, **sur un vrai apparei
 
 Leçon pour tester : **`qemu-aarch64` (qemu-user) n'est pas un smoke test valide** ici (il fait aussi un
 segfault sur ces binaires), et une compilation+liaison réussie non plus. **Exécutez le binaire sur un
-vrai appareil Android arm64.** (Cela a été validé exactement ainsi: le daemon a été lancé sur un port alternatif sur un appareil vivant et une connexion
+vrai appareil Android arm64.** (Cela a été validé exactement ainsi : le démon a été lancé sur un port alternatif sur un appareil vivant et une connexion
 par mot de passe a été confirmée comme réussie, un mauvais mot de passe étant rejeté.)
 
 ## Pas de flag `-E`
 
 Le serveur est compilé `--disable-syslog`, donc il journalise toujours sur stderr et l'option `-E` de
 l'upstream (« log to stderr ») **n'existe pas** dans ce binaire, la passer affiche `Invalid option -E`
-et le daemon ne démarre jamais. Le constructeur d'arguments du module ne passe donc pas `-E`.
+et le démon ne démarre jamais. Le constructeur d'arguments du module ne passe donc pas `-E`.
 
 ## openpty
 
@@ -216,7 +218,10 @@ pour mémoire, les pièces sont :
 Les versions figées sont en haut de `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## Reproduire un seul ABI à la main
+## Compiler une seule ABI à la main
+
+Ceci montre les étapes. Pour obtenir les octets commités, utilisez `ABIS=arm64-v8a ./scripts/build.sh`, qui ajoute
+les options de reproductibilité.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

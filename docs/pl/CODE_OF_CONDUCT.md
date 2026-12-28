@@ -56,7 +56,7 @@ Rzeczy, które są nie do przyjęcia:
 ## Zakres
 
 Ten Kodeks postępowania obowiązuje we wszystkich przestrzeniach projektu (w repozytorium, zgłoszeniach,
-pull requestach oraz na każdym oficjalnym kanale wymienionym w README) a także wtedy, gdy ktoś
+pull requestach oraz na każdym oficjalnym kanale wymienionym w README), a także wtedy, gdy ktoś
 reprezentuje projekt publicznie.
 
 ## Egzekwowanie

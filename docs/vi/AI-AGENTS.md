@@ -51,32 +51,33 @@ Qua một kết nối, tác nhân thấy một shell kiểu Linux bình thườn
 
 - đọc và sửa tệp, thay đổi thiết lập, và quản lý mô-đun, gói và dịch vụ;
 - phân loại nhật ký, kéo về các artifact, và chạy chẩn đoán hoặc điều tra pháp y theo nhu cầu;
-- di chuyển và đồng bộ tệp theo cả hai chiều qua `scp` / `sftp` / `rsync`: sao lưu, di trú, cấp phát;
+- di chuyển và đồng bộ tệp theo cả hai chiều qua `scp` / `sftp` / `rsync`: sao lưu, di trú, thiết lập ban đầu;
 - điều khiển cả một đội thiết bị đã root từ một nơi, mỗi thiết bị truy cập được bằng khóa riêng của nó.
 
 Vì dự án được xây dựng để **thân thiện với AI** (một tệp cấu hình có tài liệu, một
-[hợp đồng env](../../patches/README.md) thời gian chạy rõ ràng, các đường dẫn có thể đoán trước và
-trạng thái ở dạng văn bản thuần) một tác nhân có thể tự tìm ra cách dùng nó mà không cần phỏng đoán.
+[hợp đồng biến môi trường](../../patches/README.md) thời gian chạy rõ ràng, các đường dẫn có thể đoán trước và
+trạng thái ở dạng văn bản thuần), một tác nhân có thể tự tìm ra cách dùng nó mà không cần phỏng đoán.
 
 ## Làm điều đó một cách an toàn
 
 Đây là root, nên hãy đối xử với nó như root:
 
-- cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn; khóa chỉ đăng nhập được với tư cách root, nên hãy cấp cho nó một tài khoản mật khẩu cho `shell` nếu bạn muốn giới hạn tầm với của nó;
+- cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn;
+- để giới hạn tầm với của nó, hãy trỏ nó tới một tài khoản có đặc quyền thấp hơn (`shell`): việc đó cần một tài khoản dùng mật khẩu, đăng nhập bằng khóa chỉ hoạt động với root;
 - giới hạn các bind vào những mạng bạn tin cậy: loopback hoặc một VPN thay vì Internet mở
   (xem [Cấu hình](CONFIGURATION.md));
-- giữ xác thực bằng mật khẩu tắt, trừ khi tác nhân có tài khoản mật khẩu cho `shell` như trên, một khóa có thể thu hồi và không bao giờ phải gõ ra;
-- bạn có thể thu hồi một khóa hoặc dừng daemon bất cứ lúc nào từ WebUI;
+- nếu không thì giữ xác thực bằng mật khẩu tắt, một khóa có thể thu hồi và không bao giờ phải gõ ra;
+- gỡ một khóa sẽ chặn các lần đăng nhập mới, còn **Dừng** trong WebUI đóng luôn mọi phiên đang mở;
 - hãy nhớ một kết nối mặc định là một phiên root đầy đủ. Chỉ trao cho tác nhân phạm vi mà nó cần.
 
 ## Một thiết lập tối thiểu
 
 1. Tạo một cặp khóa chỉ dành cho tác nhân.
-2. Thêm khóa công khai của nó trong WebUI (**Authorized keys**).
+2. Thêm khóa công khai của nó trong WebUI (**Khóa được ủy quyền**).
 3. Chỉ bind vào loopback hoặc VPN của bạn, trên một cổng không mặc định.
 4. Trỏ cấu hình SSH của tác nhân vào thiết bị và để nó làm việc.
 
-Qua USB, không ADB: bật chia sẻ kết nối USB và bind vào địa chỉ USB để có liên kết chỉ qua cáp, tiện cho một agent trên laptop đã kết nối. Xem hướng dẫn người dùng.
+Qua USB, không ADB: bật chia sẻ kết nối USB và bind vào địa chỉ USB để có liên kết chỉ qua cáp, tiện cho một tác nhân trên laptop đã kết nối. Xem hướng dẫn sử dụng.
 
 <!-- doc-footer -->
 

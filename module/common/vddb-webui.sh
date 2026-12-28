@@ -30,7 +30,10 @@
 #   status                 -> k=v lines (running/pid/port/mode/ce_ready/abi/...)
 #   get-config             -> KEY<TAB>base64(value) lines
 #   set-config   < b64     -> write whitelisted KEY=VALUE pairs (values re-quoted)
-#   start | stop | restart -> act, then print status
+#   start | restart        -> (re)start the listener, then print status. Open sessions survive.
+#                             "err: disabled" / "err: start failed" when it is not up,
+#                             "err: previous settings restored" when it only starts without the last save
+#   stop                   -> stop the listener and close every open session, then print status
 #   list-keys              -> idx<TAB>base64(authorized_keys line)
 #   add-key      < b64     -> append one public key
 #   del-key <idx> [b64]    -> remove the key at that 1-based index; with b64 (the line as list-keys
@@ -41,6 +44,7 @@
 
 MODDIR=${0%/*/*}
 . "$MODDIR/common/vddropbear.sh"
+umask 077   # what is written here is configuration and credentials
 vddb_load_config
 
 b64()   { printf '%s' "$1" | base64 2>/dev/null | tr -d '\n'; }
@@ -101,6 +105,7 @@ case "$1" in
     echo "secret_dir=$(vddb_secret_dir)"
     echo "password_auth=$PASSWORD_AUTH"
     echo "pubkey_auth=$PUBKEY_AUTH"
+    echo "listen_missing=$([ "$_run" = 1 ] && vddb_missing_binds)"
     echo "version=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
     # the configured binds; Action prints those the daemon runs with (one line: a hand-edited value may hold CR/LF)
     echo "listen=$(vddb_listen_summary | tr '\r\n' '  ')"
@@ -165,28 +170,32 @@ case "$1" in
     } 2>/dev/null > "$_new" || { rm -f "$_new"; die "write failed"; }
     # must contain at least one real key or we refuse to clobber the config
     grep -q '^[A-Z]' "$_new" || { rm -f "$_new"; die "no valid keys"; }
-    # START_IN_BFU switched: the secrets follow it to the other store. They are copied
-    # and renamed into it before the config is installed, and their old copies removed
-    # after it, so a failure up to the install leaves the config and both stores as they were.
-    _was_bfu=0; [ "$START_IN_BFU" = "1" ] && _was_bfu=1
-    _now_bfu="$(VDDB_CONFIG=$_new; vddb_load_config; [ "$START_IN_BFU" = "1" ] && echo 1 || echo 0)"
-    _from="" _to=""
-    if [ "$_was_bfu" != "$_now_bfu" ]; then
-      if [ "$_now_bfu" = 1 ]; then _from=$VDDB_CE_SECRET _to=$VDDB_DE_SECRET
-      else _from=$VDDB_DE_SECRET _to=$VDDB_CE_SECRET; fi
-      vddb_stage_secrets "$_from" "$_to" || { rm -f "$_new"; die "secrets not moved"; }
-      vddb_commit_secrets "$_from" "$_to" || { rm -f "$_new"; die "secrets not moved"; }
-    fi
-    mv "$_new" "$VDDB_CONFIG" 2>/dev/null || {
-      rm -f "$_new"; [ -n "$_to" ] && vddb_unmove_secrets "$_to"; die "install failed"; }
-    chmod 600 "$VDDB_CONFIG" 2>/dev/null
-    [ -n "$_to" ] && vddb_drop_sources "$_from" "$_to"
+    chmod 600 "$_new" 2>/dev/null
+    # not while a start is half way through: it may be rolling this very file back
+    vddb_lock || { rm -f "$_new"; die "busy"; }
+    vddb_install_config "$_new"; _rc=$?
+    [ "$_rc" = 0 ] && rm -f "$VDDB_DATA/config.failed"   # a save replaces what a roll back had set aside
+    vddb_unlock
+    case "$_rc" in
+      0) : ;;
+      2) rm -f "$_new"; die "unlock the device first" ;;
+      3) rm -f "$_new"; die "could not move the secrets" ;;
+      *) rm -f "$_new"; die "install failed" ;;
+    esac
     echo "ok"
     ;;
 # ----------------------------------------------------- daemon lifecycle ----
-  start)   vddb_start   >/dev/null 2>&1; exec sh "$0" status ;;
-  stop)    vddb_stop_all >/dev/null 2>&1; exec sh "$0" status ;;
-  restart) vddb_restart >/dev/null 2>&1; exec sh "$0" status ;;
+  start|restart)
+    vddb_start >/dev/null 2>&1
+    case "$?" in
+      0) : ;;
+      2) [ "$1" = restart ] || die "disabled" ;;   # a restart with ENABLED=0 is how the UI switches it off
+      3) die "previous settings restored" ;;
+      *) die "start failed" ;;
+    esac
+    exec sh "$0" status
+    ;;
+  stop)    vddb_boot_retry_off; vddb_stop_all >/dev/null 2>&1; exec sh "$0" status ;;
 # -------------------------------------------------------- authorized keys ----
   list-keys)
     _f="$(vddb_secret_dir)/authorized_keys"

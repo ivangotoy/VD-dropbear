@@ -41,7 +41,8 @@ Modus vor der ersten Entsperrung (BFU).
 ## 1. Installieren
 
 Flashe das Modul-Zip im **KernelSU**-, **APatch**- oder **Magisk**-Manager (oder aus einer Shell mit
-`ksud module install` / `apd module install`) und öffne dann die **WebUI** des Moduls.
+`ksud module install` / `apd module install`) und starte das Gerät neu, denn erst dann aktiviert der Manager das Modul. Öffne danach
+die **WebUI** des Moduls.
 
 ## 2. Einen Schlüssel hinzufügen (empfohlen)
 
@@ -70,7 +71,9 @@ auf **Loopback**, um es aus deinem LAN oder einem VPN zu erreichen, aktiviere di
 Schnittstellen. Vermeide **Auf allen Schnittstellen lauschen**, es sei denn, du verstehst die damit
 verbundene Exponierung.
 
-Drücke **Speichern & neu starten** zum Anwenden und dann **Starten**, falls es nicht bereits läuft.
+Drücke **Speichern & neu starten** zum Anwenden. Offene SSH-Sitzungen überstehen einen Neustart des Daemons. Kann der
+Daemon mit dem neuen Port oder den neuen Adressen nicht starten, lauscht er wieder auf den letzten funktionierenden, mit
+den jeweils strengeren Anmeldeoptionen aus alter und neuer Konfiguration, und die WebUI weist darauf hin.
 
 ## 5. Verbinden
 
@@ -90,7 +93,7 @@ Für schnellere, stabilere Übertragungen ganz ohne Netzwerk erreichst du den Da
 
 1. Kabel einstecken, dann am Telefon **USB-Tethering** einschalten (Einstellungen -> Netzwerk -> Hotspot und Tethering).
 2. Das Telefon ist dann in einem kleinen reinen USB-Netzwerk, meist unter `192.168.42.129`.
-3. Füge diese Adresse in Schritt 4 oben bei **Zusätzliche Bindungen** (`LISTEN_ADDRESSES`) hinzu und lass **alle Schnittstellen** aus, damit der Daemon nur über das Kabel antwortet.
+3. Füge diese Adresse bei weiterhin aktivem Tethering in Schritt 4 oben im Feld **Zusätzliche Bindungen** (`LISTEN_ADDRESSES`) hinzu und lass **alle Schnittstellen** aus, damit der Daemon nur über das Kabel antwortet.
 
 Verbinde dich dann mit der USB-Adresse statt der drahtlosen:
 
@@ -107,19 +110,19 @@ Falls `192.168.42.129` bei deinem Gerät nicht stimmt, prüfe die USB-Schnittste
 Standardmäßig startet der Daemon erst, **nachdem** du das Gerät einmal entsperrt hast (AFU), weil
 seine Geheimnisse auf mit Zugangsdaten verschlüsseltem Speicher liegen. Wenn du SSH **vor** der ersten
 Entsperrung brauchst (zum Beispiel, um ein Gerät nach einem Neustart aus der Ferne zu entsperren),
-schalte **Vor dem ersten Entsperren starten (BFU)** ein. Die Geheimnisse wandern dann auf
-gerätverschlüsselten Speicher, der vor der Entsperrung lesbar ist: ein bewusster, dokumentierter
-Kompromiss. Siehe [Sicherheitsmodell](../../README.de.md#sicherheitsmodell) in der README.
+schalte **Vor dem ersten Entsperren starten (BFU)** ein. Die WebUI verschiebt dann die Schlüssel, die
+Passwörter und den Host-Schlüssel auf geräteverschlüsselten Speicher, der vor der Entsperrung lesbar ist: ein
+bewusster, dokumentierter Kompromiss. Beim Ausschalten wandern sie zurück. Siehe [Sicherheitsmodell](../../README.de.md#sicherheitsmodell) in der README.
 
 ## 7. Den Daemon steuern
 
-- **WebUI:** Starten / Stoppen / Neu starten und Live-Status (läuft, PID, Port, Modus, Host-Schlüssel-Fingerprint).
-- **Action-Schaltfläche des Managers:** startet einen gestoppten Daemon.
+- **WebUI:** **Starten**, **Neu starten** (offene Sitzungen bleiben bestehen), **Stoppen** (schließt auch sie) und Live-Status (läuft, PID, Port, Modus, Host-Schlüssel-Fingerprint).
+- **Action-Schaltfläche des Managers:** startet den Daemon oder meldet seinen Status, falls er bereits läuft.
 - Er startet außerdem automatisch beim Booten (sofern du ihn nicht deaktivierst).
 
 ## 8. Die Oberfläche anpassen
 
-Der Abschnitt **Oberfläche** im Tab **Einstellungen** passt die WebUI an dich an, ohne den Daemon anzurühren:
+Der Abschnitt **Oberfläche** ganz oben in **Einstellungen** passt die WebUI an dich an, ohne den Daemon anzurühren:
 
 - **Sprache.** Wähle aus 22 Sprachen. Das Layout folgt automatisch von rechts nach links
   geschriebenen Schriften (Arabisch, Persisch).
@@ -130,17 +133,23 @@ Der Abschnitt **Oberfläche** im Tab **Einstellungen** passt die WebUI an dich a
 Jede Wahl wird auf dem Gerät gespeichert und beim nächsten Öffnen der WebUI angewendet. Nichts davon
 ändert, wie der SSH-Daemon läuft.
 
+## 9. Aktualisierungen
+
+Das Modul aktualisiert sich selbst aus einem signierten Feed, und das ist **standardmäßig aktiv**: Es prüft und
+installiert beim Booten und wenn du die WebUI öffnest. Der Tab **Aktualisierungen** enthält beide Schalter, eine
+manuelle Prüfung, eine Netzwerkrichtlinie (beliebig, nur WLAN, nur Mobilfunk) und einen stillen Modus. Alle
+Schlüssel stehen in der [Konfiguration](CONFIGURATION.md).
+
 ## Fehlerbehebung
 
 - **Er startet nicht.** Prüfe `/data/adb/vddropbear/state/daemon.log`. Stelle sicher, dass
-  **Beim Start aktiviert** an ist und ein Host-Schlüssel erzeugt werden konnte.
+  **Aktiviert** an ist und ein Host-Schlüssel erzeugt werden konnte. Existieren die Adressen, auf denen er lauscht, beim Booten noch nicht, startet er von selbst, sobald eine erscheint.
 - **Schlüssel abgelehnt.** Vergewissere dich, dass die Zeile des öffentlichen Schlüssels genau so
-  ist, wie dein Client sie anbietet, und dass du dich als `root` anmeldest: Mit Schlüsseln geht
-  nur root (`shell` oder `system` braucht ein Passwort-Konto).
+  ist, wie dein Client sie anbietet, und dass der Benutzername `root` ist: Die Anmeldung per Schlüssel funktioniert nur für root.
 - **Keine Verbindung von einem anderen Rechner.** Wahrscheinlich bist du noch nur an Loopback
   gebunden: aktiviere die benötigte Schnittstelle und starte neu.
-- **SFTP/scp schlägt fehl, aber die Shell funktioniert.** Stelle sicher, dass der mitgelieferte
-  `sftp-server` für deine ABI ausgeliefert wurde, der WebUI-Status zeigt die erkannte ABI.
+- **SFTP/scp schlägt fehl, aber die Shell funktioniert.** Die Dateiübertragungs-Tools sind für Android 9 und
+  neuer gebaut und stehen nur `root` zur Verfügung. Der WebUI-Status zeigt die erkannte ABI.
 
 <!-- doc-footer -->
 

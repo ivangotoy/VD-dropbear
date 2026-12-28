@@ -33,27 +33,26 @@
 ## Jedna věc, kterou je třeba pochopit
 
 VD Dropbear spouští server SSH a **přihlášení ve výchozím stavu otevře root shell**.
-Bezpečnost tvého zařízení se proto rovná bezpečnosti konfigurace a přihlašovacích údajů tohoto
+Bezpečnost vašeho zařízení se proto rovná bezpečnosti konfigurace a přihlašovacích údajů tohoto
 serveru. Prosíme:
 
-- **Upřednostňuj veřejné klíče před hesly.** Přihlášení heslem je ve výchozím stavu vypnuté.
-- Pokud heslo použít musíš, zvol silné. WebUI vynucuje minimum a ukládá pouze otisk.
-- **Nevystavuj port do veřejného internetu.** Naváž na loopback nebo důvěryhodnou LAN, nebo se k němu
-  připojuj přes VPN / tunel.
-- Pochop **kompromis BFU**: zapnutí spuštění před odemčením umístí hostitelský klíč a přihlašovací
-  údaje na úložiště šifrované zařízením, čitelné dřív, než je zařízení odemčeno. Nech to vypnuté,
-  pokud SSH před odemčením nepotřebuješ.
-- Nech přesměrování vypnuté, dokud je nepotřebuješ (ve výchozím stavu je vypnuté).
+- **Upřednostňujte veřejné klíče před hesly.** Přihlášení heslem je ve výchozím stavu vypnuté.
+- Pokud heslo použít musíte, zvolte silné. WebUI vynucuje minimum a ukládá pouze hash.
+- **Nevystavujte port do veřejného internetu.** Navažte na loopback nebo důvěryhodnou LAN, nebo se k němu
+  připojujte přes VPN / tunel.
+- Pochopte **kompromis BFU**: zapnutí spuštění před odemčením umístí hostitelský klíč a přihlašovací
+  údaje na úložiště šifrované zařízením, čitelné dřív, než je zařízení odemčeno. Nechte to vypnuté,
+  pokud SSH před odemčením nepotřebujete.
+- Nechte přesměrování vypnuté, dokud je nepotřebujete (ve výchozím stavu je vypnuté).
 
 ## Čím VD Dropbear pomáhá
 
-- Neutrální, málo vypovídající banner verze, aby síťové skenery nemohly přesně otiskovat server
-  a verzi.
+- Neutrální, málo vypovídající banner verze, aby síťové skenery nemohly přesně určit server a verzi.
 - Přihlašovací údaje ve výchozím nastavení na úložišti šifrovaném přihlašovacími údaji (dešifrují se
   až po odemčení).
 - SSH démon neprovádí žádná vlastní síťová volání, žádnou telemetrii, žádnou analytiku. Přírůstkový
   aktualizátor (VDLU) je **ve výchozím stavu zapnutý**: při startu a při otevření WebUI stáhne svůj podepsaný
-  kanál z git.digtvbg.com a nainstaluje to, co se změnilo. Vypneš to oběma přepínači na kartě **Aktualizace**.
+  kanál z GitHub Pages a nainstaluje to, co se změnilo. Vypnete to oběma přepínači na kartě **Aktualizace**.
 
 ## Podporované verze
 
@@ -62,13 +61,13 @@ Upstreamové bezpečnostní vydání se ručně znovu sestaví a commitne a pot�
 
 ## Hlášení zranitelnosti
 
-Bezpečnostní problémy prosím hlas soukromě, ne ve veřejném issue:
+Bezpečnostní problémy prosím hlaste soukromě, ne ve veřejném issue:
 
 - **E-mail:** vd.priv8@pm.me
 - **Telegram:** [@VD_Priv8](https://t.me/VD_Priv8)
 
-Uveď verzi, popis a (ideálně) postup reprodukce. Dostaneš potvrzení o přijetí a domluvíme s tebou
-opravu a časový plán zveřejnění. U zranitelností v samotném Dropbearu prosím nahlas také upstream na
+Uveďte verzi, popis a (ideálně) postup reprodukce. Dostanete potvrzení o přijetí a domluvíme s vámi
+opravu a časový plán zveřejnění. U zranitelností v samotném Dropbearu je prosím nahlaste také upstreamu na
 <https://matt.ucc.asn.au/dropbear/>.
 
 <!-- doc-footer -->

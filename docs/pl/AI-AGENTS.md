@@ -43,7 +43,7 @@ ADB sam się zdradza: `adb_enabled` i `development_settings_enabled` są czyteln
 połączenie jest rejestrowane i nie ma żadnego wspieranego sposobu, by ukryć, że debugowanie jest (lub
 było) włączone. Agent pracujący przez ADB zostawia na urządzeniu ślad, który może odczytać dowolna
 aplikacja lub SDK antyfraudowe. VD Dropbear jest prywatną alternatywą: zwykłym logowaniem SSH, z
-poświadczeniami, które kontrolujesz, i bannerem, który nie zdradza niczego.
+poświadczeniami, które kontrolujesz, i banerem, który nie zdradza niczego.
 
 ## Co może zrobić agent
 
@@ -56,23 +56,24 @@ W ramach jednego połączenia agent widzi zwykłą powłokę w stylu Linuksa i m
 
 Ponieważ projekt został zbudowany tak, aby był **przyjazny dla AI** (udokumentowany plik
 konfiguracyjny, jawny [kontrakt środowiska](../../patches/README.md) uruchomieniowego, przewidywalne
-ścieżki i status w zwykłym tekście) agent może sam odkryć, jak z niego korzystać, bez zgadywania.
+ścieżki i status w zwykłym tekście), agent może sam odkryć, jak z niego korzystać, bez zgadywania.
 
 ## Jak robić to bezpiecznie
 
 To jest root, więc traktuj go jak roota:
 
-- przydziel agentowi jego **własne poświadczenie**, a nie swoje osobiste; kluczem zaloguje się tylko jako root, więc jeśli chcesz ograniczyć jego zasięg, daj mu konto z hasłem dla `shell`;
+- przydziel agentowi jego **własne poświadczenie**, a nie swoje osobiste;
+- aby ograniczyć jego zasięg, skieruj go na konto o niższych uprawnieniach (`shell`): wymaga to konta z hasłem, logowanie kluczem działa tylko dla roota;
 - ogranicz powiązania do sieci, którym ufasz: loopback lub VPN zamiast otwartego Internetu
   (zobacz [Konfiguracja](CONFIGURATION.md));
-- pozostaw uwierzytelnianie hasłem wyłączone, chyba że agent ma takie konto z hasłem dla `shell`, klucz można odwołać i nigdy się go nie wpisuje;
-- w każdej chwili możesz odwołać klucz lub zatrzymać demona z poziomu WebUI;
+- w przeciwnym razie pozostaw uwierzytelnianie hasłem wyłączone, klucz można odwołać i nigdy się go nie wpisuje;
+- usunięcie klucza blokuje nowe logowania, **Zatrzymaj** w WebUI zamyka też wszystkie otwarte sesje;
 - pamiętaj, że domyślne połączenie to pełna sesja roota. Daj agentowi tylko taki zasięg, jakiego potrzebuje.
 
 ## Minimalna konfiguracja
 
 1. Wygeneruj parę kluczy przeznaczoną wyłącznie dla agenta.
-2. Dodaj jego klucz publiczny w WebUI (**Authorized keys**).
+2. Dodaj jego klucz publiczny w WebUI (**Autoryzowane klucze**).
 3. Powiąż tylko z loopbackiem lub swoim VPN, na porcie innym niż domyślny.
 4. Skieruj konfigurację SSH agenta na urządzenie i pozwól mu pracować.
 

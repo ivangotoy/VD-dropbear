@@ -67,21 +67,22 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # پیکربندی زنده‌ای که شما (یا WebUI) ویرایش می‌کنید
+├── config.good         # آخرین پیکربندی‌ای که شروع شده
+├── bin/                # پیوندها به ابزارهای همراه برای این ABI
+├── state/daemon.log    # لاگ دیمون
+├── vdlu/               # تنظیمات و وضعیت به‌روزرسان
+└── secret/             # رازها، فقط وقتی START_IN_BFU=1 (رمزنگاری‌شده با دستگاه)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # رازها به‌صورت پیش‌فرض (رمزنگاری‌شده با اعتبارنامه، فقط AFU)
+    ├── hostkey_<type>  # کلید میزبان
+    ├── authorized_keys # کلیدهای عمومی
+    └── passwd          # هش‌های رمز عبور (PBKDF2)
 ```
 
 پیکربندی و رازهای زمان اجرا عمداً هنگام حذف نصب نگه داشته می‌شوند، تا نصب مجدد تنظیمات و کلیدهای شما را حفظ
-کند. برای پاک‌کردن آن‌ها، آن دایرکتوری‌ها را دستی حذف کنید.
+کند. برای پاک‌کردن آن‌ها، آن دایرکتوری‌ها را دستی حذف کنید. لاگ دیمون و فایل‌های کاری به‌روزرسان (دانلودها، نسخه‌های بازگردانی) حذف می‌شوند. تنظیمات خودِ به‌روزرسان باقی می‌ماند.
 
 <!-- doc-footer -->
 

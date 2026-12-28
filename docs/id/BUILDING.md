@@ -37,7 +37,7 @@ VD Dropbear mengirimkan **[Dropbear](https://github.com/mkj/dropbear) upstream**
 ## Mulai cepat
 
 ```sh
-# sekali: sebuah Android NDK (r27 atau lebih baru)
+# sekali: sebuah Android NDK (r27 atau lebih baru bisa membangun, r29 mereproduksi byte yang di-commit)
 export NDK=/path/to/android-ndk
 
 # bangun setiap ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -59,7 +59,7 @@ Biner **di-commit** di `module/bin/<abi>/`, dengan sha256-nya di `module/bin/PRO
 
 ---
 
-## Kisah crypt()/libcrypto (mengapa auth kata sandi butuh kerja nyata)
+## Kisah crypt()/libcrypto (mengapa autentikasi kata sandi butuh kerja nyata)
 
 Autentikasi kata sandi Dropbear ditulis untuk host Unix biasa dengan `crypt()` dan `/etc/shadow`.
 Android **tidak punya keduanya**, dan itu berbenturan dengan build di tiga tempat terpisah. Bagian ini
@@ -75,7 +75,7 @@ salt)` dan membandingkan terhadap `/etc/shadow`, sama sekali tidak bisa dibangun
 Android. Juga tidak ada `libcrypt` untuk ditautkan, dan menarik `libcrypto` OpenSSL hanya untuk hash kata
 sandi akan menjadi dependensi besar dan canggung untuk biner yang membawa kriptonya sendiri.
 
-**Jawaban kami:** sama sekali tidak memakai `crypt()`. Auth kata sandi memverifikasi kata sandi yang
+**Jawaban kami:** sama sekali tidak memakai `crypt()`. Autentikasi kata sandi memverifikasi kata sandi yang
 disajikan dengan **PBKDF2-HMAC-SHA256** terhadap berkas hash (`DROPBEAR_PASSWD_FILE`), sebuah KDF publik,
 standar, bergaram, dan beriterasi. Format berkas didokumentasikan di
 [`patches/README.md`](../../patches/README.md).
@@ -90,11 +90,11 @@ Bahkan sebelum ada kode yang berjalan, Dropbear menolak untuk dibangun:
 #endif
 ```
 
-Dengan `HAVE_CRYPT` tidak terdefinisi (selalu, di bionic) dan auth kata sandi diaktifkan, ini adalah
+Dengan `HAVE_CRYPT` tidak terdefinisi (selalu, di bionic) dan autentikasi kata sandi diaktifkan, ini adalah
 `#error` yang keras. Karena verifikator kami tidak pernah memanggil `crypt()`, patch `0003` **menghapus
-penjaga ini**. (Ia membiarkan utuh pemeriksaan "setidaknya satu metode auth harus diaktifkan".)
+penjaga ini**. (Ia membiarkan utuh pemeriksaan "setidaknya satu metode autentikasi harus diaktifkan".)
 
-### 3. jebakan libtomcrypt: PBKDF2 dikompilasi *keluar*
+### 3. jebakan libtomcrypt: PBKDF2 *dikeluarkan* dari kompilasi
 
 Dropbear menanamkan **libtomcrypt** yang dipangkas, yang *memang* berisi PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). Perbaikan yang jelas adalah memanggilnya. Itu tidak berhasil, karena dua
@@ -116,22 +116,24 @@ Anda bisa melihatnya sendiri:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> hanya penanda data, tanpa pkcs_5_alg2
 
-# HMAC, sebaliknya, dikompilasi penuh (Dropbear memakainya untuk MAC SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> mendefinisikan hmac_memory
+# SHA-256, sebaliknya, dikompilasi penuh (Dropbear memakainya untuk MAC SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> mendefinisikan sha256_process
 ```
 
 **Jawaban kami:** membangun PBKDF2 sendiri di atas primitif yang *memang* dikompilasi Dropbear.
-`hmac_memory` dan hash `sha256` terdaftar keduanya hadir dan dapat ditautkan, jadi patch `0003`
-mengimplementasikan PBKDF2-HMAC-SHA256 secara langsung (RFC 2898, satu blok keluaran 32 bita, karena
-`dkLen == hLen` untuk SHA-256). Kami mendeklarasikan `hmac_memory` sendiri (masalah prototipe
-tersembunyi yang sama seperti di atas) dan objeknya ditarik dari `libtomcrypt.a` saat penautan. Hasilnya
-adalah PBKDF2 standar dan karenanya dapat dioperasikan bersama: hash yang dihitung WebUI dengan
-**WebCrypto** `deriveBits` peramban identik bita per bita dengan yang dihitung server, diverifikasi
-terhadap `hashlib.pbkdf2_hmac` Python sebagai implementasi ketiga yang independen.
+SHA-256 miliknya (`sha256_init`, `sha256_process`, `sha256_done`) tersedia dan dapat ditautkan, jadi
+patch `0003` mengimplementasikan PBKDF2-HMAC-SHA256 secara langsung (RFC 2898, satu blok keluaran 32
+byte, karena `dkLen == hLen` untuk SHA-256). Kedua pad HMAC hanya bergantung pada kata sandi, jadi
+keduanya di-hash sekali dan keadaannya dipakai ulang di setiap iterasi. Dengan begitu kata sandi
+diperiksa setidaknya dua kali lebih cepat daripada memanggil fungsi HMAC di dalam loop, dengan hasil
+yang sama. Hasilnya adalah PBKDF2 standar dan karenanya dapat dioperasikan bersama: hash yang
+dihitung WebUI dengan **WebCrypto** `deriveBits` peramban identik byte demi byte dengan yang
+dihitung server, diverifikasi terhadap `hashlib.pbkdf2_hmac` Python sebagai implementasi ketiga yang
+independen.
 
 > **Singkatnya:** Android tidak memberi Anda `crypt()` apa pun, dan PBKDF2 bawaan Dropbear dikompilasi
-> menjadi nihil. Auth kata sandi di sini adalah PBKDF2-HMAC-SHA256 dari nol di atas HMAC libtomcrypt,
+> menjadi nihil. Autentikasi kata sandi di sini adalah PBKDF2-HMAC-SHA256 dari nol di atas SHA-256 libtomcrypt,
 > dengan penjaga build crypt() dihapus. Tanpa OpenSSL/`libcrypto`, tanpa obfuskasi, tanpa shadow sistem.
 
 ---
@@ -146,7 +148,7 @@ Ini penting, dan dipelajari dengan cara sulit, **di perangkat nyata**, bukan di 
   di ponsel arm64 Android 16, exit 139, tanpa tombstone yang berguna). Eksekutabel statis di Android
   rapuh, bentuk yang andal adalah biner dinamis biasa, yang juga merupakan cara setiap dropbear Android
   mapan dikirimkan.
-- Build **statis, non-PIE** bahkan tidak memulai: bionic menolaknya dengan
+- Build **statis, non-PIE** bahkan tidak bisa dimulai: bionic menolaknya dengan
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
 - Jadi build-nya **dinamis** (`make` tanpa `STATIC=1`, `-pie`), hanya menautkan libc bionic yang hadir di
   setiap perangkat. libtomcrypt tetap tertanam secara statis di dalam biner, jadi tidak ada pustaka
@@ -161,8 +163,7 @@ kata sandi yang salah ditolak.)
 ## Tanpa flag `-E`
 
 Server dibangun dengan `--disable-syslog`, jadi ia selalu mencatat ke stderr dan opsi upstream `-E`
-("log to stderr") **tidak ada** di biner ini, meneruskannya mencetak `Invalid option -E` dan daemon tidak
-pernah memulai. Karena itu pembangun argumen modul tidak meneruskan `-E`.
+("log to stderr") **tidak ada** di biner ini, meneruskannya mencetak `Invalid option -E` dan daemon tidak pernah dimulai. Karena itu pembangun argumen modul tidak meneruskan `-E`.
 
 ## openpty
 
@@ -193,8 +194,7 @@ libc saat kompilasi silang. Skrip mengkodekan perbaikannya, sebagai catatan, bag
    melakukan `#define __sentinel__` (kosong), yang kemudian merusak `__attribute__((__sentinel__(1)))`
    milik bionic sendiri di `<unistd.h>` dan setiap kompilasi gagal dengan `expected ')'`.
 3. **Sebuah compat `explicit_bzero` yang memakai `memset`.** `bzero` bionic adalah makro mirip fungsi
-   (bukan simbol nyata), jadi compat default OpenSSH, yang mengambil `&bzero` sebagai penunjuk fungsi,
-   tidak dikompilasi. bionic tidak punya `explicit_bzero` sendiri.
+   (bukan simbol nyata), jadi compat default OpenSSH, yang mengambil `&bzero` sebagai penunjuk fungsi, gagal dikompilasi. bionic tidak punya `explicit_bzero` sendiri.
 4. **Membuang `xcrypt.o` dan `getrrsetbyname.o`** dari pustaka compat. `xcrypt.c` memanggil
    `getpwent()`/`crypt()` tanpa syarat (bionic tidak punya keduanya), dan `getrrsetbyname.c` memakai
    internal resolver yang tidak diekspos bionic. Keduanya tidak dipakai oleh `sftp-server` atau `scp`.
@@ -212,7 +212,10 @@ libc saat kompilasi silang. Skrip mengkodekan perbaikannya, sebagai catatan, bag
 Versi yang disematkan berada di bagian atas `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## Mereproduksi satu ABI secara manual
+## Membangun satu ABI secara manual
+
+Bagian ini menunjukkan langkah-langkahnya. Untuk byte yang di-commit, gunakan `ABIS=arm64-v8a ./scripts/build.sh`,
+yang menambahkan flag reprodusibilitas.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

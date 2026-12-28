@@ -70,7 +70,7 @@ dolandırıcılık karşıtı / RASP kütüphanesi bunları okuyabilir, bağlant
 açık olduğunu ya da bir zamanlar açık olduğunu gizlemenin desteklenen bir yolu yoktur. Bu açığa çıkma,
 root'suz, stok bir telefonda bile peşinizi bırakmaz: bir kabuk elde etmek için bunu ilan etmeniz gerekir.
 
-VD Dropbear, gizli alternatiftir. Root'lu bir cihazda size gerçek bir SSH sunucusu verir, ağ
+VD Dropbear, gizliliğinizi koruyan alternatiftir. Root'lu bir cihazda size gerçek bir SSH sunucusu verir, ağ
 üzerinden root kabuğu, SFTP ve rsync, `adb_enabled` izi olmadan, USB hata ayıklama bayrağı olmadan,
 hiçbir şey ele vermeyen bir sürüm başlığıyla ve sizin denetlediğiniz kimlik bilgileriyle. Erişiminiz
 size ait kalır, cihazdaki herhangi bir şeyin okuyabileceği, herkese açık "hata ayıklanıyorum"
@@ -78,7 +78,7 @@ bayrağına dönüşmez.
 
 ## Özellikler
 
-- **Her zaman tek bir arka plan hizmeti.** Önyüklemede ve yöneticinin **Action** düğmesiyle başlar. Dilediğiniz an WebUI üzerinden **başlatabilir / durdurabilir / yeniden başlatabilirsiniz**, asla
+- **Her zaman tek bir daemon.** Önyüklemede ve yöneticinin **Action** düğmesiyle başlar. Dilediğiniz an WebUI üzerinden **başlatabilir / durdurabilir / yeniden başlatabilirsiniz**, asla
   birden fazla örnek olmaz.
 - **Her şey yapılandırılabilir**, WebUI üzerinden (ya da `/data/adb/vddropbear/config`):
   - bağlantı noktası ve loopback / tümü / IPv4 / IPv6 / belirli adreslere bağlama
@@ -86,28 +86,28 @@ bayrağına dönüşmez.
   - açık anahtar ve/veya parola ile kimlik doğrulama, en fazla kimlik doğrulama denemesi
   - oturum açma kabuğu, `HOME`, ek ortam değişkenleri
   - boşta kalma zaman aşımı, keepalive, alım penceresi
-  - yerel / uzak bağlantı noktası yönlendirme ve gateway bağlantı noktaları (tümü varsayılan olarak **kapalı**)
-  - ana makine anahtarı türü (ed25519 / ecdsa)
+  - yerel / uzak bağlantı noktası yönlendirme ve ağ geçidi bağlantı noktaları (tümü varsayılan olarak **kapalı**)
+  - host key türü (ed25519 / ecdsa)
 - **Gizli sürüm başlığı.** SSH protokolü *bir* başlık ister, bu yüzden tümüyle kaldırılamaz, ancak
   VD Dropbear onu bilgi vermeyen bir başlıkla değiştirir, böylece tarayıcılar sunucunun ya da sürümün
   tam olarak ne olduğunu belirleyip ona bilinen sürüme özgü saldırılar yöneltemez.
 - **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik-modeli)).
-- **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Anahtarla
-  yalnızca **root** olarak oturum açılır; parolalı hesap ise **root** ya da daha düşük
-  ayrıcalıklı bir Android hesabı (`shell`, `system`) içindir. WebUI
+- **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
+  kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da parolayla daha düşük
+  ayrıcalıklı bir Android hesabı (`shell`, `system`). Anahtarla oturum açma yalnızca root için çalışır. WebUI
   asgari bir parola gücü dayatır ve parolayı asla düz metin olarak saklamaz.
 - **Dosya aktarımı ve eşitleme yerleşik olarak gelir.** Paket `sftp-server`, `scp` ve `rsync`
   içerir, böylece SFTP, sshfs, grafik arayüzlü istemciler ve yedeklemelerin hepsi aynı bağlantı
   üzerinden çalışır.
-- **USB üzerinden SSH, ADB yok.** USB bağlantı paylaşımını açın ve daemon'ı USB adresine bağlayın: kablo üzerinden aynı oturum, büyük aktarımlarda wifi'den daha hızlı ve kararlı.
-- **Her cihaz ve emülatör.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **USB üzerinden SSH, ADB yok.** USB bağlantı paylaşımını açın ve daemon'u USB adresine bağlayın: kablo üzerinden aynı oturum, büyük aktarımlarda wifi'den daha hızlı ve kararlı.
+- **Her cihaz ve emülatör.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Daemon, Android 7.0 ve üzeri için, dosya aktarım araçları Android 9 için derlenir.
 - **Yerelleştirilmiş, tema destekli WebUI.** Arayüz 22 dil konuşur (Arapça ve Farsça için sağdan sola
   yazımın farkında), **Sistem / Koyu / Açık** temaları ve ayarlanabilir bir arayüz ölçeği ile. Her
   seçim cihazda hatırlanır, hepsi **Ayarlar** sekmesindeki **Arayüz** bölümünde.
 
 ## Yapay zeka ajanları
 
-Sürekli açık bir SSH uç noktası, telefonunuzu **özerk bir yapay zeka ajanının doğrudan
+Sürekli açık bir SSH uç noktası, telefonunuzu **otonom bir yapay zeka ajanının doğrudan
 çalıştırabileceği** bir şeye dönüştürür. Bir kabuğu ya da bir SSH bağlantısını yönetebilen herhangi
 bir ajan (Claude Code, aider, döngüde bir LLM bulunan bir betik, kendi otomasyonunuz) cihazda ağ
 üzerinden gerçek bir root oturumu elde eder, USB kablosu olmadan ve ADB'nin kendini ele veren hata
@@ -123,19 +123,18 @@ açık bir çalışma zamanı [ortam sözleşmesi](patches/README.md), öngörü
 durum bilgisi) bir ajan, tahminde bulunmadan nasıl kullanılacağını kendi keşfedebilir.
 
 > **Varsayılan olarak root'tur, o yüzden ona root gibi davranın.** Varsayılan bir oturum root olarak
-> iner ve anahtarla yalnızca root olarak oturum açılır. Daha düşük ayrıcalıklı bir hesap (`shell`,
-> `system`) için parolalı hesap gerekir (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
-> anahtarınızı değil), erişimini sınırlamak isterseniz ona `shell` için parolalı bir
-> hesap oluşturun, bağlamaları güvendiğiniz ağlarla (açık internet yerine loopback ya da bir VPN)
-> sınırlayın, böyle bir hesap yoksa parola ile kimlik doğrulamayı kapalı tutun ve bir anahtarı iptal edebileceğinizi ya da
-> arka plan hizmetini istediğiniz an WebUI üzerinden durdurabileceğinizi unutmayın.
+> iner, ancak daha düşük ayrıcalıklı bir hesap (`shell`, `system`) ile de oturum açabilirsiniz
+> (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
+> anahtarınızı değil) ve bağlamaları güvendiğiniz ağlarla (açık internet yerine loopback ya da bir VPN)
+> sınırlayın. Erişimini sınırlamak için onu `shell` gibi daha düşük ayrıcalıklı bir hesaba yönlendirin, bu
+> hesap parolayla oturum açmayı gerektirir, aksi hâlde parola ile kimlik doğrulamayı kapalı tutun. Bir anahtarı
+> kaldırmak yeni oturumları engeller, WebUI'deki **Durdur** ise açık olan tüm oturumları da kapatır.
 
 ## Kurulum
 
 Modül zip'ini KernelSU, APatch ya da Magisk yöneticisinde (ya da komut satırından
-`ksud module install` / `apd module install` ile) flash'layın, bağlantı noktasını ayarlamak ve
-anahtarlarınızı eklemek için modülün **WebUI**'sini açın, ardından yeniden başlatın (ya da hemen
-başlatmak için **Action**'a basın).
+`ksud module install` / `apd module install` ile) flash'layın ve cihazı yeniden başlatın, yönetici modülü ancak o zaman etkinleştirir. Ardından
+**WebUI**'sini açın, bağlantı noktasını ayarlayın ve anahtarlarınızı ekleyin.
 
 ## Güvenlik modeli
 
@@ -146,13 +145,15 @@ başlatmak için **Action**'a basın).
 ise **kimlik bilgisi şifrelemeli (CE)** depolamadır: Android, kullanıcı kilidi açana dek onu şifreli
 tutar (After First Unlock).
 
-- **AFU modu (varsayılan, `START_IN_BFU=0`):** arka plan hizmeti kilidin açılmasını bekler ve ana
-  makine anahtarını, `authorized_keys` dosyasını ve parola özetlerini CE depolamasından okur. En
+- **AFU modu (varsayılan, `START_IN_BFU=0`):** daemon kilidin açılmasını bekler ve host key'ini, `authorized_keys` dosyasını ve parola özetlerini CE depolamasından okur. En
   yüksek koruma, SSH yalnızca cihaz önyüklemeden bu yana en az bir kez kilidi açıldıktan sonra çalışır.
-- **BFU modu (`START_IN_BFU=1`):** arka plan hizmeti kilit açılmadan önce başlar, böylece erkenden
+- **BFU modu (`START_IN_BFU=1`):** daemon kilit açılmadan önce başlar, böylece erkenden
   SSH ile bağlanabilirsiniz (örneğin cihazın kilidini uzaktan açmak için). Sırları o zaman DE
   depolamasında durur ve kilit açılmadan okunabilir, bu, bilinçli ve belgelenmiş bir ödünleşmedir.
   Bunu yalnızca kilit açılmadan SSH'a ihtiyacınız varsa etkinleştirin.
+
+Modu WebUI'den değiştirmek anahtarları, parolaları ve host key'i diğer depoya taşır, böylece geride
+okunabilir hiçbir şey kalmaz. Yapılandırma dosyasını elle düzenlerseniz onları kendiniz taşıyın.
 
 CE'nin üstüne kendi şifrelememizi bilinçli olarak **eklemiyoruz**: o zaten kullanıcının kimlik
 bilgisiyle şifrelidir ve başka bir şifre katmanı eklemek, bir yerde durması gereken bir anahtar
@@ -167,7 +168,7 @@ saklar, asla düz metin değil.
 
 ## Derleme
 
-Sunucu ikili dosyası, **üst kaynak [mkj/dropbear](https://github.com/mkj/dropbear)**'den
+Sunucu ikili dosyası, **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**'den
 küçük ve denetlenebilir bir yama kümesiyle derlenir (bkz. [`patches/`](patches/)): nötr/yapılandırılabilir
 bir kimlik dizesi, `authorized_keys` ve parola dosyası için yapılandırmadan okunan yollar,
 oturumun ev dizini ile oturum açma kabuğu için bir yama, Android'de oturum açma kabuğu olarak kabul edilen
@@ -191,8 +192,8 @@ VD Dropbear, **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** mo
 - **[Wiki](https://github.com/VD171/VD-dropbear/wiki/tr-Home)**: çevrimiçi göz atılabilen tüm belgeler.
 - **[Kullanıcı kılavuzu](https://github.com/VD171/VD-dropbear/wiki/tr-USER-GUIDE)**: kurulum, anahtarlar, parolalar, bağlanma, dosya aktarımı, BFU/AFU.
 - **[Yapılandırma](https://github.com/VD171/VD-dropbear/wiki/tr-CONFIGURATION)**: her ayar, varsayılan değerleriyle.
-- **[Mimari](https://github.com/VD171/VD-dropbear/wiki/tr-ARCHITECTURE)** ve **[Dosya yapısı](https://github.com/VD171/VD-dropbear/wiki/tr-FILE-STRUCTURE)**: modülün ve arka plan hizmetinin nasıl çalıştığı ve her şeyin nerede olduğu.
-- **[Yapay zeka ajanları](https://github.com/VD171/VD-dropbear/wiki/tr-AI-AGENTS)**: SSH üzerinden özerk bir ajanı güvenle kullanma.
+- **[Mimari](https://github.com/VD171/VD-dropbear/wiki/tr-ARCHITECTURE)** ve **[Dosya yapısı](https://github.com/VD171/VD-dropbear/wiki/tr-FILE-STRUCTURE)**: modülün ve daemon'un nasıl çalıştığı ve her şeyin nerede olduğu.
+- **[Yapay zeka ajanları](https://github.com/VD171/VD-dropbear/wiki/tr-AI-AGENTS)**: SSH üzerinden otonom bir ajanı güvenle kullanma.
 - **[Derleme](https://github.com/VD171/VD-dropbear/wiki/tr-BUILDING)**: derleme ve Android crypt()/çapraz derleme hikâyesi.
 - **[Katkıda bulunma](CONTRIBUTING.md)** ve **[Güvenlik](SECURITY.md)**.
 - **[Changelog](CHANGELOG.md)** ve **[Davranış kuralları](CODE_OF_CONDUCT.md)**.
@@ -239,7 +240,7 @@ VD Dropbear, bağımsız ve resmi olmayan bir projedir, herhangi bir üçüncü 
 ve onlar tarafından onaylanmamıştır. "Android", Google LLC'nin ticari markasıdır. "SSH", SSH
 Communications Security'nin tescilli ticari markasıdır. VD Dropbear tamamen sizin cihazınızda çalışır.
 
-## Tags
+## Etiketler
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

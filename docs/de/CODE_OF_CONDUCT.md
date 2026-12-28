@@ -43,7 +43,7 @@ Orientierung.
 Dinge, die dem Projekt helfen:
 
 - respektvoll und einladend zu sein;
-- konstruktives Feedback anmutig anzunehmen;
+- konstruktives Feedback wohlwollend anzunehmen;
 - sich auf das zu konzentrieren, was für die Gemeinschaft und die Nutzer am besten ist;
 - Empathie gegenüber anderen zu zeigen.
 
@@ -62,7 +62,7 @@ und jedem offiziellen Kanal, der in der README aufgeführt ist) und wenn jemand 
 
 ## Durchsetzung
 
-Inakzeptables Verhalten kann privat an den Maintainer gemeldet werden (siehe [SECURITY.md](SECURITY.md) für Kontakt). Meldungen werden diskret behandelt. Betreuer
+Inakzeptables Verhalten kann privat an den Betreuer gemeldet werden (siehe [SECURITY.md](SECURITY.md) für Kontakt). Meldungen werden diskret behandelt. Betreuer
 können Beiträge und Kommentare, die gegen diesen Verhaltenskodex verstoßen, entfernen, bearbeiten
 oder ablehnen und können Mitwirkende für Verhalten sperren, das sie als unangemessen, bedrohlich oder
 schädlich erachten.

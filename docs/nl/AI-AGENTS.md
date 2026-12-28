@@ -47,22 +47,23 @@ Over één verbinding ziet een agent een normale Linux-achtige shell en kan die:
 - bestanden beide kanten op verplaatsen en synchroniseren via `scp` / `sftp` / `rsync`: back-ups, migraties, provisioning;
 - een hele vloot van geroote toestellen vanaf één plek aansturen, elk bereikbaar met een eigen sleutel.
 
-Omdat het project **AI-vriendelijk** is gebouwd (een gedocumenteerd configuratiebestand, een expliciet runtime [env contract](../../patches/README.md), voorspelbare paden en status in platte tekst) kan een agent zonder giswerk ontdekken hoe die het moet gebruiken.
+Omdat het project **AI-vriendelijk** is gebouwd (een gedocumenteerd configuratiebestand, een expliciet runtime-[env-contract](../../patches/README.md), voorspelbare paden en status in platte tekst) kan een agent zonder giswerk ontdekken hoe die het moet gebruiken.
 
 ## Het veilig doen
 
 Dit is root, dus behandel het als root:
 
-- geef de agent zijn **eigen credential**, niet die van jou; met een sleutel logt hij alleen in als root, dus geef hem een wachtwoordaccount voor `shell` als je het bereik wilt beperken;
-- beperk de binds tot netwerken die je vertrouwt: loopback of een VPN in plaats van het open internet (zie [Configuration](CONFIGURATION.md));
-- houd wachtwoordauthenticatie uit, tenzij de agent zo'n wachtwoordaccount voor `shell` heeft, een sleutel is intrekbaar en wordt nooit ingetypt;
-- je kunt op elk moment een sleutel intrekken of de daemon stoppen vanuit de WebUI;
+- geef de agent zijn **eigen inloggegevens**, niet die van jou;
+- wil je het bereik beperken, wijs de agent dan naar een account met minder rechten (`shell`): dat vereist een wachtwoordaccount, inloggen met een sleutel werkt alleen voor root;
+- beperk de binds tot netwerken die je vertrouwt: loopback of een VPN in plaats van het open internet (zie [Configuratie](CONFIGURATION.md));
+- houd wachtwoordauthenticatie anders uit, een sleutel is intrekbaar en wordt nooit ingetypt;
+- een sleutel verwijderen blokkeert nieuwe logins, **Stoppen** in de WebUI sluit ook alle open sessies;
 - onthoud dat een standaardverbinding een volledige root-sessie is. Geef de agent alleen de reikwijdte die die nodig heeft.
 
 ## Een minimale opzet
 
 1. Genereer een sleutelpaar speciaal voor de agent.
-2. Voeg de publieke sleutel ervan toe in de WebUI (**Authorized keys**).
+2. Voeg de publieke sleutel ervan toe in de WebUI (**Geautoriseerde sleutels**).
 3. Bind alleen aan loopback of je VPN, op een niet-standaardpoort.
 4. Richt de SSH-config van de agent op het toestel en laat die aan het werk gaan.
 

@@ -67,22 +67,23 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # cấu hình đang hoạt động mà bạn (hoặc WebUI) chỉnh sửa
+├── config.good         # cấu hình cuối cùng đã khởi động được
+├── bin/                # liên kết tới các công cụ đóng gói kèm cho ABI này
+├── state/daemon.log    # nhật ký daemon
+├── vdlu/               # cài đặt và trạng thái của trình cập nhật
+└── secret/             # bí mật, CHỈ khi START_IN_BFU=1 (mã hóa theo thiết bị)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # bí mật theo mặc định (mã hóa theo thông tin đăng nhập, chỉ AFU)
+    ├── hostkey_<type>  # host key
+    ├── authorized_keys # khóa công khai
+    └── passwd          # hash mật khẩu (PBKDF2)
 ```
 
-Cấu hình thời gian chạy và các secret được giữ lại một cách có chủ đích khi bạn gỡ cài đặt, nên việc
+Cấu hình thời gian chạy và các bí mật được giữ lại một cách có chủ đích khi bạn gỡ cài đặt, nên việc
 cài lại giữ nguyên các thiết lập và khóa của bạn. Để xóa sạch chúng, hãy tự tay gỡ bỏ những thư mục
-đó.
+đó. Nhật ký của daemon và các tệp làm việc của trình cập nhật (tệp tải về, bản sao khôi phục) sẽ bị xóa. Cài đặt riêng của trình cập nhật được giữ lại.
 
 <!-- doc-footer -->
 

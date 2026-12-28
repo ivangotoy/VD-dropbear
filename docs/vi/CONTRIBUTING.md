@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -50,7 +51,7 @@ Tệp nhị phân được build từ **upstream [mkj/dropbear](https://github.c
 bản vá trong `patches/`, được commit trong `module/bin/` và chỉ được CI kiểm tra theo `module/bin/PROVENANCE.json`. Để build cục bộ bạn cần Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, dựng tất cả bốn ABI
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Bộ bản vá được giữ tối thiểu và có thể kiểm tra một cách có chủ đích: một chuỗi nhận dạng trung tính/cấu

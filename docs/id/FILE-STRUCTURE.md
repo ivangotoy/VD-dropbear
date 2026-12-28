@@ -67,22 +67,23 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # konfigurasi aktif yang Anda (atau WebUI) edit
+├── config.good         # konfigurasi terakhir yang berhasil dimulai
+├── bin/                # tautan ke alat yang disertakan untuk ABI ini
+├── state/daemon.log    # log daemon
+├── vdlu/               # pengaturan dan status pembaru
+└── secret/             # rahasia, HANYA saat START_IN_BFU=1 (terenkripsi perangkat)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # rahasia secara default (terenkripsi kredensial, hanya AFU)
+    ├── hostkey_<type>  # host key
+    ├── authorized_keys # kunci publik
+    └── passwd          # hash kata sandi (PBKDF2)
 ```
 
-Konfigurasi runtime dan secret sengaja dipertahankan ketika Anda meng-uninstall, sehingga pemasangan
+Konfigurasi runtime dan rahasia sengaja dipertahankan ketika Anda meng-uninstall, sehingga pemasangan
 ulang mempertahankan pengaturan dan kunci Anda. Untuk menghapusnya, singkirkan direktori-direktori itu
-secara manual.
+secara manual. Log daemon dan berkas kerja pembaru (unduhan, salinan pemulihan) dihapus. Pengaturan pembaru sendiri tetap ada.
 
 <!-- doc-footer -->
 

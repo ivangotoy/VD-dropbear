@@ -69,7 +69,8 @@ build-time options in `localoptions.h`. Please keep new patches small, documente
 - One logical change per PR, describe the motivation and the security impact.
 - Match the existing shell style (POSIX `sh` / Android `mksh`, no bashisms).
 - Every file carries a short SPDX header, keep it.
-- Update [`CHANGELOG.md`](CHANGELOG.md) for any real, user-visible change.
+- If you change the WebUI or the start logic, run `python3 tools/webui-test.py` and `sh tools/rollback-test.sh`, and add a case for what you fixed.
+- Update [`CHANGELOG.md`](CHANGELOG.md) under `[Unreleased]` for any real, user-visible change.
 - By submitting a PR you agree to license your contribution under the project's [Apache-2.0](LICENSE) license.
 
 ## Translations

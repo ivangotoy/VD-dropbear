@@ -37,7 +37,7 @@ VD Dropbear cung cấp **[Dropbear](https://github.com/mkj/dropbear) upstream** 
 ## Bắt đầu nhanh
 
 ```sh
-# một lần: một Android NDK (r27 trở lên)
+# một lần: một Android NDK (r27 trở lên build được, r29 tái tạo đúng các byte đã commit)
 export NDK=/path/to/android-ndk
 
 # biên dịch mọi ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -63,7 +63,7 @@ Xem [`.gitignore`](../../.gitignore).
 Xác thực bằng mật khẩu của Dropbear được viết cho một máy chủ Unix thông thường với `crypt()` và
 `/etc/shadow`. Android **không có cả hai**, và điều đó xung đột với quá trình biên dịch ở ba chỗ riêng
 biệt. Phần này ghi lại từng chỗ, vì đây đúng là loại việc gây đau đớn khi phải khám phá lại. Tất cả được
-xử lý bởi patch [`0003-password-file.patch`](../../patches/0003-password-file.patch), không có gì bên dưới
+xử lý bởi bản vá [`0003-password-file.patch`](../../patches/0003-password-file.patch), không có gì bên dưới
 bị phó mặc cho may rủi lúc chạy.
 
 ### 1. bionic không có `crypt()` dùng được
@@ -89,10 +89,10 @@ Ngay cả trước khi bất kỳ mã nào chạy, Dropbear từ chối biên d�
 ```
 
 Với `HAVE_CRYPT` không được định nghĩa (luôn luôn, trên bionic) và xác thực mật khẩu được bật, đây là một
-`#error` cứng. Vì trình xác minh của chúng tôi không bao giờ gọi `crypt()`, patch `0003` **loại bỏ bộ bảo
+`#error` cứng. Vì trình xác minh của chúng tôi không bao giờ gọi `crypt()`, bản vá `0003` **loại bỏ bộ bảo
 vệ này**. (Nó giữ nguyên kiểm tra "ít nhất một phương thức xác thực phải được bật".)
 
-### 3. cái bẫy libtomcrypt: PBKDF2 bị biên dịch *ra ngoài*
+### 3. cái bẫy libtomcrypt: PBKDF2 bị *loại khỏi* quá trình biên dịch
 
 Dropbear nhúng một **libtomcrypt** đã cắt gọt, vốn *thực sự* chứa PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). Cách sửa hiển nhiên là gọi nó. Nó không hoạt động, vì hai lý do cộng dồn:
@@ -112,21 +112,22 @@ Bạn có thể tự thấy điều này:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> chỉ một dấu dữ liệu, không có pkcs_5_alg2
 
-# HMAC thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> định nghĩa hmac_memory
+# SHA-256 thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> định nghĩa sha256_process
 ```
 
-**Câu trả lời của chúng tôi:** tự xây PBKDF2 trên các nguyên thủy mà Dropbear *thực sự* biên dịch.
-`hmac_memory` và hash `sha256` đã đăng ký đều hiện diện và có thể liên kết, nên patch `0003` triển khai
-PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất, vì `dkLen == hLen` với
-SHA-256). Chúng tôi tự khai báo `hmac_memory` (cùng vấn đề nguyên mẫu bị ẩn như trên) và đối tượng được
-kéo từ `libtomcrypt.a` khi liên kết. Kết quả là PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính
-bằng **WebCrypto** `deriveBits` của trình duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm
-chứng đối chiếu với `hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
+**Câu trả lời của chúng tôi:** tự xây dựng PBKDF2 trên nguyên hàm mà Dropbear *thực sự* biên dịch.
+SHA-256 của nó (`sha256_init`, `sha256_process`, `sha256_done`) hiện diện và có thể liên kết, nên
+bản vá `0003` triển khai PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất,
+vì `dkLen == hLen` với SHA-256). Hai phần đệm của HMAC chỉ phụ thuộc vào mật khẩu, nên chúng được
+băm một lần và trạng thái của chúng được dùng lại trong mỗi vòng lặp. Nhờ vậy, việc kiểm tra mật
+khẩu nhanh hơn ít nhất hai lần so với gọi một hàm HMAC trong vòng lặp, với cùng kết quả. Kết quả là
+PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính bằng **WebCrypto** `deriveBits` của trình
+duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm chứng đối chiếu với
+`hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
 
-> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành số
-> không. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên HMAC của libtomcrypt, với bộ bảo
+> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành không có gì. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên SHA-256 của libtomcrypt, với bộ bảo
 > vệ build crypt() đã bị gỡ. Không OpenSSL/`libcrypto`, không làm rối, không shadow hệ thống.
 
 ---
@@ -148,7 +149,7 @@ Các tệp nhị phân là **động** (liên kết với bionic hệ thống qu
   phân phối.
 
 Bài học cho việc kiểm thử: **`qemu-aarch64` (qemu-user) không phải một smoke test hợp lệ** ở đây (nó cũng
-segfault trên các tệp nhị phân này), và một compile+link thành công cũng không. **Chạy tệp nhị phân trên
+segfault trên các tệp nhị phân này), và một lần biên dịch+liên kết thành công cũng không. **Chạy tệp nhị phân trên
 một thiết bị Android arm64 thật.** (Điều này được xác thực chính xác theo cách này: daemon được khởi chạy trên một cổng thay thế trên thiết bị sống và một lần đăng nhập bằng
 mật khẩu được xác nhận là thành công, với mật khẩu sai bị từ chối.)
 
@@ -156,13 +157,12 @@ mật khẩu được xác nhận là thành công, với mật khẩu sai bị 
 
 Máy chủ được build với `--disable-syslog`, nên nó luôn ghi log ra stderr và tùy chọn `-E` của upstream
 ("log to stderr") **không tồn tại** trong tệp nhị phân này, truyền nó in ra `Invalid option -E` và daemon
-không bao giờ khởi động. Vì vậy bộ dựng đối số của module không truyền `-E`.
+không bao giờ khởi động. Vì vậy bộ dựng đối số của mô-đun không truyền `-E`.
 
 ## openpty
 
 Các phiên PTY tương tác dùng `openpty()`. bionic khai báo nó trong `<pty.h>`, và `configure` chéo của
-Dropbear phát hiện nó bằng NDK (`HAVE_OPENPTY` được đặt, `HAVE_PTY_H 1`), nên **không cần patch nào**;
-PTY hoạt động ngay. (Việc dùng phi tương tác như exec, SFTP, rsync và chuyển tiếp cổng dù sao cũng không
+Dropbear phát hiện nó bằng NDK (`HAVE_OPENPTY` được đặt, `HAVE_PTY_H 1`), nên **không cần bản vá nào**, PTY hoạt động ngay. (Việc dùng phi tương tác như exec, SFTP, rsync và chuyển tiếp cổng dù sao cũng không
 phụ thuộc vào nó.)
 
 ## Công cụ nhúng: sftp-server, scp, rsync
@@ -176,7 +176,7 @@ phụ thuộc vào nó.)
   của OpenSSH là đủ cho hai cái này), với một **zlib** tĩnh nhỏ mà script này build trước.
 
 OpenSSH trên Android khó tính y như câu chuyện crypt() ở trên, vì `configure` của nó phát hiện sai vài
-hàm libc khi biên dịch chéo. Script mã hóa bản sửa, để ghi nhận, các mảnh là:
+hàm libc khi biên dịch chéo. Script đã tích hợp sẵn bản sửa, để ghi nhận, các mảnh là:
 
 1. **Một seed cache của các hàm mà bionic thiếu** nhưng configure tưởng là có, để thay vào đó các phiên
    bản compat được biên dịch: `recallocarray`, `close_range`,
@@ -204,7 +204,10 @@ hàm libc khi biên dịch chéo. Script mã hóa bản sửa, để ghi nhận,
 Các phiên bản được ghim nằm ở đầu `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).
 
-## Tái tạo một ABI đơn lẻ bằng tay
+## Build một ABI đơn lẻ bằng tay
+
+Phần này trình bày các bước. Để có đúng các byte đã commit, hãy dùng `ABIS=arm64-v8a ./scripts/build.sh`, lệnh
+này thêm các cờ tái tạo.
 
 ```sh
 git clone --depth 1 --branch "$(cat UPSTREAM_VERSION)" https://github.com/mkj/dropbear /tmp/db

@@ -30,26 +30,29 @@
 
 # Konfigurace
 
-Nastavení jsou v `/data/adb/vddropbear/config` (při instalaci vytvořena z
-`module/common/config.default`, při startu jen pokud chybí). **WebUI** tento soubor upravuje za tebe, můžeš jej upravit i ručně.
-Načítá se jako shell, takže používej `KEY=value` bez mezer kolem `=`. Nastavení nejsou tajná a leží na
-úložišti šifrovaném zařízením, tajemství (hostitelské klíče, autorizované klíče, otisky hesel) leží
+Nastavení jsou v `/data/adb/vddropbear/config` (při instalaci naplněna z
+`module/common/config.default`). **WebUI** tento soubor upravuje za vás, můžete jej upravit i ručně.
+Načítá se jako shell, takže používejte `KEY=value` bez mezer kolem `=` a hodnotu obsahující mezery nebo `;`
+uzavřete do uvozovek. Nastavení nejsou tajná a leží na
+úložišti šifrovaném zařízením, tajemství (hostitelské klíče, autorizované klíče, hashe hesel) leží
 v úložišti tajemství, nikdy ne tady.
 
-Změny uplatníš restartem démona (dělá to tlačítko **Save & restart** ve WebUI).
+Změny uplatníte restartem démona (dělá to tlačítko **Uložit a restartovat** ve WebUI). Poslední konfigurace, která
+skutečně naběhla, se uchovává v `config.good`: když nová naběhnout nemůže, vrátí se odtud její port, vazby, přijímací okno,
+typ hostitelského klíče a `START_IN_BFU`. Ty mohou být širší než nové,
+takže oprávnění k přihlášení nebo přesměrování pak zůstane zapnuté jen tehdy, když je povolují obě konfigurace.
 
 ## Obecné
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
-| `ENABLED` | `1` | Spustit démona při startu. `0` jej zcela vypne. |
-| `START_IN_BFU` | `0` | `0`: spustit až po prvním odemčení (AFU), tajemství zůstanou na úložišti šifrovaném přihlašovacími údaji (CE). `1`: spustit i před prvním odemčením (BFU), tajemství se přesunou na úložiště šifrované zařízením (DE), čitelné před odemčením. |
+| `ENABLED` | `1` | Povolí démonovi běžet. `0` zablokuje každé spuštění (při startu, přes Action i z WebUI) a po uplatnění zastaví běžícího démona i jeho relace. |
+| `START_IN_BFU` | `0` | `0`: spustit až po prvním odemčení (AFU), tajemství zůstanou na úložišti šifrovaném přihlašovacími údaji (CE). `1`: spustit i před prvním odemčením (BFU), tajemství leží na úložišti šifrovaném zařízením (DE), čitelném před odemčením. Změna ve WebUI tajemství přesune, ruční úprava ne. |
 | `PORT` | `2222` | Výchozí port pro naslouchání (porty jednotlivých vazeb jej mohou přepsat v `LISTEN_ADDRESSES`). |
 
 ## Naslouchání / vazby (skládatelné)
 
-Povolena je libovolná kombinace, vybrané vazby se sloučí. Pokud vše vymažeš, VD Dropbear naváže
-loopback místo každého rozhraní.
+Povolena je libovolná kombinace, vybrané vazby se sloučí. Pokud vše vymažete, VD Dropbear naváže na loopback místo na všechna rozhraní.
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
@@ -59,24 +62,26 @@ loopback místo každého rozhraní.
 | `LISTEN_IPV6` | `1` | Zahrnout vazby IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Další konkrétní vazby oddělené čárkami: `addr` (použije `PORT`) nebo `addr:port`, IPv4 nebo IPv6. |
 
-> **SSH přes USB (bez wifi, bez ADB).** Zapněte v telefonu **USB tethering** a přidejte jeho USB adresu (obvykle `192.168.42.129`) do `LISTEN_ADDRESSES` s vypnutým `LISTEN_ALL`. Daemon je pak dostupný jen přes kabel, což bývá u velkých přenosů rychlejší a stabilnější než bezdrátově.
+Při startu systému naváže démon adresu, která ještě neexistuje (například se Wi-Fi teprve připojuje), sám, jakmile se objeví, ať už na ni čekal se spuštěním, nebo už běžel na ostatních adresách. Po ručním spuštění ukazuje stav adresy, na kterých nemohl naslouchat: až budou existovat, restartujte démona.
+
+> **SSH přes USB (bez wifi, bez ADB).** Zapněte v telefonu **USB tethering** a přidejte jeho USB adresu (obvykle `192.168.42.129`) do `LISTEN_ADDRESSES` s vypnutým `LISTEN_ALL`. Démon je pak dostupný jen přes kabel, což bývá u velkých přenosů rychlejší a stabilnější než bezdrátově. Adresa se naváže při startu démona, takže nejdřív zapněte tethering a potom použijte **Uložit a restartovat**.
 
 ## Identita
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Posílat neutrální identifikační banner SSH, aby skenery nemohly přesně otiskovat server/verzi. |
-| `IDENT_STRING` | `""` | Vlastní identifikační řetězec. Prázdná hodnota použije neutrální vestavěný výchozí. |
+| `HIDE_IDENT` | `1` | Použít `IDENT_STRING`, pokud je platný. Ve všech ostatních případech je banner neutrální (`SSH-2.0-ssh`), `0` nikdy neprozradí verzi. |
+| `IDENT_STRING` | `""` | Vlastní identita: `SSH-2.0-` a název, méně než 64 znaků, bez mezery a bez dalšího `-`. Prázdná nebo neplatná hodnota použije neutrální výchozí. |
 
 ## Ověřování
 
-Přihlášení běží pod účtem, kterým se ověříš. Klíčem se přihlásíš jen jako **root**; účet s nižšími oprávněními (`shell`, `system`) potřebuje účet s heslem. Klíče jsou výchozí, hesla jsou volitelná.
+Přihlášení běží pod účtem, kterým se ověříte: ve výchozím nastavení **root**, nebo účet s nižšími oprávněními (`shell`, `system`). Klíče jsou výchozí a přihlašují jen jako root, `shell` a `system` potřebují heslo. Hesla jsou volitelná.
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Povolit přihlášení veřejným klíčem (čte autorizované klíče v úložišti tajemství). |
 | `PASSWORD_AUTH` | `0` | Povolit přihlášení heslem. Když je vypnuto, démon se spouští s vypnutým ověřováním heslem. |
-| `MAX_AUTH_TRIES` | `3` | Maximální počet pokusů o ověření na jedno spojení. |
+| `MAX_AUTH_TRIES` | `3` | Povolený počet neúspěšných pokusů na jedno spojení. `0`, prázdná nebo neplatná hodnota znamená `3`. |
 
 ## Relace / prostředí
 
@@ -84,8 +89,8 @@ Přihlášení běží pod účtem, kterým se ověříš. Klíčem se přihlás
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Přihlašovací shell (absolutní cesta). Prázdná hodnota použije výchozí účtu. |
 | `HOME_DIR` | `/data/adb` | `HOME` a počáteční adresář relace (absolutní cesta). Prázdná hodnota použije domovský adresář roota (`/`). |
-| `PASS_ENV` | `1` | Relace zdědí platformové prostředí démona (BOOTCLASSPATH atd.). Nutné pro root-ops nástroje spouštěné přes SSH, které volají Android framework (am, content, pm). |
-| `EXTRA_ENV` | `""` | Další prostředí, `K=V;K2=V2` (vyžaduje zapnuté `PASS_ENV`). |
+| `PASS_ENV` | `1` | Relace zdědí platformové prostředí démona (`BOOTCLASSPATH` atd.). Nutné pro root-ops nástroje spouštěné přes SSH, které volají Android framework (`am`, `content`, `pm`). |
+| `EXTRA_ENV` | `""` | Další prostředí, `'K=V;K2=V2'` (vyžaduje zapnuté `PASS_ENV`). Položka, která nemá tvar `NAME=value`, se přeskočí. Názvy začínající na `DROPBEAR_` se ignorují. |
 | `IDLE_TIMEOUT` | `0` | Odpojit po N sekundách nečinnosti. `0` vypíná. |
 | `KEEPALIVE` | `0` | Posílat keepalive každých N sekund. `0` vypíná. |
 | `RECEIVE_WINDOW` | `""` | Velikost přijímacího okna Dropbearu. Prázdná hodnota použije výchozí. |
@@ -96,7 +101,7 @@ Přihlášení běží pod účtem, kterým se ověříš. Klíčem se přihlás
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Povolit místní (`-L`) přesměrování portů. |
 | `ALLOW_REMOTE_FORWARD` | `0` | Povolit vzdálené (`-R`) přesměrování portů. |
-| `GATEWAY_PORTS` | `0` | Umožnit přesměrovaným vzdáleným portům navázat na všechna rozhraní. |
+| `GATEWAY_PORTS` | `0` | Umožnit přesměrovaným vzdáleným portům navázat na všechna rozhraní (vyžaduje `ALLOW_REMOTE_FORWARD`). |
 
 ## Hostitelský klíč
 
@@ -114,13 +119,29 @@ Nekonfiguruje se zde, určuje se z `START_IN_BFU`:
   až po odemčení zařízení.
 - **BFU:** `/data/adb/vddropbear/secret`: šifrováno zařízením, čitelné před prvním odemčením.
 
-Obsahuje hostitelský klíč, `authorized_keys` a soubor otisků `passwd`. Formát otisku hesla viz
-[BUILDING.md](../BUILDING.md).
+Obsahuje hostitelský klíč, `authorized_keys` a soubor hashů `passwd`. Formát hashe hesla viz
+[BUILDING.md](BUILDING.md).
+
+## Aktualizátor
+
+Karta **Aktualizace** má vlastní nastavení v `/data/adb/vddropbear/vdlu/config`:
+
+| Klíč | Výchozí | Význam |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Zkontrolovat aktualizace a nainstalovat je při otevření WebUI. |
+| `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart, přesto dokončí. |
+| `silent_update` | `0` | Nezobrazovat lištu restartu. |
+| `boot_retry_interval` | `30` | Počet sekund mezi pokusy, když zařízení nastartuje offline. |
+| `boot_retry_minutes` | `1440` | Jak dlouho to zkoušet. `0` opakování vypne. |
+| `net_policy` | `any` | Síť povolená pro stahování: `any`, `wifi` nebo `mobile`. |
+| `source` | veřejný kanál | Odkud se čte podepsaný kanál. |
+
+Nastavte oba klíče `auto_` na `0` a modul neprovede žádný síťový požadavek, dokud nestisknete tlačítko.
 
 ## Předvolby rozhraní
 
 Jazyk, motiv a měřítko rozhraní WebUI **nejsou** součástí této konfigurace. Jsou to osobní nastavení
-zobrazení, která si WebUI drží na zařízení a volí se v části **Rozhraní** na jeho kartě **Nastavení**, bez vlivu na démona
+zobrazení, která si WebUI drží na zařízení a volí se v sekci **Rozhraní** na jeho kartě **Nastavení**, bez vlivu na démona
 nebo konfigurační soubor. Viz [uživatelská příručka](USER-GUIDE.md).
 
 <!-- doc-footer -->

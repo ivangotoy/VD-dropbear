@@ -32,8 +32,7 @@
 
 ## 唯一需要理解的一点
 
-VD Dropbear 会启动一个 SSH 服务器，而**登录默认就会进入 root shell**。因此，你设备的安全
-等同于这台服务器的配置和凭据的安全。请：
+VD Dropbear 会启动一个 SSH 服务器，而**登录默认就会进入 root shell**。因此，你设备的安全等同于这台服务器的配置和凭据的安全。请：
 
 - **优先使用公钥而非密码。** 密码登录默认关闭。
 - 如果你必须使用密码，请使用一个强密码，WebUI 会强制一个最低要求，并且只存储一个哈希。
@@ -50,7 +49,7 @@ VD Dropbear 会启动一个 SSH 服务器，而**登录默认就会进入 root s
 
 ## 受支持的版本
 
-安全修复会落在最新的发布版上。服务器二进制文件跟踪 upstream Dropbear；upstream 的安全发布会由人工重新构建并提交，
+安全修复会落在最新的发布版上。服务器二进制文件跟踪上游 Dropbear；上游的安全发布会由人工重新构建并提交，
 然后在下一个发布版中发出。
 
 ## 报告漏洞
@@ -61,7 +60,7 @@ VD Dropbear 会启动一个 SSH 服务器，而**登录默认就会进入 root s
 - **Telegram：** [@VD_Priv8](https://t.me/VD_Priv8)
 
 请附上版本、描述，以及（最好有）复现方式。你会收到一份确认，我们会与你协调修复和披露的时间线。对于 Dropbear
-本身的漏洞，也请向 upstream 报告：<https://matt.ucc.asn.au/dropbear/>。
+本身的漏洞，也请向上游报告：<https://matt.ucc.asn.au/dropbear/>。
 
 <!-- doc-footer -->
 

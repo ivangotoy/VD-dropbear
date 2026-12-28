@@ -32,7 +32,7 @@
 #  RELEASE MODEL (fleet-standard, like VD-Backup / COPG-VD): the release is triggered with
 #  `gh workflow run release.yml` and the CI creates BOTH the tag and the GitHub release
 #  directly as github-actions[bot] (via github.token), never a human tag push, never a
-#  draft + manual UI "Publish" (STANDARDS §7.1; that would attribute the release to a human).
+#  draft + manual UI "Publish" (that would attribute the release to a human).
 #  dropbear does NOT bump in CI: the VDLU baseline (module/vdlu/baseline.json) is re-packed
 #  AND signed with a key kept OFF CI, so the bump + repack + sign is a LOCAL ritual
 #  (scripts/repack-baseline.sh) committed before dispatch; the CI reads the already-committed
@@ -92,7 +92,7 @@ jobs:
             python3 -c "import json,hashlib,sys; d=json.load(open('module/bin/PROVENANCE.json')); bad=[f'module/bin/{a}/{b}' for b,m in d['binaries'].items() for a,i in m['abi'].items() if hashlib.sha256(open(f'module/bin/{a}/{b}','rb').read()).hexdigest()!=i['sha256']]; sys.exit('provenance MISMATCH: '+', '.join(bad)) if bad else print('provenance OK')"
           fi
 
-      - name: Provenance beside every bundled binary (kit guard, STANDARDS 8)
+      - name: Provenance beside every bundled binary
         # Each bin/<abi> and vdlu/verify/<abi> dir must ship a PROVENANCE.json that names its binaries.
         run: sh .github/scripts/provenance-check.sh module
 
@@ -108,7 +108,7 @@ jobs:
           # on the missing target. Remove them first so every shipped .sha256 has its file.
           rm -f module/vdlu/RELEASE.md
           find module -name .gitkeep -delete
-          # Per-file .sha256 companions in the flashable payload (STANDARDS 8). Generated here,
+          # Per-file .sha256 companions in the flashable payload. Generated here,
           # after the final tree is assembled and BEFORE zipping, so each matches what ships.
           # vdlu-pack excludes *.sha256, so they ride only in the zip, never in the VDLU manifest.
           sh .github/scripts/gen-sha256.sh module
@@ -117,12 +117,12 @@ jobs:
           sha256sum VD-dropbear-*.zip
           echo "ver=${ver}" >> "$GITHUB_OUTPUT"
 
-      - name: Reject orphan .sha256 companions in the zip (kit guard, STANDARDS 8)
+      - name: Reject orphan .sha256 companions in the zip
         # An orphan <file>.sha256 (target pruned by -x) would abort the on-device flash gate.
         run: sh .github/scripts/zip-orphan-check.sh "VD-dropbear-${{ steps.pack.outputs.ver }}.zip"
 
       - name: Write release notes
-        # House rules (do NOT change without the owner): the body ends with the canonical
+        # The body ends with the canonical
         # @Priv8_VD banner VERBATIM, carries a sha256 block for the zip and the binaries, and
         # NEVER includes a "Generated with Claude" footer (that is for docs/wiki only).
         env:
@@ -172,7 +172,7 @@ jobs:
           gh release create "$ver" --target "$GITHUB_SHA" --title "$ver" --notes-file RELEASE-BODY.md VD-dropbear-*.zip
 
       - name: Assert release author is github-actions[bot]
-        # Authoritative check (owner HARD rule, github_release_sempre_bot_author): verify the REAL
+        # Authoritative check (auditability): verify the REAL
         # author of the just-published release is the bot, never a human. Catches any cause (draft,
         # PAT, manual), not just a YAML pattern. github.token => bot; read-only gh is never blocked.
         env:

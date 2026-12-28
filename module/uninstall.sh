@@ -28,4 +28,23 @@
 #   rm -rf /data/adb/vddropbear /data/misc_ce/0/vddropbear
 pkill -x vddropbear 2>/dev/null
 rm -rf "${VDDB_ROOT:-}/dev/vddropbear" 2>/dev/null   # tmpfs authorized_keys shim (gone on reboot anyway)
+# State that only describes this install goes too: the log, the pid file, the retry marker.
+rm -rf "${VDDB_ROOT:-}/data/adb/vddropbear/state" 2>/dev/null
+
+VDLU_DIR=/data/adb/vddropbear/vdlu
+# >>> vdlu-uninstall >>>  (uninstall-lint: byte-identical to the canonical uninstall.sh)
+# The update state belongs to this install, not to the user. Left behind, it keeps the rollback copies and the
+# download cache on the device for good and hands a later install a transaction that is not its own. `config`
+# holds the user's choices and stays.
+# A state dir that is a link is left alone: what it points to is not this module's to empty.
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+# <<< vdlu-uninstall <<<
 exit 0

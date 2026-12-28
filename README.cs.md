@@ -52,8 +52,8 @@
 **Samostatný, plně konfigurovatelný SSH server [Dropbear](https://matt.ucc.asn.au/dropbear/)**
 zabalený jako modul pro KernelSU / APatch / Magisk. Spouští se sám a nezávisí na žádném jiném modulu.
 
-> ⚠️ **Přihlášení ve výchozím nastavení dává plný ROOT shell.** Ber to jako klíče od zařízení:
-> dávej přednost veřejným klíčům před hesly a nenech port vystavený do veřejného internetu.
+> ⚠️ **Přihlášení ve výchozím nastavení dává plný ROOT shell.** Berte to jako klíče od zařízení:
+> dávejte přednost veřejným klíčům před hesly a nenechávejte port vystavený do veřejného internetu.
 
 ## Snímky obrazovky
 
@@ -64,20 +64,20 @@ zabalený jako modul pro KernelSU / APatch / Magisk. Spouští se sám a nezávi
 ## Proč
 
 Vestavěný způsob, jak v Androidu získat shell na vlastním telefonu, je ADB (ladění přes USB), a jeho
-zapnutí je invazivní a samo tě prozradí. Nastavení `adb_enabled` a `development_settings_enabled`
+zapnutí je invazivní a samo vás prozradí. Nastavení `adb_enabled` a `development_settings_enabled`
 jsou čitelná pro kohokoli: může je přečíst jakákoli aplikace, SDK nebo protipodvodová / RASP
 knihovna, připojení se loguje a neexistuje podporovaný způsob, jak skrýt, že ADB je nebo někdy bylo
-zapnuté. Toto odhalení tě pronásleduje i na továrním, neroubnutém telefonu: abys získal shell, musíš
+zapnuté. Toto odhalení vás pronásleduje i na továrním, nerootnutém telefonu: abyste získali shell, musíte
 to oznámit.
 
-VD Dropbear je soukromá alternativa. Na rootnutém zařízení ti dá skutečný SSH server: root shell,
+VD Dropbear je soukromá alternativa. Na rootnutém zařízení vám dá skutečný SSH server: root shell,
 SFTP a rsync přes síť, bez prozrazujícího `adb_enabled`, bez příznaku ladění přes USB, s verzovým
-bannerem, který nic neprozradí, a s přihlašovacími údaji, které máš pod kontrolou. Tvůj přístup
-zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", který může přečíst cokoli na zařízení.
+bannerem, který nic neprozradí, a s přihlašovacími údaji, které máte pod kontrolou. Váš přístup
+zůstává váš, místo globálně čitelného příznaku „jsem laděn", který může přečíst cokoli na zařízení.
 
 ## Funkce
 
-- **Jeden démon, vždy.** Spouští se při startu a tlačítkem **Action** ve správci a kdykoli jej můžeš
+- **Jeden démon, vždy.** Spouští se při startu a tlačítkem **Action** ve správci a kdykoli jej můžete
   **spustit / zastavit / restartovat** z WebUI, nikdy neběží víc než jedna instance.
 - **Vše je konfigurovatelné** z WebUI (nebo `/data/adb/vddropbear/config`):
   - port a vazba na loopback / vše / IPv4 / IPv6 / konkrétní adresy
@@ -85,28 +85,28 @@ zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", kter
   - ověřování veřejným klíčem a/nebo heslem, maximální počet pokusů o ověření
   - přihlašovací shell, `HOME`, další proměnné prostředí
   - časový limit nečinnosti, keepalive, přijímací okno
-  - lokální / vzdálené přesměrování portů a gateway porty (vše ve výchozím stavu **vypnuto**)
+  - místní / vzdálené přesměrování portů a porty brány (vše ve výchozím stavu **vypnuto**)
   - typ hostitelského klíče (ed25519 / ecdsa)
 - **Skrytý verzový banner.** Protokol SSH vyžaduje *nějaký* banner, takže jej nelze odstranit, ale VD
   Dropbear jej nahradí ničím neříkajícím, aby skenery nemohly přesně identifikovat server či verzi a
   zacílit na něj útoky na známou verzi.
-- **Tajné údaje uložené rozumně** (viz [Bezpečnostní model](#bezpečnostní-model)).
-- **Přines si vlastní přihlašovací údaje.** Přidej autorizované klíče a účty s heslem. Klíčem se
-  přihlásíš jen jako **root**; účet s heslem je pro **root** nebo pro účet Androidu s nižšími
-  oprávněními (`shell`, `system`). WebUI
+- **Tajemství uložená rozumně** (viz [Bezpečnostní model](#bezpečnostní-model)).
+- **Přineste si vlastní přihlašovací údaje.** Přidejte autorizované klíče a účty s heslem. Přihlášení běží
+  jako účet, pod kterým se ověříte: ve výchozím nastavení **root**, nebo s heslem účet Androidu s nižšími
+  oprávněními (`shell`, `system`). Přihlášení klíčem funguje jen pro roota. WebUI
   vynucuje minimální sílu hesla a nikdy neukládá heslo v otevřené podobě.
 - **Přenos souborů a synchronizace vestavěné.** Balíček obsahuje `sftp-server`, `scp` a `rsync`,
   takže SFTP, sshfs, grafičtí klienti i zálohy fungují přes totéž připojení.
-- **SSH přes USB, bez ADB.** Zapněte USB tethering a navažte daemon na USB adresu: stejné sezení přes kabel, rychlejší a stabilnější než wifi u velkých přenosů.
-- **Každé zařízení i emulátor.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- **SSH přes USB, bez ADB.** Zapněte USB tethering a navažte démona na USB adresu: stejná relace přes kabel, rychlejší a stabilnější než wifi u velkých přenosů.
+- **Každé zařízení i emulátor.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Démon je sestaven pro Android 7.0 a novější, nástroje pro přenos souborů pro Android 9.
 - **Lokalizované WebUI s volitelnými motivy.** Rozhraní mluví 22 jazyky (s ohledem na psaní zprava
   doleva pro arabštinu a perštinu), s motivy **Systém / Tmavý / Světlý** a nastavitelným měřítkem
-  rozhraní. Každá volba se pamatuje na zařízení, vše v části **Rozhraní** na kartě **Nastavení**.
+  rozhraní. Každá volba se pamatuje na zařízení, vše v sekci **Rozhraní** na kartě **Nastavení**.
 
 ## AI agenti
 
-Stálý SSH endpoint promění tvůj telefon v něco, co může **autonomní AI agent řídit přímo**. Jakýkoli
-agent schopný ovládat shell nebo SSH připojení (Claude Code, aider, skript se smyčkou LLM, tvoje
+Stálý SSH endpoint promění váš telefon v něco, co může **autonomní AI agent řídit přímo**. Jakýkoli
+agent schopný ovládat shell nebo SSH připojení (Claude Code, aider, skript se smyčkou LLM, vaše
 vlastní automatizace) získá skutečnou root relaci na zařízení, přes síť, bez USB kabelu a bez
 jakýchkoli prozrazujících ladicích příznaků ADB. Agent vidí běžný shell podobný Linuxu a může:
 
@@ -119,45 +119,48 @@ Protože je projekt postavený tak, aby byl **přátelský k AI** (zdokumentovan
 explicitní [kontrakt prostředí](patches/README.md) za běhu, předvídatelné cesty a stav v otevřeném
 textu), agent dokáže zjistit, jak jej používat, bez dohadů.
 
-> **Ve výchozím nastavení root, tak s tím zacházej jako s rootem.** Výchozí přihlášení přistane jako
-> root, a klíčem se přihlásíš jen jako root. Účet s nižšími oprávněními (`shell`, `system`) potřebuje účet
-> s heslem, viz varování níže. Když předáváš přístup agentovi, dej mu vlastní přihlašovací údaje (ne svůj osobní klíč),
-> založ mu účet s heslem pro `shell`, pokud chceš omezit jeho dosah, omez
-> vazby na sítě, kterým důvěřuješ (loopback nebo VPN místo otevřeného internetu), bez takového účtu nech ověřování
-> heslem vypnuté a pamatuj, že klíč můžeš kdykoli zneplatnit nebo démona zastavit z WebUI.
+> **Ve výchozím nastavení root, tak s tím zacházejte jako s rootem.** Výchozí přihlášení přistane jako
+> root, ale přihlásit se můžete i pod účtem s nižšími oprávněními (`shell`, `system`), viz varování
+> níže. Když předáváte přístup agentovi, dejte mu vlastní přihlašovací údaje (ne svůj osobní klíč) a omezte
+> vazby na sítě, kterým důvěřujete (loopback nebo VPN místo otevřeného internetu). Chcete-li omezit jeho
+> dosah, nasměrujte ho na účet s nižšími oprávněními, například `shell`, který vyžaduje přihlášení heslem,
+> jinak nechte ověřování heslem vypnuté. Odebrání klíče zablokuje nová přihlášení a **Zastavit** ve WebUI
+> navíc ukončí všechny otevřené relace.
 
 ## Instalace
 
-Nahraj zip modulu ve správci KernelSU, APatch nebo Magisk (nebo z příkazové řádky pomocí
-`ksud module install` / `apd module install`), otevři **WebUI** modulu, nastav port a přidej své
-klíče, pak restartuj (nebo stiskni **Action** a spusť jej hned).
+Nahrajte zip modulu ve správci KernelSU, APatch nebo Magisk (nebo z příkazové řádky pomocí
+`ksud module install` / `apd module install`) a restartujte zařízení, teprve tehdy správce modul aktivuje. Pak otevřete jeho **WebUI**,
+nastavte port a přidejte své klíče.
 
 ## Bezpečnostní model
 
-### Kde žijí tajné údaje: BFU vs AFU
+### Kde leží tajemství: BFU vs AFU
 
-`/data/adb` je úložiště **šifrované na úrovni zařízení (DE)**: dešifruje se *dříve*, než uživatel
+`/data/adb` je úložiště **šifrované zařízením (DE)**: dešifruje se *dříve*, než uživatel
 telefon odemkne (Before First Unlock), takže cokoli tam je čitelné před odemčením. `/data/misc_ce`
-je **šifrované přihlašovacím údajem (CE)**: Android jej drží zašifrovaný, dokud uživatel neodemkne
+je **šifrované přihlašovacími údaji (CE)**: Android jej drží zašifrovaný, dokud uživatel neodemkne
 (After First Unlock).
 
 - **Režim AFU (výchozí, `START_IN_BFU=0`):** démon počká na odemčení a svůj hostitelský klíč,
   `authorized_keys` a hashe hesel načte z úložiště CE. Maximální ochrana, SSH funguje až poté, co bylo
   zařízení od startu alespoň jednou odemčeno.
-- **Režim BFU (`START_IN_BFU=1`):** démon se spustí před odemčením, aby ses mohl připojit přes SSH
-  brzy (například abys zařízení odemkl na dálku). Jeho tajné údaje pak žijí na úložišti DE a jsou
-  čitelné před odemčením, což je záměrný a zdokumentovaný kompromis. Zapni jej jen tehdy, když SSH
-  před odemčením potřebuješ.
+- **Režim BFU (`START_IN_BFU=1`):** démon se spustí před odemčením, abyste se mohli připojit přes SSH
+  brzy (například abyste zařízení odemkli na dálku). Jeho tajemství pak leží na úložišti DE a jsou
+  čitelné před odemčením, což je záměrný a zdokumentovaný kompromis. Zapněte jej jen tehdy, když SSH
+  před odemčením potřebujete.
+
+Přepnutí režimu ve WebUI přesune klíče, hesla i hostitelský klíč do druhého úložiště, takže po nich nezůstane nic
+čitelného. Pokud konfigurační soubor upravíte ručně, přesuňte je sami.
 
 Záměrně **nepřidáváme** vlastní šifrování nad CE: to už je zašifrované uživatelovým přihlašovacím
-údajem a přidání další šifry by vyžadovalo klíč, který musí někde žít (na DE by byl odhalený;
-odvozování z uživatelského přihlašovacího údaje jen znovu implementuje CE). To by přineslo falešný
+údajem a přidání další šifry by vyžadovalo klíč, který musí někde žít (na DE by byl odhalený, odvozování z uživatelského přihlašovacího údaje jen znovu implementuje CE). To by přineslo falešný
 pocit bezpečí, ne skutečnou ochranu.
 
 ### Hesla
 
 Přihlášení heslem je **ve výchozím stavu vypnuté**, protože přihlášení je ve výchozím nastavení root a klíče jsou
-mnohem bezpečnější. Když už heslo nastavíš, WebUI vynutí minimální sílu a uloží jen hash, nikdy
+mnohem bezpečnější. Když už heslo nastavíte, WebUI vynutí minimální sílu a uloží jen hash, nikdy
 otevřený text.
 
 ## Sestavení
@@ -230,9 +233,9 @@ Apache-2.0 tím není dotčen (binárka pod GPL je jen agregovaná, nikoli linko
 
 VD Dropbear je nezávislý, neoficiální projekt, nijak nespojený s žádnou třetí stranou ani jí
 podporovaný. „Android" je ochranná známka společnosti Google LLC. „SSH" je registrovaná ochranná
-známka společnosti SSH Communications Security. VD Dropbear běží zcela na tvém zařízení.
+známka společnosti SSH Communications Security. VD Dropbear běží zcela na vašem zařízení.
 
-## Tags
+## Štítky
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

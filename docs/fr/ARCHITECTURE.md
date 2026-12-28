@@ -37,22 +37,27 @@ tout ce qui est spécifique est de la configuration à l'exécution ou un secret
 ## Les pièces
 
 - `module/common/vddropbear.sh`, la bibliothèque centrale : charger la configuration (avec des valeurs
-  par défaut intégrées et sûres), résoudre le magasin de secrets, garantir une host key, construire le
+  par défaut intégrées et sûres), résoudre le magasin de secrets, garantir une clé d'hôte, construire le
   vecteur d'arguments de Dropbear et gérer une unique instance du démon (start / stop / status /
   restart).
 - `module/service.sh` : point d'entrée au démarrage. Respecte la politique de démarrage BFU/AFU, en
   mode AFU, il attend que le stockage chiffré par identifiants se déverrouille sans bloquer le démarrage.
-- `module/action.sh`, le bouton **Action** du gestionnaire : démarre le démon s'il est arrêté. Il ne lit jamais
+- `module/action.sh`, le bouton **Action** du gestionnaire : démarrer le démon, ou indiquer son état s'il est déjà en marche. Il ne lit jamais
   stdin et détache le démon dans sa propre session, de sorte que le gestionnaire ne se fige pas.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html` : le backend et la page de la WebUI.
 - `patches/` : de petits correctifs auditables appliqués à Dropbear upstream au moment de la compilation.
 - `scripts/build.sh`, `scripts/build-bundles.sh` : la compilation. `.github/workflows/release.yml` : un
-  déclenchement manuel qui zippe l'arbre commité et publie la release.
+  déclenchement manuel qui recompile les binaires, prouve qu'ils correspondent à ceux qui sont commités, zippe
+  l'arbre et publie la release.
 
 ## Cycle de vie du démon (instance unique)
 
-`vddb_start` charge la configuration, arrête toute instance en cours, garantit l'existence d'une host key,
-puis lance un unique démon. Le binaire est livré sous le nom `vddropbear`, de sorte que son nom de
+`vddb_start` charge la configuration, garantit l'existence d'une clé d'hôte, arrête tout
+listener en cours, lance un unique démon et attend qu'il soit opérationnel. Chaque session ouverte est un fork du
+listener portant le même nom de processus, le listener est donc identifié par son fichier pid. Un redémarrage ne
+remplace que le listener et les sessions ouvertes survivent, tandis que `vddb_stop_all` (le bouton **Arrêter** de
+la WebUI, ou `ENABLED=0`) les ferme aussi. Quand une configuration qui n'a jamais démarré échoue, le démon est relancé avec les réglages de lancement de la dernière qui a
+fonctionné (`config.good`), aussi bien au démarrage que depuis Action et la WebUI. Le binaire est livré sous le nom `vddropbear`, de sorte que son nom de
 processus correspond exactement à `pgrep -x` (le `mksh` d'Android n'a pas `exec -a`). Il est lancé avec
 `setsid` pour se détacher du groupe de processus de l'appelant : c'est ce qui empêche l'Action du
 gestionnaire de se bloquer.
@@ -69,15 +74,17 @@ fait le spawn vers le cgroup racine (que le freezer ne touche jamais) avant le f
 démon hérite de cette sortie. C'est un no-op au démarrage (déjà sur `/`) et sur les plateformes sans
 freezer, ne "simplifiez" pas le spawn en un simple `setsid`.
 
+Un lancement au démarrage de l'appareil qui échoue, ou qui laisse une adresse de `LISTEN_ADDRESSES` non liée, est retenté en arrière-plan, de moins en moins souvent, jusqu'à ce que toutes les adresses soient liées ou que quelqu'un arrête le démon. Les démarrages et les arrêts ne se chevauchent jamais : un seul verrou met en file la nouvelle tentative du démarrage, le bouton Action et la WebUI. Le journal du démon est ramené à sa partie la plus récente dès qu'il dépasse 1 MiB.
+
 ## Le magasin de secrets (CE vs DE, BFU vs AFU)
 
 Les réglages ne sont pas secrets et résident dans un stockage chiffré par appareil
-(`/data/adb/vddropbear`), lisible au démarrage. Les secrets (host key, `authorized_keys`, hachages de
+(`/data/adb/vddropbear`), lisible au démarrage. Les secrets (clé d'hôte, `authorized_keys`, hachages de
 mots de passe) résident par défaut dans un stockage **chiffré par identifiants**
 (`/data/misc_ce/0/vddropbear`), qui ne se déverrouille qu'après authentification de l'utilisateur.
 Activer `START_IN_BFU` déplace les secrets vers le stockage chiffré par appareil afin que le démon puisse
-s'exécuter avant le premier déverrouillage, au prix de secrets lisibles plus tôt. Le module calcule quel
-magasin utiliser à chaque étape du démarrage.
+s'exécuter avant le premier déverrouillage, au prix de secrets lisibles plus tôt. Quand la WebUI
+modifie ce réglage, elle transfère les secrets vers le nouveau magasin et supprime l'ancienne copie.
 
 ## Le jeu de correctifs
 
@@ -88,7 +95,7 @@ Le serveur SSH reste Dropbear upstream, nos modifications se limitent à quelque
 - `authorized_keys` lu depuis un chemin fixé par l'environnement (afin que les clés vivent dans le
   magasin de secrets) ;
 - l'authentification par mot de passe contre un fichier de hachage PBKDF2 plutôt que la fonction
-  `crypt()`/shadow du système, qui manque à Android (voir [BUILDING.md](../BUILDING.md)) ;
+  `crypt()`/shadow du système, qui manque à Android (voir [BUILDING.md](BUILDING.md)) ;
 - un correctif de home de session et de shell de connexion pour que `HOME_DIR` et `LOGIN_SHELL` prennent
   effet (bionic n'a pas de `/etc/passwd`, donc sans lui le home et le shell de root étaient figés) ;
 - `/system/bin/sh` accepté comme shell de connexion sur Android, qui n'a pas de `/etc/shells` ;
@@ -98,8 +105,8 @@ Le serveur SSH reste Dropbear upstream, nos modifications se limitent à quelque
 
 Une page statique dans la WebUI du gestionnaire (KernelSU / APatch / WebUI-X). Elle pilote
 `module/common/vddb-webui.sh` via le pont `ksu.exec` : état, start/stop/restart, lecture/écriture de la
-configuration, et gestion des clés et des comptes avec mot de passe. Toutes les données traversent le
-pont encodées en base64, de sorte que le shell ne les interprète jamais, les hachages de mots de passe
+configuration, et gestion des clés et des comptes avec mot de passe. Les données traversent le
+pont encodées en base64 ou protégées par des guillemets shell, de sorte que le shell ne les interprète jamais, les hachages de mots de passe
 sont calculés dans le navigateur avec WebCrypto, si bien que le mot de passe en clair ne quitte jamais la
 page.
 

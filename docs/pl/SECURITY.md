@@ -46,7 +46,7 @@ urządzenia jest więc równe bezpieczeństwu konfiguracji i poświadczeń tego 
 
 ## Co VD Dropbear robi, aby pomóc
 
-- Neutralny, nic nie mówiący banner wersji, aby skanery sieciowe nie mogły rozpoznać dokładnego serwera
+- Neutralny, nic nie mówiący baner wersji, aby skanery sieciowe nie mogły rozpoznać dokładnego serwera
   i wersji.
 - Poświadczenia domyślnie w magazynie szyfrowanym poświadczeniami (odszyfrowywane dopiero po odblokowaniu).
 - Demon SSH nie wykonuje żadnych własnych połączeń sieciowych, bez telemetrii, bez analityki. Przyrostowy mechanizm aktualizacji (VDLU) jest **domyślnie włączony**: przy rozruchu i przy otwarciu WebUI pobiera swój podpisany kanał z git.digtvbg.com i instaluje to, co się zmieniło. Aby to wyłączyć, wyłącz oba przełączniki na karcie **Aktualizacje**.

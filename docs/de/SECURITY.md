@@ -47,7 +47,7 @@ Konfiguration und der Zugangsdaten dieses Servers. Bitte:
 
 ## Was VD Dropbear zur Hilfe tut
 
-- Ein neutraler, nichtssagender Versions-Banner, damit Netzwerkscanner den genauen Server und die
+- Ein neutrales, nichtssagendes Versions-Banner, damit Netzwerkscanner den genauen Server und die
   Version nicht per Fingerprint erkennen können.
 - Zugangsdaten standardmäßig auf mit Zugangsdaten verschlüsseltem Speicher (erst nach der
   Entsperrung entschlüsselt).

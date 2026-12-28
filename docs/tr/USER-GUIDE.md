@@ -39,13 +39,14 @@ açılışı öncesi (BFU) modu dahil olmak üzere sizi kurulumdan çalışan bi
 
 ## 1. Kur
 
-Modül zip'ini **KernelSU**, **APatch** veya **Magisk** yöneticisinde flaşlayın (veya bir kabuktan
-`ksud module install` / `apd module install` ile), sonra modülün **WebUI**'sini açın.
+Modül zip'ini **KernelSU**, **APatch** veya **Magisk** yöneticisinde flash'layın (veya bir kabuktan
+`ksud module install` / `apd module install` ile) ve cihazı yeniden başlatın, yönetici modülü ancak o zaman etkinleştirir. Sonra
+modülün **WebUI**'sini açın.
 
 ## 2. Bir anahtar ekle (önerilir)
 
-WebUI'de, **Yetkili anahtarlar** altında, genel anahtarınızı (`ssh-ed25519 AAAA... you@host`) yapıştırın ve
-**Anahtar ekle**'ye basın. Anahtarlar varsayılandır ve en güvenli giriş yoludur.
+WebUI'de, **Yetkili anahtarlar** altında, açık anahtarınızı (`ssh-ed25519 AAAA... you@host`) yapıştırın ve
+**Anahtar ekle** düğmesine basın. Anahtarlar varsayılandır ve en güvenli giriş yoludur.
 
 Yoksa, bilgisayarınızda bir anahtar oluşturmak için:
 
@@ -57,17 +58,19 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Ya da bir parola belirle
 
 Parolayla oturum açma varsayılan olarak kapalıdır (oturum açma varsayılan olarak root'tur, bu yüzden anahtarlar
-tercih edilir). Etkinleştirmek için ayarlarda **Parolayla oturum açma**'yı açın, sonra **Parolalı hesaplar**
-altında oturum açma kullanıcısı için bir parola belirleyin. Karma, tarayıcınızda PBKDF2 ile hesaplanır;
+tercih edilir). Etkinleştirmek için ayarlarda **Parolayla oturum açma** seçeneğini açın, sonra **Parolalı hesaplar**
+altında oturum açma kullanıcısı için bir parola belirleyin. Özet, tarayıcınızda PBKDF2 ile hesaplanır,
 parolanın kendisi asla sayfadan çıkmaz.
 
 ## 4. Bir bağlantı noktası ve nerede dinleneceğini seç
 
-**Ayarlar** altında, **Port**'u ayarlayın ve bağlamaları seçin. Varsayılan olarak VD Dropbear yalnızca
-**loopback** üzerinde dinler, ona LAN'ınızdan veya bir VPN'den erişmek için istediğiniz arabirimleri
-etkinleştirin. Maruziyeti anlamadıkça **Tüm arayüzlerde dinle**'den kaçının.
+**Ayarlar** sekmesinde **Port**'u ayarlayın ve bağlamaları seçin. Varsayılan olarak VD Dropbear yalnızca
+**loopback** üzerinde dinler, ona LAN'ınızdan veya bir VPN'den erişmek için istediğiniz arayüzleri
+etkinleştirin. Maruziyeti anlamadıkça **Tüm arayüzlerde dinle** seçeneğinden kaçının.
 
-Uygulamak için **Kaydet ve yeniden başlat**'a basın, sonra zaten çalışmıyorsa **Başlat**'a basın.
+Uygulamak için **Kaydet ve yeniden başlat** düğmesine basın. Açık SSH oturumları yeniden başlatmada kapanmaz. Daemon yeni bağlantı noktası
+veya adreslerle başlayamazsa, eski ve yeni oturum açma seçeneklerinden daha sıkı olanlarla, çalışan son adresleri dinlemeye
+geri döner ve WebUI bunu bildirir.
 
 ## 5. Bağlan
 
@@ -87,7 +90,7 @@ Hiç ağ olmadan daha hızlı ve kararlı aktarımlar için daemon'a USB kablosu
 
 1. Kabloyu takın, ardından telefonda **USB bağlantı paylaşımı**'nı açın (Ayarlar -> Ağ -> Erişim noktası ve bağlantı paylaşımı).
 2. Telefon yalnızca USB'den oluşan küçük bir ağa katılır, genellikle `192.168.42.129` adresinde.
-3. Yukarıdaki 4. adımda bu adresi **Ek bağlamalar** (`LISTEN_ADDRESSES`) alanına ekleyin ve **tüm arabirimler**'i kapalı bırakın, böylece daemon yalnızca kablo üzerinden yanıt verir.
+3. Bağlantı paylaşımı hâlâ açıkken, yukarıdaki 4. adımda bu adresi **Ek bağlamalar** (`LISTEN_ADDRESSES`) alanına ekleyin ve **tüm arayüzler**'i kapalı bırakın, böylece daemon yalnızca kablo üzerinden yanıt verir.
 
 Sonra kablosuz adres yerine USB adresine bağlanın:
 
@@ -96,25 +99,26 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-`192.168.42.129` cihazınızdaki adres değilse, telefonun USB arabirimini `ip addr` ile kontrol edin.
+`192.168.42.129` cihazınızdaki adres değilse, telefonun USB arayüzünü `ip addr` ile kontrol edin.
 
 
 ## 6. İlk kilit açılışından önce (BFU)
 
-Varsayılan olarak daemon, sırları credential-encrypted depoda bulunduğu için yalnızca cihazın kilidini
+Varsayılan olarak daemon, sırları kimlik bilgisi şifrelemeli depoda bulunduğu için yalnızca cihazın kilidini
 bir kez açtıktan **sonra** başlar (AFU). İlk kilit açılışından **önce** SSH'ye ihtiyacınız varsa
-(örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **İlk kilit açılışından önce başlat (BFU)**'yu açın. Sırlar o zaman, kilit açılmadan önce okunabilen device-encrypted depoya taşınır:
-bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.tr.md#güvenlik-modeli) bölümüne bakın.
+(örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **İlk kilit açılışından önce başlat (BFU)**
+seçeneğini açın. WebUI o zaman anahtarları, parolaları ve host key'i kilit açılmadan önce okunabilen
+cihaz şifrelemeli depoya taşır: bilinçli, belgelenmiş bir ödünleşme. Kapatmak onları geri taşır. README'deki [Güvenlik modeli](../../README.tr.md#güvenlik-modeli) bölümüne bakın.
 
 ## 7. Daemon'u denetleme
 
-- **WebUI:** Başlat / Durdur / Yeniden başlat ve canlı durum (çalışıyor, PID, bağlantı noktası, mod, host key parmak izi).
-- **Yönetici Action düğmesi:** durmuş daemon'u başlatır.
+- **WebUI:** **Başlat**, **Yeniden başlat** (açık oturumlar sürer), **Durdur** (onları da kapatır) ve canlı durum (çalışıyor, PID, port, mod, host key parmak izi).
+- **Yönetici Action düğmesi:** daemon'u başlatır ya da zaten çalışıyorsa durumunu bildirir.
 - Ayrıca önyüklemede otomatik olarak başlar (siz devre dışı bırakmadıkça).
 
 ## 8. Arayüzü kişiselleştir
 
-**Ayarlar** sekmesindeki **Arayüz** bölümü, daemon'a dokunmadan WebUI'yi size göre uyarlar:
+**Ayarlar** sekmesinin en üstündeki **Arayüz** bölümü, daemon'a dokunmadan WebUI'yi size göre uyarlar:
 
 - **Dil.** 22 dil arasından seçin. Düzen, sağdan sola yazımları (Arapça, Farsça) otomatik olarak takip
   eder.
@@ -124,17 +128,23 @@ bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.t
 Her seçim cihazda saklanır ve WebUI'yi bir sonraki açışınızda uygulanır. Bunların hiçbiri SSH
 daemon'unun nasıl çalıştığını değiştirmez.
 
+## 9. Güncellemeler
+
+Modül kendini imzalı bir beslemeden günceller ve bu **varsayılan olarak açıktır**: önyüklemede ve WebUI'yi açtığınızda
+denetler ve kurar. **Güncellemeler** sekmesinde iki anahtar, elle denetim, bir ağ politikası (herhangi biri,
+yalnızca Wi-Fi, yalnızca mobil) ve bir sessiz mod bulunur. Tüm anahtarlar için bkz.
+[Yapılandırma](CONFIGURATION.md).
+
 ## Sorun giderme
 
-- **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Önyüklemede etkin**'in açık
-  olduğundan ve bir host key oluşturulabildiğinden emin olun.
-- **Anahtar reddedildi.** Genel anahtar satırının istemcinizin sunduğu gibi tam olarak aynı olduğunu ve
-  `root` olarak oturum açtığınızı doğrulayın: anahtarlarla yalnızca root olarak oturum açılır (`shell` veya
-  `system` için parolalı hesap gerekir).
+- **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Etkin** seçeneğinin açık
+  olduğundan ve bir host key oluşturulabildiğinden emin olun. Dinlediği adresler önyüklemede henüz yoksa, biri ortaya çıkar çıkmaz kendiliğinden başlar.
+- **Anahtar reddedildi.** Açık anahtar satırının istemcinizin sunduğu gibi tam olarak aynı olduğunu ve
+  kullanıcı adının `root` olduğunu doğrulayın: anahtarla oturum açma yalnızca root için çalışır.
 - **Başka bir makineden bağlanamıyorum.** Muhtemelen hâlâ yalnızca loopback'e bağlısınız. İhtiyacınız
-  olan arabirimi etkinleştirin ve yeniden başlatın.
-- **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Paket içindeki `sftp-server`'ın ABI'niz için
-  gönderildiğinden emin olun, WebUI durumu algılanan ABI'yi gösterir.
+  olan arayüzü etkinleştirin ve yeniden başlatın.
+- **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Dosya aktarım araçları Android 9 ve üzeri için derlenmiştir
+  ve yalnızca `root` kullanıcısı tarafından kullanılabilir. WebUI durumu algılanan ABI'yi gösterir.
 
 <!-- doc-footer -->
 

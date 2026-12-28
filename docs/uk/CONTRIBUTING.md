@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -63,7 +64,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ## Pull requests
 
 - Одна логічна зміна на PR, опишіть мотивацію та вплив на безпеку.
-- Дотримуйтеся наявного стилю оболонки (POSIX `sh` / Android `mksh`, без bashisms).
+- Дотримуйтеся наявного стилю оболонки (POSIX `sh` / Android `mksh`, без башизмів).
 - Кожен файл містить короткий SPDX-заголовок. Зберігайте його.
 - Оновлюйте [`CHANGELOG.md`](../../CHANGELOG.md) для будь-якої реальної
   зміни, видимої користувачу.
@@ -72,8 +73,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 ## Переклади
 
-README та документація підтримуються багатьма мовами (`README.<lang>.md`). Англійська є джерелом істини;
-переклади слідують за нею. Якщо ви покращуєте переклад або додаєте мову, зберігайте структуру та якорі
+README та документація підтримуються багатьма мовами (`README.<lang>.md`). Англійська є джерелом істини, переклади слідують за нею. Якщо ви покращуєте переклад або додаєте мову, зберігайте структуру та якорі
 розділів ідентичними англійській версії.
 
 ## Повідомлення про помилки та проблеми безпеки

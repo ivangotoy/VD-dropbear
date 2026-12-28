@@ -33,13 +33,14 @@
 Tack för ditt intresse. Det här är ett litet, säkerhetskänsligt projekt (det delar ut root), så
 ändringar granskas med det i åtanke.
 
-## Förvarets struktur
+## Repots struktur
 
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -50,7 +51,7 @@ Binären byggs från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)*
 `patches/`, checkas in under `module/bin/` och kontrolleras av CI bara mot `module/bin/PROVENANCE.json`. För att bygga lokalt behöver du Android NDK:
 
 ```sh
-scripts/build.sh            # hämtar den spårade upstream, applicerar patchar, bygger alla fyra ABI:er
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Patchuppsättningen är avsiktligt minimal och granskningsbar: en neutral/konfigurerbar identitetssträng,

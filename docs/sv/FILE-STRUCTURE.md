@@ -30,7 +30,7 @@
 
 # Filstruktur
 
-## I förvaret
+## I repot
 
 ```
 module/                     the installable module
@@ -63,26 +63,27 @@ tests/run.sh                this fork's test suite (POSIX sh)
 UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 
-## Vid körning (på enheten, inte i förvaret)
+## Vid körning (på enheten, inte i repot)
 
 ```
 /data/adb/vddropbear/
-  config                    the live configuration you (or the WebUI) edit
-  state/daemon.log          the daemon log
-  secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)
-  vdlu/                     VDLU updater state: config, current.json (installed manifest), blobs/,
-                            boot.log, and a pending update's plan, journal and staged files
+├── config              # den aktiva konfigurationen som du (eller WebUI:et) redigerar
+├── config.good         # den senaste konfigurationen som startade
+├── bin/                # länkar till de medföljande verktygen för den här ABI:n
+├── state/daemon.log    # daemon-loggen
+├── vdlu/               # uppdaterarens inställningar och tillstånd
+└── secret/             # hemligheter, ENDAST när START_IN_BFU=1 (device-encrypted)
 
 /data/misc_ce/0/vddropbear/
-  secret/                   secrets by default (credential-encrypted, AFU only)
-    hostkey_<type>          the host key
-    authorized_keys         public keys
-    passwd                  password hashes (PBKDF2)
+└── secret/             # hemligheter som standard (credential-encrypted, endast AFU)
+    ├── hostkey_<type>  # värdnyckeln
+    ├── authorized_keys # publika nycklar
+    └── passwd          # lösenordshashar (PBKDF2)
 ```
 
 Körtidskonfigurationen och hemligheterna behålls avsiktligt när du avinstallerar, så att en
 ominstallation behåller dina inställningar och nycklar. För att radera dem, ta bort de katalogerna för
-hand.
+hand. Daemonens logg och uppdaterarens arbetsfiler (nedladdningar, återställningskopior) tas bort. Uppdaterarens egna inställningar finns kvar.
 
 <!-- doc-footer -->
 

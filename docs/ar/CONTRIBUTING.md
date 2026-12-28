@@ -40,6 +40,7 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
+tools/      tests and developer tools
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
 ```
@@ -59,7 +60,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 ## طلبات الدمج
 
-- تغيير منطقي واحد لكل PR؛ واوصف الدافع والأثر الأمني.
+- تغيير منطقي واحد لكل PR، وصِف الدافع والأثر الأمني.
 - التزم بأسلوب الصدفة القائم (POSIX `sh` / Android `mksh`؛ دون bashisms).
 - كل ملف يحمل ترويسة SPDX قصيرة. أبقِها.
 - حدّث [`CHANGELOG.md`](../../CHANGELOG.md) عند أي تغيير حقيقي يراه المستخدم.

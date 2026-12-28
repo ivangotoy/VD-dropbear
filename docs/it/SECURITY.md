@@ -37,7 +37,7 @@ credenziali di questo server. Per favore:
 
 - **Preferisci le chiavi pubbliche alle password.** L'accesso con password è disattivato per impostazione predefinita.
 - Se devi usare una password, usane una forte. La WebUI impone un minimo e memorizza solo un hash.
-- **Non esporre la porta all'Internet pubblico.** Fai il bind su loopback o su una LAN fidata, oppure
+- **Non esporre la porta all'Internet pubblica.** Fai il bind su loopback o su una LAN fidata, oppure
   raggiungila tramite VPN / tunnel.
 - Comprendi il **compromesso BFU**: abilitare l'avvio prima dello sblocco colloca la host key e le
   credenziali sullo storage device-encrypted, leggibili prima che il dispositivo venga sbloccato.

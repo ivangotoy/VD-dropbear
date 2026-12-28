@@ -39,16 +39,16 @@ keamanan perangkat Anda setara dengan keamanan konfigurasi dan kredensial server
 - Jika Anda harus memakai kata sandi, gunakan yang kuat. WebUI menetapkan batas minimum dan hanya menyimpan hash.
 - **Jangan paparkan port ke Internet publik.** Lakukan bind ke loopback atau LAN tepercaya, atau
   jangkau lewat VPN / tunnel.
-- Pahami **trade-off BFU**: mengaktifkan start-before-unlock menempatkan host key dan kredensial di
-  penyimpanan device-encrypted, yang dapat dibaca sebelum perangkat dibuka kuncinya. Biarkan mati
-  kecuali Anda memang perlu SSH sebelum unlock.
-- Biarkan forwarding mati kecuali Anda memerlukannya (mati secara default).
+- Pahami **kompromi BFU**: mengaktifkan mulai sebelum buka kunci menempatkan host key dan kredensial di
+  penyimpanan terenkripsi perangkat, yang dapat dibaca sebelum perangkat dibuka kuncinya. Biarkan mati
+  kecuali Anda memang perlu SSH sebelum buka kunci.
+- Biarkan penerusan port mati kecuali Anda memerlukannya (mati secara default).
 
 ## Apa yang dilakukan VD Dropbear untuk membantu
 
 - Banner versi yang netral dan tak informatif agar pemindai jaringan tidak bisa mengenali server dan
   versi persisnya.
-- Kredensial di penyimpanan credential-encrypted secara default (didekripsi hanya setelah Anda unlock).
+- Kredensial di penyimpanan terenkripsi kredensial secara default (didekripsi hanya setelah Anda membuka kunci).
 - Daemon SSH tidak melakukan panggilan jaringannya sendiri, tanpa telemetri, tanpa analitik. Pembaru
   inkremental (VDLU) **aktif secara default**: saat boot dan saat WebUI dibuka, ia mengunduh feed-nya yang
   ditandatangani dari git.digtvbg.com dan memasang yang berubah. Matikan kedua sakelar di tab **Pembaruan** untuk

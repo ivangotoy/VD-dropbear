@@ -65,7 +65,7 @@ paketerad som en KernelSU- / APatch- / Magisk-modul. Den startar på egen hand o
 
 Androids inbyggda sätt att få ett skal på din egen telefon är ADB (USB-felsökning), och att slå på
 det är påträngande och avslöjar dig själv. `adb_enabled` och `development_settings_enabled` är
-inställningar som alla kan läsa: vilken app, SDK eller bedrägeri- / RASP-bibliotek som helst kan
+inställningar som alla kan läsa: vilken app, SDK eller antibedrägeri- / RASP-bibliotek som helst kan
 läsa dem, anslutningen loggas, och det finns inget understött sätt att dölja att ADB är, eller
 någonsin har varit, påslaget. Exponeringen följer med dig även på en orörd telefon utan root: för
 att få ett skal måste du tillkännage det.
@@ -82,7 +82,7 @@ som vad som helst på enheten kan läsa.
   kan när som helst **starta / stoppa / starta om** den från WebUI:et, aldrig mer än en instans.
 - **Allt är konfigurerbart** från WebUI:et (eller `/data/adb/vddropbear/config`):
   - port, och bindning till loopback / alla / IPv4 / IPv6 / specifika adresser
-  - **starta före första upplåsningen (BFU) eller först efter den (AFU)**, en enda växel
+  - **starta före första upplåsningen (BFU) eller först efter den (AFU)**, ett enda reglage
   - autentisering med publik nyckel och/eller lösenord, max antal autentiseringsförsök
   - inloggningsskal, `HOME`, extra miljövariabler
   - tidsgräns vid inaktivitet, keepalive, mottagningsfönster
@@ -92,20 +92,20 @@ som vad som helst på enheten kan läsa.
   Dropbear byter ut den mot en intetsägande, så att skannrar inte kan fingeravtrycka exakt vilken
   server eller version det är och rikta kända versionsangrepp mot den.
 - **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhetsmodell)).
-- **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. Med
-  en nyckel loggar du bara in som **root**; ett lösenordskonto gäller **root** eller ett Android-konto
-  med lägre behörighet (`shell`, `system`). WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.
+- **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
+  inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
+  med lägre behörighet (`shell`, `system`) med lösenord. Nyckelinloggning fungerar bara för root. WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.
 - **Filöverföring och synkning inbyggt.** Paketet innehåller `sftp-server`, `scp` och `rsync`, så
   SFTP, sshfs, grafiska klienter och säkerhetskopior fungerar alla över samma anslutning.
 - **SSH över USB, utan ADB.** Slå på USB-delning och bind daemonen till USB-adressen: samma session via kabeln, snabbare och stabilare än trådlöst för stora överföringar.
-- **Varje enhet och emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
-- **Lokaliserat, temabart WebUI.** Gränssnittet talar 22 språk (medvetet om höger-till-vänster för
+- **Varje enhet och emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Daemonen är byggd för Android 7.0 och senare, filöverföringsverktygen för Android 9.
+- **Lokaliserat WebUI med teman.** Gränssnittet talar 22 språk (medvetet om höger-till-vänster för
   arabiska och persiska), med teman **System / Mörkt / Ljust** och en justerbar gränssnittsskala. Varje
   val kommer ihåg på enheten, allt under **Gränssnitt** på fliken **Inställningar**.
 
 ## AI-agenter
 
-En stående SSH-ändpunkt gör din telefon till något som en **autonom AI-agent kan styra direkt**.
+En ständigt aktiv SSH-slutpunkt gör din telefon till något som en **autonom AI-agent kan styra direkt**.
 Vilken agent som helst som kan driva ett skal eller en SSH-anslutning (Claude Code, aider, ett
 skript med en LLM i loopen, din egen automatisering) får en riktig root-session på enheten, över
 nätverket, utan USB-sladd och utan ADB:s självavslöjande felsökningsflaggor. Agenten ser ett vanligt
@@ -120,27 +120,27 @@ Eftersom projektet är byggt för att vara **AI-vänligt** (en dokumenterad konf
 uttryckligt [miljökontrakt](patches/README.md) vid körning, förutsägbara sökvägar och status i
 klartext), kan en agent själv komma underfund med hur den används, utan gissningar.
 
-> **Root som standard, så behandla det som root.** En standardinloggning landar som root, och med en
-> nyckel loggar du bara in som root. Ett konto med lägre behörighet (`shell`, `system`) kräver ett
-> lösenordskonto, se varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
-> personliga nyckel), skapa ett lösenordskonto för `shell` åt den om du vill begränsa dess
-> räckvidd, begränsa bindningarna till de nätverk du litar på (loopback eller ett VPN snarare än det öppna
-> internet), håll lösenordsautentisering avstängd om det inte finns ett sådant konto och kom ihåg att du när som helst kan återkalla en
-> nyckel eller stoppa daemonen från WebUI:et.
+> **Root som standard, så behandla det som root.** En standardinloggning landar som root, och du kan
+> även logga in med ett konto med lägre behörighet (`shell`, `system`), se
+> varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
+> personliga nyckel) och begränsa bindningarna till de nätverk du litar på (loopback eller ett VPN snarare än det
+> öppna internet). Om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet som `shell`, som
+> kräver lösenordsinloggning. Håll annars lösenordsautentisering avstängd. Att ta bort en nyckel blockerar nya
+> inloggningar, och **Stoppa** i WebUI:et stänger också alla öppna sessioner.
 
 ## Installation
 
 Flasha modulens zip i KernelSU-, APatch- eller Magisk-hanteraren (eller från kommandoraden med
-`ksud module install` / `apd module install`), öppna modulens **WebUI** för att ställa in porten och
-lägga till dina nycklar, och starta sedan om (eller tryck på **Action** för att starta den nu).
+`ksud module install` / `apd module install`) och starta om enheten, för det är då hanteraren aktiverar modulen. Öppna sedan dess
+**WebUI**, ställ in porten och lägg till dina nycklar.
 
 ## Säkerhetsmodell
 
 ### Var hemligheterna bor: BFU kontra AFU
 
-`/data/adb` är lagring med **enhetskryptering (DE)**: den dekrypteras *innan* användaren låser upp
-telefonen (Before First Unlock), så allt där är läsbart innan upplåsning. `/data/misc_ce` har
-**autentiseringskryptering (CE)**: Android håller det krypterat tills användaren låser upp (After
+`/data/adb` är **device-encrypted (DE)** lagring: den dekrypteras *innan* användaren låser upp
+telefonen (Before First Unlock), så allt där är läsbart innan upplåsning. `/data/misc_ce` är
+**credential-encrypted (CE)**: Android håller det krypterat tills användaren låser upp (After
 First Unlock).
 
 - **AFU-läge (standard, `START_IN_BFU=0`):** daemonen väntar på upplåsning och läser sin värdnyckel,
@@ -150,6 +150,9 @@ First Unlock).
   tidigt (till exempel för att låsa upp enheten på distans). Dess hemligheter bor då på DE-lagringen
   och är läsbara innan upplåsning, en medveten och dokumenterad avvägning. Aktivera det bara om du
   behöver SSH innan upplåsning.
+
+När du byter läge i WebUI:et flyttas nycklarna, lösenorden och värdnyckeln till det andra lagret, så att inget
+läsbart blir kvar. Om du redigerar konfigurationsfilen för hand får du flytta dem själv.
 
 Vi lägger medvetet **inte** till vår egen kryptering ovanpå CE: det är redan krypterat med
 användarens inloggningsuppgift, och att lägga på ännu ett chiffer skulle kräva en nyckel som måste
@@ -164,7 +167,7 @@ en hash, aldrig klartext.
 
 ## Bygge
 
-Serverbinären byggs från **uppströms [mkj/dropbear](https://github.com/mkj/dropbear)** med en
+Serverbinären byggs från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** med en
 liten, granskningsbar uppsättning patchar (se [`patches/`](patches/)): en neutral/konfigurerbar
 identitetssträng, konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen,
 en patch för sessionens hem och inloggningsskal, `/system/bin/sh` som godkänt inloggningsskal på Android samt
@@ -179,7 +182,7 @@ VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpd
 - **På som standard:** motorn kontrollerar den signerade feeden och installerar det som ändrats vid uppstart (i bakgrunden, utan att någonsin blockera den) och när du öppnar WebUI:et. Båda reglagen finns på fliken **Uppdateringar**.
 - **LIVE** (ingen omstart): filerna ersätts på plats. En no-op när ingen feed går att nå.
 - **Tillstånd** i `/data/adb/<module>/vdlu/`, utanför modulen, så att det överlever en omflashning.
-- **WebUI:** en panel **Uppdateringar** med en förloppstoast och avbryt, en nätverkspolicy och ett tyst läge.
+- **WebUI:** en panel **Uppdateringar** med en förloppstoast och en avbrytknapp, en nätverkspolicy och ett tyst läge.
 
 ## Dokumentation
 
@@ -193,7 +196,7 @@ VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpd
 - **[Bidra](CONTRIBUTING.md)** och **[Säkerhet](SECURITY.md)**.
 - **[Changelog](CHANGELOG.md)** och **[Uppförandekod](CODE_OF_CONDUCT.md)**.
 
-Varje wiki-sida är också översatt till varje språk i växlaren ovan, samma källor finns under [`docs/`](docs/).
+Varje wiki-sida är också översatt till varje språk i språkväljaren ovan, samma källor finns under [`docs/`](docs/).
 <!-- /vd-docs -->
 
 ## Se även
@@ -235,7 +238,7 @@ VD Dropbear är ett oberoende, inofficiellt projekt, inte knutet till eller godk
 part. "Android" är ett varumärke som tillhör Google LLC. "SSH" är ett registrerat varumärke som
 tillhör SSH Communications Security. VD Dropbear körs helt och hållet på din enhet.
 
-## Tags
+## Taggar
 
 `SSH` `Dropbear` `KernelSU` `Magisk` `APatch` `root` `sshd` `remote-access` `openssh-alternative` `Android` `BFU` `VD-dropbear`
 

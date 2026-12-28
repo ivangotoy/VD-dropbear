@@ -30,20 +30,24 @@
 
 # Configuración
 
-Los ajustes residen en `/data/adb/vddropbear/config` (creados desde `module/common/config.default` en
-la instalación, y en el arranque solo si faltan). La **WebUI** edita este archivo por ti, también puedes editarlo a mano. Se carga
-como shell, así que usa `KEY=value` sin espacios alrededor del `=`. Los ajustes no son secretos y
-residen en almacenamiento cifrado por dispositivo, los secretos (host keys, claves autorizadas, hashes
+Los ajustes residen en `/data/adb/vddropbear/config` (sembrados desde `module/common/config.default` en
+la instalación). La **WebUI** edita este archivo por ti, también puedes editarlo a mano. Se carga
+como shell, así que usa `KEY=value` sin espacios alrededor del `=`, y entrecomilla un valor que contenga espacios o `;`. Los ajustes no son secretos y
+residen en almacenamiento cifrado por dispositivo, los secretos (claves de host, claves autorizadas, hashes
 de contraseñas) residen en el almacén de secretos, nunca aquí.
 
-Aplica los cambios reiniciando el daemon (el **Save & restart** de la WebUI hace esto).
+Aplica los cambios reiniciando el daemon (el **Guardar y reiniciar** de la WebUI hace esto). La última
+configuración que arrancó de verdad se guarda en `config.good`: cuando una nueva no puede arrancar, su puerto, sus
+binds, la ventana de recepción, el tipo de clave de host y `START_IN_BFU` se recuperan de ahí. Estos pueden ser más
+amplios que los nuevos, así que un permiso de inicio de sesión o de reenvío solo sigue activado si ambas
+configuraciones lo conceden.
 
 ## General
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
-| `ENABLED` | `1` | Inicia el daemon en el arranque. `0` lo deshabilita por completo. |
-| `START_IN_BFU` | `0` | `0`: inicia solo tras el primer desbloqueo (AFU), los secretos permanecen en almacenamiento cifrado por credenciales (CE). `1`: inicia también antes del primer desbloqueo (BFU), los secretos se mueven a almacenamiento cifrado por dispositivo (DE), legible antes del desbloqueo. |
+| `ENABLED` | `1` | Permite que el daemon se ejecute. `0` bloquea cualquier inicio (arranque, Action, WebUI), y al aplicarlo se detiene un daemon en ejecución y se cierran sus sesiones. |
+| `START_IN_BFU` | `0` | `0`: inicia solo tras el primer desbloqueo (AFU), los secretos permanecen en almacenamiento cifrado por credenciales (CE). `1`: inicia también antes del primer desbloqueo (BFU), los secretos residen en almacenamiento cifrado por dispositivo (DE), legible antes del desbloqueo. Cambiarlo en la WebUI traslada los secretos, una edición a mano no. |
 | `PORT` | `2222` | Puerto de escucha por defecto (los puertos por bind pueden anularlo en `LISTEN_ADDRESSES`). |
 
 ## Escucha / binds (combinables)
@@ -51,7 +55,7 @@ Aplica los cambios reiniciando el daemon (el **Save & restart** de la WebUI hace
 Se permite cualquier combinación, los binds seleccionados se fusionan. Si lo borras todo, VD Dropbear
 hace el bind a loopback en lugar de a todas las interfaces.
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `LISTEN_LOOPBACK` | `1` | Escucha solo en `127.0.0.1` / `::1`. |
 | `LISTEN_ALL` | `0` | Escucha en todas las interfaces (`0.0.0.0` / `::`), expone el dispositivo. |
@@ -59,50 +63,52 @@ hace el bind a loopback en lugar de a todas las interfaces.
 | `LISTEN_IPV6` | `1` | Incluye binds IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Binds específicos adicionales, separados por comas: `addr` (usa `PORT`) o `addr:port`, IPv4 o IPv6. |
 
-> **SSH por USB (sin wifi, sin ADB).** Activa el **anclaje USB** del teléfono y añade su dirección USB (normalmente `192.168.42.129`) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` desactivado. El daemon queda accesible solo por el cable, lo que suele ser más rápido y estable que la conexión inalámbrica para transferencias grandes.
+En el arranque, una dirección que todavía no existe (el Wi-Fi aún conectándose, por ejemplo) la enlaza el propio daemon en cuanto aparece, tanto si el daemon la esperaba para iniciarse como si ya estaba en ejecución en sus otras direcciones. Tras un inicio manual, el estado muestra las direcciones en las que no pudo escuchar: reinicia el daemon cuando existan.
+
+> **SSH por USB (sin wifi, sin ADB).** Activa el **anclaje USB** del teléfono y añade su dirección USB (normalmente `192.168.42.129`) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` desactivado. El daemon queda accesible solo por el cable, lo que suele ser más rápido y estable que la conexión inalámbrica para transferencias grandes. El bind a la dirección se hace al iniciarse el daemon, así que activa primero el anclaje y luego pulsa **Guardar y reiniciar**.
 
 ## Identidad
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
-| `HIDE_IDENT` | `1` | Envía un banner de identidad SSH neutro para que los escáneres no puedan identificar el servidor/versión exactos. |
-| `IDENT_STRING` | `""` | Una cadena de identidad personalizada. Si está vacía, usa el valor neutro integrado por defecto. |
+| `HIDE_IDENT` | `1` | Usa `IDENT_STRING` cuando es válida. En todos los demás casos el banner es neutro (`SSH-2.0-ssh`), `0` nunca revela la versión. |
+| `IDENT_STRING` | `""` | Una identidad personalizada: `SSH-2.0-` más un nombre, con menos de 64 caracteres, sin espacios ni otro `-`. Si está vacía o no es válida, usa el valor neutro por defecto. |
 
 ## Autenticación
 
-Un inicio de sesión se ejecuta como la cuenta con la que te autenticas. Con una clave solo se entra como **root**; una cuenta de menor privilegio (`shell`, `system`) necesita una cuenta con contraseña. Las claves son lo predeterminado, las contraseñas son opcionales.
+Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root** de forma predeterminada, o una cuenta de menor privilegio (`shell`, `system`). Las claves son lo predeterminado y solo inician sesión como root, `shell` y `system` necesitan una contraseña. Las contraseñas solo funcionan si las activas.
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `PUBKEY_AUTH` | `1` | Permite el inicio de sesión por clave pública (lee las claves autorizadas del almacén de secretos). |
 | `PASSWORD_AUTH` | `0` | Permite el inicio de sesión por contraseña. Cuando está desactivado, el daemon se inicia con la autenticación por contraseña deshabilitada. |
-| `MAX_AUTH_TRIES` | `3` | Número máximo de intentos de autenticación por conexión. |
+| `MAX_AUTH_TRIES` | `3` | Intentos fallidos permitidos por conexión. `0`, vacío o no válido significa `3`. |
 
 ## Sesión / entorno
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
-| `LOGIN_SHELL` | `""` | Shell de inicio de sesión (ruta absoluta). Si está vacía, usa la de la cuenta por defecto. |
+| `LOGIN_SHELL` | `""` | Shell de inicio de sesión (ruta absoluta). Si está vacía, usa la predeterminada de la cuenta. |
 | `HOME_DIR` | `/data/adb` | `HOME` y directorio inicial de la sesión (ruta absoluta). Si está vacío, usa el home de root (`/`). |
-| `PASS_ENV` | `1` | La sesión hereda el entorno de plataforma del demonio (BOOTCLASSPATH, etc.). Necesario para herramientas de root-ops por SSH que llaman al framework de Android (am, content, pm). |
-| `EXTRA_ENV` | `""` | Entorno adicional, `K=V;K2=V2` (requiere `PASS_ENV` activado). |
+| `PASS_ENV` | `1` | Pasa el entorno de plataforma del daemon (`BOOTCLASSPATH`, etc.) a las sesiones de inicio, necesario para las herramientas de root-ops ejecutadas por SSH que llaman al framework de Android (`am`, `content`, `pm`). |
+| `EXTRA_ENV` | `""` | Entorno adicional, `'K=V;K2=V2'` (requiere `PASS_ENV` activado). Una entrada que no sea `NAME=value` se omite. Los nombres que empiezan por `DROPBEAR_` se ignoran. |
 | `IDLE_TIMEOUT` | `0` | Desconecta tras N segundos de inactividad. `0` lo deshabilita. |
 | `KEEPALIVE` | `0` | Envía un keepalive cada N segundos. `0` lo deshabilita. |
 | `RECEIVE_WINDOW` | `""` | Tamaño de la ventana de recepción de Dropbear. Si está vacío, usa el valor por defecto. |
 
 ## Reenvío (desactivado por defecto)
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `ALLOW_LOCAL_FORWARD` | `0` | Permite el reenvío de puertos local (`-L`). |
 | `ALLOW_REMOTE_FORWARD` | `0` | Permite el reenvío de puertos remoto (`-R`). |
-| `GATEWAY_PORTS` | `0` | Deja que los puertos remotos reenviados hagan bind a todas las interfaces. |
+| `GATEWAY_PORTS` | `0` | Deja que los puertos remotos reenviados hagan bind a todas las interfaces (requiere `ALLOW_REMOTE_FORWARD`). |
 
-## Host key
+## Clave de host
 
-| Key | Default | Significado |
+| Clave | Por defecto | Significado |
 |-----|---------|---------|
-| `HOSTKEY_TYPE` | `ed25519` | Tipo de host key: `ed25519` o `ecdsa`. Se genera en el primer inicio dentro del almacén de secretos. |
+| `HOSTKEY_TYPE` | `ed25519` | Tipo de clave de host: `ed25519` o `ecdsa`. Se genera en el primer inicio dentro del almacén de secretos. |
 
 > **RSA se eliminó como tipo de clave de host**: sus firmas heredadas `ssh-rsa` (SHA-1) son inseguras, y `ed25519` y `ECDSA` son modernas, mucho más fuertes y rápidas.
 
@@ -114,14 +120,30 @@ No se configura aquí, se resuelve a partir de `START_IN_BFU`:
   después de que desbloquees el dispositivo.
 - **BFU:** `/data/adb/vddropbear/secret`: cifrado por dispositivo, legible antes del primer desbloqueo.
 
-Contiene la host key, `authorized_keys` y el archivo de hashes `passwd`. Consulta
-[BUILDING.md](../BUILDING.md) para el formato del hash de contraseña.
+Contiene la clave de host, `authorized_keys` y el archivo de hashes `passwd`. Consulta
+[BUILDING.md](BUILDING.md) para el formato del hash de contraseña.
+
+## Actualizador
+
+La pestaña **Actualizaciones** guarda sus propios ajustes en `/data/adb/vddropbear/vdlu/config`:
+
+| Clave | Por defecto | Significado |
+|-----|---------|---------|
+| `auto_on_webui_open` | `1` | Busca actualizaciones, y las instala, cuando se abre la WebUI. |
+| `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio se completa igualmente. |
+| `silent_update` | `0` | No muestra la barra de reinicio. |
+| `boot_retry_interval` | `30` | Segundos entre intentos cuando el dispositivo arranca sin conexión. |
+| `boot_retry_minutes` | `1440` | Durante cuánto tiempo seguir intentándolo. `0` deshabilita los reintentos. |
+| `net_policy` | `any` | Red permitida para las descargas: `any`, `wifi` o `mobile`. |
+| `source` | el feed público | De dónde se lee el feed firmado. |
+
+Pon las dos claves `auto_` a `0` y el módulo no hace ninguna petición de red salvo que pulses un botón.
 
 ## Preferencias de la interfaz
 
 El idioma, el tema y la escala de la interfaz de la WebUI **no** forman parte de esta configuración.
 Son ajustes de visualización personales, que la WebUI guarda en el dispositivo y se eligen en
-**Interfaz**, en su pestaña **Ajustes**, sin efecto en el daemon ni en el archivo de configuración. Consulta la
+**Interfaz**, dentro de su pestaña **Ajustes**, sin efecto en el daemon ni en el archivo de configuración. Consulta la
 [guía del usuario](USER-GUIDE.md).
 
 <!-- doc-footer -->
