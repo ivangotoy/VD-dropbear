@@ -63,10 +63,10 @@ dalam teks biasa), sebuah agen dapat menemukan cara menggunakannya tanpa menebak
 
 Ini adalah root, jadi perlakukan seperti root:
 
-- berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda, dan arahkan ke akun dengan privilese lebih rendah (`shell`) jika Anda ingin membatasi jangkauannya;
+- berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda; kunci hanya bisa masuk sebagai root, jadi berikan akun kata sandi untuk `shell` jika Anda ingin membatasi jangkauannya;
 - batasi bind hanya ke jaringan yang Anda percayai: loopback atau VPN alih-alih Internet terbuka
   (lihat [Configuration](CONFIGURATION.md));
-- biarkan autentikasi kata sandi tetap mati, sebuah kunci dapat dicabut dan tidak pernah diketik;
+- biarkan autentikasi kata sandi tetap mati, kecuali agen memiliki akun kata sandi untuk `shell` seperti itu, sebuah kunci dapat dicabut dan tidak pernah diketik;
 - Anda dapat mencabut kunci atau menghentikan daemon kapan saja dari WebUI;
 - ingat koneksi default adalah sesi root penuh: berikan agen hanya jangkauan yang ia butuhkan.
 

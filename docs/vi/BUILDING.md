@@ -32,7 +32,7 @@
 
 VD Dropbear cung cấp **[Dropbear](https://github.com/mkj/dropbear) upstream** (tag được ghim trong
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) cùng bộ patch nhỏ, có thể kiểm toán trong
-[`patches/`](../../patches/). CI biên dịch nó, bạn có thể tái tạo cục bộ.
+[`patches/`](../../patches/). Các tệp nhị phân được biên dịch cục bộ và commit; CI chỉ kiểm tra chúng (xem bên dưới).
 
 ## Bắt đầu nhanh
 
@@ -72,7 +72,7 @@ Thư viện C của Android (bionic) không cung cấp `crypt()`, `crypt_r()`, h
 không phơi bày bất kỳ `<crypt.h>` nào. Vậy nên đường đi mật khẩu tiêu chuẩn của Dropbear, vốn gọi
 `crypt(password, salt)` và so sánh với `/etc/shadow`, đơn giản là không thể biên dịch hay chạy trên
 Android. Cũng không có `libcrypt` nào để liên kết, và kéo `libcrypto` của OpenSSL vào chỉ vì một hash mật
-khẩu sẽ là một phụ thuộc lớn, vụng về cho một tệp nhị phân tĩnh.
+khẩu sẽ là một phụ thuộc lớn, vụng về cho một tệp nhị phân đã mang sẵn crypto của riêng nó.
 
 **Câu trả lời của chúng tôi:** không dùng `crypt()` chút nào. Xác thực mật khẩu kiểm tra mật khẩu được
 cung cấp bằng **PBKDF2-HMAC-SHA256** đối chiếu với một tệp hash (`DROPBEAR_PASSWD_FILE`), một KDF công
@@ -168,8 +168,7 @@ phụ thuộc vào nó.)
 ## Công cụ nhúng: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` biên dịch chéo các công cụ truyền tệp thành tệp nhị phân động vào
-`module/bin/<abi>/`. CI dựng lại nó ngay sau `build.sh` để chứng minh các tệp nhị phân đã commit có thể
-tái tạo được.
+`module/bin/<abi>/`. Hãy chạy nó ngay sau `build.sh`.
 
 - **rsync** (với popt + zlib nhúng) biên dịch sạch ngay khi bạn báo cho configure của nó rằng bionic
   không có `lutimes` (`ac_cv_func_lutimes=no`).
@@ -180,7 +179,7 @@ OpenSSH trên Android khó tính y như câu chuyện crypt() ở trên, vì `co
 hàm libc khi biên dịch chéo. Script mã hóa bản sửa, để ghi nhận, các mảnh là:
 
 1. **Một seed cache của các hàm mà bionic thiếu** nhưng configure tưởng là có, để thay vào đó các phiên
-   bản compat được biên dịch: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   bản compat được biên dịch: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Thiếu chúng, `defines.h` của
@@ -193,7 +192,7 @@ hàm libc khi biên dịch chéo. Script mã hóa bản sửa, để ghi nhận,
    `getpwent()`/`crypt()` vô điều kiện (bionic không có cái nào), và `getrrsetbyname.c` dùng nội bộ
    resolver mà bionic không phơi bày. Cả hai đều không được `sftp-server` hay `scp` dùng.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` là hình ảnh phản chiếu của các hàm ở (1): bionic
-   không *khai báo* nó ở API 24, nên OpenSSH biên dịch compat riêng, nhưng **biểu tượng** thì vẫn tồn tại
+   không *khai báo* nó ở API 28, nên OpenSSH biên dịch compat riêng, nhưng **biểu tượng** thì vẫn tồn tại
    trong `libc.a`, nên hai cái va chạm khi liên kết. Cho phép bản trùng lặp sẽ lấy của bionic, điều đó
    ổn.
 6. **Bảo vệ `pw_gecos` khỏi NULL trong `pwcopy()`.** `getpwuid()` của bionic trả về `pw_gecos` bằng

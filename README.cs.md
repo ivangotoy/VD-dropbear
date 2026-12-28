@@ -91,8 +91,8 @@ zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", kter
   Dropbear jej nahradí ničím neříkajícím, aby skenery nemohly přesně identifikovat server či verzi a
   zacílit na něj útoky na známou verzi.
 - **Tajné údaje uložené rozumně** (viz [Bezpečnostní model](#bezpečnostní-model)).
-- **Přines si vlastní přihlašovací údaje.** Přidej autorizované klíče a účty s heslem. Přihlášení běží
-  jako účet, pod kterým se ověříš: ve výchozím nastavení **root**, nebo účet Androidu s nižšími
+- **Přines si vlastní přihlašovací údaje.** Přidej autorizované klíče a účty s heslem. Klíčem se
+  přihlásíš jen jako **root**; účet s heslem je pro **root** nebo pro účet Androidu s nižšími
   oprávněními (`shell`, `system`). WebUI
   vynucuje minimální sílu hesla a nikdy neukládá heslo v otevřené podobě.
 - **Přenos souborů a synchronizace vestavěné.** Balíček obsahuje `sftp-server`, `scp` a `rsync`,
@@ -101,7 +101,7 @@ zůstává tvůj, místo globálně čitelného příznaku „jsem laděn", kter
 - **Každé zařízení i emulátor.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Lokalizované WebUI s volitelnými motivy.** Rozhraní mluví 22 jazyky (s ohledem na psaní zprava
   doleva pro arabštinu a perštinu), s motivy **Systém / Tmavý / Světlý** a nastavitelným měřítkem
-  rozhraní. Každá volba se pamatuje na zařízení, vše na kartě **Rozhraní**.
+  rozhraní. Každá volba se pamatuje na zařízení, vše v části **Rozhraní** na kartě **Nastavení**.
 
 ## AI agenti
 
@@ -120,10 +120,10 @@ explicitní [kontrakt prostředí](patches/README.md) za běhu, předvídatelné
 textu), agent dokáže zjistit, jak jej používat, bez dohadů.
 
 > **Ve výchozím nastavení root, tak s tím zacházej jako s rootem.** Výchozí přihlášení přistane jako
-> root, ale přihlásit se můžeš i pod účtem s nižšími oprávněními (`shell`, `system`), viz varování
-> níže. Když předáváš přístup agentovi, dej mu vlastní přihlašovací údaje (ne svůj osobní klíč),
-> nasměruj ho na účet s nižšími oprávněními, například `shell`, pokud chceš omezit jeho dosah, omez
-> vazby na sítě, kterým důvěřuješ (loopback nebo VPN místo otevřeného internetu), nech ověřování
+> root, a klíčem se přihlásíš jen jako root. Účet s nižšími oprávněními (`shell`, `system`) potřebuje účet
+> s heslem, viz varování níže. Když předáváš přístup agentovi, dej mu vlastní přihlašovací údaje (ne svůj osobní klíč),
+> založ mu účet s heslem pro `shell`, pokud chceš omezit jeho dosah, omez
+> vazby na sítě, kterým důvěřuješ (loopback nebo VPN místo otevřeného internetu), bez takového účtu nech ověřování
 > heslem vypnuté a pamatuj, že klíč můžeš kdykoli zneplatnit nebo démona zastavit z WebUI.
 
 ## Instalace
@@ -164,8 +164,9 @@ otevřený text.
 
 Binárka serveru se sestavuje z **upstreamu [mkj/dropbear](https://github.com/mkj/dropbear)** s malou,
 auditovatelnou sadou patchů (viz [`patches/`](patches/)): neutrální/konfigurovatelný identifikační
-řetězec, cesty řízené konfigurací pro `authorized_keys` a soubor s hesly a oprava domovského adresáře
-relace a přihlašovacího shellu. Binárky se sestavují lokálně pomocí `scripts/build.sh` a commitují se i se svými sha256 v
+řetězec, cesty řízené konfigurací pro `authorized_keys` a soubor s hesly, oprava domovského adresáře
+relace a přihlašovacího shellu, `/system/bin/sh` přijímaný na Androidu jako přihlašovací shell a escapovaná
+uvozovka v `command="..."` v `authorized_keys`, která už neukončí seznam voleb. Binárky se sestavují lokálně pomocí `scripts/build.sh` a commitují se i se svými sha256 v
 `module/bin/PROVENANCE.json`, které CI ověří před sestavením zipu. Viz [`.github/workflows/`](.github/workflows/) a [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Přírůstkové aktualizace (VDLU)

@@ -30,8 +30,8 @@
 
 # Cấu hình
 
-Các thiết lập nằm trong `/data/adb/vddropbear/config` (được tạo mầm từ `module/common/config.default`
-ở lần khởi động đầu tiên). **WebUI** chỉnh sửa tệp này giúp bạn, bạn cũng có thể chỉnh sửa nó bằng tay.
+Các thiết lập nằm trong `/data/adb/vddropbear/config` (được tạo từ `module/common/config.default`
+khi cài đặt, còn khi khởi động thì chỉ tạo nếu bị thiếu). **WebUI** chỉnh sửa tệp này giúp bạn, bạn cũng có thể chỉnh sửa nó bằng tay.
 Nó được source như shell, nên hãy dùng `KEY=value` không có khoảng trắng quanh `=`. Các thiết lập không
 phải là secret và nằm trên kho device-encrypted, các secret (host keys, authorized keys, các hash mật
 khẩu) nằm trong kho secret, không bao giờ ở đây.
@@ -70,7 +70,7 @@ loopback thay vì mọi giao diện.
 
 ## Xác thực
 
-Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: mặc định là **root**, hoặc một tài khoản có đặc quyền thấp hơn (`shell`, `system`). Khóa là mặc định, mật khẩu là tùy chọn bật thêm.
+Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực. Khóa chỉ đăng nhập được với tư cách **root**; tài khoản có đặc quyền thấp hơn (`shell`, `system`) cần một tài khoản mật khẩu. Khóa là mặc định, mật khẩu là tùy chọn bật thêm.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -120,7 +120,7 @@ Nó chứa host key, `authorized_keys`, và tệp hash `passwd`. Xem [BUILDING.m
 ## Tùy chọn giao diện
 
 Ngôn ngữ, giao diện và tỷ lệ giao diện của WebUI **không** phải là một phần của cấu hình này. Chúng là
-các thiết lập hiển thị cá nhân, được WebUI giữ trên thiết bị và chọn trong thẻ **Hiển thị** của nó, không
+các thiết lập hiển thị cá nhân, được WebUI giữ trên thiết bị và chọn trong mục **Hiển thị** của thẻ **Cài đặt**, không
 ảnh hưởng đến daemon hay tệp cấu hình. Xem [hướng dẫn người dùng](USER-GUIDE.md).
 
 <!-- doc-footer -->

@@ -96,8 +96,8 @@ alles auf dem Gerät auslesen kann.
   oder die genaue Version nicht per Fingerprint bestimmen und keine auf diese Version gemünzten
   Angriffe darauf richten können.
 - **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#sicherheitsmodell)).
-- **Bring deine eigenen Anmeldedaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Eine
-  Anmeldung läuft als das Konto, mit dem du dich authentifizierst: **root** standardmäßig oder ein
+- **Bring deine eigenen Anmeldedaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Mit
+  einem Schlüssel meldest du dich nur als **root** an; ein Passwort-Konto gilt für **root** oder ein
   Android-Konto mit geringeren Rechten (`shell`, `system`). Die WebUI erzwingt eine
   Mindest-Passwortstärke und speichert ein Passwort nie im Klartext.
 - **Dateiübertragung und Synchronisierung eingebaut.** Das Paket liefert `sftp-server`, `scp` und
@@ -106,8 +106,8 @@ alles auf dem Gerät auslesen kann.
 - **Jedes Gerät und jeder Emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Lokalisierte, anpassbare WebUI.** Die Oberfläche spricht 22 Sprachen (mit
   Rechts-nach-links-Unterstützung für Arabisch und Persisch), mit den Designs **System / Dunkel /
-  Hell** und einer einstellbaren Oberflächenskalierung. Jede Wahl wird auf dem Gerät gemerkt, alles im
-  Tab **Oberfläche**.
+  Hell** und einer einstellbaren Oberflächenskalierung. Jede Wahl wird auf dem Gerät gemerkt, alles unter
+  **Oberfläche** im Tab **Einstellungen**.
 
 ## KI-Agenten
 
@@ -126,12 +126,12 @@ Weil das Projekt **KI-freundlich** aufgebaut ist (eine dokumentierte Konfigurati
 expliziter [Umgebungs-Vertrag](patches/README.md) zur Laufzeit, vorhersehbare Pfade und Status im
 Klartext), kann ein Agent ohne Rätselraten herausfinden, wie er es benutzt.
 
-> **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und du
-> kannst dich auch mit einem Konto mit geringeren Rechten (`shell`, `system`) anmelden, siehe Warnung
-> unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Anmeldedaten (nicht deinen
-> persönlichen Schlüssel), richte ihn auf ein Konto mit geringeren Rechten wie `shell`, wenn du seine
+> **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und mit
+> einem Schlüssel meldest du dich nur als Root an. Ein Konto mit geringeren Rechten (`shell`, `system`)
+> braucht ein Passwort-Konto, siehe Warnung unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Anmeldedaten (nicht deinen
+> persönlichen Schlüssel), richte ihm ein Passwort-Konto für `shell` ein, wenn du seine
 > Reichweite begrenzen willst, beschränke die Bindungen auf Netzwerke, denen du vertraust (loopback oder ein VPN statt des offenen
-> Internets), lass die Passwort-Authentifizierung aus und denke daran, dass du einen Schlüssel jederzeit
+> Internets), lass ohne ein solches Konto die Passwort-Authentifizierung aus und denke daran, dass du einen Schlüssel jederzeit
 > widerrufen oder den Daemon über die WebUI stoppen kannst.
 
 ## Installation
@@ -175,7 +175,9 @@ einen Hash, nie Klartext.
 Die Server-Binärdatei wird aus dem **Upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 gebaut, mit einem kleinen, prüfbaren Patch-Satz (siehe [`patches/`](patches/)): einer
 neutralen/konfigurierbaren Identitätszeichenfolge, konfigurationsgesteuerten Pfaden für
-`authorized_keys` und die Passwortdatei sowie einem Sitzungs-Home- und Login-Shell-Patch. Die
+`authorized_keys` und die Passwortdatei, einem Sitzungs-Home- und Login-Shell-Patch, `/system/bin/sh`
+als akzeptierter Login-Shell unter Android sowie einem maskierten Anführungszeichen in `command="..."`
+von `authorized_keys`, das die Optionsliste nicht mehr beendet. Die
 Binaries werden lokal mit `scripts/build.sh` neu gebaut und committet, mit ihren sha256 in `module/bin/PROVENANCE.json`, die die CI vor dem Zusammenstellen des Zips prüft. Siehe
 [`.github/workflows/`](.github/workflows/) und [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

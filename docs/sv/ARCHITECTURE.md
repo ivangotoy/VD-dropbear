@@ -84,7 +84,9 @@ SSH-servern förblir upstream Dropbear, våra ändringar är ett fåtal granskni
 - lösenordsautentisering mot en PBKDF2-hashfil i stället för systemets `crypt()`/shadow, som Android
   saknar (se [BUILDING.md](../BUILDING.md));
 - en patch för sessionens hem och inloggningsskal så att `HOME_DIR` och `LOGIN_SHELL` får effekt (bionic
-  saknar `/etc/passwd`, så utan den var roots hem och skal fasta).
+  saknar `/etc/passwd`, så utan den var roots hem och skal fasta);
+- `/system/bin/sh` godtas som inloggningsskal på Android, som saknar `/etc/shells`;
+- ett escapat `\"` i `command="..."` i `authorized_keys` avslutar inte längre alternativlistan.
 
 ## WebUI:n
 

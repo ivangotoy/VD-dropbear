@@ -31,7 +31,7 @@
 # Konfiguration
 
 Inställningarna ligger i `/data/adb/vddropbear/config` (skapas från `module/common/config.default` vid
-första uppstarten). **WebUI:n** redigerar den här filen åt dig, du kan också redigera den för hand. Den
+installationen, och vid uppstart bara om de saknas). **WebUI:n** redigerar den här filen åt dig, du kan också redigera den för hand. Den
 läses in som skal, så använd `KEY=value` utan mellanslag runt `=`. Inställningar är inte hemliga och
 ligger på device-encrypted lagring, hemligheter (värdnycklar, authorized keys, lösenordshashar) ligger
 i hemlighetslagret, aldrig här.
@@ -70,7 +70,7 @@ VD Dropbear loopback i stället för varje gränssnitt.
 
 ## Autentisering
 
-En inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett konto med lägre behörighet (`shell`, `system`). Nycklar är standard, lösenord är tillval.
+En inloggning körs som det konto du autentiserar dig som. Med en nyckel loggar du bara in som **root**; ett konto med lägre behörighet (`shell`, `system`) kräver ett lösenordskonto. Nycklar är standard, lösenord är tillval.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -120,8 +120,8 @@ Det innehåller värdnyckeln, `authorized_keys` och `passwd`-hashfilen. Se
 ## Gränssnittsinställningar
 
 WebUI:ns språk, tema och gränssnittsskala är **inte** en del av den här konfigurationen. De är
-personliga visningsinställningar, som WebUI behåller på enheten och som väljs på dess flik
-**Gränssnitt**, utan påverkan på daemonen eller konfigurationsfilen. Se
+personliga visningsinställningar, som WebUI behåller på enheten och som väljs under
+**Gränssnitt** på dess flik **Inställningar**, utan påverkan på daemonen eller konfigurationsfilen. Se
 [användarguiden](USER-GUIDE.md).
 
 <!-- doc-footer -->

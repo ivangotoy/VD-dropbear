@@ -64,10 +64,10 @@ benutzt.
 
 Das ist Root, also behandle es wie Root:
 
-- gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen, und verweise ihn auf ein Konto mit geringeren Rechten (`shell`), wenn du seine Reichweite begrenzen willst;
+- gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen; ein Schlüssel meldet ihn nur als root an, gib ihm also ein Passwort-Konto für `shell`, wenn du seine Reichweite begrenzen willst;
 - beschränke die Bindungen auf Netzwerke, denen du vertraust: Loopback oder ein VPN statt des
   offenen Internets (siehe [Konfiguration](CONFIGURATION.md));
-- lass die Passwort-Authentifizierung aus, ein Schlüssel ist widerrufbar und wird nie eingetippt;
+- lass die Passwort-Authentifizierung aus, sofern der Agent kein solches `shell`-Passwort-Konto hat, ein Schlüssel ist widerrufbar und wird nie eingetippt;
 - du kannst einen Schlüssel jederzeit widerrufen oder den Daemon über die WebUI stoppen;
 - denk daran, dass eine Standardverbindung eine vollständige Root-Sitzung ist: gib dem Agenten nur die Reichweite, die er braucht.
 

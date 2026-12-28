@@ -37,7 +37,7 @@
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -51,14 +51,14 @@ docs/       documentation (mirrored to the wiki)
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
-パッチセットは意図的に最小限で監査可能に保たれています：中立／設定可能なアイデンティティ文字列、`authorized_keys` とパスワードファイルの設定駆動のパス、そしてセッションのホームとログインシェルのパッチです。新しいパッチは小さく、文書化し、PRで正当化してください。
+パッチセットは意図的に最小限で監査可能に保たれています：中立／設定可能なアイデンティティ文字列、`authorized_keys` とパスワードファイルの設定駆動のパス、セッションのホームとログインシェルのパッチ、`/system/bin/sh` をログインシェルとして受け入れるパッチ、そして `authorized_keys` のオプションリスト内のエスケープされた引用符のパッチです。新しいパッチは小さく、文書化し、PRで正当化してください。
 
 ## プルリクエスト
 
 - 1つのPRにつき論理的な変更は1つ；動機とセキュリティへの影響を説明してください。
 - 既存のシェルスタイルに合わせてください（POSIX `sh` / Android `mksh`；bashism禁止）。
 - どのファイルにも短いSPDXヘッダがあります。それを保ってください。
-- 実際にユーザーから見える変更については、[`CHANGELOG.md`](../../CHANGELOG.md) の `[Unreleased]` を更新してください。
+- 実際にユーザーから見える変更については、[`CHANGELOG.md`](../../CHANGELOG.md) を更新してください。
 - PRを提出することで、あなたの貢献をプロジェクトの [Apache-2.0](../../LICENSE) ライセンスの下で提供することに同意したものとみなされます。
 
 ## 翻訳

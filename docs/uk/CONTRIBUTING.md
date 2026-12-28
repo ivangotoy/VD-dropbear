@@ -38,7 +38,7 @@
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,8 +55,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Набір патчів навмисно мінімальний і придатний для аудиту: нейтральний/налаштовуваний рядок
-ідентичності, шляхи, керовані конфігурацією, для `authorized_keys` і файлу паролів, а також патч
-домашнього каталогу сесії та оболонки входу. Будь ласка, тримайте нові патчі невеликими,
+ідентичності, шляхи, керовані конфігурацією, для `authorized_keys` і файлу паролів, патч
+домашнього каталогу сесії та оболонки входу, `/system/bin/sh` як дозволена оболонка входу, а також
+екранована лапка у списку опцій `authorized_keys`. Будь ласка, тримайте нові патчі невеликими,
 задокументованими й обґрунтованими в PR.
 
 ## Pull requests
@@ -64,7 +65,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 - Одна логічна зміна на PR, опишіть мотивацію та вплив на безпеку.
 - Дотримуйтеся наявного стилю оболонки (POSIX `sh` / Android `mksh`, без bashisms).
 - Кожен файл містить короткий SPDX-заголовок. Зберігайте його.
-- Оновлюйте [`CHANGELOG.md`](../../CHANGELOG.md) у розділі `[Unreleased]` для будь-якої реальної
+- Оновлюйте [`CHANGELOG.md`](../../CHANGELOG.md) для будь-якої реальної
   зміни, видимої користувачу.
 - Надсилаючи PR, ви погоджуєтеся ліцензувати свій внесок за ліцензією проєкту
   [Apache-2.0](../../LICENSE).

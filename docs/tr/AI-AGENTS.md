@@ -64,10 +64,10 @@ durum bilgisi) bir ajan onu nasıl kullanacağını tahmin yürütmeden keşfede
 
 Bu root'tur, o yüzden ona root gibi davranın:
 
-- ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin ve erişimini sınırlamak istiyorsanız onu daha düşük ayrıcalıklı bir hesaba (`shell`) yönlendirin;
+- ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin; anahtarla yalnızca root olarak oturum açar, bu yüzden erişimini sınırlamak istiyorsanız ona `shell` için parolalı bir hesap verin;
 - bağlamaları güvendiğiniz ağlarla sınırlandırın: açık internet yerine loopback veya bir VPN
   (bkz. [Yapılandırma](CONFIGURATION.md));
-- parola kimlik doğrulamasını kapalı tutun, bir anahtar geri alınabilir ve asla yazılmaz;
+- ajanın `shell` için böyle bir parolalı hesabı yoksa parola kimlik doğrulamasını kapalı tutun, bir anahtar geri alınabilir ve asla yazılmaz;
 - bir anahtarı istediğiniz zaman WebUI'den geri alabilir veya daemon'u durdurabilirsiniz;
 - varsayılan bir bağlantının tam bir root oturumu olduğunu unutmayın. Ajana yalnızca ihtiyaç duyduğu erişimi verin.
 

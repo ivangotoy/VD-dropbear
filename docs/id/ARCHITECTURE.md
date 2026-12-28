@@ -85,7 +85,9 @@ Server SSH tetap Dropbear upstream, perubahan kami hanya beberapa patch yang dap
 - autentikasi kata sandi terhadap berkas hash PBKDF2, bukan `crypt()`/shadow sistem yang tidak ada di
   Android (lihat [BUILDING.md](../BUILDING.md));
 - sebuah patch home sesi dan shell login agar `HOME_DIR` dan `LOGIN_SHELL` berlaku (bionic tidak punya
-  `/etc/passwd`, jadi tanpa itu home dan shell root terpaku).
+  `/etc/passwd`, jadi tanpa itu home dan shell root terpaku);
+- `/system/bin/sh` diterima sebagai shell login di Android, yang tidak punya `/etc/shells`;
+- `\"` yang di-escape di dalam `command="..."` pada `authorized_keys` tidak lagi mengakhiri daftar opsi.
 
 ## WebUI
 

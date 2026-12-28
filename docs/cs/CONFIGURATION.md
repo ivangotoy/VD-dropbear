@@ -30,8 +30,8 @@
 
 # Konfigurace
 
-Nastavení jsou v `/data/adb/vddropbear/config` (při prvním startu naplněna z
-`module/common/config.default`). **WebUI** tento soubor upravuje za tebe, můžeš jej upravit i ručně.
+Nastavení jsou v `/data/adb/vddropbear/config` (při instalaci vytvořena z
+`module/common/config.default`, při startu jen pokud chybí). **WebUI** tento soubor upravuje za tebe, můžeš jej upravit i ručně.
 Načítá se jako shell, takže používej `KEY=value` bez mezer kolem `=`. Nastavení nejsou tajná a leží na
 úložišti šifrovaném zařízením, tajemství (hostitelské klíče, autorizované klíče, otisky hesel) leží
 v úložišti tajemství, nikdy ne tady.
@@ -70,7 +70,7 @@ loopback místo každého rozhraní.
 
 ## Ověřování
 
-Přihlášení běží pod účtem, kterým se ověříš: ve výchozím nastavení **root**, nebo účet s nižšími oprávněními (`shell`, `system`). Klíče jsou výchozí, hesla jsou volitelná.
+Přihlášení běží pod účtem, kterým se ověříš. Klíčem se přihlásíš jen jako **root**; účet s nižšími oprávněními (`shell`, `system`) potřebuje účet s heslem. Klíče jsou výchozí, hesla jsou volitelná.
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
@@ -120,7 +120,7 @@ Obsahuje hostitelský klíč, `authorized_keys` a soubor otisků `passwd`. Form�
 ## Předvolby rozhraní
 
 Jazyk, motiv a měřítko rozhraní WebUI **nejsou** součástí této konfigurace. Jsou to osobní nastavení
-zobrazení, která si WebUI drží na zařízení a volí se na jeho kartě **Rozhraní**, bez vlivu na démona
+zobrazení, která si WebUI drží na zařízení a volí se v části **Rozhraní** na jeho kartě **Nastavení**, bez vlivu na démona
 nebo konfigurační soubor. Viz [uživatelská příručka](USER-GUIDE.md).
 
 <!-- doc-footer -->

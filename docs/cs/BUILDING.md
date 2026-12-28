@@ -32,7 +32,7 @@
 
 VD Dropbear dodává **[Dropbear](https://github.com/mkj/dropbear) upstream** (tag připnutý v
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) plus malou, auditovatelnou sadu patchů v
-[`patches/`](../../patches/). CI jej sestavuje, můžeš to reprodukovat lokálně.
+[`patches/`](../../patches/). Binárky se sestavují lokálně a commitují; CI je jen ověřuje (viz níže).
 
 ## Rychlý start
 
@@ -72,7 +72,7 @@ Knihovna C Androidu (bionic) neposkytuje `crypt()`, `crypt_r()` ani databázi sh
 žádné `<crypt.h>`. Takže standardní cesta hesla v Dropbearu, která volá `crypt(password, salt)` a
 porovnává proti `/etc/shadow`, jednoduše nejde na Androidu sestavit ani spustit. Není ani žádné
 `libcrypt`, se kterým by se dalo slinkovat, a tahat `libcrypto` z OpenSSL jen kvůli hashi hesla by byla
-velká, nemotorná závislost pro statickou binárku.
+velká, nemotorná závislost pro binárku, která si nese vlastní kryptografii.
 
 **Naše odpověď:** `crypt()` vůbec nepoužívat. Autentizace heslem ověřuje předložené heslo pomocí
 **PBKDF2-HMAC-SHA256** proti souboru hashů (`DROPBEAR_PASSWD_FILE`), veřejné, standardní, solené,
@@ -170,8 +170,7 @@ něm stejně nezávisí.)
 ## Vestavěné nástroje: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` křížově kompiluje nástroje pro přenos souborů jako dynamické binárky do
-`module/bin/<abi>/`. CI jej znovu sestavuje hned po `build.sh`, aby prokázalo, že jsou commitnuté
-binárky reprodukovatelné.
+`module/bin/<abi>/`. Spusť jej hned po `build.sh`.
 
 - **rsync** (s vestavěnými popt + zlib) se zkompiluje čistě, jakmile jeho configure řekneš, že bionic
   nemá `lutimes` (`ac_cv_func_lutimes=no`).
@@ -182,7 +181,7 @@ OpenSSH na Androidu je stejně vybíravé jako příběh crypt() výše, protož
 kompilaci špatně detekuje několik funkcí libc. Skript opravu kóduje, pro pořádek jsou díly:
 
 1. **Seed cache funkcí, které bionicu chybí**, ale configure si myslí, že je má, aby se místo nich
-   zkompilovaly verze compat: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   zkompilovaly verze compat: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Bez nich `defines.h` OpenSSH
@@ -195,7 +194,7 @@ kompilaci špatně detekuje několik funkcí libc. Skript opravu kóduje, pro po
    bezpodmínečně (bionic nemá ani jedno) a `getrrsetbyname.c` používá vnitřnosti resolveru, které bionic
    nevystavuje. Ani jedno není používáno `sftp-server` ani `scp`.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` je zrcadlovým obrazem funkcí z (1): bionic jej
-   v API 24 *nedeklaruje*, takže OpenSSH kompiluje vlastní compat, ale **symbol** v `libc.a` existuje,
+   v API 28 *nedeklaruje*, takže OpenSSH kompiluje vlastní compat, ale **symbol** v `libc.a` existuje,
    takže oba při linkování kolidují. Povolení duplikátu vezme ten z bionicu, což je v pořádku.
 6. **Ošetření `pw_gecos` proti NULL v `pwcopy()`.** `getpwuid()` bionicu vrací `NULL`-ové `pw_gecos`
    (Android nevede pole GECOS). `pwcopy()` OpenSSH ošetřuje `pw_passwd` proti `NULL`, ale ne `pw_gecos`,

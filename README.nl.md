@@ -90,8 +90,8 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
   VD Dropbear vervangt hem door een nietszeggende, zodat scanners de exacte server of versie niet kunnen
   vingerafdrukken en er geen aanvallen voor bekende versies op kunnen richten.
 - **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiligingsmodel)).
-- **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
-  als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
+- **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Met een sleutel
+  log je alleen in als **root**; een wachtwoordaccount is voor **root** of een Android-account met minder rechten
   (`shell`, `system`). De WebUI dwingt een
   minimale wachtwoordsterkte af en bewaart een wachtwoord nooit in platte tekst.
 - **Bestandsoverdracht en synchronisatie ingebouwd.** De bundel bevat `sftp-server`, `scp` en `rsync`, zodat
@@ -100,7 +100,7 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
 - **Elk toestel en elke emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Gelokaliseerde, thematiseerbare WebUI.** De interface spreekt 22 talen (herkent van rechts naar
   links geschreven schrift voor Arabisch en Perzisch), met de thema's **Systeem / Donker / Licht** en
-  een aanpasbare interfaceschaal. Elke keuze wordt op het toestel onthouden, allemaal in het tabblad **Interface**.
+  een aanpasbare interfaceschaal. Elke keuze wordt op het toestel onthouden, allemaal onder **Interface** in het tabblad **Instellingen**.
 
 ## AI-agents
 
@@ -118,12 +118,12 @@ Omdat het project **AI-vriendelijk** is gebouwd (een gedocumenteerd configuratie
 runtime-[env-contract](patches/README.md), voorspelbare paden en status in platte tekst), kan een agent
 ontdekken hoe hij het gebruikt zonder te gissen.
 
-> **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en je kunt je ook
-> aanmelden met een account met minder rechten (`shell`, `system`), zie de
-> waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
-> persoonlijke sleutel), wijs hem naar een account met minder rechten zoals `shell` als je zijn bereik wilt
+> **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en met een
+> sleutel log je alleen in als root. Een account met minder rechten (`shell`, `system`) heeft een
+> wachtwoordaccount nodig, zie de waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
+> persoonlijke sleutel), maak een wachtwoordaccount voor `shell` voor hem aan als je zijn bereik wilt
 > beperken, beperk de binds tot de netwerken die je vertrouwt (loopback of een VPN in plaats van het open internet), houd
-> wachtwoordauthenticatie uit, en onthoud dat je op elk moment vanuit de WebUI een sleutel kunt intrekken of de
+> wachtwoordauthenticatie zonder zo'n account uit, en onthoud dat je op elk moment vanuit de WebUI een sleutel kunt intrekken of de
 > daemon kunt stoppen.
 
 ## Installatie
@@ -162,8 +162,9 @@ je wel een wachtwoord instelt, dwingt de WebUI een minimale sterkte af en bewaar
 
 Het serverbinaire wordt gebouwd uit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** met een
 kleine, controleerbare set patches (zie [`patches/`](patches/)): een neutrale/configureerbare identiteitsstring,
-config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, en een patch voor de sessie-home
-en login-shell. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
+config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, een patch voor de sessie-home
+en login-shell, `/system/bin/sh` die op Android als login-shell wordt geaccepteerd, en een ge-escapet
+aanhalingsteken in een `command="..."` van `authorized_keys` dat de optielijst niet meer beëindigt. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
 [`.github/workflows/`](.github/workflows/) en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Incrementele updates (VDLU)

@@ -86,7 +86,9 @@ SSH sunucusu upstream Dropbear olarak kalır, değişikliklerimiz birkaç incele
 - Android'de bulunmayan sistem `crypt()`/shadow'u yerine bir PBKDF2 karma dosyasına karşı parola
   kimlik doğrulaması (bkz. [BUILDING.md](../BUILDING.md));
 - `HOME_DIR` ve `LOGIN_SHELL`'in etkili olması için bir oturum ev dizini ve oturum açma kabuğu yaması
-  (bionic'te `/etc/passwd` yoktur, bu yüzden o olmadan root'un ev dizini ve kabuğu sabitti).
+  (bionic'te `/etc/passwd` yoktur, bu yüzden o olmadan root'un ev dizini ve kabuğu sabitti);
+- `/etc/shells` bulunmayan Android'de `/system/bin/sh`'nin oturum açma kabuğu olarak kabul edilmesi;
+- `authorized_keys` içindeki `command="..."` değerinde kaçışlı `\"` artık seçenek listesini bitirmez.
 
 ## WebUI
 

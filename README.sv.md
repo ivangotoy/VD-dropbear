@@ -92,8 +92,8 @@ som vad som helst på enheten kan läsa.
   Dropbear byter ut den mot en intetsägande, så att skannrar inte kan fingeravtrycka exakt vilken
   server eller version det är och rikta kända versionsangrepp mot den.
 - **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhetsmodell)).
-- **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
-  inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
+- **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. Med
+  en nyckel loggar du bara in som **root**; ett lösenordskonto gäller **root** eller ett Android-konto
   med lägre behörighet (`shell`, `system`). WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.
 - **Filöverföring och synkning inbyggt.** Paketet innehåller `sftp-server`, `scp` och `rsync`, så
   SFTP, sshfs, grafiska klienter och säkerhetskopior fungerar alla över samma anslutning.
@@ -101,7 +101,7 @@ som vad som helst på enheten kan läsa.
 - **Varje enhet och emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Lokaliserat, temabart WebUI.** Gränssnittet talar 22 språk (medvetet om höger-till-vänster för
   arabiska och persiska), med teman **System / Mörkt / Ljust** och en justerbar gränssnittsskala. Varje
-  val kommer ihåg på enheten, allt på fliken **Gränssnitt**.
+  val kommer ihåg på enheten, allt under **Gränssnitt** på fliken **Inställningar**.
 
 ## AI-agenter
 
@@ -120,12 +120,12 @@ Eftersom projektet är byggt för att vara **AI-vänligt** (en dokumenterad konf
 uttryckligt [miljökontrakt](patches/README.md) vid körning, förutsägbara sökvägar och status i
 klartext), kan en agent själv komma underfund med hur den används, utan gissningar.
 
-> **Root som standard, så behandla det som root.** En standardinloggning landar som root, och du kan
-> även logga in med ett konto med lägre behörighet (`shell`, `system`), se
-> varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
-> personliga nyckel), peka den mot ett konto med lägre behörighet som `shell` om du vill begränsa dess
+> **Root som standard, så behandla det som root.** En standardinloggning landar som root, och med en
+> nyckel loggar du bara in som root. Ett konto med lägre behörighet (`shell`, `system`) kräver ett
+> lösenordskonto, se varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
+> personliga nyckel), skapa ett lösenordskonto för `shell` åt den om du vill begränsa dess
 > räckvidd, begränsa bindningarna till de nätverk du litar på (loopback eller ett VPN snarare än det öppna
-> internet), håll lösenordsautentisering avstängd och kom ihåg att du när som helst kan återkalla en
+> internet), håll lösenordsautentisering avstängd om det inte finns ett sådant konto och kom ihåg att du när som helst kan återkalla en
 > nyckel eller stoppa daemonen från WebUI:et.
 
 ## Installation
@@ -166,8 +166,9 @@ en hash, aldrig klartext.
 
 Serverbinären byggs från **uppströms [mkj/dropbear](https://github.com/mkj/dropbear)** med en
 liten, granskningsbar uppsättning patchar (se [`patches/`](patches/)): en neutral/konfigurerbar
-identitetssträng, konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, samt
-en patch för sessionens hem och inloggningsskal. Binärerna byggs om lokalt med `scripts/build.sh` och
+identitetssträng, konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen,
+en patch för sessionens hem och inloggningsskal, `/system/bin/sh` som godkänt inloggningsskal på Android samt
+ett escapat citattecken i `command="..."` i `authorized_keys` som inte längre avslutar alternativlistan. Binärerna byggs om lokalt med `scripts/build.sh` och
 committas, med sin sha256 i `module/bin/PROVENANCE.json`, som CI kontrollerar innan zip-filen sätts ihop. Se [`.github/workflows/`](.github/workflows/) och
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

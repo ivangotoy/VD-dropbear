@@ -90,8 +90,8 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
   Dropbear o substitui por um banner sem informação, de modo que scanners não conseguem identificar o servidor
   ou a versão exatos e mirar nele ataques voltados a versões conhecidas.
 - **Segredos armazenados com bom senso** (veja [Modelo de segurança](#modelo-de-segurança)).
-- **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Um login roda como a
-  conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`,
+- **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Com uma chave só se
+  entra como **root**; uma conta com senha vale para **root** ou para uma conta Android de menor privilégio (`shell`,
   `system`). A WebUI impõe uma força mínima de senha e nunca armazena a senha em texto puro.
 - **Transferência e sincronização de arquivos embutidas.** O pacote inclui `sftp-server`, `scp` e `rsync`,
   então SFTP, sshfs, clientes gráficos e backups funcionam todos pela mesma conexão.
@@ -99,7 +99,7 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
 - **Todo aparelho e emulador.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **WebUI localizada e com temas.** A interface fala 22 idiomas (reconhece a escrita da direita para
   a esquerda no árabe e no persa), com os temas **Sistema / Escuro / Claro** e uma escala da interface
-  ajustável. Cada escolha é lembrada no aparelho, tudo na aba **Interface**.
+  ajustável. Cada escolha é lembrada no aparelho, tudo em **Interface**, na aba **Configurações**.
 
 ## Agentes de IA
 
@@ -118,12 +118,12 @@ Como o projeto é feito para ser **amigável a IA** (um arquivo de configuraçã
 [contrato de env](patches/README.md) de runtime explícito, caminhos previsíveis e status em texto puro), um
 agente consegue descobrir como usá-lo sem ter que adivinhar.
 
-> **Root por padrão, então trate como root.** Um login padrão entra como root, e você também pode entrar como
-> uma conta de menor privilégio (`shell`, `system`), veja o aviso abaixo. Quando entregar o acesso a um agente,
-> dê a ele uma credencial própria (não a sua chave pessoal), aponte-o para uma conta de menor privilégio como
+> **Root por padrão, então trate como root.** Um login padrão entra como root, e com uma chave só se entra como
+> root. Uma conta de menor privilégio (`shell`, `system`) precisa de uma conta com senha, veja o aviso abaixo. Quando entregar o acesso a um agente,
+> dê a ele uma credencial própria (não a sua chave pessoal), crie para ele uma conta com senha para
 > `shell` se quiser limitar seu alcance, restrinja os binds às
-> redes em que você confia (loopback ou uma VPN, em vez da internet aberta), mantenha a autenticação por senha
-> desligada e lembre-se de que você pode revogar uma chave ou parar o daemon a qualquer momento pela WebUI.
+> redes em que você confia (loopback ou uma VPN, em vez da internet aberta), sem essa conta mantenha a autenticação por senha
+> desligada, e lembre-se de que você pode revogar uma chave ou parar o daemon a qualquer momento pela WebUI.
 
 ## Instalação
 
@@ -161,8 +161,9 @@ Quando você define uma senha, a WebUI impõe uma força mínima e armazena apen
 
 O binário do servidor é compilado a partir do **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 com um conjunto de patches pequeno e auditável (veja [`patches/`](patches/)): uma string de identidade
-neutra/configurável, caminhos guiados por configuração para `authorized_keys` e o arquivo de senhas, e um
-patch de home de sessão e shell de login. Os binários são recompilados localmente com `scripts/build.sh` e commitados,
+neutra/configurável, caminhos guiados por configuração para `authorized_keys` e o arquivo de senhas, um
+patch de home de sessão e shell de login, `/system/bin/sh` aceito como shell de login no Android, e uma aspa
+escapada dentro de `command="..."` no `authorized_keys` que não encerra mais a lista de opções. Os binários são recompilados localmente com `scripts/build.sh` e commitados,
 com seu sha256 em `module/bin/PROVENANCE.json`, que o CI verifica antes de montar o zip. Veja [`.github/workflows/`](.github/workflows/) e
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

@@ -38,7 +38,7 @@ Cảm ơn bạn đã quan tâm. Đây là một dự án nhỏ, nhạy cảm v�
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,15 +55,16 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, d�
 ```
 
 Bộ bản vá được giữ tối thiểu và có thể kiểm tra một cách có chủ đích: một chuỗi nhận dạng trung tính/cấu
-hình được, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu, và một bản vá home
-phiên cùng login shell. Vui lòng giữ các bản vá mới nhỏ, có tài liệu, và được biện giải trong PR.
+hình được, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu, một bản vá home
+phiên cùng login shell, `/system/bin/sh` được chấp nhận làm login shell, và dấu nháy kép được escape trong
+danh sách tùy chọn của `authorized_keys`. Vui lòng giữ các bản vá mới nhỏ, có tài liệu, và được biện giải trong PR.
 
 ## Pull request
 
 - Mỗi PR một thay đổi logic, mô tả động cơ và tác động bảo mật.
 - Khớp với phong cách shell hiện có (POSIX `sh` / Android `mksh`, không dùng bashisms).
 - Mỗi tệp mang một header SPDX ngắn. Hãy giữ nó.
-- Cập nhật [`CHANGELOG.md`](../../CHANGELOG.md) dưới mục `[Unreleased]` cho bất kỳ thay đổi thực sự, hữu
+- Cập nhật [`CHANGELOG.md`](../../CHANGELOG.md) cho bất kỳ thay đổi thực sự, hữu
   hình với người dùng nào.
 - Khi gửi một PR, bạn đồng ý cấp phép đóng góp của mình theo giấy phép [Apache-2.0](../../LICENSE) của
   dự án.

@@ -31,8 +31,8 @@
 # VD Dropbear のビルド
 
 VD Dropbear は **[Dropbear](https://github.com/mkj/dropbear) upstream**（[`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)
-でピン留めされたタグ）に、[`patches/`](../../patches/) にある小さく監査可能なパッチ群を加えて提供します。CI
-がこれをビルドします。ローカルで再現できます。
+でピン留めされたタグ）に、[`patches/`](../../patches/) にある小さく監査可能なパッチ群を加えて提供します。バイナリは
+ローカルでビルドしてコミットされ、CI は照合するだけです（下記参照）。
 
 ## クイックスタート
 
@@ -72,7 +72,7 @@ Dropbear のパスワード認証は、`crypt()` と `/etc/shadow` を備えた�
 Android の C ライブラリ（bionic）は `crypt()` も `crypt_r()` も shadow データベースも提供しません。NDK
 は `<crypt.h>` を一切公開しません。したがって `crypt(password, salt)` を呼び `/etc/shadow` と比較する
 Dropbear の標準パスワード経路は、Android ではそもそもビルドも実行もできません。リンクする `libcrypt`
-もなく、パスワードハッシュのためだけに OpenSSL の `libcrypto` を引き込むのは、静的バイナリにとって大き
+もなく、パスワードハッシュのためだけに OpenSSL の `libcrypto` を引き込むのは、独自の暗号を内蔵するバイナリにとって大き
 く不格好な依存になります。
 
 **私たちの答え:** `crypt()` をまったく使わないことです。パスワード認証は、提示されたパスワードを
@@ -172,7 +172,7 @@ stderr」）オプションはこのバイナリに **存在しません**。渡
 ## 同梱ツール: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` はファイル転送ツールを動的バイナリとして `module/bin/<abi>/` へクロスコンパ
-イルします。CI は `build.sh` の直後にそれを再ビルドし、コミットされたバイナリが再現可能であることを証明します。
+イルします。`build.sh` の直後に実行してください。
 
 - **rsync**（同梱の popt + zlib 付き）は、configure に bionic は `lutimes` を持たないと伝えれば
   （`ac_cv_func_lutimes=no`）きれいにコンパイルされます。
@@ -184,7 +184,7 @@ Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくい
 片は次のとおりです:
 
 1. **bionic に欠けているが configure があると思い込む関数のキャッシュ seed**。代わりに compat 版がコン
-   パイルされるようにします: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   パイルされるようにします: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`。
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`。** これらがないと OpenSSH の
@@ -196,7 +196,7 @@ Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくい
 4. **compat ライブラリから `xcrypt.o` と `getrrsetbyname.o` を除外。** `xcrypt.c` は無条件に
    `getpwent()`/`crypt()` を呼び（bionic にはどちらもない）、`getrrsetbyname.c` は bionic が公開しない
    resolver の内部を使います。どちらも `sftp-server` や `scp` は使いません。
-5. **`-Wl,--allow-multiple-definition`。** `reallocarray` は (1) の関数群の鏡像です。bionic は API 24
+5. **`-Wl,--allow-multiple-definition`。** `reallocarray` は (1) の関数群の鏡像です。bionic は API 28
    でそれを *宣言しない* ので OpenSSH は自前の compat をコンパイルしますが、**シンボル** は `libc.a` に
    確かに存在するので、二つはリンク時に衝突します。重複を許すと bionic のものが採られ、それで問題ありま
    せん。

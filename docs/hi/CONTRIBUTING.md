@@ -38,7 +38,7 @@
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,7 +55,8 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 पैच सेट जानबूझकर न्यूनतम और ऑडिट-योग्य है: एक तटस्थ/कॉन्फ़िगर करने योग्य पहचान स्ट्रिंग,
-`authorized_keys` और पासवर्ड फ़ाइल के लिए कॉन्फ़िग-संचालित पथ, और एक सत्र होम तथा लॉगिन-शेल पैच। कृपया
+`authorized_keys` और पासवर्ड फ़ाइल के लिए कॉन्फ़िग-संचालित पथ, एक सत्र होम तथा लॉगिन-शेल पैच, लॉगिन शेल के
+रूप में स्वीकृत `/system/bin/sh`, और `authorized_keys` की विकल्प-सूची में एस्केप किया गया उद्धरण-चिह्न। कृपया
 नए पैच छोटे, प्रलेखित, और PR में उचित-ठहराए हुए रखें।
 
 ## Pull requests
@@ -63,7 +64,7 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 - प्रति PR एक तार्किक बदलाव, प्रेरणा और सुरक्षा प्रभाव का वर्णन करें।
 - मौजूदा शेल शैली से मेल खाएँ (POSIX `sh` / Android `mksh`, कोई bashism नहीं)।
 - हर फ़ाइल में एक छोटा SPDX हेडर होता है। उसे बनाए रखें।
-- किसी भी असली, उपयोगकर्ता-दृश्य बदलाव के लिए [`CHANGELOG.md`](../../CHANGELOG.md) को `[Unreleased]` के अंतर्गत अद्यतन करें।
+- किसी भी असली, उपयोगकर्ता-दृश्य बदलाव के लिए [`CHANGELOG.md`](../../CHANGELOG.md) को अद्यतन करें।
 - PR जमा करके आप अपने योगदान को परियोजना के [Apache-2.0](../../LICENSE) लाइसेंस के तहत लाइसेंस देने पर सहमत होते हैं।
 
 ## अनुवाद

@@ -38,7 +38,7 @@ root), jadi perubahan ditinjau dengan mempertimbangkan hal itu.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,15 +55,16 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Kumpulan patch sengaja dibuat minimal dan dapat diaudit: string identitas netral/dapat dikonfigurasi,
-jalur berbasis konfigurasi untuk `authorized_keys` dan berkas kata sandi, serta sebuah patch home sesi
-dan shell login. Mohon jaga patch baru tetap kecil, terdokumentasi, dan dibenarkan di PR.
+jalur berbasis konfigurasi untuk `authorized_keys` dan berkas kata sandi, sebuah patch home sesi
+dan shell login, `/system/bin/sh` yang diterima sebagai shell login, serta tanda kutip yang di-escape dalam
+daftar opsi `authorized_keys`. Mohon jaga patch baru tetap kecil, terdokumentasi, dan dibenarkan di PR.
 
 ## Pull request
 
 - Satu perubahan logis per PR, jelaskan motivasi dan dampak keamanannya.
 - Sesuaikan dengan gaya shell yang ada (POSIX `sh` / `mksh` Android, tanpa bashism).
 - Setiap berkas memuat header SPDX singkat. Pertahankan.
-- Perbarui [`CHANGELOG.md`](../../CHANGELOG.md) di bawah `[Unreleased]` untuk setiap perubahan nyata yang terlihat pengguna.
+- Perbarui [`CHANGELOG.md`](../../CHANGELOG.md) untuk setiap perubahan nyata yang terlihat pengguna.
 - Dengan mengirimkan PR, Anda setuju melisensikan kontribusi Anda di bawah lisensi [Apache-2.0](../../LICENSE) proyek ini.
 
 ## Terjemahan

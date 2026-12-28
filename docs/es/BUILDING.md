@@ -32,7 +32,7 @@
 
 VD Dropbear entrega el **[Dropbear](https://github.com/mkj/dropbear) upstream** (la etiqueta fijada en
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) más el conjunto de parches pequeño y auditable en
-[`patches/`](../../patches/). La CI lo compila, puedes reproducirlo localmente.
+[`patches/`](../../patches/). Los binarios se compilan en local y se commitean; la CI solo los comprueba (véase más abajo).
 
 ## Inicio rápido
 
@@ -73,7 +73,7 @@ La biblioteca C de Android (bionic) no proporciona `crypt()`, `crypt_r()`, ni un
 El NDK no expone ningún `<crypt.h>`. Así que la ruta estándar de contraseña de Dropbear, que llama a
 `crypt(password, salt)` y compara contra `/etc/shadow`, simplemente no puede compilarse ni ejecutarse
 en Android. Tampoco hay ningún `libcrypt` al que enlazar, y traer el `libcrypto` de OpenSSL solo para un
-hash de contraseña sería una dependencia grande y torpe para un binario estático.
+hash de contraseña sería una dependencia grande y torpe para un binario que trae su propia cripto.
 
 **Nuestra respuesta:** no usar `crypt()` en absoluto. La autenticación por contraseña verifica la
 contraseña presentada con **PBKDF2-HMAC-SHA256** contra un archivo de hash (`DROPBEAR_PASSWD_FILE`), una
@@ -172,8 +172,7 @@ de puertos no depende de él de todos modos.)
 ## Herramientas incluidas: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` compila de forma cruzada las herramientas de transferencia de archivos como
-binarios dinámicos en `module/bin/<abi>/`. La CI lo reconstruye justo después de `build.sh` para
-demostrar que los binarios commiteados son reproducibles.
+binarios dinámicos en `module/bin/<abi>/`. Ejecútalo justo después de `build.sh`.
 
 - **rsync** (con popt + zlib incluidos) compila limpio en cuanto le dices a su configure que bionic no
   tiene `lutimes` (`ac_cv_func_lutimes=no`).
@@ -186,8 +185,8 @@ detecta mal varias funciones de la libc al compilar de forma cruzada. El script 
 para que conste, las piezas son:
 
 1. **Un seed de caché de funciones que bionic no tiene** pero que configure cree que tiene, para que se
-   compilen en su lugar las versiones compat: `recallocarray`, `close_range`, `getentropy`,
-   `getrandom`, `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
+   compilen en su lugar las versiones compat: `recallocarray`, `close_range`,
+   `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
    `strtonum`, `pledge`, `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Sin ellos, el `defines.h` de
    OpenSSH hace `#define __sentinel__` (vacío), lo que luego estropea el propio
@@ -200,7 +199,7 @@ para que conste, las piezas son:
    `getpwent()`/`crypt()` incondicionalmente (bionic no tiene ninguno de los dos), y `getrrsetbyname.c`
    usa internos del resolver que bionic no expone. Ninguno de los dos lo usan `sftp-server` ni `scp`.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` es la imagen especular de las funciones en (1):
-   bionic no la *declara* en la API 24, así que OpenSSH compila su propio compat, pero el **símbolo** sí
+   bionic no la *declara* en la API 28, así que OpenSSH compila su propio compat, pero el **símbolo** sí
    existe en `libc.a`, así que los dos chocan en el enlace. Permitir el duplicado toma el de bionic, lo
    cual está bien.
 6. **Proteger `pw_gecos` contra NULL en `pwcopy()`.** El `getpwuid()` de bionic devuelve un `pw_gecos`

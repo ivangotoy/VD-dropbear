@@ -32,7 +32,7 @@
 
 VD Dropbear 交付 **[Dropbear](https://github.com/mkj/dropbear) 上游（upstream）**（固定在
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION) 中的标签），外加 [`patches/`](../../patches/) 中那套小而可审计的补
-丁集。CI 会构建它；你可以在本地复现。
+丁集。二进制文件在本地构建并提交；CI 只做校验（见下文）。
 
 ## 快速开始
 
@@ -69,7 +69,7 @@ Dropbear 的密码认证是为具备 `crypt()` 和 `/etc/shadow` 的普通 Unix 
 Android 的 C 库（bionic）既不提供 `crypt()`，也不提供 `crypt_r()`，也没有 shadow 数据库。NDK 不暴露任何
 `<crypt.h>`。因此 Dropbear 的标准密码路径（调用 `crypt(password, salt)` 并与 `/etc/shadow` 比较）在
 Android 上根本无法构建或运行。也没有可链接的 `libcrypt`，而仅为一个密码哈希就拉入 OpenSSL 的 `libcrypto`
-对一个静态二进制来说将是一个庞大而笨拙的依赖。
+对一个自带加密实现的二进制来说将是一个庞大而笨拙的依赖。
 
 **我们的答案：** 根本不使用 `crypt()`。密码认证使用 **PBKDF2-HMAC-SHA256** 针对一个哈希文件
 （`DROPBEAR_PASSWD_FILE`）来校验所提交的密码，这是一个公开、标准、加盐、迭代的 KDF。文件格式记录在
@@ -155,8 +155,8 @@ rsync 和端口转发这样的非交互式用法反正也不依赖它。）
 
 ## 内置工具：sftp-server、scp、rsync
 
-`scripts/build-bundles.sh` 将文件传输工具作为动态二进制交叉编译到 `module/bin/<abi>/`。CI 在 `build.sh`
-之后立即重新构建它，以证明已提交的二进制文件可复现。
+`scripts/build-bundles.sh` 将文件传输工具作为动态二进制交叉编译到 `module/bin/<abi>/`。请在 `build.sh`
+之后立即运行它。
 
 - **rsync**（带内置的 popt + zlib）一旦你告诉它的 configure bionic 没有 `lutimes`
   （`ac_cv_func_lutimes=no`），就能干净地编译。
@@ -167,7 +167,7 @@ Android 上的 OpenSSH 与上面的 crypt() 故事一样挑剔，因为它的 `c
 libc 函数。脚本把修复编码其中；以作记录，各部分是：
 
 1. **一组 bionic 缺失但 configure 以为存在的函数的缓存 seed**，以便改为编译 compat 版本：`recallocarray`,
-   `close_range`, `getentropy`, `getrandom`, `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`,
+   `close_range`, `setpwent`/`getpwent`/`endpwent`, `crypt`,
    `futimes`, `lutimes`, `strtonum`, `pledge`, `explicit_bzero`。
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`。** 没有它们，OpenSSH 的 `defines.h`
    会做 `#define __sentinel__`（为空），这随后会破坏 `<unistd.h>` 中 bionic 自己的
@@ -177,7 +177,7 @@ libc 函数。脚本把修复编码其中；以作记录，各部分是：
 4. **从 compat 库中丢弃 `xcrypt.o` 和 `getrrsetbyname.o`。** `xcrypt.c` 无条件调用 `getpwent()`/`crypt()`
    （bionic 两者都没有），而 `getrrsetbyname.c` 使用 bionic 不暴露的 resolver 内部。两者都不被 `sftp-server`
    或 `scp` 使用。
-5. **`-Wl,--allow-multiple-definition`。** `reallocarray` 是 (1) 中函数的镜像：bionic 在 API 24 不*声明*它，
+5. **`-Wl,--allow-multiple-definition`。** `reallocarray` 是 (1) 中函数的镜像：bionic 在 API 28 不*声明*它，
    所以 OpenSSH 编译自己的 compat，但 **符号** 确实存在于 `libc.a` 中，所以两者在链接时冲突。允许重复会取
    bionic 的那个，这没问题。
 6. **在 `pwcopy()` 中对 `pw_gecos` 做 NULL 保护。** bionic 的 `getpwuid()` 返回一个 `NULL` 的 `pw_gecos`

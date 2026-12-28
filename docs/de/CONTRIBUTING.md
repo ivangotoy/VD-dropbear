@@ -38,7 +38,7 @@ werden Änderungen mit diesem Hintergrund geprüft.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,8 +55,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Der Patch-Satz ist bewusst minimal und prüfbar: eine neutrale/konfigurierbare
-Identitätszeichenfolge, konfigurationsgesteuerte Pfade für `authorized_keys` und die Passwortdatei
-sowie ein Sitzungs-Home- und Login-Shell-Patch. Bitte halte neue Patches klein, dokumentiert und
+Identitätszeichenfolge, konfigurationsgesteuerte Pfade für `authorized_keys` und die Passwortdatei,
+ein Sitzungs-Home- und Login-Shell-Patch, `/system/bin/sh` als akzeptierte Login-Shell sowie ein maskiertes
+Anführungszeichen in der Optionsliste von `authorized_keys`. Bitte halte neue Patches klein, dokumentiert und
 im PR begründet.
 
 ## Pull Requests
@@ -64,7 +65,7 @@ im PR begründet.
 - Eine logische Änderung pro PR, beschreibe die Motivation und die Sicherheitsauswirkung.
 - Halte dich an den bestehenden Shell-Stil (POSIX `sh` / Android `mksh`, keine Bashismen).
 - Jede Datei trägt einen kurzen SPDX-Header. Behalte ihn bei.
-- Aktualisiere [`CHANGELOG.md`](../../CHANGELOG.md) unter `[Unreleased]` bei jeder echten, für Nutzer sichtbaren Änderung.
+- Aktualisiere [`CHANGELOG.md`](../../CHANGELOG.md) bei jeder echten, für Nutzer sichtbaren Änderung.
 - Mit dem Einreichen eines PR stimmst du zu, deinen Beitrag unter der [Apache-2.0](../../LICENSE)-Lizenz des Projekts zu lizenzieren.
 
 ## Übersetzungen

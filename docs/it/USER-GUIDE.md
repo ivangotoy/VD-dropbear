@@ -44,8 +44,8 @@ Flasha lo zip del modulo nel manager **KernelSU**, **APatch** o **Magisk** (oppu
 
 ## 2. Aggiungi una chiave (consigliato)
 
-Nella WebUI, sotto **Authorized keys**, incolla la tua chiave pubblica (`ssh-ed25519 AAAA... you@host`)
-e premi **Add key**. Le chiavi sono il default e il modo più sicuro per entrare.
+Nella WebUI, sotto **Chiavi autorizzate**, incolla la tua chiave pubblica (`ssh-ed25519 AAAA... you@host`)
+e premi **Aggiungi chiave**. Le chiavi sono il default e il modo più sicuro per entrare.
 
 Per generare una chiave sul tuo computer, se non ne hai una:
 
@@ -57,17 +57,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Oppure imposta una password
 
 L'accesso con password è disattivato per impostazione predefinita (un accesso è root per impostazione predefinita, quindi le
-chiavi sono da preferire). Per abilitarlo, attiva **Password login** nelle impostazioni, poi sotto
-**Password accounts** imposta una password per l'utente di accesso. L'hash viene calcolato nel tuo
+chiavi sono da preferire). Per abilitarlo, attiva **Accesso con password** nelle impostazioni, poi sotto
+**Account con password** imposta una password per l'utente di accesso. L'hash viene calcolato nel tuo
 browser con PBKDF2, la password stessa non lascia mai la pagina.
 
 ## 4. Scegli una porta e dove ascoltare
 
-Sotto **Settings**, imposta la **Port** e scegli i bind. Per impostazione predefinita VD Dropbear
+Sotto **Impostazioni**, imposta la **Porta** e scegli i bind. Per impostazione predefinita VD Dropbear
 ascolta solo su **loopback**, per raggiungerlo dalla tua LAN o da una VPN, abilita le interfacce che
-vuoi. Evita **Listen on all interfaces** a meno che tu non comprenda l'esposizione.
+vuoi. Evita **Ascolta su tutte le interfacce** a meno che tu non comprenda l'esposizione.
 
-Premi **Save & restart** per applicare, poi **Start** se non è già in esecuzione.
+Premi **Salva e riavvia** per applicare, poi **Avvia** se non è già in esecuzione.
 
 ## 5. Connetti
 
@@ -87,7 +87,7 @@ Per trasferimenti più veloci e stabili, senza alcuna rete di mezzo, raggiungi i
 
 1. Collega il cavo, poi sul telefono attiva il **tethering USB** (Impostazioni -> Rete -> Hotspot e tethering).
 2. Il telefono entra in una piccola rete solo-USB, di solito a `192.168.42.129`.
-3. Al passo 4 qui sopra, aggiungi quell'indirizzo ai **bind specifici** (`LISTEN_ADDRESSES`) e lascia **tutte le interfacce** disattivato, così il daemon risponde solo tramite il cavo.
+3. Al passo 4 qui sopra, aggiungi quell'indirizzo a **Collegamenti aggiuntivi** (`LISTEN_ADDRESSES`) e lascia **tutte le interfacce** disattivato, così il daemon risponde solo tramite il cavo.
 
 Poi connettiti all'indirizzo USB invece che a quello wireless:
 
@@ -104,19 +104,19 @@ Se `192.168.42.129` non è l'indirizzo sul tuo dispositivo, controlla l'interfac
 Per impostazione predefinita il daemon si avvia solo **dopo** che hai sbloccato il dispositivo una
 volta (AFU), perché i suoi secret risiedono sullo storage credential-encrypted. Se hai bisogno di SSH
 **prima** del primo sblocco (per esempio per sbloccare un dispositivo da remoto dopo un riavvio),
-attiva **Start before first unlock (BFU)**. I secret passano allora allo storage device-encrypted, che
+attiva **Avvia prima del primo sblocco (BFU)**. I secret passano allora allo storage device-encrypted, che
 è leggibile prima dello sblocco: un compromesso deliberato e documentato. Vedi [Modello di sicurezza](../../README.it.md#modello-di-sicurezza) nel
 README.
 
 ## 7. Controllare il daemon
 
-- **WebUI:** Start / Stop / Restart, e stato in tempo reale (in esecuzione, PID, porta, modalità, fingerprint della host key).
+- **WebUI:** Avvia / Arresta / Riavvia, e stato in tempo reale (in esecuzione, PID, porta, modalità, fingerprint della host key).
 - **Pulsante Action del manager:** avvia il daemon se è fermo.
 - Si avvia anche automaticamente all'avvio (a meno che tu non lo disabiliti).
 
 ## 8. Personalizza l'interfaccia
 
-La scheda **Interfaccia** adatta la WebUI a te, senza toccare il daemon:
+La sezione **Interfaccia** della scheda **Impostazioni** adatta la WebUI a te, senza toccare il daemon:
 
 - **Lingua.** Scegli tra 22 lingue. Il layout segue automaticamente le scritture da destra a sinistra
   (arabo, persiano).
@@ -129,10 +129,11 @@ tutto ciò cambia il modo in cui gira il daemon SSH.
 
 ## Risoluzione dei problemi
 
-- **Non si avvia.** Controlla `/data/adb/vddropbear/state/daemon.log`. Assicurati che **Enabled** sia
+- **Non si avvia.** Controlla `/data/adb/vddropbear/state/daemon.log`. Assicurati che **Abilitato all'avvio** sia
   attivo e che sia stato possibile generare una host key.
 - **Chiave rifiutata.** Verifica che la riga della chiave pubblica sia esattamente quella che il tuo
-  client offre, e che il nome utente con cui accedi sia uno che il sistema riconosce (di solito `root`).
+  client offre, e che tu acceda come `root`: con le chiavi si accede solo come root (`shell` o `system`
+  richiede un account con password).
 - **Non riesco a connettermi da un'altra macchina.** Probabilmente sei ancora in bind solo su loopback:
   abilita l'interfaccia che ti serve e riavvia.
 - **SFTP/scp fallisce ma la shell funziona.** Assicurati che il `sftp-server` incluso sia stato

@@ -43,8 +43,8 @@ Flasha modulens zip i **KernelSU**-, **APatch**- eller **Magisk**-hanteraren (el
 
 ## 2. Lägg till en nyckel (rekommenderas)
 
-I WebUI:n, under **Authorized keys**, klistra in din publika nyckel (`ssh-ed25519 AAAA... you@host`) och
-tryck på **Add key**. Nycklar är standard och det säkraste sättet in.
+I WebUI:n, under **Auktoriserade nycklar**, klistra in din publika nyckel (`ssh-ed25519 AAAA... you@host`) och
+tryck på **Lägg till nyckel**. Nycklar är standard och det säkraste sättet in.
 
 Så här genererar du en nyckel på din dator, om du inte har någon:
 
@@ -56,17 +56,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Eller ange ett lösenord
 
 Lösenordsinloggning är av som standard (en inloggning är som standard root, så nycklar är att föredra). För att
-aktivera den, slå på **Password login** i inställningarna, ange sedan under **Password accounts** ett
+aktivera den, slå på **Inloggning med lösenord** i inställningarna, ange sedan under **Lösenordskonton** ett
 lösenord för inloggningsanvändaren. Hashen beräknas i din webbläsare med PBKDF2, själva lösenordet
 lämnar aldrig sidan.
 
 ## 4. Välj en port och var du vill lyssna
 
-Under **Settings**, ange **Port** och välj bindningarna. Som standard lyssnar VD Dropbear bara på
+Under **Inställningar**, ange **Port** och välj bindningarna. Som standard lyssnar VD Dropbear bara på
 **loopback**, för att nå den från ditt LAN eller ett VPN, aktivera de gränssnitt du vill ha. Undvik
-**Listen on all interfaces** om du inte förstår exponeringen.
+**Lyssna på alla gränssnitt** om du inte förstår exponeringen.
 
-Tryck på **Save & restart** för att tillämpa, och sedan **Start** om den inte redan körs.
+Tryck på **Spara och starta om** för att tillämpa, och sedan **Starta** om den inte redan körs.
 
 ## 5. Anslut
 
@@ -86,7 +86,7 @@ För snabbare och stabilare överföringar helt utan nätverk når du daemonen �
 
 1. Anslut kabeln och slå på **USB-delning** på telefonen (Inställningar -> Nätverk -> Surfzon och internetdelning).
 2. Telefonen hamnar i ett litet nätverk enbart över USB, vanligtvis på `192.168.42.129`.
-3. I steg 4 ovan lägger du till den adressen i **specifika bindningar** (`LISTEN_ADDRESSES`) och lämnar **alla gränssnitt** avstängt, så att daemonen bara svarar via kabeln.
+3. I steg 4 ovan lägger du till den adressen i **Extra bindningar** (`LISTEN_ADDRESSES`) och lämnar **alla gränssnitt** avstängt, så att daemonen bara svarar via kabeln.
 
 Anslut sedan till USB-adressen i stället för den trådlösa:
 
@@ -102,19 +102,18 @@ Om `192.168.42.129` inte är adressen på din enhet, kontrollera telefonens USB-
 
 Som standard startar daemonen först **efter** att du har låst upp enheten en gång (AFU), eftersom dess
 hemligheter ligger på credential-encrypted lagring. Om du behöver SSH **före** första upplåsningen
-(till exempel för att låsa upp en enhet på distans efter en omstart) slå på **Start before first
-unlock (BFU)**. Hemligheterna flyttas då till device-encrypted lagring, som är läsbar före upplåsning:
+(till exempel för att låsa upp en enhet på distans efter en omstart) slå på **Starta före första upplåsningen (BFU)**. Hemligheterna flyttas då till device-encrypted lagring, som är läsbar före upplåsning:
 en medveten, dokumenterad avvägning. Se [Säkerhetsmodell](../../README.sv.md#säkerhetsmodell) i README.
 
 ## 7. Styra daemonen
 
-- **WebUI:** Start / Stopp / Omstart, och status i realtid (körning, PID, port, läge, värdnyckelns fingeravtryck).
+- **WebUI:** Starta / Stoppa / Starta om, och status i realtid (körning, PID, port, läge, värdnyckelns fingeravtryck).
 - **Hanterarens Action-knapp:** startar en stoppad daemon.
 - Den startar också automatiskt vid uppstart (om du inte inaktiverar den).
 
 ## 8. Anpassa gränssnittet
 
-Fliken **Gränssnitt** skräddarsyr WebUI efter dig, utan att röra daemonen:
+Avsnittet **Gränssnitt** på fliken **Inställningar** skräddarsyr WebUI efter dig, utan att röra daemonen:
 
 - **Språk.** Välj bland 22 språk. Layouten följer höger-till-vänster-skript (arabiska, persiska)
   automatiskt.
@@ -126,10 +125,11 @@ SSH-daemonen körs.
 
 ## Felsökning
 
-- **Den startar inte.** Kontrollera `/data/adb/vddropbear/state/daemon.log`. Se till att **Enabled** är
+- **Den startar inte.** Kontrollera `/data/adb/vddropbear/state/daemon.log`. Se till att **Aktiverad vid start** är
   på och att en värdnyckel kunde genereras.
 - **Nyckel avvisad.** Bekräfta att raden med den publika nyckeln är exakt som din klient erbjuder den,
-  och att användarnamnet du loggar in som är ett som systemet kan slå upp (vanligtvis `root`).
+  och att du loggar in som `root`: med nycklar loggar du bara in som root (`shell` eller `system`
+  kräver ett lösenordskonto).
 - **Kan inte ansluta från en annan dator.** Du är troligen fortfarande bunden endast till loopback.
   Aktivera det gränssnitt du behöver och starta om.
 - **SFTP/scp misslyckas men skalet fungerar.** Se till att den medföljande `sftp-server` levererades

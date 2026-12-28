@@ -30,8 +30,8 @@
 
 # Konfigurasi
 
-Pengaturan berada di `/data/adb/vddropbear/config` (disemai dari `module/common/config.default` pada
-boot pertama). **WebUI** menyunting berkas ini untuk Anda, Anda juga dapat menyuntingnya secara manual.
+Pengaturan berada di `/data/adb/vddropbear/config` (dibuat dari `module/common/config.default` saat
+pemasangan, dan saat boot hanya jika belum ada). **WebUI** menyunting berkas ini untuk Anda, Anda juga dapat menyuntingnya secara manual.
 Berkas ini di-source sebagai shell, jadi gunakan `KEY=value` tanpa spasi di sekitar `=`. Pengaturan
 bukan secret dan berada di penyimpanan device-encrypted, secret (host key, authorized keys, hash kata
 sandi) berada di secret store, tidak pernah di sini.
@@ -70,7 +70,7 @@ Dropbear melakukan bind ke loopback alih-alih setiap antarmuka.
 
 ## Autentikasi
 
-Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau akun dengan privilese lebih rendah (`shell`, `system`). Kunci adalah default, kata sandi bersifat opsional.
+Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi. Kunci hanya bisa masuk sebagai **root**; akun dengan privilese lebih rendah (`shell`, `system`) memerlukan akun kata sandi. Kunci adalah default, kata sandi bersifat opsional.
 
 | Key | Default | Makna |
 |-----|---------|---------|
@@ -120,7 +120,7 @@ Store ini menyimpan host key, `authorized_keys`, dan berkas hash `passwd`. Lihat
 ## Preferensi antarmuka
 
 Bahasa, tema, dan skala antarmuka WebUI **bukan** bagian dari konfigurasi ini. Semuanya adalah
-pengaturan tampilan pribadi, disimpan oleh WebUI di perangkat dan dipilih di tab **Antarmuka**-nya,
+pengaturan tampilan pribadi, disimpan oleh WebUI di perangkat dan dipilih di bagian **Antarmuka** pada tab **Pengaturan**,
 tanpa efek pada daemon atau berkas konfigurasi. Lihat [panduan pengguna](USER-GUIDE.md).
 
 <!-- doc-footer -->

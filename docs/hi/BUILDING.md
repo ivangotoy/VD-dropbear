@@ -31,8 +31,8 @@
 # VD Dropbear बनाना
 
 VD Dropbear **[Dropbear](https://github.com/mkj/dropbear) upstream** ([`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)
-में पिन किया गया टैग) के साथ [`patches/`](../../patches/) में मौजूद छोटा, ऑडिट-योग्य पैच सेट भेजता है। CI इसे
-बनाता है, आप इसे स्थानीय रूप से पुनः उत्पन्न कर सकते हैं।
+में पिन किया गया टैग) के साथ [`patches/`](../../patches/) में मौजूद छोटा, ऑडिट-योग्य पैच सेट भेजता है। बाइनरी
+स्थानीय रूप से बनाई और कमिट की जाती हैं; CI केवल उनकी जाँच करता है (नीचे देखें)।
 
 ## त्वरित शुरुआत
 
@@ -71,7 +71,7 @@ Android के पास **इनमें से कोई नहीं** ह�
 Android की C लाइब्रेरी (bionic) न `crypt()`, न `crypt_r()`, न ही कोई shadow डेटाबेस देती है। NDK कोई
 `<crypt.h>` उजागर नहीं करता। इसलिए Dropbear का मानक पासवर्ड पथ, जो `crypt(password, salt)` को कॉल करता है और
 `/etc/shadow` से तुलना करता है, Android पर न तो बनाया जा सकता है और न ही चलाया जा सकता है। लिंक करने के लिए कोई
-`libcrypt` भी नहीं है, और केवल एक पासवर्ड हैश के लिए OpenSSL का `libcrypto` खींचना एक स्टैटिक बाइनरी के लिए एक
+`libcrypt` भी नहीं है, और केवल एक पासवर्ड हैश के लिए OpenSSL का `libcrypto` खींचना अपनी क्रिप्टो साथ रखने वाली बाइनरी के लिए एक
 बड़ी, भारी निर्भरता होगी।
 
 **हमारा उत्तर:** `crypt()` का बिल्कुल उपयोग न करना। पासवर्ड ऑथ प्रस्तुत पासवर्ड को एक हैश फ़ाइल
@@ -166,8 +166,7 @@ daemon कभी शुरू नहीं होता। इसलिए म�
 ## एम्बेडेड टूल: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` फ़ाइल-ट्रांसफ़र टूल को डायनामिक बाइनरी के रूप में `module/bin/<abi>/` में
-क्रॉस-कंपाइल करता है। CI इसे `build.sh` के ठीक बाद दोबारा बिल्ड करता है ताकि यह साबित हो कि कमिट की गई
-बाइनरियाँ पुनरुत्पादनीय हैं।
+क्रॉस-कंपाइल करता है। इसे `build.sh` के ठीक बाद चलाएँ।
 
 - **rsync** (एम्बेडेड popt + zlib के साथ) तब साफ़ कंपाइल होता है जब आप इसके configure को बता देते हैं कि bionic
   में `lutimes` नहीं है (`ac_cv_func_lutimes=no`)।
@@ -179,7 +178,7 @@ Android पर OpenSSH ऊपर की crypt() कहानी जितना 
 libc फ़ंक्शनों को ग़लत पहचानता है। स्क्रिप्ट इस सुधार को कोड करती है, अभिलेख के लिए, टुकड़े ये हैं:
 
 1. **उन फ़ंक्शनों का एक कैश seed जो bionic में नहीं हैं** पर configure सोचता है कि हैं, ताकि उनके बजाय compat
-   संस्करण कंपाइल हों: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   संस्करण कंपाइल हों: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`, `explicit_bzero`।
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** इनके बिना, OpenSSH का `defines.h`
    `#define __sentinel__` (खाली) करता है, जो फिर `<unistd.h>` में bionic के अपने
@@ -192,7 +191,7 @@ libc फ़ंक्शनों को ग़लत पहचानता ह�
    चीज़ों का उपयोग करता है जो bionic उजागर नहीं करता। इनमें से किसी का भी `sftp-server` या `scp` उपयोग नहीं
    करता।
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` (1) के फ़ंक्शनों का दर्पण-प्रतिबिंब है: bionic इसे
-   API 24 में *घोषित* नहीं करता, इसलिए OpenSSH अपना compat कंपाइल करता है, पर **प्रतीक** तो `libc.a` में मौजूद
+   API 28 में *घोषित* नहीं करता, इसलिए OpenSSH अपना compat कंपाइल करता है, पर **प्रतीक** तो `libc.a` में मौजूद
    है, इसलिए दोनों लिंक पर टकराते हैं। डुप्लिकेट की अनुमति देना bionic वाला लेता है, जो ठीक है।
 6. **`pwcopy()` में `pw_gecos` को NULL से बचाना।** bionic का `getpwuid()` एक `NULL` `pw_gecos` लौटाता है
    (Android कोई GECOS फ़ील्ड नहीं रखता)। OpenSSH का `pwcopy()` `pw_passwd` को `NULL` से बचाता है पर

@@ -38,7 +38,7 @@ posuzují s ohledem na to.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,15 +55,16 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Sada záplat je záměrně minimální a auditovatelná: neutrální/konfigurovatelný identifikační řetězec,
-konfigurací řízené cesty pro `authorized_keys` a soubor s heslem a oprava domovského adresáře relace
-a přihlašovacího shellu. Nové záplaty prosím udržuj malé, zdokumentované a v PR zdůvodněné.
+konfigurací řízené cesty pro `authorized_keys` a soubor s heslem, oprava domovského adresáře relace
+a přihlašovacího shellu, `/system/bin/sh` přijímaný jako přihlašovací shell a escapovaná uvozovka v seznamu
+voleb `authorized_keys`. Nové záplaty prosím udržuj malé, zdokumentované a v PR zdůvodněné.
 
 ## Pull requesty
 
 - Jedna logická změna na jeden PR, popiš motivaci a bezpečnostní dopad.
 - Drž se stávajícího stylu shellu (POSIX `sh` / Android `mksh`, žádné bashismy).
 - Každý soubor nese krátkou hlavičku SPDX. Zachovej ji.
-- Aktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) pod `[Unreleased]` u každé reálné změny viditelné pro uživatele.
+- Aktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) u každé reálné změny viditelné pro uživatele.
 - Odesláním PR souhlasíš s licencováním svého příspěvku pod licencí projektu [Apache-2.0](../../LICENSE).
 
 ## Překlady

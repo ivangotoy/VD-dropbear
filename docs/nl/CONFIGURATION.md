@@ -30,7 +30,7 @@
 
 # Configuratie
 
-Instellingen staan in `/data/adb/vddropbear/config` (bij de eerste keer opstarten aangemaakt vanuit `module/common/config.default`). De **WebUI** bewerkt dit bestand voor je, je kunt het ook met de hand bewerken. Het wordt als shell ingelezen, dus gebruik `KEY=value` zonder spaties rond `=`. Instellingen zijn niet geheim en staan op device-encrypted opslag, geheimen (hostsleutels, authorized keys, wachtwoordhashes) staan in de geheimenopslag, nooit hier.
+Instellingen staan in `/data/adb/vddropbear/config` (bij de installatie aangemaakt vanuit `module/common/config.default`, bij het opstarten alleen als ze ontbreken). De **WebUI** bewerkt dit bestand voor je, je kunt het ook met de hand bewerken. Het wordt als shell ingelezen, dus gebruik `KEY=value` zonder spaties rond `=`. Instellingen zijn niet geheim en staan op device-encrypted opslag, geheimen (hostsleutels, authorized keys, wachtwoordhashes) staan in de geheimenopslag, nooit hier.
 
 Pas wijzigingen toe door de daemon te herstarten (de **Save & restart** van de WebUI doet dit).
 
@@ -65,7 +65,7 @@ Elke combinatie is toegestaan, de gekozen binds worden samengevoegd. Als je alle
 
 ## Authenticatie
 
-Een login draait als het account waarmee je je authenticeert: standaard **root**, of een account met minder rechten (`shell`, `system`). Sleutels zijn de standaard, wachtwoorden zijn opt-in.
+Een login draait als het account waarmee je je authenticeert. Met een sleutel log je alleen in als **root**; een account met minder rechten (`shell`, `system`) heeft een wachtwoordaccount nodig. Sleutels zijn de standaard, wachtwoorden zijn opt-in.
 
 | Key | Default | Betekenis |
 |-----|---------|---------|
@@ -113,8 +113,8 @@ Die bevat de hostsleutel, `authorized_keys`, en het `passwd`-hashbestand. Zie [B
 ## Interfacevoorkeuren
 
 De taal, het thema en de interfaceschaal van de WebUI maken **geen** deel uit van deze configuratie.
-Het zijn persoonlijke weergave-instellingen, bewaard door de WebUI op het toestel en gekozen in het
-tabblad **Interface**, zonder effect op de daemon of het configuratiebestand. Zie de
+Het zijn persoonlijke weergave-instellingen, bewaard door de WebUI op het toestel en gekozen onder
+**Interface** in het tabblad **Instellingen**, zonder effect op de daemon of het configuratiebestand. Zie de
 [gebruikershandleiding](USER-GUIDE.md).
 
 <!-- doc-footer -->

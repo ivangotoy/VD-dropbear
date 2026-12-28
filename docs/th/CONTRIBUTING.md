@@ -38,7 +38,7 @@
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,15 +55,16 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 ชุดแพตช์ถูกออกแบบให้มีขนาดน้อยที่สุดและตรวจสอบได้โดยเจตนา: สตริงระบุตัวตนที่เป็นกลาง/กำหนดค่าได้
-เส้นทางที่ขับเคลื่อนด้วยการกำหนดค่าสำหรับ `authorized_keys` และไฟล์รหัสผ่าน และแพตช์สำหรับโฮมของเซสชันและ
-เชลล์เข้าสู่ระบบ โปรดทำให้แพตช์ใหม่มีขนาดเล็ก มีเอกสารประกอบ และมีเหตุผลรองรับใน PR
+เส้นทางที่ขับเคลื่อนด้วยการกำหนดค่าสำหรับ `authorized_keys` และไฟล์รหัสผ่าน แพตช์สำหรับโฮมของเซสชันและ
+เชลล์เข้าสู่ระบบ การยอมรับ `/system/bin/sh` เป็นเชลล์เข้าสู่ระบบ และเครื่องหมายคำพูดที่ถูก escape
+ในรายการตัวเลือกของ `authorized_keys` โปรดทำให้แพตช์ใหม่มีขนาดเล็ก มีเอกสารประกอบ และมีเหตุผลรองรับใน PR
 
 ## Pull request
 
 - หนึ่งการเปลี่ยนแปลงเชิงตรรกะต่อหนึ่ง PR, อธิบายแรงจูงใจและผลกระทบด้านความปลอดภัย
 - ให้เข้ากับสไตล์เชลล์ที่มีอยู่ (POSIX `sh` / Android `mksh`, ห้ามใช้ bashism)
 - ทุกไฟล์มีส่วนหัว SPDX สั้น ๆ เก็บมันไว้
-- อัปเดต [`CHANGELOG.md`](../../CHANGELOG.md) ภายใต้ `[Unreleased]` สำหรับการเปลี่ยนแปลงจริงที่ผู้ใช้มองเห็นได้
+- อัปเดต [`CHANGELOG.md`](../../CHANGELOG.md) สำหรับการเปลี่ยนแปลงจริงที่ผู้ใช้มองเห็นได้
 - การส่ง PR ถือว่าคุณยอมรับที่จะอนุญาตให้ใช้สิทธิ์การมีส่วนร่วมของคุณภายใต้สัญญาอนุญาต [Apache-2.0](../../LICENSE) ของโครงการ
 
 ## การแปล

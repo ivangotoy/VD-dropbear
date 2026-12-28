@@ -43,8 +43,8 @@ Flash zip modul di manajer **KernelSU**, **APatch** atau **Magisk** (atau dari s
 
 ## 2. Tambahkan kunci (disarankan)
 
-Di WebUI, pada **Authorized keys**, tempel kunci publik Anda (`ssh-ed25519 AAAA... you@host`) dan tekan
-**Add key**. Kunci adalah default dan cara masuk yang paling aman.
+Di WebUI, pada **Kunci yang diizinkan**, tempel kunci publik Anda (`ssh-ed25519 AAAA... you@host`) dan tekan
+**Tambah kunci**. Kunci adalah default dan cara masuk yang paling aman.
 
 Untuk membuat kunci di komputer Anda, jika belum punya:
 
@@ -56,17 +56,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Atau atur kata sandi
 
 Login kata sandi mati secara default (login secara default adalah root, jadi kunci lebih diutamakan). Untuk
-mengaktifkannya, nyalakan **Password login** di pengaturan, lalu pada **Password accounts** atur kata
+mengaktifkannya, nyalakan **Login kata sandi** di pengaturan, lalu pada **Akun kata sandi** atur kata
 sandi untuk pengguna login. Hash dihitung di browser Anda dengan PBKDF2, kata sandinya sendiri tidak
 pernah keluar dari halaman.
 
 ## 4. Pilih port dan tempat mendengarkan
 
-Pada **Settings**, atur **Port** dan pilih bind-nya. Secara default VD Dropbear hanya mendengarkan di
+Pada **Pengaturan**, atur **Port** dan pilih bind-nya. Secara default VD Dropbear hanya mendengarkan di
 **loopback**, untuk menjangkaunya dari LAN atau VPN Anda, aktifkan antarmuka yang Anda inginkan. Hindari
-**Listen on all interfaces** kecuali Anda memahami paparannya.
+**Dengarkan di semua antarmuka** kecuali Anda memahami paparannya.
 
-Tekan **Save & restart** untuk menerapkan, lalu **Start** jika belum berjalan.
+Tekan **Simpan & mulai ulang** untuk menerapkan, lalu **Mulai** jika belum berjalan.
 
 ## 5. Sambungkan
 
@@ -86,7 +86,7 @@ Untuk transfer yang lebih cepat dan stabil tanpa jaringan sama sekali, jangkau d
 
 1. Colok kabelnya, lalu di ponsel nyalakan **tethering USB** (Setelan -> Jaringan -> Hotspot dan tethering).
 2. Ponsel masuk ke jaringan kecil khusus USB, biasanya di `192.168.42.129`.
-3. Di langkah 4 di atas, tambahkan alamat itu ke **bind spesifik** (`LISTEN_ADDRESSES`) dan biarkan **semua antarmuka** mati, agar daemon hanya menjawab lewat kabel.
+3. Di langkah 4 di atas, tambahkan alamat itu ke **Ikatan tambahan** (`LISTEN_ADDRESSES`) dan biarkan **semua antarmuka** mati, agar daemon hanya menjawab lewat kabel.
 
 Lalu sambungkan ke alamat USB alih-alih yang nirkabel:
 
@@ -102,19 +102,18 @@ Kalau `192.168.42.129` bukan alamat di perangkatmu, lihat antarmuka USB ponsel d
 
 Secara default daemon hanya mulai **setelah** Anda membuka kunci perangkat sekali (AFU), karena
 secret-nya berada di penyimpanan credential-encrypted. Jika Anda butuh SSH **sebelum** first unlock
-(misalnya untuk membuka kunci perangkat dari jarak jauh setelah reboot), nyalakan **Start before first
-unlock (BFU)**. Secret kemudian berpindah ke penyimpanan device-encrypted, yang dapat dibaca sebelum
+(misalnya untuk membuka kunci perangkat dari jarak jauh setelah reboot), nyalakan **Mulai sebelum buka kunci pertama (BFU)**. Secret kemudian berpindah ke penyimpanan device-encrypted, yang dapat dibaca sebelum
 unlock: sebuah trade-off yang disengaja dan terdokumentasi. Lihat [Model keamanan](../../README.id.md#model-keamanan) di README.
 
 ## 7. Mengendalikan daemon
 
-- **WebUI:** Start / Stop / Restart, dan status langsung (berjalan, PID, port, mode, fingerprint host key).
+- **WebUI:** Mulai / Hentikan / Mulai ulang, dan status langsung (berjalan, PID, port, mode, fingerprint host key).
 - **Tombol Action manajer:** menjalankan daemon yang berhenti.
 - Ia juga mulai otomatis saat boot (kecuali Anda menonaktifkannya).
 
 ## 8. Personalisasi antarmuka
 
-Tab **Antarmuka** menyesuaikan WebUI dengan Anda, tanpa menyentuh daemon:
+Bagian **Antarmuka** pada tab **Pengaturan** menyesuaikan WebUI dengan Anda, tanpa menyentuh daemon:
 
 - **Bahasa.** Pilih dari 22 bahasa. Tata letak mengikuti aksara kanan-ke-kiri (Arab, Persia) secara
   otomatis.
@@ -126,10 +125,11 @@ pun di antaranya yang mengubah cara daemon SSH berjalan.
 
 ## Pemecahan masalah
 
-- **Tidak mau mulai.** Periksa `/data/adb/vddropbear/state/daemon.log`. Pastikan **Enabled** menyala
+- **Tidak mau mulai.** Periksa `/data/adb/vddropbear/state/daemon.log`. Pastikan **Aktif saat boot** menyala
   dan sebuah host key dapat dibuat.
 - **Kunci ditolak.** Pastikan baris kunci publik persis seperti yang ditawarkan klien Anda, dan bahwa
-  nama pengguna yang Anda gunakan untuk login adalah yang dapat dikenali sistem (biasanya `root`).
+  Anda login sebagai `root`: kunci hanya bisa masuk sebagai root (`shell` atau `system` memerlukan akun kata
+  sandi).
 - **Tidak bisa tersambung dari mesin lain.** Anda mungkin masih melakukan bind hanya ke loopback:
   aktifkan antarmuka yang Anda perlukan dan mulai ulang.
 - **SFTP/scp gagal tetapi shell berfungsi.** Pastikan `sftp-server` yang disertakan dikirim untuk ABI

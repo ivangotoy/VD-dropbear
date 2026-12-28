@@ -63,10 +63,10 @@ semplice), un agente può scoprire come usarlo senza tirare a indovinare.
 
 Questo è root, quindi trattalo come root:
 
-- assegna all'agente una **credenziale propria**, non quella personale, e indirizzalo a un account con privilegi inferiori (`shell`) se vuoi limitarne la portata;
+- assegna all'agente una **credenziale propria**, non quella personale; con una chiave accede solo come root, quindi dagli un account con password per `shell` se vuoi limitarne la portata;
 - limita i bind alle reti di cui ti fidi: loopback o una VPN anziché l'Internet aperto
   (vedi [Configuration](CONFIGURATION.md));
-- tieni disattivata l'autenticazione con password, una chiave è revocabile e non viene mai digitata;
+- tieni disattivata l'autenticazione con password, a meno che l'agente non abbia un tale account con password per `shell`, una chiave è revocabile e non viene mai digitata;
 - puoi revocare una chiave o fermare il daemon in qualsiasi momento dalla WebUI;
 - ricorda che una connessione predefinita è una sessione root completa: concedi all'agente solo la portata di cui ha bisogno.
 

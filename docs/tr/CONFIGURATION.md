@@ -30,8 +30,8 @@
 
 # Yapılandırma
 
-Ayarlar `/data/adb/vddropbear/config` içinde bulunur (ilk önyüklemede `module/common/config.default`
-dosyasından oluşturulur). **WebUI** bu dosyayı sizin için düzenler, elle de düzenleyebilirsiniz. Kabuk
+Ayarlar `/data/adb/vddropbear/config` içinde bulunur (kurulumda `module/common/config.default`
+dosyasından, önyüklemede ise yalnızca eksikse oluşturulur). **WebUI** bu dosyayı sizin için düzenler, elle de düzenleyebilirsiniz. Kabuk
 olarak source edilir, bu yüzden `=` çevresinde boşluk olmadan `KEY=value` kullanın. Ayarlar sır
 değildir ve device-encrypted depoda bulunur, sırlar (host key'ler, authorized key'ler, parola
 karmaları) sır deposunda bulunur, asla burada değil.
@@ -70,7 +70,7 @@ Dropbear her arabirim yerine loopback'e bağlanır.
 
 ## Kimlik doğrulama
 
-Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan olarak **root** veya daha düşük ayrıcalıklı bir hesap (`shell`, `system`). Anahtarlar varsayılandır, parolalar isteğe bağlıdır.
+Oturum açma, kimlik doğruladığınız hesap olarak çalışır. Anahtarla yalnızca **root** olarak oturum açılır; daha düşük ayrıcalıklı bir hesap (`shell`, `system`) için parolalı hesap gerekir. Anahtarlar varsayılandır, parolalar isteğe bağlıdır.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -120,7 +120,7 @@ Host key'i, `authorized_keys`'i ve `passwd` karma dosyasını barındırır. Par
 ## Arayüz tercihleri
 
 WebUI'nin dili, teması ve arayüz ölçeği bu yapılandırmanın parçası **değildir**. Bunlar kişisel
-görüntüleme ayarlarıdır, WebUI tarafından cihazda tutulur ve **Arayüz** sekmesinde seçilir, daemon veya
+görüntüleme ayarlarıdır, WebUI tarafından cihazda tutulur ve **Ayarlar** sekmesindeki **Arayüz** bölümünde seçilir, daemon veya
 yapılandırma dosyası üzerinde hiçbir etkisi yoktur. Bkz. [kullanıcı kılavuzu](USER-GUIDE.md).
 
 <!-- doc-footer -->

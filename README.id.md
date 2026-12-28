@@ -91,8 +91,8 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
   dihapus, tetapi VD Dropbear menggantinya dengan yang tidak informatif sehingga pemindai tidak dapat
   mengenali server atau versi persisnya dan mengarahkan serangan berbasis versi yang diketahui padanya.
 - **Rahasia disimpan secara bijak** (lihat [Model keamanan](#model-keamanan)).
-- **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diotorisasi dan akun berkata sandi. Sebuah
-  login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara bawaan, atau akun
+- **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diotorisasi dan akun berkata sandi. Kunci
+  hanya bisa masuk sebagai **root**; akun berkata sandi berlaku untuk **root** atau akun
   Android dengan hak lebih rendah (`shell`, `system`). WebUI
   menerapkan kekuatan kata sandi minimum dan tidak pernah menyimpan kata sandi dalam teks biasa.
 - **Transfer dan sinkronisasi file bawaan.** Paket ini menyertakan `sftp-server`, `scp`, dan `rsync`,
@@ -101,7 +101,7 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
 - **Setiap perangkat dan emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **WebUI yang dilokalkan dan dapat diubah temanya.** Antarmukanya berbicara 22 bahasa (mengenali
   aksara kanan-ke-kiri untuk bahasa Arab dan Persia), dengan tema **Sistem / Gelap / Terang** dan
-  skala antarmuka yang dapat disesuaikan. Setiap pilihan diingat di perangkat, semuanya di tab **Antarmuka**.
+  skala antarmuka yang dapat disesuaikan. Setiap pilihan diingat di perangkat, semuanya di bagian **Antarmuka** pada tab **Pengaturan**.
 
 ## Agen AI
 
@@ -120,12 +120,13 @@ Karena proyek ini dibangun agar **ramah AI** (berkas konfigurasi yang terdokumen
 [kontrak env](patches/README.md) runtime yang eksplisit, jalur yang dapat diprediksi, dan status
 teks-biasa), sebuah agen dapat menemukan cara memakainya tanpa menebak-nebak.
 
-> **Root secara bawaan, jadi perlakukan seperti root.** Sebuah login bawaan masuk sebagai root, dan Anda
-> juga bisa masuk sebagai akun dengan hak lebih rendah (`shell`, `system`), lihat peringatan di bawah.
+> **Root secara bawaan, jadi perlakukan seperti root.** Sebuah login bawaan masuk sebagai root, dan
+> kunci hanya bisa masuk sebagai root. Akun dengan hak lebih rendah (`shell`, `system`) memerlukan akun
+> berkata sandi, lihat peringatan di bawah.
 > Ketika Anda menyerahkan akses kepada sebuah agen, berikan kredensialnya sendiri (bukan kunci pribadi
-> Anda), arahkan ke akun dengan hak lebih rendah seperti `shell` jika Anda ingin membatasi jangkauannya,
+> Anda), buatkan akun berkata sandi untuk `shell` jika Anda ingin membatasi jangkauannya,
 > batasi bind ke jaringan yang Anda percayai (loopback atau VPN alih-alih
-> internet terbuka), biarkan autentikasi kata sandi tetap nonaktif, dan ingat bahwa Anda bisa mencabut
+> internet terbuka), tanpa akun seperti itu biarkan autentikasi kata sandi tetap nonaktif, dan ingat bahwa Anda bisa mencabut
 > kunci atau menghentikan daemon kapan saja dari WebUI.
 
 ## Instalasi
@@ -166,7 +167,9 @@ tidak pernah teks biasa.
 Biner server dibangun dari **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** dengan
 seperangkat patch kecil yang dapat diaudit (lihat [`patches/`](patches/)): string identitas yang
 netral/dapat dikonfigurasi, jalur yang digerakkan konfigurasi untuk `authorized_keys` dan berkas kata
-sandi, serta sebuah patch home sesi dan shell login. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
+sandi, sebuah patch home sesi dan shell login, `/system/bin/sh` yang diterima sebagai shell login di Android,
+serta tanda kutip yang di-escape dalam `command="..."` di `authorized_keys` yang tidak lagi mengakhiri daftar
+opsi. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
 dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa CI sebelum menyusun zip. Lihat [`.github/workflows/`](.github/workflows/) dan
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

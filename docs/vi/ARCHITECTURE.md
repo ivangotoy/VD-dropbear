@@ -85,7 +85,9 @@ Máy chủ SSH vẫn là Dropbear upstream, các thay đổi của chúng tôi l
 - xác thực mật khẩu dựa trên một tệp hash PBKDF2 thay vì `crypt()`/shadow của hệ thống, thứ mà Android
   không có (xem [BUILDING.md](../BUILDING.md));
 - một bản vá home phiên và login shell để `HOME_DIR` và `LOGIN_SHELL` có hiệu lực (bionic không có
-  `/etc/passwd`, nên nếu thiếu nó thì home và shell của root bị cố định).
+  `/etc/passwd`, nên nếu thiếu nó thì home và shell của root bị cố định);
+- `/system/bin/sh` được chấp nhận làm login shell trên Android, nơi không có `/etc/shells`;
+- một `\"` được escape bên trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn.
 
 ## WebUI
 

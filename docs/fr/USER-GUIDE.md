@@ -45,8 +45,8 @@ avec `ksud module install` / `apd module install`), puis ouvrez la **WebUI** du 
 
 ## 2. Ajouter une clé (recommandé)
 
-Dans la WebUI, sous **Authorized keys**, collez votre clé publique (`ssh-ed25519 AAAA... you@host`) et
-appuyez sur **Add key**. Les clés sont la valeur par défaut et la façon la plus sûre d'entrer.
+Dans la WebUI, sous **Clés autorisées**, collez votre clé publique (`ssh-ed25519 AAAA... you@host`) et
+appuyez sur **Ajouter une clé**. Les clés sont la valeur par défaut et la façon la plus sûre d'entrer.
 
 Pour générer une clé sur votre ordinateur, si vous n'en avez pas :
 
@@ -58,17 +58,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Ou définir un mot de passe
 
 La connexion par mot de passe est désactivée par défaut (une connexion est root par défaut, donc les clés sont
-préférées). Pour l'activer, activez **Password login** dans les réglages, puis sous **Password accounts**
+préférées). Pour l'activer, activez **Connexion par mot de passe** dans les réglages, puis sous **Comptes avec mot de passe**
 définissez un mot de passe pour l'utilisateur de connexion. Le hachage est calculé dans votre navigateur
 avec PBKDF2, le mot de passe lui-même ne quitte jamais la page.
 
 ## 4. Choisir un port et où écouter
 
-Sous **Settings**, définissez le **Port** et choisissez les binds. Par défaut, VD Dropbear écoute
+Sous **Paramètres**, définissez le **Port** et choisissez les binds. Par défaut, VD Dropbear écoute
 uniquement sur **loopback**, pour l'atteindre depuis votre LAN ou un VPN, activez les interfaces
-voulues. Évitez **Listen on all interfaces** sauf si vous comprenez l'exposition que cela implique.
+voulues. Évitez **Écouter sur toutes les interfaces** sauf si vous comprenez l'exposition que cela implique.
 
-Appuyez sur **Save & restart** pour appliquer, puis sur **Start** s'il n'est pas déjà en marche.
+Appuyez sur **Enregistrer et redémarrer** pour appliquer, puis sur **Démarrer** s'il n'est pas déjà en marche.
 
 ## 5. Se connecter
 
@@ -88,7 +88,7 @@ Pour des transferts plus rapides et plus stables, sans aucun réseau, atteignez 
 
 1. Branchez le câble, puis sur le téléphone activez le **partage de connexion USB** (Paramètres -> Réseau -> Point d'accès et partage de connexion).
 2. Le téléphone rejoint un petit réseau USB uniquement, en général à `192.168.42.129`.
-3. À l'étape 4 ci-dessus, ajoutez cette adresse aux **binds spécifiques** (`LISTEN_ADDRESSES`) et laissez **toutes les interfaces** désactivé, pour que le démon ne réponde que par le câble.
+3. À l'étape 4 ci-dessus, ajoutez cette adresse à **Liaisons supplémentaires** (`LISTEN_ADDRESSES`) et laissez **toutes les interfaces** désactivé, pour que le démon ne réponde que par le câble.
 
 Connectez-vous ensuite à l'adresse USB plutôt qu'à l'adresse sans fil :
 
@@ -105,20 +105,20 @@ Si `192.168.42.129` n'est pas l'adresse sur votre appareil, vérifiez l'interfac
 Par défaut, le démon démarre uniquement **après** que vous avez déverrouillé l'appareil une fois (AFU),
 car ses secrets résident sur un stockage chiffré par identifiants. Si vous avez besoin de SSH **avant**
 le premier déverrouillage (par exemple pour déverrouiller un appareil à distance après un redémarrage),
-activez **Start before first unlock (BFU)**. Les secrets passent alors sur un stockage chiffré par
+activez **Démarrer avant le premier déverrouillage (BFU)**. Les secrets passent alors sur un stockage chiffré par
 appareil, lisible avant le déverrouillage : un compromis délibéré et documenté. Voir
 [Modèle de sécurité](../../README.fr.md#modèle-de-sécurité) dans le README.
 
 ## 7. Contrôler le démon
 
-- **WebUI :** Start / Stop / Restart, et état en direct (en marche, PID, port, mode, empreinte de la host
+- **WebUI :** Démarrer / Arrêter / Redémarrer, et état en direct (en marche, PID, port, mode, empreinte de la host
   key).
 - **Bouton Action du gestionnaire :** démarre le démon s'il est arrêté.
 - Il démarre aussi automatiquement au boot (sauf si vous le désactivez).
 
 ## 8. Personnaliser l'interface
 
-L'onglet **Interface** adapte la WebUI à vous, sans toucher au démon :
+La section **Interface** de l'onglet **Paramètres** adapte la WebUI à vous, sans toucher au démon :
 
 - **Langue.** Choisissez parmi 22 langues. La disposition suit automatiquement les écritures de droite
   à gauche (arabe, persan).
@@ -130,10 +130,11 @@ tout cela ne change la façon dont le démon SSH fonctionne.
 
 ## Dépannage
 
-- **Il ne démarre pas.** Vérifiez `/data/adb/vddropbear/state/daemon.log`. Assurez-vous que **Enabled**
+- **Il ne démarre pas.** Vérifiez `/data/adb/vddropbear/state/daemon.log`. Assurez-vous que **Activé au démarrage**
   est activé et qu'une host key a pu être générée.
 - **Clé rejetée.** Confirmez que la ligne de la clé publique est exactement celle que propose votre
-  client, et que le nom d'utilisateur avec lequel vous vous connectez est un compte que le système résout (généralement `root`).
+  client, et que vous vous connectez en tant que `root` : les clés ne connectent qu'en root (`shell` ou `system`
+  nécessite un compte à mot de passe).
 - **Impossible de se connecter depuis une autre machine.** Vous êtes probablement encore en bind
   uniquement sur loopback : activez l'interface voulue et redémarrez.
 - **SFTP/scp échoue mais le shell fonctionne.** Assurez-vous que le `sftp-server` inclus a été livré pour

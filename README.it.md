@@ -90,8 +90,8 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
   ma VD Dropbear lo sostituisce con uno privo di informazioni, così gli scanner non possono identificare
   il server o la versione esatti e puntargli contro attacchi mirati a versioni note.
 - **Segreti conservati con criterio** (vedi [Modello di sicurezza](#modello-di-sicurezza)).
-- **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Un login viene
-  eseguito come l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account
+- **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Con una chiave
+  si accede solo come **root**; un account con password vale per **root** o per un account
   Android con privilegi inferiori (`shell`, `system`). La WebUI impone una
   robustezza minima della password e non memorizza mai una password in chiaro.
 - **Trasferimento e sincronizzazione file integrati.** Il pacchetto include `sftp-server`, `scp` e
@@ -100,7 +100,7 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
 - **Ogni dispositivo ed emulatore.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **WebUI localizzata e con temi.** L'interfaccia parla 22 lingue (con riconoscimento della scrittura
   da destra a sinistra per l'arabo e il persiano), con i temi **Sistema / Scuro / Chiaro** e una scala
-  dell'interfaccia regolabile. Ogni scelta viene ricordata sul dispositivo, tutto nella scheda **Interfaccia**.
+  dell'interfaccia regolabile. Ogni scelta viene ricordata sul dispositivo, tutto in **Interfaccia**, nella scheda **Impostazioni**.
 
 ## Agenti AI
 
@@ -120,11 +120,11 @@ esplicito [contratto env](patches/README.md) di runtime, percorsi prevedibili e 
 un agente può scoprire come usarlo senza tirare a indovinare.
 
 > **Root per impostazione predefinita, quindi trattalo come root.** Un login predefinito entra come root,
-> e puoi anche accedere come un account con privilegi inferiori (`shell`, `system`), vedi
-> l'avviso qui sotto. Quando affidi l'accesso a un agente, dagli una credenziale propria (non la tua
-> chiave personale), puntalo a un account con privilegi inferiori come `shell` se vuoi limitarne la
-> portata, limita i bind alle reti di cui ti fidi (loopback o una VPN anziché l'internet aperta), tieni disattivata
-> l'autenticazione a password e ricorda che puoi revocare una chiave o fermare il daemon in qualsiasi
+> e con una chiave si accede solo come root. Un account con privilegi inferiori (`shell`, `system`) richiede
+> un account con password, vedi l'avviso qui sotto. Quando affidi l'accesso a un agente, dagli una credenziale propria (non la tua
+> chiave personale), creagli un account con password per `shell` se vuoi limitarne la
+> portata, limita i bind alle reti di cui ti fidi (loopback o una VPN anziché l'internet aperta), senza un tale account tieni disattivata
+> l'autenticazione a password, e ricorda che puoi revocare una chiave o fermare il daemon in qualsiasi
 > momento dalla WebUI.
 
 ## Installazione
@@ -166,7 +166,8 @@ testo in chiaro.
 Il binario del server è compilato a partire dall'**upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 con un piccolo set di patch verificabili (vedi [`patches/`](patches/)): una stringa di identità
 neutra/configurabile, percorsi guidati dalla configurazione per `authorized_keys` e il file delle password,
-e una patch di home di sessione e shell di login. I binari vengono ricompilati in locale con `scripts/build.sh` e
+una patch di home di sessione e shell di login, `/system/bin/sh` accettata come shell di login su Android, e
+una virgoletta con escape dentro `command="..."` in `authorized_keys` che non chiude più l'elenco delle opzioni. I binari vengono ricompilati in locale con `scripts/build.sh` e
 committati, con il loro sha256 in `module/bin/PROVENANCE.json`, che la CI verifica prima di assemblare lo zip. Vedi [`.github/workflows/`](.github/workflows/) e
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

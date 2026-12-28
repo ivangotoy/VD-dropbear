@@ -38,7 +38,7 @@ değişiklikler bu göz önünde bulundurularak incelenir.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,8 +55,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Yama kümesi bilinçli olarak asgari ve denetlenebilirdir: nötr/yapılandırılabilir bir kimlik dizesi,
-`authorized_keys` ve parola dosyası için yapılandırmayla sürülen yollar ve oturumun ev dizini ile oturum
-açma kabuğu için bir yama. Lütfen yeni yamaları küçük, belgelenmiş ve PR'de gerekçelendirilmiş
+`authorized_keys` ve parola dosyası için yapılandırmayla sürülen yollar, oturumun ev dizini ile oturum
+açma kabuğu için bir yama, oturum açma kabuğu olarak kabul edilen `/system/bin/sh` ve `authorized_keys`
+seçenek listesindeki kaçışlı tırnak. Lütfen yeni yamaları küçük, belgelenmiş ve PR'de gerekçelendirilmiş
 tutun.
 
 ## Pull request'ler
@@ -64,7 +65,7 @@ tutun.
 - PR başına bir mantıksal değişiklik, motivasyonu ve güvenlik etkisini açıklayın.
 - Mevcut kabuk stiline uyun (POSIX `sh` / Android `mksh`, bashism yok).
 - Her dosya kısa bir SPDX başlığı taşır. Onu koruyun.
-- Gerçek, kullanıcıya görünür her değişiklik için [`CHANGELOG.md`](../../CHANGELOG.md)'yi `[Unreleased]` altında güncelleyin.
+- Gerçek, kullanıcıya görünür her değişiklik için [`CHANGELOG.md`](../../CHANGELOG.md)'yi güncelleyin.
 - Bir PR göndererek, katkınızı projenin [Apache-2.0](../../LICENSE) lisansı altında lisanslamayı kabul edersiniz.
 
 ## Çeviriler

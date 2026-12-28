@@ -43,8 +43,8 @@ Nahraj zip modulu ve správci **KernelSU**, **APatch** nebo **Magisk** (nebo z s
 
 ## 2. Přidej klíč (doporučeno)
 
-Ve WebUI pod **Authorized keys** vlož svůj veřejný klíč (`ssh-ed25519 AAAA... you@host`) a stiskni
-**Add key**. Klíče jsou výchozí a nejbezpečnější způsob vstupu.
+Ve WebUI pod **Autorizované klíče** vlož svůj veřejný klíč (`ssh-ed25519 AAAA... you@host`) a stiskni
+**Přidat klíč**. Klíče jsou výchozí a nejbezpečnější způsob vstupu.
 
 Pokud na svém počítači žádný nemáš, klíč vygeneruješ takto:
 
@@ -56,17 +56,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Nebo nastav heslo
 
 Přihlášení heslem je ve výchozím stavu vypnuté (přihlášení je ve výchozím nastavení root, takže se upřednostňují
-klíče). Chceš-li jej zapnout, zapni v nastavení **Password login** a poté pod **Password accounts**
+klíče). Chceš-li jej zapnout, zapni v nastavení **Přihlášení heslem** a poté pod **Účty s heslem**
 nastav heslo pro přihlašovacího uživatele. Otisk se počítá v tvém prohlížeči pomocí PBKDF2, samotné
 heslo nikdy stránku neopustí.
 
 ## 4. Zvol port a kde naslouchat
 
-Pod **Settings** nastav **Port** a vyber vazby. VD Dropbear ve výchozím stavu naslouchá jen na
-**loopbacku**, abys k němu dosáhl ze své LAN nebo VPN, povol rozhraní, která chceš. Vyhni se
-**Listen on all interfaces**, pokud nerozumíš tomu, co tím vystavuješ.
+Pod **Nastavení** nastav **Port** a vyber vazby. VD Dropbear ve výchozím stavu naslouchá jen na
+**loopbacku**, abys k němu dosáhl ze své LAN nebo VPN, povol rozhraní, která chceš. Vyhni se volbě
+**Naslouchat na všech rozhraních**, pokud nerozumíš tomu, co tím vystavuješ.
 
-Stiskni **Save & restart** pro uplatnění a poté **Start**, pokud už neběží.
+Stiskni **Uložit a restartovat** pro uplatnění a poté **Spustit**, pokud už neběží.
 
 ## 5. Připoj se
 
@@ -86,7 +86,7 @@ Pro rychlejší a stabilnější přenosy úplně bez sítě dosáhnete na daemo
 
 1. Zapojte kabel a v telefonu zapněte **USB tethering** (Nastavení -> Síť -> Hotspot a tethering).
 2. Telefon se připojí do malé čistě USB sítě, obvykle na `192.168.42.129`.
-3. V kroku 4 výše přidejte tuto adresu do **konkrétních vazeb** (`LISTEN_ADDRESSES`) a **všechna rozhraní** nechte vypnutá, aby daemon odpovídal jen přes kabel.
+3. V kroku 4 výše přidejte tuto adresu do pole **Další vazby** (`LISTEN_ADDRESSES`) a **všechna rozhraní** nechte vypnutá, aby daemon odpovídal jen přes kabel.
 
 Pak se připojte na USB adresu místo bezdrátové:
 
@@ -103,18 +103,18 @@ Pokud `192.168.42.129` není adresa na vašem zařízení, zkontrolujte USB rozh
 Ve výchozím stavu démon startuje až **poté**, co jednou odemkneš zařízení (AFU), protože jeho
 tajemství leží na úložišti šifrovaném přihlašovacími údaji. Pokud potřebuješ SSH **před** prvním
 odemčením (například abys zařízení po restartu odemkl na dálku), zapni
-**Start before first unlock (BFU)**. Tajemství se pak přesunou na úložiště šifrované zařízením,
+**Spustit před prvním odemčením (BFU)**. Tajemství se pak přesunou na úložiště šifrované zařízením,
 čitelné před odemčením: záměrný, zdokumentovaný kompromis. Viz [Bezpečnostní model](../../README.cs.md#bezpečnostní-model) v README.
 
 ## 7. Ovládání démona
 
-- **WebUI:** Start / Stop / Restart a živý stav (běží, PID, port, režim, otisk hostitelského klíče).
+- **WebUI:** Spustit / Zastavit / Restartovat a živý stav (běží, PID, port, režim, otisk hostitelského klíče).
 - **Tlačítko Action ve správci:** spustí zastaveného démona.
 - Startuje také automaticky při bootu (pokud jej nevypneš).
 
 ## 8. Přizpůsob si rozhraní
 
-Karta **Rozhraní** přizpůsobí WebUI tobě, aniž by se dotkla démona:
+Část **Rozhraní** na kartě **Nastavení** přizpůsobí WebUI tobě, aniž by se dotkla démona:
 
 - **Jazyk.** Vyber z 22 jazyků. Rozvržení automaticky následuje písma psaná zprava doleva (arabština,
   perština).
@@ -127,9 +127,9 @@ SSH démon.
 ## Řešení potíží
 
 - **Nechce nastartovat.** Zkontroluj `/data/adb/vddropbear/state/daemon.log`. Ujisti se, že je
-  **Enabled** zapnuto a že se podařilo vygenerovat hostitelský klíč.
+  **Povoleno při startu** zapnuto a že se podařilo vygenerovat hostitelský klíč.
 - **Klíč odmítnut.** Ověř, že řádek veřejného klíče je přesně takový, jaký nabízí tvůj klient, a že
-  je uživatelské jméno, pod kterým se přihlašuješ, takové, které systém rozpozná (obvykle `root`).
+  se přihlašuješ jako `root`: klíče přihlašují jen jako root (`shell` nebo `system` potřebuje účet s heslem).
 - **Nejde se připojit z jiného stroje.** Nejspíš jsi stále navázán jen na loopback: povol potřebné
   rozhraní a restartuj.
 - **SFTP/scp selhává, ale shell funguje.** Ujisti se, že přibalený `sftp-server` byl dodán pro tvou

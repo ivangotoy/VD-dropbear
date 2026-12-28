@@ -32,7 +32,7 @@
 
 VD Dropbear mengirimkan **[Dropbear](https://github.com/mkj/dropbear) upstream** (tag yang disematkan di
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) ditambah set patch kecil yang dapat diaudit di
-[`patches/`](../../patches/). CI membangunnya, Anda bisa mereproduksinya secara lokal.
+[`patches/`](../../patches/). Biner dibangun secara lokal dan di-commit; CI hanya memeriksanya (lihat di bawah).
 
 ## Mulai cepat
 
@@ -73,7 +73,7 @@ Pustaka C Android (bionic) tidak menyediakan `crypt()`, `crypt_r()`, maupun basi
 mengekspos `<crypt.h>` apa pun. Jadi jalur kata sandi standar Dropbear, yang memanggil `crypt(password,
 salt)` dan membandingkan terhadap `/etc/shadow`, sama sekali tidak bisa dibangun atau dijalankan di
 Android. Juga tidak ada `libcrypt` untuk ditautkan, dan menarik `libcrypto` OpenSSL hanya untuk hash kata
-sandi akan menjadi dependensi besar dan canggung untuk biner statis.
+sandi akan menjadi dependensi besar dan canggung untuk biner yang membawa kriptonya sendiri.
 
 **Jawaban kami:** sama sekali tidak memakai `crypt()`. Auth kata sandi memverifikasi kata sandi yang
 disajikan dengan **PBKDF2-HMAC-SHA256** terhadap berkas hash (`DROPBEAR_PASSWD_FILE`), sebuah KDF publik,
@@ -174,8 +174,7 @@ port toh tidak bergantung padanya.)
 ## Alat bawaan: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` mengompilasi silang alat transfer berkas sebagai biner dinamis ke
-`module/bin/<abi>/`. CI membangunnya ulang tepat setelah `build.sh` untuk membuktikan biner yang
-di-commit dapat direproduksi.
+`module/bin/<abi>/`. Jalankan tepat setelah `build.sh`.
 
 - **rsync** (dengan popt + zlib bawaan) dikompilasi bersih begitu Anda memberi tahu configure-nya bahwa
   bionic tidak punya `lutimes` (`ac_cv_func_lutimes=no`).
@@ -187,7 +186,7 @@ OpenSSH di Android serewel kisah crypt() di atas, karena `configure`-nya salah m
 libc saat kompilasi silang. Skrip mengkodekan perbaikannya, sebagai catatan, bagian-bagiannya adalah:
 
 1. **Seed cache fungsi yang tidak dimiliki bionic** tetapi configure mengira ada, agar versi compat-nya
-   yang dikompilasi: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   yang dikompilasi: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Tanpa ini, `defines.h` OpenSSH
@@ -200,7 +199,7 @@ libc saat kompilasi silang. Skrip mengkodekan perbaikannya, sebagai catatan, bag
    `getpwent()`/`crypt()` tanpa syarat (bionic tidak punya keduanya), dan `getrrsetbyname.c` memakai
    internal resolver yang tidak diekspos bionic. Keduanya tidak dipakai oleh `sftp-server` atau `scp`.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` adalah bayangan cermin dari fungsi di (1):
-   bionic tidak *mendeklarasikannya* di API 24, jadi OpenSSH mengompilasi compat-nya sendiri, tetapi
+   bionic tidak *mendeklarasikannya* di API 28, jadi OpenSSH mengompilasi compat-nya sendiri, tetapi
    **simbolnya** memang ada di `libc.a`, jadi keduanya bertabrakan saat penautan. Mengizinkan duplikat
    mengambil milik bionic, yang mana tidak masalah.
 6. **Menjaga `pw_gecos` terhadap NULL di `pwcopy()`.** `getpwuid()` bionic mengembalikan `pw_gecos`

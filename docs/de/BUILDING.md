@@ -32,7 +32,7 @@
 
 VD Dropbear liefert das **[Dropbear](https://github.com/mkj/dropbear)-Upstream** (das in
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION) fixierte Tag) plus das kleine, prüfbare Patch-Set in
-[`patches/`](../../patches/). Die CI baut es, du kannst es lokal reproduzieren.
+[`patches/`](../../patches/). Die Binaries werden lokal gebaut und committet; die CI prüft sie nur (siehe unten).
 
 ## Schnellstart
 
@@ -73,7 +73,8 @@ Die C-Bibliothek von Android (bionic) bietet weder `crypt()`, `crypt_r()` noch e
 Das NDK stellt kein `<crypt.h>` bereit. Der Standard-Passwortpfad von Dropbear, der `crypt(password,
 salt)` aufruft und gegen `/etc/shadow` vergleicht, lässt sich also auf Android schlicht nicht bauen
 oder ausführen. Es gibt auch kein `libcrypt` zum Linken, und OpenSSLs `libcrypto` nur für einen
-Passwort-Hash hereinzuziehen wäre eine große, unhandliche Abhängigkeit für ein statisches Binary.
+Passwort-Hash hereinzuziehen wäre eine große, unhandliche Abhängigkeit für ein Binary, das seine
+eigene Krypto mitbringt.
 
 **Unsere Antwort:** `crypt()` gar nicht verwenden. Die Passwort-Auth prüft das vorgelegte Passwort mit
 **PBKDF2-HMAC-SHA256** gegen eine Hash-Datei (`DROPBEAR_PASSWD_FILE`), eine öffentliche, standardisierte,
@@ -175,12 +176,11 @@ Port-Forwarding hängt ohnehin nicht davon ab.)
 ## Eingebettete Tools: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` cross-kompiliert die Dateiübertragungs-Tools als dynamische Binaries nach
-`module/bin/<abi>/`. Die CI baut es direkt nach `build.sh` neu, um zu beweisen, dass die committeten Binaries
-reproduzierbar sind.
+`module/bin/<abi>/`. Führe es direkt nach `build.sh` aus.
 
 - **rsync** (mit eingebettetem popt + zlib) kompiliert sauber, sobald du seinem configure sagst, dass
   bionic kein `lutimes` hat (`ac_cv_func_lutimes=no`).
-- **sftp-server** und **scp** stammen aus **OpenSSH portable**, gebaut mit `--without-openssl` (OpenSSLs
+- **sftp-server** und **scp** stammen aus **OpenSSH portable**, gebaut mit `--without-openssl` (OpenSSHs
   eingebaute Krypto reicht für diese beiden), mit einem kleinen statischen **zlib**, das dieses Skript
   zuerst baut.
 
@@ -189,10 +189,10 @@ Cross-Kompilieren mehrere libc-Funktionen falsch erkennt. Das Skript kodiert die
 Protokoll sind die Teile:
 
 1. **Ein Cache-Seed der Funktionen, die bionic fehlen**, die configure aber zu haben glaubt, damit
-   stattdessen die Compat-Versionen kompiliert werden: `recallocarray`, `close_range`, `getentropy`,
-   `getrandom`, `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
+   stattdessen die Compat-Versionen kompiliert werden: `recallocarray`, `close_range`,
+   `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
    `strtonum`, `pledge`, `explicit_bzero`.
-2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Ohne sie macht OpenSSLs
+2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Ohne sie macht OpenSSHs
    `defines.h` ein `#define __sentinel__` (leer), was dann bionics eigenes
    `__attribute__((__sentinel__(1)))` in `<unistd.h>` verstümmelt und jede Kompilierung mit
    `expected ')'` scheitern lässt.
@@ -204,7 +204,7 @@ Protokoll sind die Teile:
    Resolver-Interna, die bionic nicht offenlegt. Keines von beiden wird von `sftp-server` oder `scp`
    genutzt.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` ist das Spiegelbild der Funktionen in (1):
-   bionic *deklariert* es in API 24 nicht, also kompiliert OpenSSH sein eigenes Compat, aber das
+   bionic *deklariert* es in API 28 nicht, also kompiliert OpenSSH sein eigenes Compat, aber das
    **Symbol** existiert sehr wohl in `libc.a`, sodass die beiden beim Linken kollidieren. Das Duplikat
    zuzulassen nimmt bionics, was in Ordnung ist.
 6. **`pw_gecos` in `pwcopy()` gegen NULL absichern.** bionics `getpwuid()` gibt ein `NULL`-`pw_gecos`

@@ -30,8 +30,8 @@
 
 # Konfiguracja
 
-Ustawienia znajdują się w `/data/adb/vddropbear/config` (zasiewane z `module/common/config.default`
-przy pierwszym rozruchu). **WebUI** edytuje ten plik za Ciebie, możesz też edytować go ręcznie. Jest
+Ustawienia znajdują się w `/data/adb/vddropbear/config` (tworzone z `module/common/config.default`
+przy instalacji, a przy rozruchu tylko wtedy, gdy ich brakuje). **WebUI** edytuje ten plik za Ciebie, możesz też edytować go ręcznie. Jest
 on wczytywany jako skrypt powłoki, więc używaj `KEY=value` bez spacji wokół `=`. Ustawienia nie są
 sekretem i znajdują się w magazynie szyfrowanym na poziomie urządzenia, sekrety (klucze hosta,
 autoryzowane klucze, hashe haseł) znajdują się w magazynie sekretów, nigdy tutaj.
@@ -70,7 +70,7 @@ Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 
 ## Uwierzytelnianie
 
-Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** lub konto o niższych uprawnieniach (`shell`, `system`). Klucze są domyślne, hasła są opcjonalne.
+Logowanie działa na koncie, którym się uwierzytelniasz. Kluczem zalogujesz się tylko jako **root**; konto o niższych uprawnieniach (`shell`, `system`) wymaga konta z hasłem. Klucze są domyślne, hasła są opcjonalne.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -120,7 +120,7 @@ Przechowuje klucz hosta, `authorized_keys` oraz plik z hashem `passwd`. Format h
 ## Preferencje interfejsu
 
 Język, motyw i skala interfejsu WebUI **nie** są częścią tej konfiguracji. To osobiste ustawienia
-wyświetlania, przechowywane przez WebUI na urządzeniu i wybierane w jego karcie **Interfejs**, bez
+wyświetlania, przechowywane przez WebUI na urządzeniu i wybierane w sekcji **Interfejs** na jego karcie **Ustawienia**, bez
 wpływu na demona ani na plik konfiguracyjny. Zobacz [przewodnik użytkownika](USER-GUIDE.md).
 
 <!-- doc-footer -->

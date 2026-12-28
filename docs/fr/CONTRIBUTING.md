@@ -38,7 +38,7 @@ changements sont relus avec cela à l'esprit.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,8 +55,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Le jeu de correctifs est délibérément minimal et auditable : une chaîne d'identité neutre/configurable,
-des chemins pilotés par la configuration pour `authorized_keys` et le fichier de mots de passe, et un
-correctif de home de session et de shell de connexion. Merci de garder les nouveaux correctifs petits,
+des chemins pilotés par la configuration pour `authorized_keys` et le fichier de mots de passe, un
+correctif de home de session et de shell de connexion, `/system/bin/sh` accepté comme shell de connexion, et
+un guillemet échappé dans la liste d'options d'`authorized_keys`. Merci de garder les nouveaux correctifs petits,
 documentés et justifiés dans la PR.
 
 ## Pull requests
@@ -64,7 +65,7 @@ documentés et justifiés dans la PR.
 - Un changement logique par PR, décrivez la motivation et l'impact sur la sécurité.
 - Respectez le style de shell existant (POSIX `sh` / `mksh` d'Android, pas de bashismes).
 - Chaque fichier porte un court en-tête SPDX. Conservez-le.
-- Mettez à jour [`CHANGELOG.md`](../../CHANGELOG.md) sous `[Unreleased]` pour tout changement réel et visible par l'utilisateur.
+- Mettez à jour [`CHANGELOG.md`](../../CHANGELOG.md) pour tout changement réel et visible par l'utilisateur.
 - En soumettant une PR, vous acceptez de licencier votre contribution sous la licence [Apache-2.0](../../LICENSE) du projet.
 
 ## Traductions

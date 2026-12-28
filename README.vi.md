@@ -92,7 +92,7 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
   chính xác máy chủ hay phiên bản mà nhắm các đòn tấn công theo phiên bản đã biết vào nó.
 - **Bí mật được lưu trữ một cách hợp lý** (xem [Mô hình bảo mật](#mô-hình-bảo-mật)).
 - **Mang theo thông tin đăng nhập của riêng bạn.** Thêm các khóa được ủy quyền và tài khoản mật khẩu.
-  Một lần đăng nhập chạy dưới danh nghĩa tài khoản bạn dùng để xác thực: mặc định là **root**, hoặc một
+  Khóa chỉ đăng nhập được với tư cách **root**; tài khoản mật khẩu dành cho **root** hoặc cho một
   tài khoản Android quyền thấp hơn (`shell`, `system`).
   WebUI buộc mật khẩu đạt độ mạnh tối thiểu và không bao giờ lưu mật khẩu ở dạng văn bản thuần.
 - **Tích hợp sẵn truyền và đồng bộ tệp.** Gói đi kèm `sftp-server`, `scp` và `rsync`, nên SFTP,
@@ -101,7 +101,7 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
 - **Mọi thiết bị và trình giả lập.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **WebUI đa ngôn ngữ, tùy biến giao diện.** Giao diện hỗ trợ 22 ngôn ngữ (nhận biết văn bản viết từ
   phải sang trái cho tiếng Ả Rập và tiếng Ba Tư), với các chủ đề **Hệ thống / Tối / Sáng** và tỷ lệ
-  giao diện điều chỉnh được. Mỗi lựa chọn được ghi nhớ trên thiết bị, tất cả nằm trong thẻ **Hiển thị**.
+  giao diện điều chỉnh được. Mỗi lựa chọn được ghi nhớ trên thiết bị, tất cả nằm trong mục **Hiển thị** của thẻ **Cài đặt**.
 
 ## Tác nhân AI
 
@@ -121,11 +121,11 @@ Vì dự án được xây dựng để **thân thiện với AI** (một tệp 
 dạng văn bản thuần), một tác nhân có thể tự khám phá cách dùng mà không cần đoán mò.
 
 > **Mặc định là root, nên hãy đối xử với nó như root.** Một lần đăng nhập mặc định vào với quyền root,
-> và bạn cũng có thể đăng nhập bằng một tài khoản quyền thấp hơn (`shell`, `system`), xem cảnh báo bên
-> dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
-> khóa cá nhân của bạn), trỏ nó tới một tài khoản quyền thấp hơn như `shell` nếu bạn muốn giới hạn phạm
+> và khóa chỉ đăng nhập được với tư cách root. Tài khoản quyền thấp hơn (`shell`, `system`) cần một tài
+> khoản mật khẩu, xem cảnh báo bên dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
+> khóa cá nhân của bạn), tạo cho nó một tài khoản mật khẩu cho `shell` nếu bạn muốn giới hạn phạm
 > vi của nó, giới hạn các ràng buộc vào những mạng bạn tin tưởng (loopback hoặc một VPN thay vì
-> internet mở), giữ xác thực bằng mật khẩu ở trạng thái tắt, và nhớ rằng bạn có thể thu hồi một khóa
+> internet mở), nếu không có tài khoản như vậy thì giữ xác thực bằng mật khẩu ở trạng thái tắt, và nhớ rằng bạn có thể thu hồi một khóa
 > hoặc dừng daemon bất cứ lúc nào từ WebUI.
 
 ## Cài đặt
@@ -166,7 +166,8 @@ không bao giờ lưu văn bản thuần.
 Tệp nhị phân của máy chủ được build từ **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 với một bộ patch nhỏ, có thể kiểm tra được (xem [`patches/`](patches/)): một chuỗi định danh
 trung lập/có thể cấu hình, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu,
-cùng một bản vá home phiên và login shell. Các tệp nhị phân được build lại cục bộ bằng `scripts/build.sh`
+một bản vá home phiên và login shell, `/system/bin/sh` được chấp nhận làm login shell trên Android, cùng
+dấu nháy kép được escape trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn. Các tệp nhị phân được build lại cục bộ bằng `scripts/build.sh`
 và được commit cùng sha256 của chúng trong `module/bin/PROVENANCE.json`, được CI kiểm tra trước khi đóng gói zip. Xem [`.github/workflows/`](.github/workflows/) và
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

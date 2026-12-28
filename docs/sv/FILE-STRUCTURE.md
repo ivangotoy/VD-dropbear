@@ -39,6 +39,7 @@ module/                     the installable module
   action.sh                 manager Action: start the daemon if stopped
   customize.sh              install-time setup
   uninstall.sh              stop the daemon on removal
+  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
   common/
     vddropbear.sh           core library (config, secret store, daemon, argv)
     vddb-webui.sh           WebUI backend (the verbs the page drives)
@@ -57,6 +58,8 @@ scripts/
   build-bundles.sh          build sftp-server, scp, rsync for all ABIs
 docs/                       documentation (this folder) + per-language subdirs
 .github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publicera), reproducible-binaries.yml, wiki-sync.yml
+.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
+tests/run.sh                this fork's test suite (POSIX sh)
 UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 

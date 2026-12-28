@@ -32,7 +32,7 @@
 
 VD Dropbear ส่งมอบ **[Dropbear](https://github.com/mkj/dropbear) upstream** (แท็กที่ปักหมุดใน
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) พร้อมชุดแพตช์เล็กๆ ที่ตรวจสอบได้ใน [`patches/`](../../patches/)
-CI สร้างมัน คุณสามารถทำซ้ำได้ในเครื่องของคุณ
+ไบนารีถูกบิลด์ในเครื่องแล้วคอมมิต ส่วน CI เพียงตรวจสอบเท่านั้น (ดูด้านล่าง)
 
 ## เริ่มต้นอย่างรวดเร็ว
 
@@ -70,7 +70,7 @@ Android **ไม่มีทั้งสองอย่าง** และนั�
 ไลบรารี C ของ Android (bionic) ไม่มี `crypt()`, `crypt_r()` หรือฐานข้อมูล shadow NDK ไม่เปิดเผย
 `<crypt.h>` ใดๆ ดังนั้นเส้นทางรหัสผ่านมาตรฐานของ Dropbear ที่เรียก `crypt(password, salt)` และเทียบกับ
 `/etc/shadow` จึงไม่สามารถสร้างหรือรันบน Android ได้เลย อีกทั้งไม่มี `libcrypt` ให้ลิงก์ และการดึง
-`libcrypto` ของ OpenSSL มาเพียงเพื่อแฮชรหัสผ่านก็จะเป็นการพึ่งพาขนาดใหญ่และเทอะทะสำหรับไบนารีแบบสแตติก
+`libcrypto` ของ OpenSSL มาเพียงเพื่อแฮชรหัสผ่านก็จะเป็นการพึ่งพาขนาดใหญ่และเทอะทะสำหรับไบนารีที่มีคริปโตของตัวเองอยู่แล้ว
 
 **คำตอบของเรา:** ไม่ใช้ `crypt()` เลย การยืนยันตัวตนด้วยรหัสผ่านตรวจสอบรหัสผ่านที่ให้มาด้วย
 **PBKDF2-HMAC-SHA256** เทียบกับไฟล์แฮช (`DROPBEAR_PASSWD_FILE`) ซึ่งเป็น KDF ที่เปิดเผย เป็นมาตรฐาน มีเกลือ
@@ -161,7 +161,7 @@ stderr») **ไม่มีอยู่** ในไบนารีนี้ ก�
 ## เครื่องมือที่ฝัง: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` คอมไพล์ข้ามเครื่องมือถ่ายโอนไฟล์เป็นไบนารีไดนามิกไปยัง `module/bin/<abi>/`
-CI บิลด์มันใหม่ทันทีหลัง `build.sh` เพื่อพิสูจน์ว่าไบนารีที่คอมมิตไว้ทำซ้ำได้
+ให้รันมันทันทีหลัง `build.sh`
 
 - **rsync** (พร้อม popt + zlib ที่ฝัง) คอมไพล์อย่างสะอาดทันทีที่คุณบอก configure ของมันว่า bionic ไม่มี
   `lutimes` (`ac_cv_func_lutimes=no`)
@@ -172,7 +172,7 @@ OpenSSH บน Android จุกจิกพอๆ กับเรื่อง�
 หลายตัวผิดพลาดเมื่อคอมไพล์ข้าม สคริปต์เข้ารหัสการแก้ไขไว้ เพื่อเป็นบันทึก ชิ้นส่วนต่างๆ มีดังนี้:
 
 1. **seed แคชของฟังก์ชันที่ bionic ขาด** แต่ configure คิดว่ามี เพื่อให้เวอร์ชัน compat ถูกคอมไพล์แทน:
-   `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`, `explicit_bzero`
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`** หากไม่มีสิ่งเหล่านี้ `defines.h` ของ
    OpenSSH จะทำ `#define __sentinel__` (ว่าง) ซึ่งจากนั้นทำให้ `__attribute__((__sentinel__(1)))` ของ
@@ -184,7 +184,7 @@ OpenSSH บน Android จุกจิกพอๆ กับเรื่อง�
    แบบไม่มีเงื่อนไข (bionic ไม่มีทั้งคู่) และ `getrrsetbyname.c` ใช้ภายในของ resolver ที่ bionic ไม่เปิดเผย
    ทั้งคู่ไม่ถูกใช้โดย `sftp-server` หรือ `scp`
 5. **`-Wl,--allow-multiple-definition`** `reallocarray` เป็นภาพสะท้อนของฟังก์ชันในข้อ (1): bionic ไม่ได้
-   *ประกาศ* มันใน API 24 ดังนั้น OpenSSH จึงคอมไพล์ compat ของตัวเอง แต่ **สัญลักษณ์** นั้นมีอยู่จริงใน
+   *ประกาศ* มันใน API 28 ดังนั้น OpenSSH จึงคอมไพล์ compat ของตัวเอง แต่ **สัญลักษณ์** นั้นมีอยู่จริงใน
    `libc.a` ดังนั้นทั้งคู่จึงชนกันตอนลิงก์ การอนุญาตให้ซ้ำจะเลือกของ bionic ซึ่งไม่เป็นไร
 6. **การป้องกัน `pw_gecos` จาก NULL ใน `pwcopy()`** `getpwuid()` ของ bionic คืนค่า `pw_gecos` เป็น `NULL`
    (Android ไม่เก็บฟิลด์ GECOS) `pwcopy()` ของ OpenSSH ป้องกัน `pw_passwd` จาก `NULL` แต่ไม่ป้องกัน

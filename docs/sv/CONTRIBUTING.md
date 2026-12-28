@@ -38,7 +38,7 @@ Tack för ditt intresse. Det här är ett litet, säkerhetskänsligt projekt (de
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -54,15 +54,16 @@ scripts/build.sh            # hämtar den spårade upstream, applicerar patchar,
 ```
 
 Patchuppsättningen är avsiktligt minimal och granskningsbar: en neutral/konfigurerbar identitetssträng,
-konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, samt en patch för sessionens hem
-och inloggningsskal. Håll gärna nya patchar små, dokumenterade och motiverade i PR:en.
+konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, en patch för sessionens hem
+och inloggningsskal, `/system/bin/sh` som godkänt inloggningsskal samt ett escapat citattecken i
+alternativlistan i `authorized_keys`. Håll gärna nya patchar små, dokumenterade och motiverade i PR:en.
 
 ## Pull-förfrågningar
 
 - En logisk ändring per PR, beskriv motivet och säkerhetspåverkan.
 - Följ den befintliga skalstilen (POSIX `sh` / Android `mksh`, inga bashismer).
 - Varje fil bär en kort SPDX-header. Behåll den.
-- Uppdatera [`CHANGELOG.md`](../../CHANGELOG.md) under `[Unreleased]` för varje verklig, användarsynlig ändring.
+- Uppdatera [`CHANGELOG.md`](../../CHANGELOG.md) för varje verklig, användarsynlig ändring.
 - Genom att skicka in en PR godkänner du att licensiera ditt bidrag under projektets [Apache-2.0](../../LICENSE)-licens.
 
 ## Översättningar

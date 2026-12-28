@@ -32,7 +32,7 @@
 
 VD Dropbear, **[Dropbear](https://github.com/mkj/dropbear) upstream**'ini
 ([`UPSTREAM_VERSION`](../../UPSTREAM_VERSION) içinde sabitlenen etiket) ve [`patches/`](../../patches/)
-içindeki küçük, denetlenebilir yama setini sunar. CI onu derler, yerelde yeniden üretebilirsiniz.
+içindeki küçük, denetlenebilir yama setini sunar. İkili dosyalar yerelde derlenip commit edilir; CI bunları yalnızca denetler (aşağıya bakın).
 
 ## Hızlı başlangıç
 
@@ -71,8 +71,8 @@ aşağıdaki hiçbir şey çalışma zamanında şansa bırakılmaz.
 Android'in C kütüphanesi (bionic) ne `crypt()`, ne `crypt_r()`, ne de bir shadow veritabanı sağlar. NDK
 hiçbir `<crypt.h>` sunmaz. Dolayısıyla Dropbear'ın `crypt(password, salt)` çağıran ve `/etc/shadow` ile
 karşılaştıran standart parola yolu Android'de ne derlenebilir ne de çalıştırılabilir. Bağlanacak bir
-`libcrypt` de yoktur ve yalnızca bir parola özeti için OpenSSL'in `libcrypto`'sunu içeri çekmek, statik
-bir ikili için büyük, hantal bir bağımlılık olurdu.
+`libcrypt` de yoktur ve yalnızca bir parola özeti için OpenSSL'in `libcrypto`'sunu içeri çekmek, kendi
+kriptosunu taşıyan bir ikili için büyük, hantal bir bağımlılık olurdu.
 
 **Yanıtımız:** `crypt()`'i hiç kullanmamak. Parola kimlik doğrulaması, sunulan parolayı bir özet dosyası
 (`DROPBEAR_PASSWD_FILE`) karşısında **PBKDF2-HMAC-SHA256** ile doğrular, bu açık, standart, tuzlu,
@@ -170,8 +170,7 @@ zaten ona bağlı değildir.)
 ## Gömülü araçlar: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` dosya aktarım araçlarını `module/bin/<abi>/` içine dinamik ikililer olarak
-çapraz derler. CI onu, commit edilen ikili dosyaların yeniden üretilebilir olduğunu kanıtlamak için
-`build.sh`'den hemen sonra yeniden derler.
+çapraz derler. Onu `build.sh`'den hemen sonra çalıştırın.
 
 - **rsync** (gömülü popt + zlib ile), configure'una bionic'te `lutimes` olmadığını söyler söylemez temiz
   derlenir (`ac_cv_func_lutimes=no`).
@@ -182,8 +181,8 @@ Android'de OpenSSH, yukarıdaki crypt() hikâyesi kadar müşküldür, çünkü 
 birkaç libc işlevini yanlış algılar. Betik düzeltmeyi kodlar, kayıt için parçalar şunlardır:
 
 1. **bionic'te eksik olan ama configure'un var sandığı işlevlerin bir önbellek seed'i**, böylece onların
-   yerine compat sürümleri derlenir: `recallocarray`, `close_range`, `getentropy`, `getrandom`,
-   `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
+   yerine compat sürümleri derlenir: `recallocarray`, `close_range`,
+   `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Bunlar olmadan OpenSSH'in
    `defines.h`'si `#define __sentinel__` (boş) yapar, bu da sonra bionic'in `<unistd.h>` içindeki kendi
@@ -196,7 +195,7 @@ birkaç libc işlevini yanlış algılar. Betik düzeltmeyi kodlar, kayıt için
    açığa çıkarmadığı resolver iç yapılarını kullanır. İkisi de `sftp-server` veya `scp` tarafından
    kullanılmaz.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray`, (1)'deki işlevlerin ayna görüntüsüdür: bionic
-   onu API 24'te *bildirmez*, bu yüzden OpenSSH kendi compat'ını derler, ama **sembol** `libc.a` içinde
+   onu API 28'te *bildirmez*, bu yüzden OpenSSH kendi compat'ını derler, ama **sembol** `libc.a` içinde
    gerçekten vardır, bu yüzden ikisi bağlama anında çakışır. Yinelemeye izin vermek bionic'inkini alır,
    ki bu sorun değildir.
 6. **`pwcopy()` içinde `pw_gecos`'u NULL'a karşı korumak.** bionic'in `getpwuid()`'i `NULL` bir

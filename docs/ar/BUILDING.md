@@ -32,7 +32,7 @@
 
 يوفّر VD Dropbear نسخة **[Dropbear](https://github.com/mkj/dropbear) الأصلية (upstream)** (الوسم المثبّت في
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) إضافة إلى مجموعة الرقع الصغيرة القابلة للتدقيق في
-[`patches/`](../../patches/). يبنيه الـ CI؛ ويمكنك إعادة إنتاجه محليًا.
+[`patches/`](../../patches/). تُبنى الملفات الثنائية محليًا وتُودَع؛ ولا يفعل الـ CI سوى التحقق منها (انظر أدناه).
 
 ## بداية سريعة
 
@@ -71,7 +71,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 مكتبة C في Android (bionic) لا توفّر `crypt()` ولا `crypt_r()` ولا قاعدة بيانات shadow. ولا يكشف الـ NDK
 أيّ `<crypt.h>`. لذا فمسار كلمة المرور القياسي في Dropbear، الذي يستدعي `crypt(password, salt)` ويقارن مع
 `/etc/shadow`، لا يمكن ببساطة بناؤه ولا تشغيله على Android. كما لا يوجد `libcrypt` للربط معها، وجلب
-`libcrypto` من OpenSSL لمجرد تجزئة كلمة مرور سيكون اعتمادًا كبيرًا وثقيلًا لملف ثنائي ساكن.
+`libcrypto` من OpenSSL لمجرد تجزئة كلمة مرور سيكون اعتمادًا كبيرًا وثقيلًا لملف ثنائي يحمل تعميته الخاصة.
 
 **جوابنا:** عدم استخدام `crypt()` إطلاقًا. تتحقق مصادقة كلمة المرور من كلمة المرور المقدَّمة باستخدام
 **PBKDF2-HMAC-SHA256** مقابل ملف تجزئة (`DROPBEAR_PASSWD_FILE`)، وهو دالة اشتقاق مفاتيح (KDF) عامة
@@ -162,7 +162,7 @@ Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا
 ## الأدوات المُضمَّنة: sftp-server وscp وrsync
 
 يترجم `scripts/build-bundles.sh` تقاطعيًا أدوات نقل الملفات كملفات ثنائية ديناميكية إلى `module/bin/<abi>/`.
-يعيد الـ CI بناءه مباشرة بعد `build.sh` لإثبات أن الملفات الثنائية المُودَعة قابلة لإعادة الإنتاج.
+شغّله مباشرة بعد `build.sh`.
 
 - **rsync** (مع popt + zlib مُضمَّنين) يُترجَم نظيفًا بمجرد أن تُخبر `configure` الخاص به أن bionic لا تملك
   `lutimes` (`ac_cv_func_lutimes=no`).
@@ -173,7 +173,7 @@ OpenSSH على Android صعب المراس مثل قصة crypt() أعلاه، ل
 خاطئ عند الترجمة التقاطعية. يُرمِّز السكربت الإصلاح؛ وللتوثيق، القطع هي:
 
 1. **بذرة ذاكرة مؤقتة لدوال تفتقر إليها bionic** لكن configure يظنّ أنها موجودة، ليُترجَم بدلًا منها نسخ
-   compat: `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   compat: `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** بدونهما يفعل `defines.h` الخاص بـ
@@ -186,7 +186,7 @@ OpenSSH على Android صعب المراس مثل قصة crypt() أعلاه، ل
    `getpwent()`/`crypt()` دون شرط (bionic لا تملك أيًّا منهما)، ويستخدم `getrrsetbyname.c` بنى داخلية في
    الـ resolver لا تكشفها bionic. ولا يستخدم أيًّا منهما `sftp-server` ولا `scp`.
 5. **`-Wl,--allow-multiple-definition`.** إن `reallocarray` هو الصورة المرآتية للدوال في (1): لا
-   *تُصرّح* bionic عنه في API 24، فيُترجِم OpenSSH بديله الخاص، لكن **الرمز** موجود فعلًا في `libc.a`،
+   *تُصرّح* bionic عنه في API 28، فيُترجِم OpenSSH بديله الخاص، لكن **الرمز** موجود فعلًا في `libc.a`،
    فيتصادمان عند الربط. والسماح بالتكرار يأخذ نسخة bionic، وهذا جيّد.
 6. **حماية `pw_gecos` من NULL في `pwcopy()`.** تُرجِع `getpwuid()` في bionic قيمة `pw_gecos` تساوي `NULL`
    (لا يحتفظ Android بحقل GECOS). ويحمي `pwcopy()` في OpenSSH الحقل `pw_passwd` من `NULL` لكن ليس

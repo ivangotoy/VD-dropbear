@@ -30,8 +30,8 @@
 
 # Configuration
 
-Les réglages résident dans `/data/adb/vddropbear/config` (initialisés depuis
-`module/common/config.default` au premier démarrage). La **WebUI** édite ce fichier pour vous, vous
+Les réglages résident dans `/data/adb/vddropbear/config` (créés depuis
+`module/common/config.default` à l'installation, et au démarrage seulement s'ils manquent). La **WebUI** édite ce fichier pour vous, vous
 pouvez aussi l'éditer à la main. Il est sourcé comme du shell, alors utilisez `KEY=value` sans espaces
 autour du `=`. Les réglages ne sont pas secrets et résident dans un stockage chiffré par appareil, les
 secrets (host keys, clés autorisées, hachages de mots de passe) résident dans le magasin de secrets,
@@ -71,7 +71,7 @@ fait le bind sur loopback plutôt que sur chaque interface.
 
 ## Authentification
 
-Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **root** par défaut, ou un compte à privilèges réduits (`shell`, `system`). Les clés sont la valeur par défaut, les mots de passe sont optionnels.
+Une connexion s'exécute sous le compte avec lequel vous vous authentifiez. Une clé ne connecte qu'en tant que **root** ; un compte à privilèges réduits (`shell`, `system`) nécessite un compte à mot de passe. Les clés sont la valeur par défaut, les mots de passe sont optionnels.
 
 | Key | Default | Signification |
 |-----|---------|---------|
@@ -122,7 +122,7 @@ Il contient la host key, `authorized_keys` et le fichier de hachages `passwd`. V
 
 La langue, le thème et l'échelle de l'interface de la WebUI ne font **pas** partie de cette
 configuration. Ce sont des réglages d'affichage personnels, conservés par la WebUI sur l'appareil et
-choisis dans son onglet **Interface**, sans effet sur le démon ni sur le fichier de configuration.
+choisis sous **Interface** dans son onglet **Paramètres**, sans effet sur le démon ni sur le fichier de configuration.
 Voir le [guide de l'utilisateur](USER-GUIDE.md).
 
 <!-- doc-footer -->

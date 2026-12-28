@@ -44,8 +44,8 @@ Instale o zip do módulo no gerenciador **KernelSU**, **APatch** ou **Magisk** (
 
 ## 2. Adicionar uma chave (recomendado)
 
-Na WebUI, em **Authorized keys**, cole a sua chave pública (`ssh-ed25519 AAAA... you@host`) e
-pressione **Add key**. As chaves são o padrão e a forma mais segura de entrar.
+Na WebUI, em **Chaves autorizadas**, cole a sua chave pública (`ssh-ed25519 AAAA... you@host`) e
+pressione **Adicionar chave**. As chaves são o padrão e a forma mais segura de entrar.
 
 Para gerar uma chave no seu computador, caso não tenha uma:
 
@@ -57,16 +57,16 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Ou definir uma senha
 
 O login por senha é desativado por padrão (um login é root por padrão, então as chaves são preferíveis). Para
-ativá-lo, ligue **Password login** nas configurações e, em **Password accounts**, defina uma senha para
+ativá-lo, ligue **Login por senha** nas configurações e, em **Contas com senha**, defina uma senha para
 o usuário de login. O hash é calculado no seu navegador com PBKDF2, a senha em si nunca sai da página.
 
 ## 4. Escolher uma porta e onde escutar
 
-Em **Settings**, defina a **Port** e escolha os binds. Por padrão o VD Dropbear escuta apenas no
+Em **Configurações**, defina a **Porta** e escolha os binds. Por padrão o VD Dropbear escuta apenas no
 **loopback**, para alcançá-lo a partir da sua LAN ou de uma VPN, habilite as interfaces que quiser.
-Evite **Listen on all interfaces**, a menos que compreenda a exposição.
+Evite **Escutar em todas as interfaces**, a menos que compreenda a exposição.
 
-Pressione **Save & restart** para aplicar e então **Start**, se ainda não estiver em execução.
+Pressione **Salvar e reiniciar** para aplicar e então **Iniciar**, se ainda não estiver em execução.
 
 ## 5. Conectar
 
@@ -86,7 +86,7 @@ Para transferências mais rápidas e estáveis, sem rede nenhuma no caminho, alc
 
 1. Conecte o cabo e, no telefone, ative o **tethering USB** (Configurações -> Rede -> Ponto de acesso e tethering).
 2. O telefone entra numa pequena rede só de USB, geralmente em `192.168.42.129`.
-3. Lá no passo 4 acima, adicione esse endereço aos **binds específicos** (`LISTEN_ADDRESSES`) e deixe **todas as interfaces** desligado, para o daemon responder só pelo cabo.
+3. Lá no passo 4 acima, adicione esse endereço a **Vínculos extras** (`LISTEN_ADDRESSES`) e deixe **todas as interfaces** desligado, para o daemon responder só pelo cabo.
 
 Então conecte no endereço USB em vez do sem fio:
 
@@ -103,20 +103,20 @@ Se `192.168.42.129` não for o endereço no seu aparelho, veja a interface USB d
 Por padrão, o daemon inicia apenas **depois** que você desbloqueia o dispositivo uma vez (AFU), porque
 seus segredos ficam no armazenamento criptografado por credencial. Se você precisar de SSH **antes** do
 primeiro desbloqueio (por exemplo, para desbloquear um dispositivo remotamente após um reboot) ligue
-**Start before first unlock (BFU)**. Os segredos então vão para o armazenamento
+**Iniciar antes do primeiro desbloqueio (BFU)**. Os segredos então vão para o armazenamento
 criptografado por dispositivo, que é legível antes do desbloqueio: um trade-off deliberado e
 documentado. Veja [Modelo de segurança](../../README.pt.md#modelo-de-segurança) no README.
 
 ## 7. Controlando o daemon
 
-- **WebUI:** Start / Stop / Restart, e status ao vivo (em execução, PID, porta, modo, impressão
+- **WebUI:** Iniciar / Parar / Reiniciar, e status ao vivo (em execução, PID, porta, modo, impressão
   digital da chave de host).
 - **Botão Action do gerenciador:** inicia o daemon se estiver parado.
 - Ele também inicia automaticamente no boot (a menos que você desative).
 
 ## 8. Personalize a interface
 
-A aba **Interface** ajusta a WebUI a você, sem mexer no daemon:
+A seção **Interface** da aba **Configurações** ajusta a WebUI a você, sem mexer no daemon:
 
 - **Idioma.** Escolha entre 22 idiomas. O layout acompanha automaticamente as escritas da direita para
   a esquerda (árabe, persa).
@@ -128,10 +128,11 @@ como o daemon SSH funciona.
 
 ## Solução de problemas
 
-- **Não inicia.** Verifique `/data/adb/vddropbear/state/daemon.log`. Certifique-se de que **Enabled**
+- **Não inicia.** Verifique `/data/adb/vddropbear/state/daemon.log`. Certifique-se de que **Ativado na inicialização**
   está ligado e de que uma chave de host pôde ser gerada.
 - **Chave rejeitada.** Confirme que a linha da chave pública está exatamente como o seu cliente a
-  oferece e que o nome de usuário com que você faz login é um que o sistema resolve (geralmente `root`).
+  oferece e que você faz login como `root`: com chaves só se entra como root (`shell` ou `system` precisa de uma
+  conta com senha).
 - **Não consigo conectar de outra máquina.** Você provavelmente ainda está vinculado apenas ao loopback.
   Habilite a interface de que precisa e reinicie.
 - **SFTP/scp falha, mas o shell funciona.** Verifique se o `sftp-server` incluído foi distribuído para

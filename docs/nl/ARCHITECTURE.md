@@ -58,7 +58,9 @@ De SSH-server blijft upstream Dropbear, onze wijzigingen zijn een paar controlee
 - een neutrale, tijdens runtime configureerbare identiteitsbanner;
 - `authorized_keys` die wordt gelezen vanuit een via de omgeving ingesteld pad (zodat sleutels in de geheimenopslag staan);
 - wachtwoordauthenticatie tegen een PBKDF2-hashbestand in plaats van de systeem-`crypt()`/shadow, die Android niet heeft (zie [BUILDING.md](../BUILDING.md));
-- een patch voor de sessie-home en login-shell zodat `HOME_DIR` en `LOGIN_SHELL` effect hebben (bionic heeft geen `/etc/passwd`, dus zonder deze patch lagen de home en shell van root vast).
+- een patch voor de sessie-home en login-shell zodat `HOME_DIR` en `LOGIN_SHELL` effect hebben (bionic heeft geen `/etc/passwd`, dus zonder deze patch lagen de home en shell van root vast);
+- `/system/bin/sh` geaccepteerd als login-shell op Android, dat geen `/etc/shells` heeft;
+- een ge-escapete `\"` in een `command="..."` van `authorized_keys` beëindigt de optielijst niet meer.
 
 ## De WebUI
 

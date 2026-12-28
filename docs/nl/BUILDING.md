@@ -32,7 +32,7 @@
 
 VD Dropbear levert de **[Dropbear](https://github.com/mkj/dropbear) upstream** (de tag vastgezet in
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) plus de kleine, controleerbare patchset in
-[`patches/`](../../patches/). De CI bouwt het, je kunt het lokaal reproduceren.
+[`patches/`](../../patches/). De binaries worden lokaal gebouwd en gecommit; de CI controleert ze alleen (zie hieronder).
 
 ## Snel starten
 
@@ -73,7 +73,8 @@ De C-bibliotheek van Android (bionic) biedt geen `crypt()`, `crypt_r()`, noch ee
 NDK stelt geen `<crypt.h>` beschikbaar. Dus het standaard wachtwoordpad van Dropbear, dat `crypt(password,
 salt)` aanroept en vergelijkt met `/etc/shadow`, kan simpelweg niet gebouwd of uitgevoerd worden op
 Android. Er is ook geen `libcrypt` om tegen te linken, en OpenSSL's `libcrypto` binnenhalen enkel voor
-een wachtwoord-hash zou een grote, onhandige afhankelijkheid zijn voor een statisch binary.
+een wachtwoord-hash zou een grote, onhandige afhankelijkheid zijn voor een binary die zijn
+eigen crypto meebrengt.
 
 **Ons antwoord:** `crypt()` helemaal niet gebruiken. Wachtwoord-auth verifieert het aangeboden
 wachtwoord met **PBKDF2-HMAC-SHA256** tegen een hash-bestand (`DROPBEAR_PASSWD_FILE`), een publieke,
@@ -175,8 +176,7 @@ hangt er sowieso niet van af.)
 ## Ingebedde tools: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` cross-compileert de bestandsoverdracht-tools als dynamische binaries naar
-`module/bin/<abi>/`. De CI herbouwt het direct na `build.sh` om te bewijzen dat de gecommitte binaries
-reproduceerbaar zijn.
+`module/bin/<abi>/`. Voer het direct na `build.sh` uit.
 
 - **rsync** (met ingebedde popt + zlib) compileert schoon zodra je zijn configure vertelt dat bionic
   geen `lutimes` heeft (`ac_cv_func_lutimes=no`).
@@ -189,8 +189,8 @@ verscheidene libc-functies verkeerd detecteert bij cross-compileren. Het script 
 de volledigheid zijn de onderdelen:
 
 1. **Een cache-seed van functies die bionic mist** maar die configure denkt te hebben, zodat in plaats
-   daarvan de compat-versies gecompileerd worden: `recallocarray`, `close_range`, `getentropy`,
-   `getrandom`, `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
+   daarvan de compat-versies gecompileerd worden: `recallocarray`, `close_range`,
+   `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`,
    `strtonum`, `pledge`, `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Zonder deze doet OpenSSH's
    `defines.h` een `#define __sentinel__` (leeg), wat vervolgens bionics eigen
@@ -204,7 +204,7 @@ de volledigheid zijn de onderdelen:
    gebruikt resolver-interna die bionic niet blootstelt. Geen van beide wordt gebruikt door
    `sftp-server` of `scp`.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` is het spiegelbeeld van de functies in (1):
-   bionic *declareert* het niet in API 24, dus OpenSSH compileert zijn eigen compat, maar het **symbool**
+   bionic *declareert* het niet in API 28, dus OpenSSH compileert zijn eigen compat, maar het **symbool**
    bestaat wel degelijk in `libc.a`, dus de twee botsen bij het linken. Het duplicaat toestaan neemt dat
    van bionic, wat prima is.
 6. **`pw_gecos` tegen NULL beschermen in `pwcopy()`.** bionics `getpwuid()` geeft een `NULL`-`pw_gecos`

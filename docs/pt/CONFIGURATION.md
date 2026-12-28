@@ -30,8 +30,8 @@
 
 # Configuração
 
-As configurações ficam em `/data/adb/vddropbear/config` (semeadas de `module/common/config.default` no
-primeiro boot). A **WebUI** edita esse arquivo para você, você também pode editá-lo à mão. Ele é lido
+As configurações ficam em `/data/adb/vddropbear/config` (criadas a partir de `module/common/config.default` na
+instalação, e no boot só se faltarem). A **WebUI** edita esse arquivo para você, você também pode editá-lo à mão. Ele é lido
 como shell, então use `KEY=value` sem espaços em volta do `=`. As configurações não são segredo e ficam
 no armazenamento criptografado por dispositivo, os segredos (chaves de host, chaves autorizadas, hashes
 de senha) ficam no cofre de segredos, nunca aqui.
@@ -70,7 +70,7 @@ Dropbear faz bind no loopback em vez de em todas as interfaces.
 
 ## Autenticação
 
-Um login é executado como a conta com a qual você se autentica: **root** por padrão, ou uma conta de menor privilégio (`shell`, `system`). As chaves são o padrão, as senhas são opcionais.
+Um login é executado como a conta com a qual você se autentica. Com uma chave só se entra como **root**; uma conta de menor privilégio (`shell`, `system`) precisa de uma conta com senha. As chaves são o padrão, as senhas são opcionais.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -120,8 +120,8 @@ Ele guarda a chave de host, o `authorized_keys` e o arquivo de hash `passwd`. Ve
 ## Preferências da interface
 
 O idioma, o tema e a escala da interface da WebUI **não** fazem parte desta configuração. São
-configurações pessoais de exibição, mantidas pela WebUI no aparelho e escolhidas na sua aba
-**Interface**, sem efeito sobre o daemon ou o arquivo de configuração. Veja o [guia do usuário](USER-GUIDE.md).
+configurações pessoais de exibição, mantidas pela WebUI no aparelho e escolhidas em
+**Interface**, na sua aba **Configurações**, sem efeito sobre o daemon ou o arquivo de configuração. Veja o [guia do usuário](USER-GUIDE.md).
 
 <!-- doc-footer -->
 

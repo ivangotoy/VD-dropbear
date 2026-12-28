@@ -30,7 +30,7 @@
 
 # 配置
 
-设置存放在 `/data/adb/vddropbear/config` 中（首次启动时从 `module/common/config.default` 初始填充）。**WebUI**
+设置存放在 `/data/adb/vddropbear/config` 中（安装时从 `module/common/config.default` 创建，开机时仅在缺失时创建）。**WebUI**
 会替你编辑这个文件；你也可以手动编辑它。它以 shell 方式被 source，因此请使用 `KEY=value`，`=` 两侧不留空格。设置
 并非 secret，存放在 device-encrypted 存储中；secret（host keys、authorized keys、密码哈希）存放在 secret 存储中，
 绝不在此处。
@@ -68,7 +68,7 @@
 
 ## 认证
 
-登录会以你用于认证的账户身份运行：默认为 **root**，也可以是权限更低的账户（`shell`、`system`）。密钥是默认方式；密码则需主动启用。
+登录会以你用于认证的账户身份运行。密钥只能以 **root** 身份登录；权限更低的账户（`shell`、`system`）需要密码账户。密钥是默认方式；密码则需主动启用。
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -116,7 +116,7 @@
 
 ## 界面首选项
 
-WebUI 的语言、主题和界面缩放**不**属于本配置的一部分。它们是个人显示设置，由 WebUI 保存在设备上，并在其 **界面** 标签页中选择，不会影响守护进程或配置文件。参见[用户指南](USER-GUIDE.md)。
+WebUI 的语言、主题和界面缩放**不**属于本配置的一部分。它们是个人显示设置，由 WebUI 保存在设备上，并在其 **设置** 标签页的 **界面** 部分选择，不会影响守护进程或配置文件。参见[用户指南](USER-GUIDE.md)。
 
 <!-- doc-footer -->
 

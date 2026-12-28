@@ -44,8 +44,8 @@ Wgraj zip modułu w menedżerze **KernelSU**, **APatch** lub **Magisk** (albo z 
 
 ## 2. Dodaj klucz (zalecane)
 
-W WebUI, w sekcji **Authorized keys**, wklej swój klucz publiczny (`ssh-ed25519 AAAA... you@host`)
-i naciśnij **Add key**. Klucze są domyślne i stanowią najbezpieczniejszą drogę wejścia.
+W WebUI, w sekcji **Autoryzowane klucze**, wklej swój klucz publiczny (`ssh-ed25519 AAAA... you@host`)
+i naciśnij **Dodaj klucz**. Klucze są domyślne i stanowią najbezpieczniejszą drogę wejścia.
 
 Aby wygenerować klucz na swoim komputerze, jeśli go nie masz:
 
@@ -57,17 +57,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Albo ustaw hasło
 
 Logowanie hasłem jest domyślnie wyłączone (logowanie domyślnie to root, więc klucze są preferowane). Aby je
-włączyć, włącz **Password login** w ustawieniach, a następnie w sekcji **Password accounts** ustaw hasło
+włączyć, włącz **Logowanie hasłem** w ustawieniach, a następnie w sekcji **Konta z hasłem** ustaw hasło
 dla użytkownika logowania. Hash jest obliczany w Twojej przeglądarce za pomocą PBKDF2, samo hasło nigdy
 nie opuszcza strony.
 
 ## 4. Wybierz port i gdzie nasłuchiwać
 
-W sekcji **Settings** ustaw **Port** i wybierz powiązania. Domyślnie VD Dropbear nasłuchuje tylko na
+W sekcji **Ustawienia** ustaw **Port** i wybierz powiązania. Domyślnie VD Dropbear nasłuchuje tylko na
 **loopbacku**, aby dotrzeć do niego z sieci LAN lub VPN, włącz interfejsy, których potrzebujesz. Unikaj
-opcji **Listen on all interfaces**, chyba że rozumiesz związane z tym narażenie.
+opcji **Nasłuchuj na wszystkich interfejsach**, chyba że rozumiesz związane z tym narażenie.
 
-Naciśnij **Save & restart**, aby zastosować zmiany, a następnie **Start**, jeśli jeszcze
+Naciśnij **Zapisz i uruchom ponownie**, aby zastosować zmiany, a następnie **Uruchom**, jeśli jeszcze
 nie działa.
 
 ## 5. Połącz się
@@ -88,7 +88,7 @@ Aby przesyłać szybciej i stabilniej, zupełnie bez sieci, połącz się z demo
 
 1. Podłącz kabel, a w telefonie włącz **tethering USB** (Ustawienia -> Sieć -> Hotspot i tethering).
 2. Telefon dołącza do małej sieci tylko-USB, zwykle pod `192.168.42.129`.
-3. W kroku 4 powyżej dodaj ten adres do **konkretnych powiązań** (`LISTEN_ADDRESSES`) i zostaw **wszystkie interfejsy** wyłączone, aby demon odpowiadał tylko przez kabel.
+3. W kroku 4 powyżej dodaj ten adres do pola **Dodatkowe bindowania** (`LISTEN_ADDRESSES`) i zostaw **wszystkie interfejsy** wyłączone, aby demon odpowiadał tylko przez kabel.
 
 Następnie połącz się z adresem USB zamiast bezprzewodowego:
 
@@ -104,21 +104,20 @@ Jeśli `192.168.42.129` to nie jest adres na Twoim urządzeniu, sprawdź interfe
 
 Domyślnie demon uruchamia się dopiero **po** jednokrotnym odblokowaniu urządzenia (AFU), ponieważ jego
 sekrety znajdują się w magazynie szyfrowanym poświadczeniami. Jeśli potrzebujesz SSH **przed** pierwszym
-odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie) włącz **Start before
-first unlock (BFU)**. Sekrety trafiają wtedy do magazynu szyfrowanego na poziomie urządzenia,
+odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie) włącz **Uruchom przed pierwszym odblokowaniem (BFU)**. Sekrety trafiają wtedy do magazynu szyfrowanego na poziomie urządzenia,
 który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Zobacz
 [Model bezpieczeństwa](../../README.pl.md#model-bezpieczeństwa) w README.
 
 ## 7. Sterowanie demonem
 
-- **WebUI:** Start / Stop / Restart oraz status na żywo (działa, PID, port, tryb,
+- **WebUI:** Uruchom / Zatrzymaj / Uruchom ponownie oraz status na żywo (działa, PID, port, tryb,
   odcisk klucza hosta).
 - **Przycisk Action menedżera:** uruchamia zatrzymanego demona.
 - Uruchamia się także automatycznie przy starcie (chyba że to wyłączysz).
 
 ## 8. Spersonalizuj interfejs
 
-Karta **Interfejs** dopasowuje WebUI do Ciebie, bez dotykania demona:
+Sekcja **Interfejs** na karcie **Ustawienia** dopasowuje WebUI do Ciebie, bez dotykania demona:
 
 - **Język.** Wybierz spośród 22 języków. Układ automatycznie podąża za pismem od prawej do lewej
   (arabski, perski).
@@ -131,9 +130,10 @@ zmienia sposobu działania demona SSH.
 ## Rozwiązywanie problemów
 
 - **Nie chce się uruchomić.** Sprawdź `/data/adb/vddropbear/state/daemon.log`. Upewnij się, że opcja
-  **Enabled** jest aktywna i że klucz hosta mógł zostać wygenerowany.
+  **Włączony przy starcie** jest aktywna i że klucz hosta mógł zostać wygenerowany.
 - **Klucz odrzucony.** Potwierdź, że linia klucza publicznego jest dokładnie taka, jaką oferuje Twój
-  klient, oraz że nazwa użytkownika, pod którą się logujesz, jest tą, którą system rozpoznaje (zwykle `root`).
+  klient, oraz że logujesz się jako `root`: kluczem zalogujesz się tylko jako root (`shell` lub `system`
+  wymaga konta z hasłem).
 - **Nie można połączyć się z innego komputera.** Prawdopodobnie wciąż jesteś powiązany tylko z
   loopbackiem. Włącz potrzebny interfejs i uruchom ponownie.
 - **SFTP/scp zawodzi, ale powłoka działa.** Upewnij się, że dołączony `sftp-server` został dostarczony

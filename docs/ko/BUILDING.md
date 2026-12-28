@@ -31,8 +31,8 @@
 # VD Dropbear 빌드
 
 VD Dropbear는 **[Dropbear](https://github.com/mkj/dropbear) upstream**([`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)에
-고정된 태그)에, [`patches/`](../../patches/)에 있는 작고 감사 가능한 패치 세트를 더해 제공합니다. CI가 이를
-빌드하며, 로컬에서 재현할 수 있습니다.
+고정된 태그)에, [`patches/`](../../patches/)에 있는 작고 감사 가능한 패치 세트를 더해 제공합니다. 바이너리는
+로컬에서 빌드해 커밋하며, CI는 검사만 합니다(아래 참고).
 
 ## 빠른 시작
 
@@ -71,7 +71,7 @@ Android에는 **둘 다 없고**, 이는 빌드와 세 군데에서 충돌합니
 Android의 C 라이브러리(bionic)는 `crypt()`도, `crypt_r()`도, shadow 데이터베이스도 제공하지 않습니다. NDK는
 어떤 `<crypt.h>`도 노출하지 않습니다. 따라서 `crypt(password, salt)`를 호출하고 `/etc/shadow`와 비교하는
 Dropbear의 표준 비밀번호 경로는 Android에서 아예 빌드도 실행도 할 수 없습니다. 링크할 `libcrypt`도 없고,
-비밀번호 해시 하나를 위해 OpenSSL의 `libcrypto`를 끌어들이는 것은 정적 바이너리에 크고 거추장스러운 의존성이
+비밀번호 해시 하나를 위해 OpenSSL의 `libcrypto`를 끌어들이는 것은 자체 암호를 내장한 바이너리에 크고 거추장스러운 의존성이
 될 것입니다.
 
 **우리의 답:** `crypt()`를 전혀 쓰지 않는 것입니다. 비밀번호 인증은 제시된 비밀번호를 해시 파일
@@ -166,7 +166,7 @@ PTY는 바로 동작합니다. (exec, SFTP, rsync, 포트 포워딩 같은 비�
 ## 임베드 도구: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh`는 파일 전송 도구들을 동적 바이너리로 `module/bin/<abi>/`에 교차 컴파일합니다.
-CI는 `build.sh` 직후에 이를 다시 빌드하여 커밋된 바이너리가 재현 가능함을 증명합니다.
+`build.sh` 직후에 실행하십시오.
 
 - **rsync**(임베드된 popt + zlib 포함)는 그 configure에 bionic에 `lutimes`가 없다고 알려주면
   (`ac_cv_func_lutimes=no`) 깔끔하게 컴파일됩니다.
@@ -177,7 +177,7 @@ Android에서 OpenSSH는 위의 crypt() 이야기만큼 까다롭습니다. 교�
 잘못 감지하기 때문입니다. 스크립트가 그 수정을 인코딩합니다. 기록을 위해 그 조각들은 다음과 같습니다:
 
 1. **bionic에 없는데 configure가 있다고 여기는 함수들의 캐시 seed**. 대신 compat 버전이 컴파일되도록 합니다:
-   `recallocarray`, `close_range`, `getentropy`, `getrandom`, `nl_langinfo`,
+   `recallocarray`, `close_range`,
    `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`, `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** 이것들이 없으면 OpenSSH의 `defines.h`가
    `#define __sentinel__`(빈)을 하고, 그러면 `<unistd.h>`에 있는 bionic 자신의 `__attribute__((__sentinel__(1)))`을
@@ -188,7 +188,7 @@ Android에서 OpenSSH는 위의 crypt() 이야기만큼 까다롭습니다. 교�
 4. **compat 라이브러리에서 `xcrypt.o`와 `getrrsetbyname.o` 제외.** `xcrypt.c`는 무조건 `getpwent()`/`crypt()`를
    호출하고(bionic에는 둘 다 없음), `getrrsetbyname.c`는 bionic이 노출하지 않는 resolver 내부를 사용합니다. 둘 다
    `sftp-server`나 `scp`가 사용하지 않습니다.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray`는 (1)의 함수들의 거울상입니다. bionic은 API 24에서 그것을
+5. **`-Wl,--allow-multiple-definition`.** `reallocarray`는 (1)의 함수들의 거울상입니다. bionic은 API 28에서 그것을
    *선언하지 않으므로* OpenSSH가 자체 compat를 컴파일하지만, **심볼**은 `libc.a`에 분명히 존재하므로 둘이 링크 시
    충돌합니다. 중복을 허용하면 bionic 것을 취하며, 그것으로 괜찮습니다.
 6. **`pwcopy()`에서 `pw_gecos`를 NULL로부터 보호.** bionic의 `getpwuid()`는 `NULL`인 `pw_gecos`를 반환합니다

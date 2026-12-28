@@ -30,8 +30,8 @@
 
 # Konfiguration
 
-Einstellungen liegen in `/data/adb/vddropbear/config` (beim ersten Booten aus
-`module/common/config.default` befüllt). Die **WebUI** bearbeitet diese Datei für dich, du kannst sie
+Einstellungen liegen in `/data/adb/vddropbear/config` (bei der Installation aus
+`module/common/config.default` angelegt, beim Booten nur, wenn sie fehlt). Die **WebUI** bearbeitet diese Datei für dich, du kannst sie
 auch von Hand bearbeiten. Sie wird als Shell eingelesen, verwende also `KEY=value` ohne Leerzeichen um
 `=`. Einstellungen sind nicht geheim und liegen auf gerätverschlüsseltem Speicher, Geheimnisse
 (Host-Schlüssel, autorisierte Schlüssel, Passwort-Hashes) liegen im Geheimnisspeicher, nie hier.
@@ -71,7 +71,7 @@ leerst, bindet VD Dropbear an Loopback statt an jede Schnittstelle.
 
 ## Authentifizierung
 
-Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standardmäßig **root**, oder ein Konto mit geringeren Rechten (`shell`, `system`). Schlüssel sind der Standard, Passwörter sind optional.
+Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst. Mit einem Schlüssel meldest du dich nur als **root** an; ein Konto mit geringeren Rechten (`shell`, `system`) braucht ein Passwort-Konto. Schlüssel sind der Standard, Passwörter sind optional.
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
@@ -121,8 +121,8 @@ Passwort-Hashes siehe [BUILDING.md](../BUILDING.md).
 ## Oberflächeneinstellungen
 
 Sprache, Design und Oberflächenskalierung der WebUI sind **nicht** Teil dieser Konfiguration. Es sind
-persönliche Anzeigeeinstellungen, die die WebUI auf dem Gerät vorhält und die in ihrem Tab
-**Oberfläche** gewählt werden, ohne Wirkung auf den Daemon oder die Konfigurationsdatei. Siehe
+persönliche Anzeigeeinstellungen, die die WebUI auf dem Gerät vorhält und die unter
+**Oberfläche** in ihrem Tab **Einstellungen** gewählt werden, ohne Wirkung auf den Daemon oder die Konfigurationsdatei. Siehe
 [Benutzerhandbuch](USER-GUIDE.md).
 
 <!-- doc-footer -->

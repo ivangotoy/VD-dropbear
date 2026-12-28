@@ -38,7 +38,7 @@
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -56,14 +56,14 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 مجموعة التصحيحات مُصمَّمة عمداً لتكون بالحد الأدنى وقابلة للتدقيق: سلسلة هوية محايدة/قابلة للضبط،
 ومسارات تُحدَّد عبر الإعدادات لـ `authorized_keys` وملف كلمة المرور، وتصحيح للدليل الرئيسي للجلسة
-وصدفة الدخول. من فضلك أبقِ التصحيحات الجديدة صغيرة وموثَّقة ومبرَّرة في الـ PR.
+وصدفة الدخول، وقبول `/system/bin/sh` صدفةَ دخول، وعلامة اقتباس مُهرَّبة في قائمة خيارات `authorized_keys`. من فضلك أبقِ التصحيحات الجديدة صغيرة وموثَّقة ومبرَّرة في الـ PR.
 
 ## طلبات الدمج
 
 - تغيير منطقي واحد لكل PR؛ واوصف الدافع والأثر الأمني.
 - التزم بأسلوب الصدفة القائم (POSIX `sh` / Android `mksh`؛ دون bashisms).
 - كل ملف يحمل ترويسة SPDX قصيرة. أبقِها.
-- حدّث [`CHANGELOG.md`](../../CHANGELOG.md) تحت `[Unreleased]` عند أي تغيير حقيقي يراه المستخدم.
+- حدّث [`CHANGELOG.md`](../../CHANGELOG.md) عند أي تغيير حقيقي يراه المستخدم.
 - بتقديمك PR فإنك توافق على ترخيص مساهمتك بموجب رخصة [Apache-2.0](../../LICENSE) الخاصة بالمشروع.
 
 ## الترجمات

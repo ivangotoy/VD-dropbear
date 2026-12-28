@@ -62,10 +62,10 @@ trạng thái ở dạng văn bản thuần) một tác nhân có thể tự tì
 
 Đây là root, nên hãy đối xử với nó như root:
 
-- cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn, và trỏ nó tới một tài khoản có đặc quyền thấp hơn (`shell`) nếu bạn muốn giới hạn tầm với của nó;
+- cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn; khóa chỉ đăng nhập được với tư cách root, nên hãy cấp cho nó một tài khoản mật khẩu cho `shell` nếu bạn muốn giới hạn tầm với của nó;
 - giới hạn các bind vào những mạng bạn tin cậy: loopback hoặc một VPN thay vì Internet mở
   (xem [Cấu hình](CONFIGURATION.md));
-- giữ xác thực bằng mật khẩu tắt, một khóa có thể thu hồi và không bao giờ phải gõ ra;
+- giữ xác thực bằng mật khẩu tắt, trừ khi tác nhân có tài khoản mật khẩu cho `shell` như trên, một khóa có thể thu hồi và không bao giờ phải gõ ra;
 - bạn có thể thu hồi một khóa hoặc dừng daemon bất cứ lúc nào từ WebUI;
 - hãy nhớ một kết nối mặc định là một phiên root đầy đủ. Chỉ trao cho tác nhân phạm vi mà nó cần.
 

@@ -58,7 +58,9 @@ SSHサーバーはupstreamのDropbearのままで、私たちの変更はレビ�
 - 中立で、ランタイムに設定可能なアイデンティティバナー；
 - 環境変数で設定したパスから読み込む `authorized_keys`（これにより鍵はシークレットストアに置かれる）；
 - Androidにはないシステムの `crypt()`/shadow の代わりに、PBKDF2ハッシュファイルに対して行うパスワード認証（[BUILDING.md](../BUILDING.md) を参照）；
-- セッションのホームとログインシェルのパッチ。これにより `HOME_DIR` と `LOGIN_SHELL` が有効になります（bionic には `/etc/passwd` がないため、これがなければ root のホームとシェルは固定されていました）。
+- セッションのホームとログインシェルのパッチ。これにより `HOME_DIR` と `LOGIN_SHELL` が有効になります（bionic には `/etc/passwd` がないため、これがなければ root のホームとシェルは固定されていました）；
+- `/etc/shells` がない Android で、`/system/bin/sh` をログインシェルとして受け入れる；
+- `authorized_keys` の `command="..."` 内のエスケープされた `\"` で、オプションリストが終わらなくなった。
 
 ## WebUI
 

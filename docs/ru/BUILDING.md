@@ -32,7 +32,7 @@
 
 VD Dropbear поставляет **[Dropbear](https://github.com/mkj/dropbear) upstream** (тег, закреплённый в
 [`UPSTREAM_VERSION`](../../UPSTREAM_VERSION)) плюс небольшой проверяемый набор патчей в
-[`patches/`](../../patches/). CI собирает его, вы можете воспроизвести это локально.
+[`patches/`](../../patches/). Бинарники собираются локально и коммитятся; CI только сверяет их (см. ниже).
 
 ## Быстрый старт
 
@@ -72,7 +72,7 @@ Android **нет ни того, ни другого**, и это сталкив�
 предоставляет никакого `<crypt.h>`. Поэтому стандартный путь пароля в Dropbear, который вызывает
 `crypt(password, salt)` и сравнивает с `/etc/shadow`, просто невозможно собрать или запустить на Android.
 Нет также никакой `libcrypt` для линковки, а тянуть `libcrypto` из OpenSSL только ради хеша пароля было
-бы крупной, неуклюжей зависимостью для статического бинарника.
+бы крупной, неуклюжей зависимостью для бинарника с собственной криптографией.
 
 **Наш ответ:** вообще не использовать `crypt()`. Аутентификация по паролю проверяет предъявленный пароль
 с помощью **PBKDF2-HMAC-SHA256** против файла хешей (`DROPBEAR_PASSWD_FILE`), публичной, стандартной, с
@@ -170,8 +170,7 @@ Dropbear обнаруживает его с помощью NDK (`HAVE_OPENPTY` �
 ## Встроенные инструменты: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` кросс-компилирует инструменты передачи файлов как динамические бинарники в
-`module/bin/<abi>/`. CI пересобирает его сразу после `build.sh`, чтобы доказать, что закоммиченные
-бинарники воспроизводимы.
+`module/bin/<abi>/`. Запускайте его сразу после `build.sh`.
 
 - **rsync** (со встроенными popt + zlib) компилируется чисто, как только вы сообщаете его configure, что
   в bionic нет `lutimes` (`ac_cv_func_lutimes=no`).
@@ -184,8 +183,8 @@ OpenSSH на Android так же капризен, как история crypt()
 части таковы:
 
 1. **Seed кеша функций, которых нет в bionic**, но которые configure считает имеющимися, чтобы вместо
-   них компилировались compat-версии: `recallocarray`, `close_range`, `getentropy`, `getrandom`,
-   `nl_langinfo`, `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
+   них компилировались compat-версии: `recallocarray`, `close_range`,
+   `setpwent`/`getpwent`/`endpwent`, `crypt`, `futimes`, `lutimes`, `strtonum`, `pledge`,
    `explicit_bzero`.
 2. **`-DHAVE_ATTRIBUTE__SENTINEL__=1 -DHAVE_ATTRIBUTE__NONNULL__=1`.** Без них `defines.h` OpenSSH делает
    `#define __sentinel__` (пусто), что затем портит собственный `__attribute__((__sentinel__(1)))`
@@ -198,7 +197,7 @@ OpenSSH на Android так же капризен, как история crypt()
    части резолвера, которые bionic не предоставляет. Ни то, ни другое не используется `sftp-server` или
    `scp`.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` это зеркальное отражение функций из (1): bionic
-   не *объявляет* её в API 24, поэтому OpenSSH компилирует собственный compat, но **символ** всё же есть
+   не *объявляет* её в API 28, поэтому OpenSSH компилирует собственный compat, но **символ** всё же есть
    в `libc.a`, так что при линковке они сталкиваются. Разрешение дубликата берёт вариант из bionic, что
    нормально.
 6. **Защита `pw_gecos` от NULL в `pwcopy()`.** `getpwuid()` из bionic возвращает `NULL`-овый `pw_gecos`

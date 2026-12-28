@@ -92,7 +92,9 @@ Der SSH-Server bleibt Upstream-Dropbear, unsere Ã„nderungen sind einige wenige Ã
 - Passwort-Authentifizierung gegen eine PBKDF2-Hash-Datei statt gegen das systemeigene
   `crypt()`/shadow, das Android fehlt (siehe [BUILDING.md](../BUILDING.md));
 - ein Sitzungs-Home- und Login-Shell-Patch, damit `HOME_DIR` und `LOGIN_SHELL` wirksam werden (bionic
-  hat kein `/etc/passwd`, ohne ihn waren Home und Shell von root fest).
+  hat kein `/etc/passwd`, ohne ihn waren Home und Shell von root fest);
+- `/system/bin/sh` wird unter Android als Login-Shell akzeptiert, denn dort gibt es kein `/etc/shells`;
+- ein maskiertes `\"` in `command="..."` von `authorized_keys` beendet die Optionsliste nicht mehr.
 
 ## Die WebUI
 

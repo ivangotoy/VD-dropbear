@@ -44,8 +44,8 @@ Modül zip'ini **KernelSU**, **APatch** veya **Magisk** yöneticisinde flaşlay�
 
 ## 2. Bir anahtar ekle (önerilir)
 
-WebUI'de, **Authorized keys** altında, genel anahtarınızı (`ssh-ed25519 AAAA... you@host`) yapıştırın ve
-**Add key**'e basın. Anahtarlar varsayılandır ve en güvenli giriş yoludur.
+WebUI'de, **Yetkili anahtarlar** altında, genel anahtarınızı (`ssh-ed25519 AAAA... you@host`) yapıştırın ve
+**Anahtar ekle**'ye basın. Anahtarlar varsayılandır ve en güvenli giriş yoludur.
 
 Yoksa, bilgisayarınızda bir anahtar oluşturmak için:
 
@@ -57,17 +57,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Ya da bir parola belirle
 
 Parolayla oturum açma varsayılan olarak kapalıdır (oturum açma varsayılan olarak root'tur, bu yüzden anahtarlar
-tercih edilir). Etkinleştirmek için ayarlarda **Password login**'i açın, sonra **Password accounts**
+tercih edilir). Etkinleştirmek için ayarlarda **Parolayla oturum açma**'yı açın, sonra **Parolalı hesaplar**
 altında oturum açma kullanıcısı için bir parola belirleyin. Karma, tarayıcınızda PBKDF2 ile hesaplanır;
 parolanın kendisi asla sayfadan çıkmaz.
 
 ## 4. Bir bağlantı noktası ve nerede dinleneceğini seç
 
-**Settings** altında, **Port**'u ayarlayın ve bağlamaları seçin. Varsayılan olarak VD Dropbear yalnızca
+**Ayarlar** altında, **Port**'u ayarlayın ve bağlamaları seçin. Varsayılan olarak VD Dropbear yalnızca
 **loopback** üzerinde dinler, ona LAN'ınızdan veya bir VPN'den erişmek için istediğiniz arabirimleri
-etkinleştirin. Maruziyeti anlamadıkça **Listen on all interfaces**'ten kaçının.
+etkinleştirin. Maruziyeti anlamadıkça **Tüm arayüzlerde dinle**'den kaçının.
 
-Uygulamak için **Save & restart**'a basın, sonra zaten çalışmıyorsa **Start**'a basın.
+Uygulamak için **Kaydet ve yeniden başlat**'a basın, sonra zaten çalışmıyorsa **Başlat**'a basın.
 
 ## 5. Bağlan
 
@@ -87,7 +87,7 @@ Hiç ağ olmadan daha hızlı ve kararlı aktarımlar için daemon'a USB kablosu
 
 1. Kabloyu takın, ardından telefonda **USB bağlantı paylaşımı**'nı açın (Ayarlar -> Ağ -> Erişim noktası ve bağlantı paylaşımı).
 2. Telefon yalnızca USB'den oluşan küçük bir ağa katılır, genellikle `192.168.42.129` adresinde.
-3. Yukarıdaki 4. adımda bu adresi **belirli bağlamalara** (`LISTEN_ADDRESSES`) ekleyin ve **tüm arabirimler**'i kapalı bırakın, böylece daemon yalnızca kablo üzerinden yanıt verir.
+3. Yukarıdaki 4. adımda bu adresi **Ek bağlamalar** (`LISTEN_ADDRESSES`) alanına ekleyin ve **tüm arabirimler**'i kapalı bırakın, böylece daemon yalnızca kablo üzerinden yanıt verir.
 
 Sonra kablosuz adres yerine USB adresine bağlanın:
 
@@ -103,8 +103,7 @@ scp -P 2222 file root@192.168.42.129:/sdcard/
 
 Varsayılan olarak daemon, sırları credential-encrypted depoda bulunduğu için yalnızca cihazın kilidini
 bir kez açtıktan **sonra** başlar (AFU). İlk kilit açılışından **önce** SSH'ye ihtiyacınız varsa
-(örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **Start before first
-unlock (BFU)**'yu açın. Sırlar o zaman, kilit açılmadan önce okunabilen device-encrypted depoya taşınır:
+(örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **İlk kilit açılışından önce başlat (BFU)**'yu açın. Sırlar o zaman, kilit açılmadan önce okunabilen device-encrypted depoya taşınır:
 bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.tr.md#güvenlik-modeli) bölümüne bakın.
 
 ## 7. Daemon'u denetleme
@@ -115,7 +114,7 @@ bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.t
 
 ## 8. Arayüzü kişiselleştir
 
-**Arayüz** sekmesi, daemon'a dokunmadan WebUI'yi size göre uyarlar:
+**Ayarlar** sekmesindeki **Arayüz** bölümü, daemon'a dokunmadan WebUI'yi size göre uyarlar:
 
 - **Dil.** 22 dil arasından seçin. Düzen, sağdan sola yazımları (Arapça, Farsça) otomatik olarak takip
   eder.
@@ -127,10 +126,11 @@ daemon'unun nasıl çalıştığını değiştirmez.
 
 ## Sorun giderme
 
-- **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Enabled**'ın açık
+- **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Önyüklemede etkin**'in açık
   olduğundan ve bir host key oluşturulabildiğinden emin olun.
 - **Anahtar reddedildi.** Genel anahtar satırının istemcinizin sunduğu gibi tam olarak aynı olduğunu ve
-  oturum açtığınız kullanıcı adının sistemin çözümleyebileceği biri olduğunu (genellikle `root`) doğrulayın.
+  `root` olarak oturum açtığınızı doğrulayın: anahtarlarla yalnızca root olarak oturum açılır (`shell` veya
+  `system` için parolalı hesap gerekir).
 - **Başka bir makineden bağlanamıyorum.** Muhtemelen hâlâ yalnızca loopback'e bağlısınız. İhtiyacınız
   olan arabirimi etkinleştirin ve yeniden başlatın.
 - **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Paket içindeki `sftp-server`'ın ABI'niz için

@@ -91,8 +91,8 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
   zastępuje go nieinformatywnym, dzięki czemu skanery nie mogą zidentyfikować dokładnego serwera ani wersji
   i wycelować w niego ataków na znane wersje.
 - **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#model-bezpieczeństwa)).
-- **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Logowanie działa jako konto,
-  którym się uwierzytelniasz: domyślnie **root** albo konto Androida o niższych uprawnieniach (`shell`,
+- **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Kluczem zalogujesz się
+  tylko jako **root**; konto z hasłem dotyczy **roota** albo konta Androida o niższych uprawnieniach (`shell`,
   `system`). WebUI wymusza
   minimalną siłę hasła i nigdy nie przechowuje hasła jako zwykłego tekstu.
 - **Wbudowany transfer i synchronizacja plików.** Pakiet zawiera `sftp-server`, `scp` i `rsync`, więc SFTP,
@@ -101,7 +101,7 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
 - **Każde urządzenie i emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Zlokalizowany WebUI z możliwością zmiany motywu.** Interfejs mówi w 22 językach (rozpoznaje pismo
   od prawej do lewej dla arabskiego i perskiego), z motywami **Systemowy / Ciemny / Jasny** oraz
-  regulowaną skalą interfejsu. Każdy wybór jest zapamiętywany na urządzeniu, wszystko w karcie **Interfejs**.
+  regulowaną skalą interfejsu. Każdy wybór jest zapamiętywany na urządzeniu, wszystko w sekcji **Interfejs** na karcie **Ustawienia**.
 
 ## Agenci AI
 
@@ -119,11 +119,11 @@ Ponieważ projekt jest zbudowany tak, aby był **przyjazny dla AI**: udokumentow
 [kontrakt env](patches/README.md) środowiska uruchomieniowego, przewidywalne ścieżki i status w zwykłym tekście,
 agent może odkryć sposób jego użycia bez zgadywania.
 
-> **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a możesz też zalogować się
-> na konto o niższych uprawnieniach (`shell`, `system`), zobacz
+> **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a kluczem zalogujesz się
+> tylko jako root. Konto o niższych uprawnieniach (`shell`, `system`) wymaga konta z hasłem, zobacz
 > ostrzeżenie poniżej. Przekazując dostęp agentowi, daj mu własne poświadczenia (nie swój osobisty klucz),
-> skieruj go na konto o niższych uprawnieniach, takie jak `shell`, jeśli chcesz ograniczyć jego zasięg, ogranicz bindy
-> do zaufanych sieci (loopback lub VPN zamiast otwartego internetu), pozostaw uwierzytelnianie hasłem wyłączone i
+> załóż mu konto z hasłem dla `shell`, jeśli chcesz ograniczyć jego zasięg, ogranicz bindy
+> do zaufanych sieci (loopback lub VPN zamiast otwartego internetu), bez takiego konta pozostaw uwierzytelnianie hasłem wyłączone i
 > pamiętaj, że w dowolnej chwili możesz z poziomu WebUI unieważnić klucz lub zatrzymać demona.
 
 ## Instalacja
@@ -162,7 +162,9 @@ Gdy jednak ustawisz hasło, WebUI wymusza minimalną siłę i przechowuje wyłą
 
 Binarka serwera jest budowana z **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** z niewielkim,
 audytowalnym zestawem patchy (zobacz [`patches/`](patches/)): neutralny/konfigurowalny ciąg tożsamości, sterowane
-konfiguracją ścieżki dla `authorized_keys` i pliku haseł oraz poprawka katalogu domowego i powłoki logowania sesji.
+konfiguracją ścieżki dla `authorized_keys` i pliku haseł, poprawka katalogu domowego i powłoki logowania sesji,
+`/system/bin/sh` akceptowana na Androidzie jako powłoka logowania oraz cudzysłów ze znakiem ucieczki
+w `command="..."` w `authorized_keys`, który nie kończy już listy opcji.
 Binarki są przebudowywane lokalnie za pomocą `scripts/build.sh` i commitowane wraz z ich sha256 w `module/bin/PROVENANCE.json`, które CI sprawdza przed złożeniem zipa. Zobacz
 [`.github/workflows/`](.github/workflows/) i [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

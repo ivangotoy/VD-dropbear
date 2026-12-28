@@ -43,8 +43,8 @@ bằng `ksud module install` / `apd module install`), rồi mở **WebUI** của
 
 ## 2. Thêm một khóa (khuyến nghị)
 
-Trong WebUI, dưới mục **Authorized keys**, dán khóa công khai của bạn (`ssh-ed25519 AAAA... you@host`)
-và nhấn **Add key**. Khóa là mặc định và là cách vào an toàn nhất.
+Trong WebUI, dưới mục **Khóa được ủy quyền**, dán khóa công khai của bạn (`ssh-ed25519 AAAA... you@host`)
+và nhấn **Thêm khóa**. Khóa là mặc định và là cách vào an toàn nhất.
 
 Để tạo một khóa trên máy tính của bạn, nếu bạn chưa có:
 
@@ -56,17 +56,17 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Hoặc đặt một mật khẩu
 
 Đăng nhập bằng mật khẩu tắt theo mặc định (một lần đăng nhập mặc định là root, nên khóa được ưu tiên). Để
-bật nó, hãy bật **Password login** trong thiết lập, rồi dưới mục **Password accounts** đặt một mật khẩu
+bật nó, hãy bật **Đăng nhập bằng mật khẩu** trong thiết lập, rồi dưới mục **Tài khoản dùng mật khẩu** đặt một mật khẩu
 cho người dùng đăng nhập. Hash được tính trong trình duyệt của bạn bằng PBKDF2, bản thân mật khẩu không
 bao giờ rời khỏi trang.
 
 ## 4. Chọn một cổng và nơi lắng nghe
 
-Dưới mục **Settings**, đặt **Port** và chọn các bind. Theo mặc định VD Dropbear chỉ lắng nghe trên
+Dưới mục **Cài đặt**, đặt **Cổng** và chọn các bind. Theo mặc định VD Dropbear chỉ lắng nghe trên
 **loopback**, để truy cập nó từ LAN hoặc một VPN của bạn, hãy bật các giao diện bạn muốn. Tránh
-**Listen on all interfaces** trừ khi bạn hiểu mức độ phơi bày.
+**Lắng nghe trên mọi giao diện mạng** trừ khi bạn hiểu mức độ phơi bày.
 
-Nhấn **Save & restart** để áp dụng, rồi **Start** nếu nó chưa chạy.
+Nhấn **Lưu và khởi động lại** để áp dụng, rồi **Khởi động** nếu nó chưa chạy.
 
 ## 5. Kết nối
 
@@ -86,7 +86,7 @@ rsync -e 'ssh -p 2222' -av ./dir/ root@<device-ip>:/sdcard/dir/
 
 1. Cắm cáp, rồi trên điện thoại bật **chia sẻ kết nối USB** (Cài đặt -> Mạng -> Điểm phát sóng và chia sẻ kết nối).
 2. Điện thoại vào một mạng nhỏ chỉ qua USB, thường ở `192.168.42.129`.
-3. Ở bước 4 phía trên, thêm địa chỉ đó vào **các bind cụ thể** (`LISTEN_ADDRESSES`) và để **tất cả giao diện** tắt, để daemon chỉ trả lời qua cáp.
+3. Ở bước 4 phía trên, thêm địa chỉ đó vào **Gắn kết thêm** (`LISTEN_ADDRESSES`) và để **tất cả giao diện** tắt, để daemon chỉ trả lời qua cáp.
 
 Sau đó kết nối tới địa chỉ USB thay vì địa chỉ không dây:
 
@@ -102,20 +102,20 @@ Nếu `192.168.42.129` không phải địa chỉ trên thiết bị của bạn
 
 Theo mặc định, daemon chỉ khởi động **sau** khi bạn mở khóa thiết bị một lần (AFU), vì các secret của
 nó nằm trên kho credential-encrypted. Nếu bạn cần SSH **trước** lần mở khóa đầu tiên (ví dụ để mở khóa
-một thiết bị từ xa sau khi khởi động lại) hãy bật **Start before first unlock (BFU)**. Các secret khi
+một thiết bị từ xa sau khi khởi động lại) hãy bật **Khởi động trước lần mở khóa đầu tiên (BFU)**. Các secret khi
 đó chuyển sang kho device-encrypted, vốn đọc được trước khi mở khóa: một sự đánh đổi có chủ đích, có tài
 liệu. Xem [Mô hình bảo mật](../../README.vi.md#mô-hình-bảo-mật) trong README.
 
 ## 7. Điều khiển daemon
 
-- **WebUI:** Start / Stop / Restart, và trạng thái trực tiếp (đang chạy, PID, cổng, chế độ, dấu vân tay
+- **WebUI:** Khởi động / Dừng / Khởi động lại, và trạng thái trực tiếp (đang chạy, PID, cổng, chế độ, dấu vân tay
   của host key).
 - **Nút Action của trình quản lý:** khởi chạy daemon đang dừng.
 - Nó cũng tự động khởi động khi boot (trừ khi bạn vô hiệu hóa nó).
 
 ## 8. Cá nhân hóa giao diện
 
-Thẻ **Hiển thị** điều chỉnh WebUI theo ý bạn, mà không đụng đến daemon:
+Mục **Hiển thị** trong thẻ **Cài đặt** điều chỉnh WebUI theo ý bạn, mà không đụng đến daemon:
 
 - **Ngôn ngữ.** Chọn từ 22 ngôn ngữ. Bố cục tự động theo các chữ viết từ phải sang trái (Ả Rập, Ba
   Tư).
@@ -127,10 +127,11 @@ Mỗi lựa chọn được lưu trên thiết bị và áp dụng vào lần ti
 
 ## Xử lý sự cố
 
-- **Nó không khởi động.** Kiểm tra `/data/adb/vddropbear/state/daemon.log`. Hãy chắc chắn **Enabled**
+- **Nó không khởi động.** Kiểm tra `/data/adb/vddropbear/state/daemon.log`. Hãy chắc chắn **Bật khi khởi động**
   đang bật và một host key có thể được tạo.
-- **Khóa bị từ chối.** Xác nhận dòng khóa công khai đúng y như client của bạn cung cấp, và rằng tên người dùng bạn
-  đăng nhập là một cái tên mà hệ thống phân giải được (thường là `root`).
+- **Khóa bị từ chối.** Xác nhận dòng khóa công khai đúng y như client của bạn cung cấp, và rằng bạn
+  đăng nhập với tư cách `root`: khóa chỉ đăng nhập được với tư cách root (`shell` hoặc `system` cần một tài
+  khoản mật khẩu).
 - **Không thể kết nối từ máy khác.** Có lẽ bạn vẫn chỉ đang bind vào loopback. Hãy bật giao diện bạn
   cần và khởi động lại.
 - **SFTP/scp thất bại nhưng shell hoạt động.** Hãy chắc chắn `sftp-server` đóng gói kèm theo đã được

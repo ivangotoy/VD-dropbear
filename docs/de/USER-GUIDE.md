@@ -45,8 +45,8 @@ Flashe das Modul-Zip im **KernelSU**-, **APatch**- oder **Magisk**-Manager (oder
 
 ## 2. Einen Schlüssel hinzufügen (empfohlen)
 
-Füge in der WebUI unter **Authorized keys** deinen öffentlichen Schlüssel ein
-(`ssh-ed25519 AAAA... you@host`) und drücke **Add key**. Schlüssel sind der Standard und der sicherste
+Füge in der WebUI unter **Autorisierte Schlüssel** deinen öffentlichen Schlüssel ein
+(`ssh-ed25519 AAAA... you@host`) und drücke **Schlüssel hinzufügen**. Schlüssel sind der Standard und der sicherste
 Weg hinein.
 
 So erzeugst du auf deinem Computer einen Schlüssel, falls du keinen hast:
@@ -59,18 +59,18 @@ cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
 ## 3. Oder ein Passwort setzen
 
 Die Passwortanmeldung ist standardmäßig aus (eine Anmeldung ist standardmäßig root, daher werden Schlüssel
-bevorzugt). Zum Aktivieren schalte in den Einstellungen **Password login** ein und setze dann unter
-**Password accounts** ein Passwort für den Anmeldebenutzer. Der Hash wird in deinem Browser mit
+bevorzugt). Zum Aktivieren schalte in den Einstellungen **Anmeldung per Passwort** ein und setze dann unter
+**Passwort-Konten** ein Passwort für den Anmeldebenutzer. Der Hash wird in deinem Browser mit
 PBKDF2 berechnet, das Passwort selbst verlässt die Seite nie.
 
 ## 4. Einen Port und das Lauschziel wählen
 
-Setze unter **Settings** den **Port** und wähle die Bindungen. Standardmäßig lauscht VD Dropbear nur
+Setze unter **Einstellungen** den **Port** und wähle die Bindungen. Standardmäßig lauscht VD Dropbear nur
 auf **Loopback**, um es aus deinem LAN oder einem VPN zu erreichen, aktiviere die gewünschten
-Schnittstellen. Vermeide **Listen on all interfaces**, es sei denn, du verstehst die damit
+Schnittstellen. Vermeide **Auf allen Schnittstellen lauschen**, es sei denn, du verstehst die damit
 verbundene Exponierung.
 
-Drücke **Save & restart** zum Anwenden und dann **Start**, falls es nicht bereits läuft.
+Drücke **Speichern & neu starten** zum Anwenden und dann **Starten**, falls es nicht bereits läuft.
 
 ## 5. Verbinden
 
@@ -90,7 +90,7 @@ Für schnellere, stabilere Übertragungen ganz ohne Netzwerk erreichst du den Da
 
 1. Kabel einstecken, dann am Telefon **USB-Tethering** einschalten (Einstellungen -> Netzwerk -> Hotspot und Tethering).
 2. Das Telefon ist dann in einem kleinen reinen USB-Netzwerk, meist unter `192.168.42.129`.
-3. Füge diese Adresse in Schritt 4 oben bei den **spezifischen Binds** (`LISTEN_ADDRESSES`) hinzu und lass **alle Schnittstellen** aus, damit der Daemon nur über das Kabel antwortet.
+3. Füge diese Adresse in Schritt 4 oben bei **Zusätzliche Bindungen** (`LISTEN_ADDRESSES`) hinzu und lass **alle Schnittstellen** aus, damit der Daemon nur über das Kabel antwortet.
 
 Verbinde dich dann mit der USB-Adresse statt der drahtlosen:
 
@@ -107,19 +107,19 @@ Falls `192.168.42.129` bei deinem Gerät nicht stimmt, prüfe die USB-Schnittste
 Standardmäßig startet der Daemon erst, **nachdem** du das Gerät einmal entsperrt hast (AFU), weil
 seine Geheimnisse auf mit Zugangsdaten verschlüsseltem Speicher liegen. Wenn du SSH **vor** der ersten
 Entsperrung brauchst (zum Beispiel, um ein Gerät nach einem Neustart aus der Ferne zu entsperren),
-schalte **Start before first unlock (BFU)** ein. Die Geheimnisse wandern dann auf
+schalte **Vor dem ersten Entsperren starten (BFU)** ein. Die Geheimnisse wandern dann auf
 gerätverschlüsselten Speicher, der vor der Entsperrung lesbar ist: ein bewusster, dokumentierter
 Kompromiss. Siehe [Sicherheitsmodell](../../README.de.md#sicherheitsmodell) in der README.
 
 ## 7. Den Daemon steuern
 
-- **WebUI:** Start / Stopp / Neustart und Live-Status (läuft, PID, Port, Modus, Host-Schlüssel-Fingerprint).
+- **WebUI:** Starten / Stoppen / Neu starten und Live-Status (läuft, PID, Port, Modus, Host-Schlüssel-Fingerprint).
 - **Action-Schaltfläche des Managers:** startet einen gestoppten Daemon.
 - Er startet außerdem automatisch beim Booten (sofern du ihn nicht deaktivierst).
 
 ## 8. Die Oberfläche anpassen
 
-Der Tab **Oberfläche** passt die WebUI an dich an, ohne den Daemon anzurühren:
+Der Abschnitt **Oberfläche** im Tab **Einstellungen** passt die WebUI an dich an, ohne den Daemon anzurühren:
 
 - **Sprache.** Wähle aus 22 Sprachen. Das Layout folgt automatisch von rechts nach links
   geschriebenen Schriften (Arabisch, Persisch).
@@ -133,10 +133,10 @@ Jede Wahl wird auf dem Gerät gespeichert und beim nächsten Öffnen der WebUI a
 ## Fehlerbehebung
 
 - **Er startet nicht.** Prüfe `/data/adb/vddropbear/state/daemon.log`. Stelle sicher, dass
-  **Enabled** an ist und ein Host-Schlüssel erzeugt werden konnte.
+  **Beim Start aktiviert** an ist und ein Host-Schlüssel erzeugt werden konnte.
 - **Schlüssel abgelehnt.** Vergewissere dich, dass die Zeile des öffentlichen Schlüssels genau so
-  ist, wie dein Client sie anbietet, und dass der Benutzername, mit dem du dich anmeldest, einer ist, den das System auflöst
-  (gewöhnlich `root`).
+  ist, wie dein Client sie anbietet, und dass du dich als `root` anmeldest: Mit Schlüsseln geht
+  nur root (`shell` oder `system` braucht ein Passwort-Konto).
 - **Keine Verbindung von einem anderen Rechner.** Wahrscheinlich bist du noch nur an Loopback
   gebunden: aktiviere die benötigte Schnittstelle und starte neu.
 - **SFTP/scp schlägt fehl, aber die Shell funktioniert.** Stelle sicher, dass der mitgelieferte

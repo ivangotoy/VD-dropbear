@@ -38,7 +38,7 @@ więc zmiany są przeglądane z tym na uwadze.
 ```
 module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-src/        where CI unpacks upstream Dropbear to build (not committed)
+build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 .github/    CI workflows and issue/PR templates
 docs/       documentation (mirrored to the wiki)
@@ -55,15 +55,16 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 ```
 
 Zestaw łatek jest celowo minimalny i audytowalny: neutralny/konfigurowalny ciąg tożsamości, oparte na
-konfiguracji ścieżki do `authorized_keys` i pliku hasła oraz poprawka katalogu domowego i powłoki
-logowania sesji. Prosimy, aby nowe łatki były małe, udokumentowane i uzasadnione w PR.
+konfiguracji ścieżki do `authorized_keys` i pliku hasła, poprawka katalogu domowego i powłoki
+logowania sesji, `/system/bin/sh` akceptowana jako powłoka logowania oraz cudzysłów ze znakiem ucieczki
+na liście opcji `authorized_keys`. Prosimy, aby nowe łatki były małe, udokumentowane i uzasadnione w PR.
 
 ## Pull requesty
 
 - Jedna logiczna zmiana na PR, opisz motywację i wpływ na bezpieczeństwo.
 - Trzymaj się istniejącego stylu powłoki (POSIX `sh` / Android `mksh`, bez bashizmów).
 - Każdy plik ma krótki nagłówek SPDX. Zachowaj go.
-- Zaktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) w sekcji `[Unreleased]` przy każdej realnej, widocznej dla użytkownika zmianie.
+- Zaktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) przy każdej realnej, widocznej dla użytkownika zmianie.
 - Przesyłając PR, zgadzasz się na licencjonowanie swojego wkładu na licencji projektu [Apache-2.0](../../LICENSE).
 
 ## Tłumaczenia

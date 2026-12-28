@@ -30,8 +30,8 @@
 
 # Configuración
 
-Los ajustes residen en `/data/adb/vddropbear/config` (sembrados desde `module/common/config.default` en
-el primer arranque). La **WebUI** edita este archivo por ti, también puedes editarlo a mano. Se carga
+Los ajustes residen en `/data/adb/vddropbear/config` (creados desde `module/common/config.default` en
+la instalación, y en el arranque solo si faltan). La **WebUI** edita este archivo por ti, también puedes editarlo a mano. Se carga
 como shell, así que usa `KEY=value` sin espacios alrededor del `=`. Los ajustes no son secretos y
 residen en almacenamiento cifrado por dispositivo, los secretos (host keys, claves autorizadas, hashes
 de contraseñas) residen en el almacén de secretos, nunca aquí.
@@ -70,7 +70,7 @@ hace el bind a loopback en lugar de a todas las interfaces.
 
 ## Autenticación
 
-Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root** de forma predeterminada, o una cuenta de menor privilegio (`shell`, `system`). Las claves son lo predeterminado, las contraseñas son opcionales.
+Un inicio de sesión se ejecuta como la cuenta con la que te autenticas. Con una clave solo se entra como **root**; una cuenta de menor privilegio (`shell`, `system`) necesita una cuenta con contraseña. Las claves son lo predeterminado, las contraseñas son opcionales.
 
 | Key | Default | Significado |
 |-----|---------|---------|
@@ -120,8 +120,8 @@ Contiene la host key, `authorized_keys` y el archivo de hashes `passwd`. Consult
 ## Preferencias de la interfaz
 
 El idioma, el tema y la escala de la interfaz de la WebUI **no** forman parte de esta configuración.
-Son ajustes de visualización personales, que la WebUI guarda en el dispositivo y se eligen en su
-pestaña **Interfaz**, sin efecto en el daemon ni en el archivo de configuración. Consulta la
+Son ajustes de visualización personales, que la WebUI guarda en el dispositivo y se eligen en
+**Interfaz**, en su pestaña **Ajustes**, sin efecto en el daemon ni en el archivo de configuración. Consulta la
 [guía del usuario](USER-GUIDE.md).
 
 <!-- doc-footer -->

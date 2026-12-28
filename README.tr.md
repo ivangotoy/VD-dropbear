@@ -92,18 +92,18 @@ bayrağına dönüşmez.
   VD Dropbear onu bilgi vermeyen bir başlıkla değiştirir, böylece tarayıcılar sunucunun ya da sürümün
   tam olarak ne olduğunu belirleyip ona bilinen sürüme özgü saldırılar yöneltemez.
 - **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik-modeli)).
-- **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
-  kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da daha düşük
-  ayrıcalıklı bir Android hesabı (`shell`, `system`). WebUI
+- **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Anahtarla
+  yalnızca **root** olarak oturum açılır; parolalı hesap ise **root** ya da daha düşük
+  ayrıcalıklı bir Android hesabı (`shell`, `system`) içindir. WebUI
   asgari bir parola gücü dayatır ve parolayı asla düz metin olarak saklamaz.
 - **Dosya aktarımı ve eşitleme yerleşik olarak gelir.** Paket `sftp-server`, `scp` ve `rsync`
   içerir, böylece SFTP, sshfs, grafik arayüzlü istemciler ve yedeklemelerin hepsi aynı bağlantı
-- **USB üzerinden SSH, ADB yok.** USB bağlantı paylaşımını açın ve daemon'ı USB adresine bağlayın: kablo üzerinden aynı oturum, büyük aktarımlarda wifi'den daha hızlı ve kararlı.
   üzerinden çalışır.
+- **USB üzerinden SSH, ADB yok.** USB bağlantı paylaşımını açın ve daemon'ı USB adresine bağlayın: kablo üzerinden aynı oturum, büyük aktarımlarda wifi'den daha hızlı ve kararlı.
 - **Her cihaz ve emülatör.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Yerelleştirilmiş, tema destekli WebUI.** Arayüz 22 dil konuşur (Arapça ve Farsça için sağdan sola
   yazımın farkında), **Sistem / Koyu / Açık** temaları ve ayarlanabilir bir arayüz ölçeği ile. Her
-  seçim cihazda hatırlanır, hepsi **Arayüz** sekmesinde.
+  seçim cihazda hatırlanır, hepsi **Ayarlar** sekmesindeki **Arayüz** bölümünde.
 
 ## Yapay zeka ajanları
 
@@ -123,11 +123,11 @@ açık bir çalışma zamanı [ortam sözleşmesi](patches/README.md), öngörü
 durum bilgisi) bir ajan, tahminde bulunmadan nasıl kullanılacağını kendi keşfedebilir.
 
 > **Varsayılan olarak root'tur, o yüzden ona root gibi davranın.** Varsayılan bir oturum root olarak
-> iner, ancak daha düşük ayrıcalıklı bir hesap (`shell`, `system`) ile de oturum açabilirsiniz
-> (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
-> anahtarınızı değil), erişimini sınırlamak isterseniz onu `shell` gibi daha düşük ayrıcalıklı bir
-> hesaba yönlendirin, bağlamaları güvendiğiniz ağlarla (açık internet yerine loopback ya da bir VPN)
-> sınırlayın, parola ile kimlik doğrulamayı kapalı tutun ve bir anahtarı iptal edebileceğinizi ya da
+> iner ve anahtarla yalnızca root olarak oturum açılır. Daha düşük ayrıcalıklı bir hesap (`shell`,
+> `system`) için parolalı hesap gerekir (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
+> anahtarınızı değil), erişimini sınırlamak isterseniz ona `shell` için parolalı bir
+> hesap oluşturun, bağlamaları güvendiğiniz ağlarla (açık internet yerine loopback ya da bir VPN)
+> sınırlayın, böyle bir hesap yoksa parola ile kimlik doğrulamayı kapalı tutun ve bir anahtarı iptal edebileceğinizi ya da
 > arka plan hizmetini istediğiniz an WebUI üzerinden durdurabileceğinizi unutmayın.
 
 ## Kurulum
@@ -169,8 +169,10 @@ saklar, asla düz metin değil.
 
 Sunucu ikili dosyası, **üst kaynak [mkj/dropbear](https://github.com/mkj/dropbear)**'den
 küçük ve denetlenebilir bir yama kümesiyle derlenir (bkz. [`patches/`](patches/)): nötr/yapılandırılabilir
-bir kimlik dizesi, `authorized_keys` ve parola dosyası için yapılandırmadan okunan yollar ve
-oturumun ev dizini ile oturum açma kabuğu için bir yama. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
+bir kimlik dizesi, `authorized_keys` ve parola dosyası için yapılandırmadan okunan yollar,
+oturumun ev dizini ile oturum açma kabuğu için bir yama, Android'de oturum açma kabuğu olarak kabul edilen
+`/system/bin/sh` ve `authorized_keys` içindeki `command="..."` değerinde artık seçenek listesini bitirmeyen
+kaçışlı tırnak. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
 derlenip commit edilir; sha256 değerleri `module/bin/PROVENANCE.json` içindedir ve CI zip dosyasını oluşturmadan önce bunları denetler. Bkz. [`.github/workflows/`](.github/workflows/) ve
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

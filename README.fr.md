@@ -96,18 +96,18 @@ que tout ce qui se trouve sur l'appareil peut lire.
   version connue.
 - **Secrets stockés judicieusement** (voir [Modèle de sécurité](#modèle-de-sécurité)).
 - **Apporte tes propres identifiants.** Ajoute des clés autorisées et des comptes à mot de passe. Une
-  connexion s'exécute en tant que le compte avec lequel tu t'authentifies : **root** par défaut, ou un
+  clé ne connecte qu'en tant que **root** ; un compte à mot de passe vaut pour **root** ou pour un
   compte Android de moindre privilège (`shell`, `system`). La WebUI impose une force minimale de mot de
   passe et ne stocke jamais un mot de passe en clair.
 - **Transfert et synchronisation de fichiers intégrés.** Le paquet livre `sftp-server`, `scp` et
   `rsync`, de sorte que SFTP, sshfs, les clients graphiques et les sauvegardes fonctionnent tous par
-- **SSH par USB, sans ADB.** Activez le partage de connexion USB et liez le démon à l'adresse USB : la même session par le câble, plus rapide et plus stable que le wifi pour les gros transferts.
   la même connexion.
+- **SSH par USB, sans ADB.** Activez le partage de connexion USB et liez le démon à l'adresse USB : la même session par le câble, plus rapide et plus stable que le wifi pour les gros transferts.
 - **Tout appareil et tout émulateur.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **WebUI localisée et personnalisable.** L'interface parle 22 langues (avec prise en charge de
   l'écriture de droite à gauche pour l'arabe et le persan), avec les thèmes **Système / Sombre /
-  Clair** et une échelle d'interface réglable. Chaque choix est mémorisé sur l'appareil, le tout dans
-  l'onglet **Interface**.
+  Clair** et une échelle d'interface réglable. Chaque choix est mémorisé sur l'appareil, le tout sous
+  **Interface** dans l'onglet **Paramètres**.
 
 ## Agents IA
 
@@ -126,12 +126,12 @@ Parce que le projet est conçu pour être **compatible avec l'IA** (un fichier d
 documenté, un [contrat d'environnement](patches/README.md) d'exécution explicite, des chemins
 prévisibles et un état en texte clair), un agent peut découvrir comment l'utiliser sans deviner.
 
-> **Root par défaut, alors traite-le comme du root.** Une connexion par défaut arrive en root, et tu
-> peux aussi te connecter avec un compte de moindre privilège (`shell`, `system`), voir
-> l'avertissement ci-dessous. Quand tu confies l'accès à un agent, donne-lui son propre identifiant
-> (pas ta clé personnelle), pointe-le vers un compte de moindre privilège comme `shell` si tu veux
+> **Root par défaut, alors traite-le comme du root.** Une connexion par défaut arrive en root, et une
+> clé ne connecte qu'en root. Un compte de moindre privilège (`shell`, `system`) nécessite un compte à mot
+> de passe, voir l'avertissement ci-dessous. Quand tu confies l'accès à un agent, donne-lui son propre identifiant
+> (pas ta clé personnelle), crée-lui un compte à mot de passe pour `shell` si tu veux
 > limiter sa portée, limite les liaisons aux réseaux auxquels tu fais confiance (loopback ou un VPN plutôt
-> que l'internet ouvert), laisse l'authentification par mot de passe désactivée, et souviens-toi que
+> que l'internet ouvert), sans un tel compte laisse l'authentification par mot de passe désactivée, et souviens-toi que
 > tu peux révoquer une clé ou arrêter le démon à tout moment depuis la WebUI.
 
 ## Installation
@@ -173,8 +173,9 @@ et ne stocke qu'une empreinte, jamais de texte en clair.
 Le binaire du serveur est compilé à partir de l'**upstream
 [mkj/dropbear](https://github.com/mkj/dropbear)** avec un petit jeu de correctifs auditables (voir
 [`patches/`](patches/)) : une chaîne d'identité neutre/configurable, des chemins pilotés par la
-configuration pour `authorized_keys` et le fichier de mots de passe, et un correctif de home de session
-et de shell de connexion. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
+configuration pour `authorized_keys` et le fichier de mots de passe, un correctif de home de session
+et de shell de connexion, `/system/bin/sh` accepté comme shell de connexion sur Android, et un guillemet
+échappé dans un `command="..."` d'`authorized_keys` qui ne termine plus la liste d'options. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
 leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assembler le zip. Voir [`.github/workflows/`](.github/workflows/) et
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

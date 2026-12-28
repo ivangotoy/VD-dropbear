@@ -86,7 +86,9 @@ Il server SSH resta Dropbear upstream, le nostre modifiche sono poche patch veri
 - autenticazione con password contro un file di hash PBKDF2 anziché il `crypt()`/shadow di sistema, che
   Android non ha (vedi [BUILDING.md](../BUILDING.md));
 - una patch di home di sessione e shell di login, così che `HOME_DIR` e `LOGIN_SHELL` abbiano effetto
-  (bionic non ha `/etc/passwd`, quindi senza di essa la home e la shell di root erano fisse).
+  (bionic non ha `/etc/passwd`, quindi senza di essa la home e la shell di root erano fisse);
+- `/system/bin/sh` accettata come shell di login su Android, che non ha `/etc/shells`;
+- una `\"` con escape dentro `command="..."` in `authorized_keys` non chiude più l'elenco delle opzioni.
 
 ## La WebUI
 
