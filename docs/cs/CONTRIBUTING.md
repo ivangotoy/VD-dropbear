@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Sestavení
 
 Binárka se sestavuje z **upstreamového [mkj/dropbear](https://github.com/mkj/dropbear)** plus záplat
-v `patches/`, je commitnutá pod `module/bin/` a CI ji znovu sestavuje jen proto, aby prokázalo
-reprodukovatelnost. Pro lokální sestavení potřebuješ Android NDK:
+v `patches/`, je commitnutá pod `module/bin/` a CI ji jen kontroluje podle `module/bin/PROVENANCE.json`. Pro lokální sestavení potřebuješ Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

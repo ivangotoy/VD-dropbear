@@ -47,7 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Bygga
 
 Binären byggs från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus patcharna i
-`patches/`, checkas in under `module/bin/` och byggs om av CI bara för att bevisa reproducerbarhet. För att bygga lokalt behöver du Android NDK:
+`patches/`, checkas in under `module/bin/` och kontrolleras av CI bara mot `module/bin/PROVENANCE.json`. För att bygga lokalt behöver du Android NDK:
 
 ```sh
 scripts/build.sh            # hämtar den spårade upstream, applicerar patchar, bygger alla fyra ABI:er

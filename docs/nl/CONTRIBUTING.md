@@ -45,7 +45,7 @@ docs/       documentation (mirrored to the wiki)
 
 ## Bouwen
 
-De binary wordt gebouwd vanuit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus de patches in `patches/`, gecommit onder `module/bin/` en door de CI alleen herbouwd om reproduceerbaarheid te bewijzen. Om lokaal te bouwen heb je de Android NDK nodig:
+De binary wordt gebouwd vanuit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus de patches in `patches/`, gecommit onder `module/bin/` en door de CI alleen gecontroleerd aan de hand van `module/bin/PROVENANCE.json`. Om lokaal te bouwen heb je de Android NDK nodig:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

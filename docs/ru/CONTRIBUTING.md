@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Сборка
 
 Бинарник собирается из **апстрима [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчи в
-`patches/`, он закоммичен в `module/bin/` и пересобирается в CI только для того, чтобы доказать
-воспроизводимость. Для локальной сборки вам нужен Android NDK:
+`patches/`, он закоммичен в `module/bin/` и в CI только сверяется с `module/bin/PROVENANCE.json`. Для локальной сборки вам нужен Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

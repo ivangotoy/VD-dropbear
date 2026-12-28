@@ -47,7 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## การบิลด์
 
 ไบนารีถูกบิลด์จาก **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** บวกกับแพตช์ใน `patches/`
-โดยคอมมิตไว้ใน `module/bin/` และ CI บิลด์มันใหม่เพียงเพื่อพิสูจน์ว่าทำซ้ำได้ หากต้องการบิลด์ในเครื่อง
+โดยคอมมิตไว้ใน `module/bin/` และ CI เพียงตรวจสอบเทียบกับ `module/bin/PROVENANCE.json` หากต้องการบิลด์ในเครื่อง
 คุณต้องมี Android NDK:
 
 ```sh

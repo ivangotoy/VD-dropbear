@@ -45,7 +45,7 @@ docs/       documentation (mirrored to the wiki)
 
 ## ビルド
 
-バイナリは、**upstreamの [mkj/dropbear](https://github.com/mkj/dropbear)** に `patches/` 内のパッチを加えたものからビルドされ、`module/bin/` 以下にコミットされます。CIは再現可能であることを証明するためだけにそれらを再ビルドします。ローカルでビルドするにはAndroid NDKが必要です：
+バイナリは、**upstreamの [mkj/dropbear](https://github.com/mkj/dropbear)** に `patches/` 内のパッチを加えたものからビルドされ、`module/bin/` 以下にコミットされます。CIはそれらを `module/bin/PROVENANCE.json` と照合するだけです。ローカルでビルドするにはAndroid NDKが必要です：
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

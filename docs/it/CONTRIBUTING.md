@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Build
 
 Il binario è compilato a partire da **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** più
-le patch in `patches/`, committato sotto `module/bin/` e ricompilato dalla CI solo per dimostrarne la
-riproducibilità. Per compilare in locale ti serve l'Android NDK:
+le patch in `patches/`, committato sotto `module/bin/` e solo verificato dalla CI rispetto a `module/bin/PROVENANCE.json`. Per compilare in locale ti serve l'Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

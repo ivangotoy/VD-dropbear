@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## البناء
 
 يُبنى الملف الثنائي من **[mkj/dropbear](https://github.com/mkj/dropbear) الأصلي** بالإضافة إلى
-التصحيحات الموجودة في `patches/`، ويُودَع تحت `module/bin/`، ويعيد الـ CI بناءه فقط لإثبات قابلية
-إعادة الإنتاج. وللبناء محلياً تحتاج إلى Android NDK:
+التصحيحات الموجودة في `patches/`، ويُودَع تحت `module/bin/`، ويتحقق الـ CI منه فقط مقابل `module/bin/PROVENANCE.json`. وللبناء محلياً تحتاج إلى Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## बिल्डिंग
 
 बाइनरी **अपस्ट्रीम [mkj/dropbear](https://github.com/mkj/dropbear)** और `patches/` के पैच से बनाई जाती
-है, `module/bin/` के अंतर्गत कमिट की जाती है और CI द्वारा केवल पुनरुत्पादनीयता साबित करने के लिए दोबारा
-बिल्ड की जाती है। स्थानीय रूप से बिल्ड करने के लिए आपको Android NDK चाहिए:
+है, `module/bin/` के अंतर्गत कमिट की जाती है और CI उसे केवल `module/bin/PROVENANCE.json` से जाँचता है। स्थानीय रूप से बिल्ड करने के लिए आपको Android NDK चाहिए:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

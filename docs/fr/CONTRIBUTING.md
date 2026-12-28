@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Compilation
 
 Le binaire est compilé à partir de **[mkj/dropbear](https://github.com/mkj/dropbear) upstream** plus les
-correctifs de `patches/`, commité dans `module/bin/` et recompilé par la CI uniquement pour prouver la
-reproductibilité. Pour compiler en local, il vous faut le NDK Android :
+correctifs de `patches/`, commité dans `module/bin/` et seulement vérifié par la CI d'après `module/bin/PROVENANCE.json`. Pour compiler en local, il vous faut le NDK Android :
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

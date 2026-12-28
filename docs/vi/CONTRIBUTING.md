@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Build
 
 Tệp nhị phân được build từ **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** cộng với các
-bản vá trong `patches/`, được commit trong `module/bin/` và chỉ được CI dựng lại để chứng minh khả năng
-tái tạo. Để build cục bộ bạn cần Android NDK:
+bản vá trong `patches/`, được commit trong `module/bin/` và chỉ được CI kiểm tra theo `module/bin/PROVENANCE.json`. Để build cục bộ bạn cần Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, dựng tất cả bốn ABI

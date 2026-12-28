@@ -47,7 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Збирання
 
 Бінарний файл збирається з **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчі
-з `patches/`, закомічується в `module/bin/` і перезбирається CI лише для доведення відтворюваності. Для
+з `patches/`, закомічується в `module/bin/` і в CI лише звіряється з `module/bin/PROVENANCE.json`. Для
 локального збирання вам потрібен Android NDK:
 
 ```sh

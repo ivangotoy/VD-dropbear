@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Bauen
 
 Die Binärdatei wird aus dem **Upstream-[mkj/dropbear](https://github.com/mkj/dropbear)** plus den
-Patches in `patches/` gebaut, unter `module/bin/` committet und von der CI nur neu gebaut, um die
-Reproduzierbarkeit zu beweisen. Zum lokalen Bauen brauchst du das Android NDK:
+Patches in `patches/` gebaut, unter `module/bin/` committet und von der CI nur gegen `module/bin/PROVENANCE.json` geprüft. Zum lokalen Bauen brauchst du das Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Derleme
 
 İkili dosya, **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ve `patches/` içindeki
-yamalardan derlenir, `module/bin/` altına commit edilir ve yalnızca yeniden üretilebilirliği kanıtlamak
-için CI tarafından yeniden derlenir. Yerelde derlemek için Android NDK'ya ihtiyacınız var:
+yamalardan derlenir, `module/bin/` altına commit edilir ve CI tarafından yalnızca `module/bin/PROVENANCE.json` ile karşılaştırılarak denetlenir. Yerelde derlemek için Android NDK'ya ihtiyacınız var:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

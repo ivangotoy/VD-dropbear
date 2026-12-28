@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Budowanie
 
 Plik binarny jest budowany z **oryginalnego [mkj/dropbear](https://github.com/mkj/dropbear)**
-plus łatki w `patches/`, commitowany w `module/bin/` i przebudowywany przez CI wyłącznie po to, by
-udowodnić odtwarzalność. Do lokalnego budowania potrzebujesz Android NDK:
+plus łatki w `patches/`, commitowany w `module/bin/` i tylko sprawdzany przez CI względem `module/bin/PROVENANCE.json`. Do lokalnego budowania potrzebujesz Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

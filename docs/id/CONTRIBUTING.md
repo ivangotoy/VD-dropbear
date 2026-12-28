@@ -47,8 +47,7 @@ docs/       documentation (mirrored to the wiki)
 ## Membangun
 
 Binary dibangun dari **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ditambah patch di
-`patches/`, di-commit di `module/bin/` dan dibangun ulang oleh CI hanya untuk membuktikan
-reprodusibilitas. Untuk membangun secara lokal Anda memerlukan Android NDK:
+`patches/`, di-commit di `module/bin/` dan hanya diperiksa oleh CI terhadap `module/bin/PROVENANCE.json`. Untuk membangun secara lokal Anda memerlukan Android NDK:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs

@@ -45,7 +45,7 @@ docs/       documentation (mirrored to the wiki)
 
 ## 빌드
 
-바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 에 `patches/` 의 패치를 더해 빌드하며, `module/bin/` 아래에 커밋되고 CI는 재현성을 증명하기 위해서만 다시 빌드합니다. 로컬에서 빌드하려면 Android NDK가 필요합니다:
+바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 에 `patches/` 의 패치를 더해 빌드하며, `module/bin/` 아래에 커밋되고 CI는 `module/bin/PROVENANCE.json` 과 대조해 확인만 합니다. 로컬에서 빌드하려면 Android NDK가 필요합니다:
 
 ```sh
 scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
