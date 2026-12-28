@@ -39,7 +39,7 @@
 #     before first unlock, a deliberate, documented exposure trade-off.
 
 VDDB_NAME="vddropbear"
-VDDB_PROC="vddropbear"          # argv[0] the daemon runs under (status/stop match this exactly)
+VDDB_PROC="vddropbear"          # process name (comm) of the daemon (status/stop match this exactly)
 
 # --- locations -------------------------------------------------------------
 # MODDIR is passed by the caller when known; fall back to the standard module path.
@@ -55,7 +55,7 @@ VDDB_BIN_DIR="$MODDIR/bin/$VDDB_ABI"
 VDDB_DROPBEAR="$VDDB_BIN_DIR/vddropbear"
 VDDB_KEYGEN="$VDDB_BIN_DIR/dropbearkey"
 # setsid puts the daemon in its own session so the KSU manager's Action does not
-# block on the action's process group. Prefer the shipped toybox, else the system one.
+# block on the action's process group. Prefer a toybox in the bin dir (none is shipped), else the system one.
 if [ -x "$VDDB_BIN_DIR/toybox" ]; then VDDB_TOYBOX="$VDDB_BIN_DIR/toybox"; else VDDB_TOYBOX="/system/bin/toybox"; fi
 
 # VDDB_ROOT: path prefix for tests only; empty (unset) on a device.
@@ -308,7 +308,7 @@ vddb_build_args() {
     # Safety net: if the user cleared every option, bind loopback rather than
     # letting dropbear fall back to listening on every interface.
     [ "$_bound" = "1" ] || printf '%s\n' -p "127.0.0.1:$PORT"
-    # Foreground + log to stderr (captured by service.sh). The pid file MUST go to the state
+    # Foreground + log to stderr (vddb_spawn sends it to daemon.log). The pid file MUST go to the state
     # dir, never /dev/null: dropbear unlinks its pid file on exit, so `-P /dev/null` deleted
     # the /dev/null char device each restart -> every app died at launch until reboot.
     printf '%s\n' -F -P "$VDDB_STATE/vddropbear.pid"
@@ -450,11 +450,11 @@ vddb_pid() {
 }
 vddb_is_running() { [ -n "$(vddb_pid)" ]; }
 
-# Stop the listener only: open SSH sessions stay up, so a restart issued from an
-# SSH session does not cut the session that issued it.
 # drop the record only while it still names $1 (another start may own it by now)
 vddb_drop_record() { [ "$(cat "$VDDB_PIDFILE" 2>/dev/null)" = "$1" ] && rm -f "$VDDB_PIDFILE" 2>/dev/null; return 0; }
 
+# Stop the listener only: open SSH sessions stay up, so a restart issued from an
+# SSH session does not cut the session that issued it.
 vddb_stop() {
     _r="$(cat "$VDDB_PIDFILE" 2>/dev/null)"
     _p="$(vddb_pid)"
@@ -637,13 +637,12 @@ vddb_spawn() {
     vddb_log "spawned daemon ($_spawned)"
 }
 
-# Full (re)start: ensure one instance, secrets present, then spawn.
 # Expose the bundled file-transfer tools at a stable, ABI-correct path so the SFTP
 # subsystem (SFTPSERVER_PATH) and the login PATH (DEFAULT_PATH) find them. This is
 # what makes sftp, sftp-based scp and rsync work over the connection.
 vddb_link_tools() {
     mkdir -p "$VDDB_DATA/bin" 2>/dev/null
-    for _t in sftp-server scp rsync dropbearconvert; do
+    for _t in sftp-server scp rsync; do
         [ -e "$VDDB_BIN_DIR/$_t" ] && ln -sf "$VDDB_BIN_DIR/$_t" "$VDDB_DATA/bin/$_t" 2>/dev/null
     done
 }
@@ -671,6 +670,7 @@ vddb_start() {
     vddb_unlock
     return "$_vs_rc"
 }
+# Full (re)start: ensure one instance, secrets present, then spawn.
 vddb_start_locked() {
     vddb_load_config
     vddb_log_cfg_bad

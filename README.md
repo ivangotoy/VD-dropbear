@@ -89,7 +89,7 @@ globally-readable "I am being debugged" flag that anything on the device can rea
 - **Hidden version banner.** The SSH protocol requires *a* banner, so it cannot be removed, but VD
   Dropbear replaces it with an uninformative one so scanners cannot fingerprint the exact server or
   version and aim known-version attacks at it.
-- **Secrets stored sensibly** (see [Security model](#security)).
+- **Secrets stored sensibly** (see [Security model](#security-model)).
 - **Bring your own credentials.** Add authorized keys and password accounts. A key logs in as **root**
   only; a password account is for **root** or a lower-privilege Android account (`shell`, `system`) and
   logs in as that account. The WebUI enforces a minimum password strength and never stores a password
@@ -100,7 +100,7 @@ globally-readable "I am being debugged" flag that anything on the device can rea
 - **Every device and emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 - **Localized, themeable WebUI.** The interface speaks 22 languages (right-to-left aware for Arabic
   and Persian), with **System / Dark / Light** themes and an adjustable interface scale. Each choice
-  is remembered on the device, all in the **Interface** tab.
+  is remembered on the device, all under **Interface** in the **Settings** tab.
 
 ## AI agents
 

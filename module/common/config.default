@@ -1,7 +1,7 @@
 # ======================================================================
 #  VD Dropbear  ::  standalone, configurable rooted SSH daemon
 #  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
-#  Shipped default configuration (copied to the live config on first boot).
+#  Shipped default configuration (copied to the live config at install).
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0
@@ -23,10 +23,11 @@
 
 # VD Dropbear configuration.
 #
-# This file is the shipped default. On first boot it is copied to
+# This file is the shipped default. The installer (or a boot
+# that finds no config) copies it to
 #   /data/adb/vddropbear/config
 # which is the file that is actually read, and that you (or the WebUI) edit.
-# Editing this shipped copy has no effect after the first boot.
+# Editing this shipped copy has no effect once that file exists.
 #
 # It is sourced as a shell script: KEY=value, no spaces around '='.
 # It holds SETTINGS ONLY. Secrets (host keys, authorized_keys, password hashes)

@@ -39,6 +39,8 @@ module/                     the installable module
   action.sh                 manager Action: start the daemon if stopped
   customize.sh              install-time setup
   uninstall.sh              stop the daemon on removal
+  sepolicy.rule             SELinux rules (none needed, comments only)
+  update.json               update metadata for the module manager (upstream's releases)
   .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
   common/
     vddropbear.sh           core library (config, secret store, daemon, argv)
@@ -46,21 +48,46 @@ module/                     the installable module
     config.default          shipped default configuration (documented)
   webroot/
     index.html              the WebUI
+    scripts.js, styles.css  the page's logic and style
+    boot.js, ns.js, shell.js, theme.css, cs-dropdown.js, cs-dropdown.css
+                            shared WebUI shell: theme, scale, dropdowns
+    config.json, icon.png   WebUI settings for the manager, and the icon
     assets/                 logos
+    i18n.js, lang/          the page's translations: en.js (base strings), <lang>.json
+    fonts.css, fonts/       Poppins and Roboto Mono, with their licence (OFL.txt)
     vdlu.js, vdlu.css       the Updates panel (VDLU updater)
+    vdlu-i18n/              translations of the Updates panel
   bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
   vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
+                            (signature check), keyring/ (trusted key), config.default (feed),
+                            baseline.json (signed manifest of the shipped files), RELEASE.md (release steps)
+  licenses/                 licence texts of the bundled third-party binaries
   META-INF/                 Magisk/KSU installer stub
 patches/                    auditable patches vs upstream Dropbear + localoptions.h
 scripts/
   build.sh                  build the daemon for all ABIs
   build-bundles.sh          build sftp-server, scp, rsync for all ABIs
+  preflight.sh              checks before a release (versions, baseline, links, shell and JS syntax)
+  repack-baseline.sh        re-pack and sign vdlu/baseline.json (upstream's release)
 docs/                       documentation (this folder) + per-language subdirs
 .github/workflows/         ci.yml (lint+preflight), release.yml (manual dispatch -> tag + publish),
                            reproducible-binaries.yml, wiki-sync.yml
+.github/scripts/            helpers for CI and releases: checks (provenance, zip, translations, workflow, feed),
+                            version bump, .sha256 companions, doc navigation, wiki
+.github/ISSUE_TEMPLATE/, PULL_REQUEST_TEMPLATE.md
+                            issue and pull request templates
 .forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
+  workflows/                module-release.yml (manual dispatch -> build + release)
+  vdlu/                     VDLU tools (pack, sign, verify), public key, curl per ABI, installer addition
+  vdlu-feed/                the published VDLU feed: manifest.json + blobs/
 tests/run.sh                this fork's test suite (POSIX sh)
+tools/                      gen-update-json.sh (writes module/update.json), screenshots/shoot.py
+screenshots/                WebUI screenshots
+module.yaml                 module metadata for module catalogues
+README.md, README.<lang>.md, CHANGELOG.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md
+                            project documents
+LICENSE, NOTICE, THIRD-PARTY-NOTICES.md
+                            licence and notices (copied into the zip)
 UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 

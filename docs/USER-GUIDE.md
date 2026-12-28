@@ -49,12 +49,13 @@ several lines is refused (`err: one key per line`).
 
 A key can carry restrictions in front of it, as in OpenSSH's `authorized_keys`, from the set the server
 supports: `restrict`, `command="..."`, `no-port-forwarding`, `no-agent-forwarding`, `no-X11-forwarding`,
-`no-pty`, `permitopen="host:port"`, `permitlisten="port"` (for example
+`no-pty`, `no-touch-required`, `verify-required`, `permitopen="host:port"`, `permitlisten="port"` (for example
 `restrict,command="uptime" ssh-ed25519 AAAA... job@host`). Any other option is refused, because the server
 would ignore that key. A `command="..."` that holds an escaped quote (`\"`) together with a space or tab
 is refused as well: a server started before the update that brought this check skips such a line. The
-key data must be valid base64 of the key's own type (`err: bad key data` otherwise). A key that is
-already listed is refused too (the server uses its first line): remove the old line first.
+key data must be valid base64 of the key's own type (`err: bad key data` otherwise). Adding the
+identical line again answers `ok` and changes nothing. The same key with other options or another comment
+is refused (the server uses its first line): remove the old line first.
 
 To generate a key on your computer, if you do not have one:
 
@@ -162,7 +163,7 @@ minutes, that the server was not started, so the WebUI status says why.
 
 ## 8. Personalize the interface
 
-The **Interface** tab tailors the WebUI to you, without touching the daemon:
+The **Interface** section of the **Settings** tab tailors the WebUI to you, without touching the daemon:
 
 - **Language.** Pick from 22 languages. The layout follows right-to-left scripts (Arabic, Persian)
   automatically.

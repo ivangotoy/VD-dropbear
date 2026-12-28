@@ -33,11 +33,12 @@ listed here, the full license texts ship alongside the binaries (in `module/lice
 
 | Component | Role | License | Source |
 |-----------|------|---------|--------|
-| **Dropbear** (`dropbear`, `dropbearkey`) | the SSH server | MIT-style | <https://github.com/mkj/dropbear> |
+| **Dropbear** (`vddropbear`, `dropbearkey`) | the SSH server | MIT-style | <https://github.com/mkj/dropbear> |
 | libtomcrypt, libtommath | crypto, used by Dropbear | public domain / Unlicense | (vendored in Dropbear) |
 | **sftp-server**, **scp** | file transfer (OpenSSH) | BSD-style | <https://github.com/openssh/openssh-portable> |
-| zlib | compression, used by the OpenSSH tools | zlib license | <https://github.com/madler/zlib> |
+| zlib | compression, used by the OpenSSH tools and, as rsync's own copy, by rsync | zlib license | <https://github.com/madler/zlib> (rsync's copy: vendored in rsync) |
 | **rsync** | file sync over SSH | **GPL-3.0-or-later** | <https://github.com/RsyncProject/rsync> |
+| popt | option parsing, used by rsync | MIT-style | (vendored in rsync) |
 | **curl** (`bin/<abi>/curl`, Forgejo fork build only) | HTTPS fetch for the VDLU updater | curl license; Mbed TLS: Apache-2.0 | <https://github.com/VD171/VDLiveUpdate> (provenance: `.forgejo/vdlu/PROVENANCE.json`; notice: `module/licenses/curl-NOTICE`) |
 | Poppins (`webroot/fonts/poppins-*.woff2`) | WebUI font | SIL OFL 1.1 (`module/webroot/fonts/OFL.txt`) | Copyright 2020 The Poppins Project Authors (<https://github.com/itfoundry/Poppins>) |
 | Roboto Mono (`webroot/fonts/roboto-mono-400.woff2`) | WebUI monospace font | SIL OFL 1.1 (`module/webroot/fonts/OFL.txt`) | Copyright 2015 The Roboto Mono Project Authors (<https://github.com/googlefonts/robotomono>) |

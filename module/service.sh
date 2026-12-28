@@ -27,7 +27,7 @@
 MODDIR=${0%/*}
 . "$MODDIR/common/vddropbear.sh"
 
-# First boot: materialise the persistent, editable config from the shipped default.
+# No config (customize.sh writes it at install): materialise it from the shipped default.
 if [ ! -f "$VDDB_CONFIG" ]; then
     mkdir -p "$VDDB_DATA" 2>/dev/null
     cp "$MODDIR/common/config.default" "$VDDB_CONFIG" 2>/dev/null

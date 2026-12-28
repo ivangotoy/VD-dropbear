@@ -40,7 +40,11 @@ module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, c
 patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
-.github/    CI workflows and issue/PR templates
+tests/      the test suite (sh tests/run.sh)
+tools/      update.json generator and WebUI screenshot harness
+screenshots/  the WebUI screenshots
+.github/    upstream's CI workflows, their scripts, and issue/PR templates
+.forgejo/   this fork's release: workflows/, build and release script, vdlu/ (signing tools, curl), vdlu-feed/
 docs/       documentation (mirrored to the wiki)
 ```
 

@@ -32,7 +32,7 @@
 
 VD Dropbear ships **upstream [Dropbear](https://github.com/mkj/dropbear)** (the tag pinned in
 [`UPSTREAM_VERSION`](../UPSTREAM_VERSION)) plus the small, auditable patch set in
-[`patches/`](../patches/). The binaries are built locally and committed; CI only checks them (see below).
+[`patches/`](../patches/). The binaries are built locally and committed; CI checks them (see below).
 
 ## Quick start
 
@@ -54,7 +54,8 @@ then cross-compiles `vddropbear` and `dropbearkey` into `module/bin/<abi>/`. The
 inside the binary, only the C library is dynamic. See [Dynamic, not static-PIE](#dynamic-not-static-pie).
 
 The binaries are **committed** under `module/bin/<abi>/`, with their sha256 in
-`module/bin/PROVENANCE.json`; CI checks them against it and does not rebuild them. See [`.gitignore`](../.gitignore).
+`module/bin/PROVENANCE.json`; this fork's release workflow on Forgejo checks them against it and does not
+rebuild them, upstream's `release.yml` rebuilds them and stops if they differ. See [`.gitignore`](../.gitignore).
 
 ---
 

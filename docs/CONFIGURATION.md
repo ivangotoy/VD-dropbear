@@ -30,8 +30,9 @@
 
 # Configuration
 
-Settings live in `/data/adb/vddropbear/config` (seeded from `module/common/config.default` on first
-boot). The **WebUI** edits this file for you, you can also edit it by hand. It is sourced as shell, so
+Settings live in `/data/adb/vddropbear/config` (seeded from `module/common/config.default` at
+install, or at boot if it is missing). The **WebUI** edits this file for you, you can also edit it by
+hand. It is sourced as shell, so
 use `KEY=value` with no spaces around `=`. Settings are not secret and live on device-encrypted
 storage, secrets (host keys, authorized keys, password hashes) live in the secret store, never here.
 
@@ -59,7 +60,7 @@ loopback rather than every interface.
 | `LISTEN_ALL` | `0` | Listen on every interface (`0.0.0.0` / `::`), exposes the device. |
 | `LISTEN_IPV4` | `1` | Include IPv4 binds. |
 | `LISTEN_IPV6` | `1` | Include IPv6 binds. |
-| `LISTEN_ADDRESSES` | `""` | Extra specific binds, comma-separated: `addr` (uses `PORT`) or `addr:port`, IPv4 or IPv6. |
+| `LISTEN_ADDRESSES` | `""` | Extra specific binds, comma-separated: `addr` (uses `PORT`) or `addr:port`, IPv4 or IPv6; an IPv6 address with a port needs brackets: `[addr]:port`. |
 
 > **SSH over USB (no wifi, no ADB).** Turn on the phone's **USB tethering** and add its USB address
 > (usually `192.168.42.129`) to `LISTEN_ADDRESSES`, with `LISTEN_ALL` off. The daemon is then reachable
@@ -126,8 +127,8 @@ group- or other-writable or owned by another account. See
 ## Interface preferences
 
 The WebUI's language, theme and interface scale are **not** part of this configuration. They are
-personal display settings, kept by the WebUI on the device and chosen in its **Interface** tab, with
-no effect on the daemon or the config file. See the [user guide](USER-GUIDE.md).
+personal display settings, kept by the WebUI on the device and chosen under **Interface** in its
+**Settings** tab, with no effect on the daemon or the config file. See the [user guide](USER-GUIDE.md).
 
 <!-- doc-footer -->
 
