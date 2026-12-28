@@ -144,7 +144,7 @@ PBKDF2-HMAC-SHA256 напряму (RFC 2898, один 32-байтовий вих
   dropbear для Android.
 - Збірка **статична, non-PIE** навіть не запускається: bionic відхиляє її з
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Тож збірка **динамічна** (`make` без `STATIC=1`; `-pie`), лінкуючи лише libc bionic, присутню на
+- Тож збірка **динамічна** (`make` без `STATIC=1`, `-pie`), лінкуючи лише libc bionic, присутню на
   кожному пристрої. libtomcrypt досі статично вбудований у бінарник, тож немає жодної додаткової
   бібліотеки для постачання.
 
@@ -170,7 +170,8 @@ Dropbear виявляє його за допомогою NDK (`HAVE_OPENPTY` в�
 ## Вбудовані інструменти: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` крос-компілює інструменти передавання файлів як динамічні бінарники до
-`module/bin/<abi>/`. CI запускає його одразу після `build.sh`.
+`module/bin/<abi>/`. CI перезбирає його одразу після `build.sh`, щоб довести, що закомічені бінарники
+відтворювані.
 
 - **rsync** (із вбудованими popt + zlib) компілюється чисто, щойно ви скажете його configure, що bionic
   не має `lutimes` (`ac_cv_func_lutimes=no`).

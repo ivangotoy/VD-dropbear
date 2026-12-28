@@ -30,6 +30,38 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [v1.21] (2026-12-22)
+
+### Added
+- **The Updates panel speaks all 22 languages.** Its own strings stayed English before. They now
+  follow the interface language like the rest of the WebUI.
+
+### Changed
+- **The About tab was rebuilt** into clear sections (privacy note, project, related modules,
+  contacts) in the fleet card layout.
+- **The interface scale is now a live slider** with a running percentage, in the Interface tab.
+- **The manager Action button starts the daemon only when it is stopped** and reports when it is
+  already running, instead of restarting it and dropping open SSH sessions.
+
+### Fixed
+- **Opening the WebUI no longer freezes it** while the updater checks for updates. The check now
+  runs in the background.
+- **The Action button no longer reports a false failure** while the daemon is still coming up.
+- **The Settings host-key type dropdown uses the themed popup** like the other dropdowns.
+- **The About privacy note mirrors correctly in right-to-left layouts** (Arabic, Persian).
+- **A corrupted numeric setting falls back to its documented default** instead of silently dropping
+  the option, and the port is bounded to a valid range.
+
+## [v1.20] (2026-12-18)
+
+### Changed
+- **The language and account dropdowns now use a themed popup** that matches the interface, in place
+  of the native OS dropdown that ignored the theme.
+
+### Fixed
+- **Embedded panels re-localize the moment you switch language.** The Updates panel no longer keeps the
+  previous language until the WebUI is reopened.
+
 ## [v1.19] (2026-12-15)
 
 ### Fixed

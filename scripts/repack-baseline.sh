@@ -114,6 +114,21 @@ if [ -n "$FEED_OUT" ]; then
   rm -rf "$FEED_OUT"
   mkdir -p "$(dirname -- "$FEED_OUT")"
   cp -r "$out" "$FEED_OUT"
+  # The feed manifest MUST equal the baseline that ships in the release zip. A fresh
+  # pack stamps a new `built` time, so its canon/sig differ from an already-committed
+  # baseline for the same files, and the live feed would silently diverge from the zip
+  # (a device that OTAs would land on a different current state than one that flashes).
+  # If HEAD already carries a baseline for THIS versionCode, that is the shipped one:
+  # pin the feed to it and restore the tree copy the pack above just overwrote. Blobs
+  # are content-addressed, so they are identical either way.
+  cvc=$(git show HEAD:module/vdlu/baseline.json 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+  if [ -n "$cvc" ] && [ "$cvc" = "$VC" ]; then
+    # git show preserves the exact committed bytes (trailing newline included); a
+    # $(...) capture would strip it and leave the file byte-different from HEAD.
+    git show HEAD:module/vdlu/baseline.json > "$FEED_OUT/manifest.json"
+    git show HEAD:module/vdlu/baseline.json > module/vdlu/baseline.json
+    echo "repack: feed manifest pinned to the committed HEAD baseline ($VC); tree baseline restored"
+  fi
   echo "repack: baseline.json -> $VER ($VC); feed staged at $FEED_OUT (manifest.json + blobs/)"
 else
   echo "repack: baseline.json -> $VER ($VC)"

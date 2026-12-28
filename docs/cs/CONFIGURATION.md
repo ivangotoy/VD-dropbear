@@ -84,6 +84,7 @@ Přihlášení běží pod účtem, kterým se ověříš: ve výchozím nastave
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Přihlašovací shell (absolutní cesta). Prázdná hodnota použije výchozí účtu. |
 | `HOME_DIR` | `/data/adb` | `HOME` a počáteční adresář relace (absolutní cesta). Prázdná hodnota použije domovský adresář roota (`/`). |
+| `PASS_ENV` | `1` | Relace zdědí platformové prostředí démona (BOOTCLASSPATH atd.). Nutné pro root-ops nástroje spouštěné přes SSH, které volají Android framework (am, content, pm). |
 | `EXTRA_ENV` | `""` | Další prostředí, `K=V;K2=V2` (vyžaduje zapnuté `PASS_ENV`). |
 | `IDLE_TIMEOUT` | `0` | Odpojit po N sekundách nečinnosti. `0` vypíná. |
 | `KEEPALIVE` | `0` | Posílat keepalive každých N sekund. `0` vypíná. |

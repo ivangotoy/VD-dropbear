@@ -45,7 +45,8 @@ specifické je buď běhová konfigurace, nebo tajemství.
   a odpojí démona do vlastní relace, takže se správce nezasekne.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend WebUI a jeho stránka.
 - `patches/`: malé, auditovatelné záplaty aplikované na upstreamový Dropbear při sestavení.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: sestavení.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: sestavení. `.github/workflows/release.yml`: ruční
+  dispatch, který zazipuje commitnutý strom a publikuje vydání.
 
 ## Životní cyklus démona (jediná instance)
 
@@ -82,7 +83,9 @@ Server SSH zůstává upstreamovým Dropbearem, naše změny jsou jen několik p
 - neutrální banner identity konfigurovatelný za běhu;
 - `authorized_keys` čtené z cesty nastavené prostředím (aby klíče ležely v úložišti tajemství);
 - ověřování heslem proti souboru otisků PBKDF2 místo systémového `crypt()`/shadow, který Androidu
-  chybí (viz [BUILDING.md](../BUILDING.md)).
+  chybí (viz [BUILDING.md](../BUILDING.md));
+- oprava domovského adresáře relace a přihlašovacího shellu, aby `HOME_DIR` a `LOGIN_SHELL` měly
+  účinek (bionic nemá `/etc/passwd`, takže bez ní byly domov a shell roota napevno dané).
 
 ## WebUI
 

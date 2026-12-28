@@ -82,16 +82,16 @@ bayrağına dönüşmez.
   birden fazla örnek olmaz.
 - **Her şey yapılandırılabilir**, WebUI üzerinden (ya da `/data/adb/vddropbear/config`):
   - bağlantı noktası ve loopback / tümü / IPv4 / IPv6 / belirli adreslere bağlama
-  - **ilk kilit açmadan önce (BFU) ya da yalnızca ondan sonra (AFU) başlatma**, tek bir anahtar
+  - **ilk kilit açmadan önce (BFU) ya da yalnızca ondan sonra (AFU) başlatma**, tek bir düğme
   - açık anahtar ve/veya parola ile kimlik doğrulama, en fazla kimlik doğrulama denemesi
   - oturum açma kabuğu, `HOME`, ek ortam değişkenleri
   - boşta kalma zaman aşımı, keepalive, alım penceresi
   - yerel / uzak bağlantı noktası yönlendirme ve gateway bağlantı noktaları (tümü varsayılan olarak **kapalı**)
-  - ana makine anahtarı türü (ed25519 / rsa / ecdsa)
+  - ana makine anahtarı türü (ed25519 / ecdsa)
 - **Gizli sürüm başlığı.** SSH protokolü *bir* başlık ister, bu yüzden tümüyle kaldırılamaz, ancak
   VD Dropbear onu bilgi vermeyen bir başlıkla değiştirir, böylece tarayıcılar sunucunun ya da sürümün
   tam olarak ne olduğunu belirleyip ona bilinen sürüme özgü saldırılar yöneltemez.
-- **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik)).
+- **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik-modeli)).
 - **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
   kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da daha düşük
   ayrıcalıklı bir Android hesabı (`shell`, `system`). WebUI
@@ -137,7 +137,7 @@ Modül zip'ini KernelSU, APatch ya da Magisk yöneticisinde (ya da komut satır�
 anahtarlarınızı eklemek için modülün **WebUI**'sini açın, ardından yeniden başlatın (ya da hemen
 başlatmak için **Action**'a basın).
 
-## Güvenlik
+## Güvenlik modeli
 
 ### Sırlar nerede durur: BFU'ya karşı AFU
 
@@ -167,10 +167,10 @@ saklar, asla düz metin değil.
 
 ## Derleme
 
-Sunucu ikili dosyası **üst kaynak [mkj/dropbear](https://github.com/mkj/dropbear)**'den
+Sunucu ikili dosyası, **üst kaynak [mkj/dropbear](https://github.com/mkj/dropbear)**'den
 küçük ve denetlenebilir bir yama kümesiyle derlenir (bkz. [`patches/`](patches/)): nötr/yapılandırılabilir
 bir kimlik dizesi, `authorized_keys` ve parola dosyası için yapılandırmadan okunan yollar ve
-etkileşimli PTY'ler için Android `openpty` düzeltmesi. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
+oturumun ev dizini ile oturum açma kabuğu için bir yama. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
 derlenip commit edilir; sha256 değerleri `module/bin/PROVENANCE.json` içindedir ve CI zip dosyasını oluşturmadan önce bunları denetler. Bkz. [`.github/workflows/`](.github/workflows/) ve
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -178,9 +178,10 @@ derlenip commit edilir; sha256 değerleri `module/bin/PROVENANCE.json` içindedi
 
 VD Dropbear, **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** motorunu içerir (`vdlu/` içine gömülü): modül yalnızca değişen dosyaları çekerek kendini günceller (içerik adresli bloblar + imzalı bir `manifest.json`), tüm `.zip` dosyasını yeniden indirmek yerine. **Hardened** profili: ed25519 imzası zorunludur ve sürüm düşürmeler engellenir, tam `.zip` yedek olarak geçerli kalır.
 
-- **Yalnızca LIVE** (yeniden başlatma yok): güncellemeler sonraki önyüklemede `service.sh` üzerinden uygulanır (`setsid`, arka planda, önyüklemeyi asla takmaz), erişilebilir bir besleme yoksa bir no-op.
+- **Varsayılan olarak açık:** önyüklemede (arka planda, önyüklemeyi asla takmadan) ve WebUI'yi açtığınızda imzalı beslemeyi denetler ve değişenleri kurar. Her iki seçenek de **Güncellemeler** sekmesindedir.
+- **LIVE** (yeniden başlatma yok): dosyalar yerinde değiştirilir. Erişilebilir bir besleme yoksa bir no-op.
 - **Durum** `/data/adb/<module>/vdlu/` içinde, modülün dışında, böylece bir reflash'ı atlatır.
-- **WebUI:** ilerleme toast'ı ve iptali olan bir **Updates** paneli, otomatik güncelleme opt-in'dir.
+- **WebUI:** ilerleme toast'ı, iptali, ağ politikası ve sessiz modu olan bir **Güncellemeler** paneli.
 
 ## Belgeler
 
@@ -199,9 +200,9 @@ Her wiki sayfası, yukarıdaki seçicideki her dile de çevrilmiştir, aynı kay
 
 ## Ayrıca bkz.
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: tüm cihaz çapında, uygulama başına kapsam ve WebUI ile genel cihaz parmak izi ve Play Integrity sahteleme.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: tüm cihaz çapında, uygulama başına kapsam ve WebUI ile genel cihaz parmak izi sahteleme.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: root ile tam uygulama ve veri yedekleme ve geri yükleme, tamamen bir WebUI üzerinden yönetilir.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: Google hizmetlerin (RCS, Wallet, Play Integrity doğrulamaları), cihazında internetsiz okunur.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: Google hizmetleriniz (RCS, Wallet, Play Integrity doğrulamaları), cihazınızda root ile okunur.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: tekli, toplu ve bölünmüş APK'lar için sorunsuz bir root yandan yükleme kurucusu, Play Protect doğrulayıcı anahtarı ve yükleme kaynağı sahteleme ile.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: her öğeyi onu okuyabilen her yöntemle okuyup yan yana karşılaştıran bir cihaz yöntemi hata ayıklayıcısı.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: KernelSU, APatch ve Magisk modüllerine gömülü, flash'sız, artımlı bir kendi kendini güncelleme motoru.

@@ -32,8 +32,7 @@
 
 ## A única coisa a entender
 
-O VD Dropbear inicia um servidor SSH, e **toda conexão que se autentica com sucesso recebe um shell
-root**. A segurança do seu dispositivo, portanto, é igual à segurança da configuração e das
+O VD Dropbear inicia um servidor SSH, e **um login resulta, por padrão, em um shell root**. A segurança do seu dispositivo, portanto, é igual à segurança da configuração e das
 credenciais deste servidor. Por favor:
 
 - **Prefira chaves públicas a senhas.** O login por senha é desativado por padrão.
@@ -50,13 +49,15 @@ credenciais deste servidor. Por favor:
 - Um banner de versão neutro e sem informação, para que scanners de rede não consigam identificar o
   servidor e a versão exatos.
 - Credenciais no armazenamento criptografado por credencial por padrão (descriptografadas apenas após você desbloquear).
-- Sem telemetria, sem chamadas de rede próprias, sem analytics. Ele roda inteiramente no seu dispositivo.
+- O daemon SSH não faz chamadas de rede próprias, sem telemetria, sem analytics. O atualizador
+  incremental (VDLU) vem **ligado por padrão**: no boot e quando a WebUI é aberta, ele baixa seu feed assinado do
+  git.digtvbg.com e instala o que mudou. Desligue os dois interruptores na aba **Atualizações** para impedir isso.
 
 ## Versões suportadas
 
 As correções de segurança chegam ao último lançamento. O binário do servidor acompanha o Dropbear
-upstream, os lançamentos de segurança do upstream são recompilados e distribuídos assim que o CI os
-detecta.
+upstream, e um lançamento de segurança do upstream é recompilado e commitado à mão, e então distribuído
+no próximo lançamento.
 
 ## Relatando uma vulnerabilidade
 

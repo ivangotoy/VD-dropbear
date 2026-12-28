@@ -39,7 +39,7 @@ VD Dropbear는 정확히 하나의 Dropbear SSH 데몬을 실행하는 KernelSU 
 - `module/action.sh`: 매니저의 **Action** 버튼: 데몬을 (재)실행합니다. stdin을 전혀 읽지 않고 데몬을 자신의 세션으로 분리하므로 매니저가 멈추지 않습니다.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI 백엔드와 페이지.
 - `patches/`: 빌드 시점에 upstream Dropbear에 적용되는, 작고 감사 가능한 패치.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: 빌드.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: 빌드. `.github/workflows/release.yml`: 커밋된 트리를 zip으로 묶어 릴리스를 게시하는 수동 디스패치.
 
 ## 데몬 수명 주기(단일 인스턴스)
 
@@ -57,7 +57,8 @@ SSH 서버는 upstream Dropbear 그대로이며, 우리의 변경은 검토 가�
 
 - 중립적이고 런타임에 설정 가능한 신원 배너;
 - 환경 변수로 설정한 경로에서 읽는 `authorized_keys`(그래서 키가 시크릿 저장소에 있게 됨);
-- Android에 없는 시스템 `crypt()`/shadow 대신 PBKDF2 해시 파일에 대해 수행하는 비밀번호 인증([BUILDING.md](../BUILDING.md) 참고).
+- Android에 없는 시스템 `crypt()`/shadow 대신 PBKDF2 해시 파일에 대해 수행하는 비밀번호 인증([BUILDING.md](../BUILDING.md) 참고);
+- `HOME_DIR` 와 `LOGIN_SHELL` 가 실제로 적용되도록 하는 세션 홈과 로그인 셸 패치(bionic에는 `/etc/passwd` 가 없어, 이것이 없으면 root의 홈과 셸이 고정되어 있었습니다).
 
 ## WebUI
 

@@ -87,11 +87,11 @@ som vad som helst på enheten kan läsa.
   - inloggningsskal, `HOME`, extra miljövariabler
   - tidsgräns vid inaktivitet, keepalive, mottagningsfönster
   - lokal / fjärr-portvidarebefordran och gateway-portar (allt **avstängt** som standard)
-  - typ av värdnyckel (ed25519 / rsa / ecdsa)
+  - typ av värdnyckel (ed25519 / ecdsa)
 - **Dold versionsbanner.** SSH-protokollet kräver *en* banner, så den kan inte tas bort, men VD
   Dropbear byter ut den mot en intetsägande, så att skannrar inte kan fingeravtrycka exakt vilken
   server eller version det är och rikta kända versionsangrepp mot den.
-- **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhet)).
+- **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhetsmodell)).
 - **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
   inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
   med lägre behörighet (`shell`, `system`). WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.
@@ -134,7 +134,7 @@ Flasha modulens zip i KernelSU-, APatch- eller Magisk-hanteraren (eller från ko
 `ksud module install` / `apd module install`), öppna modulens **WebUI** för att ställa in porten och
 lägga till dina nycklar, och starta sedan om (eller tryck på **Action** för att starta den nu).
 
-## Säkerhet
+## Säkerhetsmodell
 
 ### Var hemligheterna bor: BFU kontra AFU
 
@@ -167,7 +167,7 @@ en hash, aldrig klartext.
 Serverbinären byggs från **uppströms [mkj/dropbear](https://github.com/mkj/dropbear)** med en
 liten, granskningsbar uppsättning patchar (se [`patches/`](patches/)): en neutral/konfigurerbar
 identitetssträng, konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, samt
-Android-fixen för `openpty` för interaktiva PTY:er. Binärerna byggs om lokalt med `scripts/build.sh` och
+en patch för sessionens hem och inloggningsskal. Binärerna byggs om lokalt med `scripts/build.sh` och
 committas, med sin sha256 i `module/bin/PROVENANCE.json`, som CI kontrollerar innan zip-filen sätts ihop. Se [`.github/workflows/`](.github/workflows/) och
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -175,9 +175,10 @@ committas, med sin sha256 i `module/bin/PROVENANCE.json`, som CI kontrollerar in
 
 VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (inbäddad i `vdlu/`): modulen uppdaterar sig själv genom att bara hämta de ändrade filerna (innehållsadresserade blobbar + en signerad `manifest.json`), i stället för att ladda ner hela `.zip` på nytt. **Hardened**-profil: ed25519-signaturen är obligatorisk och nedgraderingar blockeras, den fullständiga `.zip` förblir giltig som reserv.
 
-- **Endast LIVE** (ingen omstart): uppdateringar tillämpas vid nästa start via `service.sh` (`setsid`, i bakgrunden, blockerar aldrig starten), en no-op när ingen feed går att nå.
+- **På som standard:** motorn kontrollerar den signerade feeden och installerar det som ändrats vid uppstart (i bakgrunden, utan att någonsin blockera den) och när du öppnar WebUI:et. Båda reglagen finns på fliken **Uppdateringar**.
+- **LIVE** (ingen omstart): filerna ersätts på plats. En no-op när ingen feed går att nå.
 - **Tillstånd** i `/data/adb/<module>/vdlu/`, utanför modulen, så att det överlever en omflashning.
-- **WebUI:** en **Updates**-panel med en förloppstoast och avbryt, automatisk uppdatering är opt-in.
+- **WebUI:** en panel **Uppdateringar** med en förloppstoast och avbryt, en nätverkspolicy och ett tyst läge.
 
 ## Dokumentation
 
@@ -196,9 +197,9 @@ Varje wiki-sida är också översatt till varje språk i växlaren ovan, samma k
 
 ## Se även
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: global spoofing av enhetens fingeravtryck och Play Integrity, för hela enheten med omfattning per app och ett WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: global spoofing av enhetens fingeravtryck, för hela enheten med omfattning per app och ett WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: fullständig säkerhetskopiering och återställning av appar och data som root, helt styrd från ett WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: dina Google-tjänster (RCS, Wallet, Play Integrity-intyg), lästa på din enhet utan internet.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: dina Google-tjänster (RCS, Wallet, Play Integrity-intyg), lästa på din enhet via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: en friktionsfri root-sideload-installerare för enstaka, batch- och delade APK:er, med en växel för Play Protect-verifieraren och spoofing av installationskällan.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: en metoddebugger för enheten som läser varje post genom varje metod som kan läsa den och jämför dem sida vid sida.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: en flashlös, inkrementell självuppdateringsmotor inbäddad i KernelSU-, APatch- och Magisk-moduler.

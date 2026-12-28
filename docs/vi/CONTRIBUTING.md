@@ -46,17 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Build
 
-Tệp nhị phân được CI tạo ra từ **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** cộng với
-các bản vá trong `patches/`. Để build cục bộ bạn cần Android NDK:
+Tệp nhị phân được build từ **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** cộng với các
+bản vá trong `patches/`, được commit trong `module/bin/` và chỉ được CI dựng lại để chứng minh khả năng
+tái tạo. Để build cục bộ bạn cần Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, dựng tất cả bốn ABI
 ```
 
 Bộ bản vá được giữ tối thiểu và có thể kiểm tra một cách có chủ đích: một chuỗi nhận dạng trung tính/cấu
-hình được, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu, bản sửa `openpty`
-cho Android, và cấu hình thời gian chạy. Vui lòng giữ các bản vá mới nhỏ, có tài liệu, và được biện giải
-trong PR.
+hình được, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu, và một bản vá home
+phiên cùng login shell. Vui lòng giữ các bản vá mới nhỏ, có tài liệu, và được biện giải trong PR.
 
 ## Pull request
 

@@ -46,7 +46,8 @@ tout ce qui est spécifique est de la configuration à l'exécution ou un secret
   stdin et détache le démon dans sa propre session, de sorte que le gestionnaire ne se fige pas.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html` : le backend et la page de la WebUI.
 - `patches/` : de petits correctifs auditables appliqués à Dropbear upstream au moment de la compilation.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml` : la compilation.
+- `scripts/build.sh`, `scripts/build-bundles.sh` : la compilation. `.github/workflows/release.yml` : un
+  déclenchement manuel qui zippe l'arbre commité et publie la release.
 
 ## Cycle de vie du démon (instance unique)
 
@@ -87,7 +88,9 @@ Le serveur SSH reste Dropbear upstream, nos modifications se limitent à quelque
 - `authorized_keys` lu depuis un chemin fixé par l'environnement (afin que les clés vivent dans le
   magasin de secrets) ;
 - l'authentification par mot de passe contre un fichier de hachage PBKDF2 plutôt que la fonction
-  `crypt()`/shadow du système, qui manque à Android (voir [BUILDING.md](../BUILDING.md)).
+  `crypt()`/shadow du système, qui manque à Android (voir [BUILDING.md](../BUILDING.md)) ;
+- un correctif de home de session et de shell de connexion pour que `HOME_DIR` et `LOGIN_SHELL` prennent
+  effet (bionic n'a pas de `/etc/passwd`, donc sans lui le home et le shell de root étaient figés).
 
 ## La WebUI
 

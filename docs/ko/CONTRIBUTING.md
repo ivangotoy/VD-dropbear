@@ -45,13 +45,13 @@ docs/       documentation (mirrored to the wiki)
 
 ## 빌드
 
-바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 에 `patches/` 의 패치를 더한 것으로부터 CI가 생성합니다. 로컬에서 빌드하려면 Android NDK가 필요합니다:
+바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 에 `patches/` 의 패치를 더해 빌드하며, `module/bin/` 아래에 커밋되고 CI는 재현성을 증명하기 위해서만 다시 빌드합니다. 로컬에서 빌드하려면 Android NDK가 필요합니다:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
-패치 세트는 의도적으로 최소한이며 감사 가능하게 유지됩니다: 중립적/설정 가능한 신원 문자열, `authorized_keys` 와 비밀번호 파일의 설정 기반 경로, Android `openpty` 수정, 그리고 런타임 설정. 새 패치는 작게, 문서화하여, PR에서 정당화해 주십시오.
+패치 세트는 의도적으로 최소한이며 감사 가능하게 유지됩니다: 중립적/설정 가능한 신원 문자열, `authorized_keys` 와 비밀번호 파일의 설정 기반 경로, 그리고 세션 홈과 로그인 셸 패치입니다. 새 패치는 작게, 문서화하여, PR에서 정당화해 주십시오.
 
 ## 풀 리퀘스트
 

@@ -51,13 +51,15 @@ configuration and credentials. Please:
 - A neutral, uninformative version banner so network scanners cannot fingerprint the exact server and
   version.
 - Credentials on credential-encrypted storage by default (decrypted only after you unlock).
-- No telemetry, no analytics. Its only network traffic is the VDLU updater fetching its signed update
-  feed (in the Forgejo fork's builds: only from the fork's repository); everything else runs on your device.
+- The SSH daemon makes no network calls of its own, no telemetry, no analytics. The incremental updater
+  (VDLU) is **on by default**: at boot and when the WebUI opens it downloads its signed feed (in the
+  Forgejo fork's builds: only from the fork's repository) and installs what changed. Turn off both
+  switches in the **Updates** tab to stop that.
 
 ## Supported versions
 
-Security fixes land on the latest release. The server binary tracks upstream Dropbear, upstream
-security releases are rebuilt locally (`scripts/build.sh`) and shipped in the next release.
+Security fixes land on the latest release. The server binary tracks upstream Dropbear, and an upstream
+security release is rebuilt and committed by hand, then shipped in the next release.
 
 ## Reporting a vulnerability
 

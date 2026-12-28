@@ -204,16 +204,16 @@ t_config_ident_fallback_logged() {
     _x=$(printf '%055d' 0 | tr 0 x)
     for v in "'SSH-2.0-a b'" SSH-2.0-a-b OpenSSH_9.9 SSH-2.0- "SSH-2.0-${_x}x"; do
         cfg "IDENT_STRING=$v"; rm -f "$DATA/state/daemon.log"
-        sh "$MOD/action.sh" >/dev/null
+        webui restart >/dev/null
         expect_has "$(cat "$DATA/state/daemon.log" 2>/dev/null)" "config: IDENT_STRING is not valid, using SSH-2.0-ssh" || { fail "value $v"; return 1; }
     done
     for v in SSH-2.0-OpenSSH_9.9p2 "SSH-2.0-$_x" "''"; do
         cfg "IDENT_STRING=$v"; rm -f "$DATA/state/daemon.log"
-        sh "$MOD/action.sh" >/dev/null
+        webui restart >/dev/null
         expect_not "$(cat "$DATA/state/daemon.log" 2>/dev/null)" "config: IDENT_STRING" || { fail "value $v"; return 1; }
     done
     cfg HIDE_IDENT=0 IDENT_STRING=bad; rm -f "$DATA/state/daemon.log"
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     expect_not "$(cat "$DATA/state/daemon.log" 2>/dev/null)" "config: IDENT_STRING"
 }
 t_config_bfu_store() {
@@ -849,7 +849,7 @@ t_doc_pw_recipe_matches_page() {
 t_action_start() {
     cfg PORT=2299 "EXTRA_ENV='FOO=bar;BAZ=q x'" HIDE_IDENT=1
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     wait_for '[ -s "$FAKE/started" ]' || { fail "daemon never started"; return 1; }
     p=$(listener)
     expect_has "$out" "pid    : $p" || return 1
@@ -872,7 +872,7 @@ t_action_start() {
 t_action_hostkey_fp() {
     cfg PORT=2299
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     expect_has "$out" "  hostkey: sha256:FAKEFP" || return 1
     expect_has "$(cat "$FAKE/keygen.log")" "-y -f $CE/hostkey_ed25519"
 }
@@ -883,15 +883,15 @@ t_authkeys_mode_reasserted() {
     cfg PORT=2299
     mkdir -p "$CE"; printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\n' > "$CE/authorized_keys"; chmod 664 "$CE/authorized_keys"
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     expect_eq "$(mode_of "$CE/authorized_keys")" "-rw-------" || return 1
     expect_eq "$(cat "$CE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
     rm -f "$CE/authorized_keys"
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     [ ! -e "$CE/authorized_keys" ] || { fail "missing keys file created"; return 1; }
     cfg PORT=2299 PUBKEY_AUTH=0
     : > "$CE/authorized_keys"; chmod 664 "$CE/authorized_keys"
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     expect_eq "$(mode_of "$CE/authorized_keys")" "-rw-rw-r--"
 }
 # F7: an empty host key file (crash between create and write) is regenerated;
@@ -900,7 +900,7 @@ t_empty_hostkey_regenerated() {
     cfg PORT=2299
     mkdir -p "$CE"; : > "$CE/hostkey_ed25519"
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     [ -s "$CE/hostkey_ed25519" ] || fail "host key still empty"
 }
 # A host key dropbearkey fails to generate is logged with dropbearkey's own message, so Action's last
@@ -921,7 +921,7 @@ t_log_rotated() {
     [ -f "$DATA/state/daemon.log.1" ] || { fail "no rotated copy"; return 1; }
     n=$(wc -c < "$DATA/state/daemon.log")
     [ "$n" -lt 1048576 ] || { fail "log not rotated ($n bytes)"; return 1; }
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     [ "$(wc -c < "$DATA/state/daemon.log.1")" -ge 1126400 ] || fail "small log rotated over the old copy"
 }
 # F8b: the first start with no daemon.log yet must not print errors
@@ -979,7 +979,7 @@ t_extra_env_dropbear_name_skipped() {
 # DROPBEAR_* line. Made-up values.
 t_extra_env_dropbear_name_stale() {
     _l=""; echo 1 > "$FAKE/sessions"   # every listener keeps one session open
-    restart_with() { env "$@" sh "$MOD/action.sh" >/dev/null 2>&1
+    restart_with() { env "$@" sh "$WEBUI" restart >/dev/null 2>&1
         wait_for '[ "$(listener)" != "$_l" ] && [ -s "$FAKE/env.$(listener)" ]' || { fail "no restart ($*)"; return 1; }
         _l=$(listener); _e=$(cat "$FAKE/env.$_l"); }
     cfg "EXTRA_ENV='DROPBEAR_AUTHKEYS=/made/up/keys;DROPBEAR_MADE_UP=madeupvalue;FOO=1'"
@@ -1005,7 +1005,7 @@ t_extra_env_dropbear_name_stale() {
 # dropped pairs is forgotten. Made-up values.
 t_extra_env_dropped_not_inherited() {
     _l=""; echo 1 > "$FAKE/sessions"   # every listener keeps one session open
-    restart_with() { env "$@" sh "$MOD/action.sh" >/dev/null 2>&1
+    restart_with() { env "$@" sh "$WEBUI" restart >/dev/null 2>&1
         wait_for '[ "$(listener)" != "$_l" ] && [ -s "$FAKE/env.$(listener)" ]' || { fail "no restart ($*)"; return 1; }
         _l=$(listener); _e=$(cat "$FAKE/env.$_l"); }
     cfg HOME_DIR=/data/adb "EXTRA_ENV='FOO=1;HOME=/data/adb'"
@@ -1029,7 +1029,7 @@ t_extra_env_dropped_not_inherited() {
 # still carries the first value (its daemon was started before the change). Made-up values.
 t_extra_env_changed_then_dropped() {
     _l=""; echo 1 > "$FAKE/sessions"   # every listener keeps one session open
-    restart_with() { env "$@" sh "$MOD/action.sh" >/dev/null 2>&1
+    restart_with() { env "$@" sh "$WEBUI" restart >/dev/null 2>&1
         wait_for '[ "$(listener)" != "$_l" ] && [ -s "$FAKE/env.$(listener)" ]' || { fail "no restart ($*)"; return 1; }
         _l=$(listener); _e=$(cat "$FAKE/env.$_l"); }
     cfg "EXTRA_ENV='FOO=1'"
@@ -1048,7 +1048,7 @@ t_extra_env_changed_then_dropped() {
 # that line. The env dump is line-based: FOO's second line shows as one more BAZ line. Made-up values.
 t_extra_env_multiline_value() {
     _l=""
-    restart_with() { env "$@" sh "$MOD/action.sh" >/dev/null 2>&1
+    restart_with() { env "$@" sh "$WEBUI" restart >/dev/null 2>&1
         wait_for '[ "$(listener)" != "$_l" ] && [ -s "$FAKE/env.$(listener)" ]' || { fail "no restart ($*)"; return 1; }
         _l=$(listener); _n=$(grep -c '^BAZ=platform$' "$FAKE/env.$_l" || :); }
     cfg "EXTRA_ENV='FOO=a
@@ -1075,7 +1075,7 @@ t_extra_env_path_launcher() {
     _o=$(sh "$MOD/action.sh" 2>&1)
     wait_for '[ -s "$FAKE/env.$(listener)" ]' || { fail "daemon never started: $(tail -n2 "$DATA/state/daemon.log")"; return 1; }
     expect_has "$(cat "$FAKE/env.$(listener)")" "PATH=$W/trap:" || return 1
-    expect_has "$_o" "OK, running" || return 1
+    expect_has "$_o" "VD Dropbear is running." || return 1
     _m=$(ls "$W" | grep '^trap-' | tr '\n' ' ')
     expect_eq "$_m" ""
 }
@@ -1133,7 +1133,10 @@ t_action_restart_single_instance() {
     sh "$MOD/action.sh" >/dev/null
     wait_for '[ -n "$(listener)" ]' || return 1
     p1=$(listener)
-    sh "$MOD/action.sh" >/dev/null
+    out=$(sh "$MOD/action.sh")
+    expect_has "$out" "VD Dropbear is already running." && expect_has "$out" "pid    : $p1" || return 1
+    expect_eq "$(listener)" "$p1" || { fail "Action replaced a running daemon"; return 1; }
+    webui restart >/dev/null
     wait_for '[ "$(listener)" != "$p1" ]' || { fail "no new daemon"; return 1; }
     wait_for '! alive "$p1"' || { fail "old daemon still alive"; return 1; }
     expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1
@@ -1160,12 +1163,12 @@ t_restart_keeps_sessions() {
     wait_for '[ -s "$FAKE/session-pids" ]' || { fail "no session spawned"; return 1; }
     l1=$(listener); s1=$(cat "$FAKE/session-pids")
     echo 0 > "$FAKE/sessions"
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     wait_for '[ "$(listener)" != "$l1" ]' || { fail "no new listener"; return 1; }
     l2=$(listener)
     wait_for '! alive "$l1"' || { fail "old listener alive"; return 1; }
     alive "$s1" || { fail "restart killed the open session"; return 1; }
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     wait_for '[ "$(listener)" != "$l2" ]' || { fail "no third listener"; return 1; }
     l3=$(listener)
     wait_for '! alive "$l2"' || { fail "second restart missed the listener"; return 1; }
@@ -1198,8 +1201,8 @@ t_orphaned_session_not_listener() {
 t_overlapping_starts() {
     cfg PORT=2299
     for r in 1 2 3 4 5; do
-        sh "$MOD/action.sh" >/dev/null & a=$!
-        sh "$MOD/action.sh" >/dev/null & b=$!
+        webui restart >/dev/null & a=$!
+        webui restart >/dev/null & b=$!
         wait "$a" "$b"
         sleep 0.3
         n=$(fake_pids | wc -l | tr -d ' ')
@@ -1208,7 +1211,7 @@ t_overlapping_starts() {
         expect_has "$(webui status)" "pid=$p
 " || { fail "round $r: status does not name the listener"; return 1; }
     done
-    sh "$MOD/action.sh" >/dev/null
+    webui restart >/dev/null
     sleep 0.3
     expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1
 }
@@ -1221,9 +1224,9 @@ t_overlap_drop_race() {
     wait_for '[ -n "$(listener)" ]' || { fail "no first daemon"; return 1; }
     _r=$(command -v rm)
     printf '#!/bin/sh\nfor a; do l=$a; done\nif [ "$l" = "%s" ] && mkdir "%s/rm-paused" 2>/dev/null; then sleep 1; fi\nexec %s "$@"\n' "$DATA/state/daemon.pid" "$W" "$_r" > "$STUB/rm"; chmod 755 "$STUB/rm"
-    sh "$MOD/action.sh" >/dev/null 2>&1 & a=$!
+    webui restart >/dev/null 2>&1 & a=$!
     sleep 0.6
-    sh "$MOD/action.sh" >/dev/null 2>&1
+    webui restart >/dev/null 2>&1
     wait "$a"; sleep 0.3
     rm -f "$STUB/rm"
     [ -d "$W/rm-paused" ] || { fail "the rm stub never paused"; return 1; }
@@ -1250,7 +1253,7 @@ t_start_lock_holder() {
     for l in "$d $b" "$h earlier-boot" "garbled"; do
         printf '%s\n' "$l" > "$DATA/state/start.lock"
         p1=$(listener); t0=$(date +%s)
-        sh "$MOD/action.sh" >/dev/null 2>&1
+        webui restart >/dev/null 2>&1
         t1=$(date +%s)
         [ $((t1 - t0)) -le 5 ] || { kill "$h"; fail "[$l] start waited $((t1 - t0)) s on a dead holder"; return 1; }
         [ "$(listener)" != "$p1" ] || { kill "$h"; fail "[$l] no new daemon"; return 1; }
@@ -1309,7 +1312,7 @@ t_slow_start_reported() {
     cfg PORT=2299
     echo 0.5 > "$FAKE/setsid-delay"
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     wait_for '[ -n "$(listener)" ]' || { fail "daemon never started"; return 1; }
     p1=$(listener)
     expect_has "$out" "pid    : $p1
@@ -1333,15 +1336,17 @@ t_freezer_escape() {
     wait "$a"
     expect_eq "$(cat "$ROOT/sys/fs/cgroup/cgroup.procs")" "$a" || return 1
     grep -q "moved pid $a from an app cgroup" "$DATA/state/daemon.log" || { fail "move not logged"; return 1; }
-    expect_has "$(cat "$W/out")" "OK, running" || return 1
+    expect_has "$(cat "$W/out")" "VD Dropbear is running." || return 1
     : > "$ROOT/sys/fs/cgroup/cgroup.procs"
     echo "0::/" > "$ROOT/proc/self/cgroup"
+    webui stop >/dev/null
     sh "$MOD/action.sh" >/dev/null
     expect_eq "$(cat "$ROOT/sys/fs/cgroup/cgroup.procs")" "" || return 1
     rm -f "$ROOT/sys/fs/cgroup/cgroup.procs"; mkdir "$ROOT/sys/fs/cgroup/cgroup.procs"
     echo "0::/apps/uid_10001/pid_4242" > "$ROOT/proc/self/cgroup"
+    webui stop >/dev/null
     out=$(sh "$MOD/action.sh" 2>"$W/err")
-    expect_has "$out" "OK, running" || return 1
+    expect_has "$out" "VD Dropbear is running." || return 1
     expect_eq "$(cat "$W/err")" "" || return 1
     grep -q "freezer escape failed: the daemon stays in /apps/uid_10001/pid_4242" "$DATA/state/daemon.log" || fail "failed move not logged"
 }
@@ -1389,16 +1394,16 @@ t_freezer_escape_uid_layout() {
 t_disabled_not_started() {
     cfg ENABLED=0
     out=$(sh "$MOD/action.sh")
-    expect_has "$out" "FAILED" || return 1
+    expect_has "$out" "disabled in the config (ENABLED=0). Nothing to launch." || return 1
     [ ! -s "$FAKE/started" ] || fail "started while disabled"
 }
 # A failed start from the Action button prints the last daemon.log lines, which name the reason
 t_action_failed_shows_log() {
-    cfg ENABLED=0
+    printf '#!/bin/sh\necho "made-up server error" >&2\nexit 1\n' > "$B/vddropbear"; chmod 755 "$B/vddropbear"
     out=$(sh "$MOD/action.sh")
     expect_has "$out" "FAILED" || return 1
     expect_has "$out" "last log lines:" || return 1
-    expect_has "$out" "disabled (ENABLED=0), not starting"
+    expect_has "$out" "made-up server error"
 }
 # Saving with Enabled off (WebUI Save & restart) stops the running daemon
 t_disable_stops_running() {
@@ -1415,7 +1420,7 @@ t_disable_stops_running() {
 t_log_without_state_dir() {
     cfg ENABLED=0
     rm -rf "$DATA/state"
-    err=$(sh "$MOD/action.sh" 2>&1 >/dev/null)
+    err=$( (MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_start) 2>&1 >/dev/null)
     expect_eq "$err" ""
 }
 t_service_afu_bfu() {
@@ -1828,6 +1833,11 @@ t_vdlu_diff_failure_journal() {
     out=$(veng run 2>&1); rc=$?
     expect_has "$(cat "$VD/journal.json")" '"state":"ERROR"' || return 1
     vfeed "$W/v2" "$W/feed" 2; veng run >/dev/null 2>&1 || { fail "update to v2"; return 1; }
+    # the same version again (engine 11 answers 5, "up to date"): no refused manifest, nothing rewritten
+    echo "a local" > "$MD/a.txt"; out=$(veng run 2>&1); rc=$?
+    expect_has "$out" "up to date (feed 2 == installed 2)" || return 1
+    expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' || { fail "same version: $(cat "$VD/journal.json")"; return 1; }
+    expect_eq "$(cat "$MD/a.txt")" "a local" || return 1; echo "a 2" > "$MD/a.txt"
     vdlu_tree "$W/v1" 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
     out=$(veng run 2>&1); rc=$?
     expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' || { fail "ahead: $(cat "$VD/journal.json")"; return 1; }
@@ -2005,7 +2015,7 @@ function mkpanel() {   // a fresh form as mountUpdatesPanel builds it
     var opts = m[2] ? (m[2].match(/value="[^"]*"/g) || []).map(function (x) { return x.slice(7, -1); }) : null;
     fields.push((function (k, opts) {
       var v = opts ? opts[0] : '';
-      return { getAttribute: function () { return k; }, k: k,
+      return { getAttribute: function () { return k; }, k: k, options: (opts || []).map(function (x) { return { value: x }; }),
         get value() { return v; }, set value(x) { v = opts ? (opts.indexOf(x) >= 0 ? x : '') : x; } };
     })(m[1] || m[3], opts));
   }
@@ -3213,18 +3223,18 @@ t_ci_validate_json() {
     (cd "$W/r" && bash -e "$W/step.sh") > "$W/out" 2>&1 || fail "valid files failed: $(tr '\n' ' ' < "$W/out")"
 }
 
-# T7: ci.yml "Kit + engine parity" fails when a parity script exists and fails, instead of
-# reporting it as a skip; absent scripts still skip. Needs bash and python3.
-t_ci_parity_failure() {
+# T7: ci.yml "Release-workflow lint" runs the lint of the repository and fails when it fails (the parity
+# checks that shared the step are gone since upstream v1.20). Needs bash and python3.
+t_ci_workflow_lint_failure() {
     command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
-    gh_step "$REPO/.github/workflows/ci.yml" "Kit + engine parity (skip if references absent)" > "$W/step.sh" || { fail "step not found"; return 1; }
-    mkdir -p "$W/g/repo/.github/scripts" "$W/g/VD-ModuleKit/tooling"
-    echo 'exit 0' > "$W/g/repo/.github/scripts/release-workflow-lint.sh"
-    (cd "$W/g/repo" && bash -e "$W/step.sh") > "$W/out" 2>&1 || { fail "absent references failed: $(tr '\n' ' ' < "$W/out")"; return 1; }
-    expect_eq "$(grep -c '(skip)' "$W/out")" 2 || return 1
-    echo 'echo "vendor-parity: drift"; exit 1' > "$W/g/VD-ModuleKit/tooling/vendor-parity.sh"
-    if (cd "$W/g/repo" && bash -e "$W/step.sh") > "$W/out" 2>&1; then
-        fail "failing vendor-parity passed: $(tr '\n' ' ' < "$W/out")"
+    gh_step "$REPO/.github/workflows/ci.yml" "Release-workflow lint" > "$W/step.sh" || { fail "step not found"; return 1; }
+    mkdir -p "$W/g/.github/scripts"
+    echo 'echo "linted $1"' > "$W/g/.github/scripts/release-workflow-lint.sh"
+    (cd "$W/g" && bash -e "$W/step.sh") > "$W/out" 2>&1 || { fail "passing lint failed: $(tr '\n' ' ' < "$W/out")"; return 1; }
+    expect_eq "$(cat "$W/out")" "linted ." || return 1
+    echo 'echo "lint: drift"; exit 1' > "$W/g/.github/scripts/release-workflow-lint.sh"
+    if (cd "$W/g" && bash -e "$W/step.sh") > "$W/out" 2>&1; then
+        fail "failing lint passed: $(tr '\n' ' ' < "$W/out")"
     fi
 }
 # B11: ci.yml "Zip smoke test" fails when the assembled zip fails `unzip -t` (the test was not the
@@ -3271,6 +3281,24 @@ t_preflight_docnav_count() {
         if [ "$_c" = 0 ]; then expect_has "$out" "nav/footer already canonical" || return 1
         else expect_has "$out" "nav/footer not idempotent" || return 1; fi
     done
+}
+# preflight [2] and [3] on the fork: only module/ holds bundled binaries that need a PROVENANCE.json beside
+# them, and files that differ from upstream's signed baseline are listed, not a failure (the fork's release
+# signs its own). In a tree without .forgejo/module-ci.sh the drift still fails. Needs bash, python3.
+t_preflight_fork_baseline() {
+    command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
+    mkdir -p "$W/pf/module/vdlu" "$W/pf/module/bin" "$W/pf/.forgejo/vdlu/curl/x86" "$W/pf/.github/scripts"
+    cp "$REPO/.github/scripts/provenance-check.sh" "$W/pf/.github/scripts/"
+    printf 'version=v1.00\nversionCode=10000\n' > "$W/pf/module/module.prop"
+    echo '{"binaries":{}}' > "$W/pf/module/bin/PROVENANCE.json"
+    echo ELF > "$W/pf/.forgejo/vdlu/curl/x86/curl"; echo fork > "$W/pf/module/a.sh"
+    echo '{"version":10000,"version_name":"v1.00","sig":"x","files":[{"path":"a.sh","sha256":"00"}]}' > "$W/pf/module/vdlu/baseline.json"
+    : > "$W/pf/.forgejo/module-ci.sh"
+    out=$(pf_run "$W/pf")
+    expect_has "$out" "named in a PROVENANCE.json" && expect_not "$out" "lacks naming provenance" || return 1
+    expect_has "$out" "1 file(s) differ from upstream's baseline" && expect_not "$out" "baseline stale/unsigned" || return 1
+    rm "$W/pf/.forgejo/module-ci.sh"
+    expect_has "$(pf_run "$W/pf")" "baseline stale/unsigned"
 }
 # T5: preflight [8] flags a personal token handed to `gh release create` as GH_TOKEN (it looked at
 # `token:` inputs only); the upstream release.yml (GH_TOKEN: github.token) still passes.
@@ -3432,7 +3460,7 @@ t_build_configure_no_wtmp_lastlog() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_parity_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

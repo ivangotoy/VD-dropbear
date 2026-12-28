@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Збирання
 
-Бінарний файл створюється CI з **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчі
-з `patches/`. Для локального збирання вам потрібен Android NDK:
+Бінарний файл збирається з **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчі
+з `patches/`, закомічується в `module/bin/` і перезбирається CI лише для доведення відтворюваності. Для
+локального збирання вам потрібен Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Набір патчів навмисно мінімальний і придатний для аудиту: нейтральний/налаштовуваний рядок
-ідентичності, шляхи, керовані конфігурацією, для `authorized_keys` і файлу паролів, виправлення
-`openpty` для Android та конфігурація середовища виконання. Будь ласка, тримайте нові патчі невеликими,
+ідентичності, шляхи, керовані конфігурацією, для `authorized_keys` і файлу паролів, а також патч
+домашнього каталогу сесії та оболонки входу. Будь ласка, тримайте нові патчі невеликими,
 задокументованими й обґрунтованими в PR.
 
 ## Pull requests

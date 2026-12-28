@@ -149,7 +149,7 @@ estáticos. Isso importa, e foi aprendido do jeito difícil, **num aparelho real
   entregue.
 - Uma compilação **estática, não-PIE** nem inicia: a bionic a rejeita com
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Então a compilação é **dinâmica** (`make` sem `STATIC=1`; `-pie`), ligando só a libc bionic,
+- Então a compilação é **dinâmica** (`make` sem `STATIC=1`, `-pie`), ligando só a libc bionic,
   presente em todo aparelho. O libtomcrypt ainda fica embutido estaticamente no binário, então não há
   biblioteca extra para entregar.
 
@@ -174,7 +174,8 @@ encaminhamento de portas não dependem dele de qualquer forma.)
 ## Ferramentas embutidas: sftp-server, scp, rsync
 
 O `scripts/build-bundles.sh` faz a compilação cruzada das ferramentas de transferência de arquivos
-como binários dinâmicos em `module/bin/<abi>/`. A CI o roda logo depois do `build.sh`.
+como binários dinâmicos em `module/bin/<abi>/`. A CI o recompila logo depois do `build.sh` para provar
+que os binários commitados são reproduzíveis.
 
 - **rsync** (com popt + zlib embutidos) compila limpo assim que você diz ao configure dele que a
   bionic não tem `lutimes` (`ac_cv_func_lutimes=no`).

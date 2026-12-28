@@ -47,7 +47,8 @@ VD Dropbear є модулем KernelSU / APatch / Magisk, що запускає 
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: бекенд і сторінка WebUI.
 - `patches/`: невеликі, придатні для аудиту патчі, що застосовуються до upstream-версії Dropbear під
   час збирання.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: збирання.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: збирання. `.github/workflows/release.yml`: ручний
+  запуск, який пакує закомічене дерево в zip і публікує реліз.
 
 ## Життєвий цикл демона (єдиний екземпляр)
 
@@ -85,7 +86,9 @@ SSH-сервер лишається upstream-версією Dropbear, наші �
 - `authorized_keys` читаються зі шляху, заданого через середовище (тож ключі зберігаються у сховищі
   секретів);
 - автентифікація за паролем проти файлу хешів PBKDF2 замість системного `crypt()`/shadow, якого в
-  Android немає (див. [BUILDING.md](../BUILDING.md)).
+  Android немає (див. [BUILDING.md](../BUILDING.md));
+- патч домашнього каталогу сесії та оболонки входу, щоб `HOME_DIR` і `LOGIN_SHELL` набували чинності
+  (в bionic немає `/etc/passwd`, тож без нього домашній каталог і оболонка root були фіксованими).
 
 ## WebUI
 

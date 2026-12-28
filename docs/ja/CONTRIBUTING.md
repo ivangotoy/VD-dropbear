@@ -45,13 +45,13 @@ docs/       documentation (mirrored to the wiki)
 
 ## ビルド
 
-バイナリは、**upstreamの [mkj/dropbear](https://github.com/mkj/dropbear)** に `patches/` 内のパッチを加えたものからCIが生成します。ローカルでビルドするにはAndroid NDKが必要です：
+バイナリは、**upstreamの [mkj/dropbear](https://github.com/mkj/dropbear)** に `patches/` 内のパッチを加えたものからビルドされ、`module/bin/` 以下にコミットされます。CIは再現可能であることを証明するためだけにそれらを再ビルドします。ローカルでビルドするにはAndroid NDKが必要です：
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
-パッチセットは意図的に最小限で監査可能に保たれています：中立／設定可能なアイデンティティ文字列、`authorized_keys` とパスワードファイルの設定駆動のパス、Androidの `openpty` 修正、そしてランタイム設定。新しいパッチは小さく、文書化し、PRで正当化してください。
+パッチセットは意図的に最小限で監査可能に保たれています：中立／設定可能なアイデンティティ文字列、`authorized_keys` とパスワードファイルの設定駆動のパス、そしてセッションのホームとログインシェルのパッチです。新しいパッチは小さく、文書化し、PRで正当化してください。
 
 ## プルリクエスト
 

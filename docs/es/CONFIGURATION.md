@@ -84,6 +84,7 @@ Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root*
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de inicio de sesión (ruta absoluta). Si está vacía, usa la de la cuenta por defecto. |
 | `HOME_DIR` | `/data/adb` | `HOME` y directorio inicial de la sesión (ruta absoluta). Si está vacío, usa el home de root (`/`). |
+| `PASS_ENV` | `1` | La sesión hereda el entorno de plataforma del demonio (BOOTCLASSPATH, etc.). Necesario para herramientas de root-ops por SSH que llaman al framework de Android (am, content, pm). |
 | `EXTRA_ENV` | `""` | Entorno adicional, `K=V;K2=V2` (requiere `PASS_ENV` activado). |
 | `IDLE_TIMEOUT` | `0` | Desconecta tras N segundos de inactividad. `0` lo deshabilita. |
 | `KEEPALIVE` | `0` | Envía un keepalive cada N segundos. `0` lo deshabilita. |

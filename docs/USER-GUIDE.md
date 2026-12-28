@@ -94,8 +94,9 @@ python3 -c 'import getpass,hashlib,os; s=os.urandom(16); p=getpass.getpass().enc
 
 then on the device add that line to `$D/passwd` (`chmod 600` it, one line per account) and set
 `PASSWORD_AUTH=1` in `/data/adb/vddropbear/config`. The other settings are lines of that same file
-(see [Configuration](CONFIGURATION.md)). Apply with the manager's **Action** button, or
-`sh /data/adb/modules/vddropbear/action.sh`.
+(see [Configuration](CONFIGURATION.md)). Apply with **Restart** in the WebUI, or
+`sh /data/adb/modules/vddropbear/common/vddb-webui.sh restart` (the manager's **Action** button only
+starts a stopped daemon).
 
 ## 4. Pick a port and where to listen
 
@@ -143,7 +144,7 @@ By default the daemon starts only **after** you unlock the device once (AFU), be
 on credential-encrypted storage. If you need SSH **before** first unlock (for example to unlock a
 device remotely after a reboot), turn on **Start before first unlock (BFU)** in the WebUI. The secrets then move to
 device-encrypted storage, which is readable before unlock: a deliberate, documented trade-off. See
-[Security model](../README.md#security) in the README.
+[Security model](../README.md#security-model) in the README.
 
 At boot the daemon waits up to 15 minutes for that first unlock. If you unlock later, start it with
 **Start** in the WebUI or the manager's **Action** button. `daemon.log` records the wait and, after 15
@@ -154,7 +155,7 @@ minutes, that the server was not started, so the WebUI status says why.
 - **WebUI:** Start / Stop / Restart, and live status (running, PID, port, mode, host-key fingerprint; while
   the daemon is stopped, the last lines of `daemon.log`, which usually name why a start failed).
   **Restart** (and **Save & restart**) keeps open SSH sessions; **Stop** also ends them.
-- **Manager Action button:** (re)launches the daemon and prints its pid, port, binds, mode and host-key
+- **Manager Action button:** starts the daemon when it is stopped, leaves a running one alone, and prints its pid, port, binds, mode and host-key
   fingerprint (compare it with the one your SSH client shows at the first connection). When the start
   fails it prints the last lines of `daemon.log`, which usually name the reason.
 - It also starts automatically at boot (unless you disable it).

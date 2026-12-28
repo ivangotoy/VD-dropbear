@@ -32,7 +32,7 @@
 
 ## Jedna věc, kterou je třeba pochopit
 
-VD Dropbear spouští server SSH a **každé spojení, které se úspěšně ověří, dostane root shell**.
+VD Dropbear spouští server SSH a **přihlášení ve výchozím stavu otevře root shell**.
 Bezpečnost tvého zařízení se proto rovná bezpečnosti konfigurace a přihlašovacích údajů tohoto
 serveru. Prosíme:
 
@@ -51,12 +51,14 @@ serveru. Prosíme:
   a verzi.
 - Přihlašovací údaje ve výchozím nastavení na úložišti šifrovaném přihlašovacími údaji (dešifrují se
   až po odemčení).
-- Žádná telemetrie, žádná vlastní síťová volání, žádná analytika. Běží výhradně na tvém zařízení.
+- SSH démon neprovádí žádná vlastní síťová volání, žádnou telemetrii, žádnou analytiku. Přírůstkový
+  aktualizátor (VDLU) je **ve výchozím stavu zapnutý**: při startu a při otevření WebUI stáhne svůj podepsaný
+  kanál z git.digtvbg.com a nainstaluje to, co se změnilo. Vypneš to oběma přepínači na kartě **Aktualizace**.
 
 ## Podporované verze
 
-Bezpečnostní opravy míří na nejnovější vydání. Binárka serveru sleduje upstreamový Dropbear;
-upstreamová bezpečnostní vydání se znovu sestaví a dodají, jakmile je CI zachytí.
+Bezpečnostní opravy míří na nejnovější vydání. Binárka serveru sleduje upstreamový Dropbear.
+Upstreamové bezpečnostní vydání se ručně znovu sestaví a commitne a poté se dodá v příštím vydání.
 
 ## Hlášení zranitelnosti
 

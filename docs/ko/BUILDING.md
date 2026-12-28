@@ -142,7 +142,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
   Android용 dropbear가 배포되는 방식이기도 합니다.
 - **정적, 비 PIE** 빌드는 시작조차 못 합니다. bionic이
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`로 거부합니다.
-- 그래서 빌드는 **동적**입니다(`STATIC=1` 없는 `make`; `-pie`). 모든 기기에 존재하는 bionic libc만 링크합니다.
+- 그래서 빌드는 **동적**입니다(`STATIC=1` 없는 `make`, `-pie`). 모든 기기에 존재하는 bionic libc만 링크합니다.
   libtomcrypt는 여전히 바이너리에 정적으로 임베드되므로 배포할 추가 라이브러리가 없습니다.
 
 테스트를 위한 교훈: **`qemu-aarch64`(qemu-user)는 여기서 유효한 스모크 테스트가 아닙니다**(이것 역시 이
@@ -166,7 +166,7 @@ PTY는 바로 동작합니다. (exec, SFTP, rsync, 포트 포워딩 같은 비�
 ## 임베드 도구: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh`는 파일 전송 도구들을 동적 바이너리로 `module/bin/<abi>/`에 교차 컴파일합니다.
-CI는 `build.sh` 직후에 이를 실행합니다.
+CI는 `build.sh` 직후에 이를 다시 빌드하여 커밋된 바이너리가 재현 가능함을 증명합니다.
 
 - **rsync**(임베드된 popt + zlib 포함)는 그 configure에 bionic에 `lutimes`가 없다고 알려주면
   (`ac_cv_func_lutimes=no`) 깔끔하게 컴파일됩니다.

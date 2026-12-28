@@ -45,13 +45,13 @@ docs/       documentation (mirrored to the wiki)
 
 ## Bouwen
 
-De binary wordt door CI geproduceerd vanuit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus de patches in `patches/`. Om lokaal te bouwen heb je de Android NDK nodig:
+De binary wordt gebouwd vanuit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus de patches in `patches/`, gecommit onder `module/bin/` en door de CI alleen herbouwd om reproduceerbaarheid te bewijzen. Om lokaal te bouwen heb je de Android NDK nodig:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
-De patchset is bewust minimaal en controleerbaar: een neutrale/configureerbare identiteitsstring, configuratiegestuurde paden voor `authorized_keys` en het wachtwoordbestand, de Android-`openpty`-fix, en runtimeconfiguratie. Houd nieuwe patches klein, gedocumenteerd, en in de PR onderbouwd.
+De patchset is bewust minimaal en controleerbaar: een neutrale/configureerbare identiteitsstring, configuratiegestuurde paden voor `authorized_keys` en het wachtwoordbestand, en een patch voor de sessie-home en login-shell. Houd nieuwe patches klein, gedocumenteerd, en in de PR onderbouwd.
 
 ## Pull requests
 

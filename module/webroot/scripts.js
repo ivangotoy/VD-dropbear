@@ -39,7 +39,7 @@ function exec(cmd, opts = {}) {
       resolve({ errno: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
     };
     try { ksu.exec(cmd, JSON.stringify(opts), cb); }
-    catch (e) { reject(e); }
+    catch (e) { try { delete window[cb]; } catch (_) { window[cb] = undefined; } reject(e); }
   });
 }
 // shell single-quote: the quoting, not a charset assumption, protects the ksu.exec string
@@ -62,7 +62,8 @@ const $ = s => document.querySelector(s);
 const enc = new TextEncoder(), dec = new TextDecoder();
 function b64enc(str){ const u=enc.encode(str); let s=""; u.forEach(b=>s+=String.fromCharCode(b)); return btoa(s); }
 function b64dec(b64){ const s=atob(b64); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return dec.decode(u); }
-function toast(msg, err){ const el=$("#toast"); el.textContent=msg; el.className="toast show"+(err?" err":""); setTimeout(()=>el.className="toast",2200); }
+let _toastTimer;
+function toast(msg, err){ const el=$("#toast"); el.textContent=msg; el.className="toast show"+(err?" err":""); clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>el.className="toast",2200); }
 function esc(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function hex(u8){ return Array.from(u8).map(b=>b.toString(16).padStart(2,"0")).join(""); }
 
@@ -88,10 +89,12 @@ function renderForm(){
   $("#fields").innerHTML = FIELDS.map(f=>{
     const [k,type,extra]=f; const v=esc(CFG[k]||""); const lab=esc(t("set_"+k)); const help=th("set_"+k+"_help");
     let ctl;
-    if(type==="select") ctl=`<select data-k="${k}">${extra.map(o=>`<option ${CFG[k]===o?"selected":""}>${o}</option>`).join("")}</select>`;
+    if(type==="select") ctl=`<select data-k="${k}" data-cs>${extra.map(o=>`<option ${CFG[k]===o?"selected":""}>${o}</option>`).join("")}</select>`;
     else ctl=`<input type="${type}" data-k="${k}" value="${v}">`;
     return `<label class="field"><span class="lab">${lab}</span>${ctl}${help?`<div class="help">${esc(help)}</div>`:""}</label>`;
   }).join("");
+  // theme the dynamically-built selects: the canonical auto-enhance only catches selects present at load
+  $("#fields").querySelectorAll("select[data-cs]").forEach(s=>csEnhance(s));
 }
 function collectForm(){
   const out={};
@@ -237,11 +240,6 @@ function syncThemeUI(){
   const hb=$("#themeBtn"); if(hb){ hb.textContent=g; hb.setAttribute("aria-label", t("theme_title")+": "+name); }
   const sb=$("#themeCycle"); if(sb){ sb.textContent=g+" "+name; }
 }
-function syncScaleUI(){
-  const s=Shell.getScale();
-  $("#scaleRange").value=String(s);
-  $("#scaleVal").textContent=Math.round(s*100)+"%";
-}
 // aria-labels the i18n engine cannot reach (it handles text/placeholder/title, not aria-label)
 function syncAria(){
   const nav=$("#tabs"); if(nav) nav.setAttribute("aria-label", t("nav_sections"));
@@ -277,7 +275,6 @@ $("#btnSetPw").onclick=setPw;
 ["#pwPass","#pwPass2"].forEach(s=>$(s).addEventListener("input",updatePwMeter));
 $("#themeBtn").onclick=()=>{ Shell.cycleTheme(); syncThemeUI(); };
 $("#themeCycle").onclick=()=>{ Shell.cycleTheme(); syncThemeUI(); };
-$("#scaleRange").addEventListener("input",()=>{ const s=Shell.applyScale($("#scaleRange").value); $("#scaleVal").textContent=Math.round(s*100)+"%"; });
 
 /* ---- tabs (ARIA tablist: roving tabindex + arrow/Home/End keyboard nav) ---- */
 const tabBtns=Array.from(document.querySelectorAll("#tabs [role=tab]"));
@@ -303,25 +300,48 @@ tabBtns.forEach((b,i)=>{
 function vdluExec(cmd){
   return exec(cmd).then(r=>{ if(r.errno===0) return r.stdout; throw new Error((r.stderr||"").trim()||("rc="+r.errno)); });
 }
-function initVdlu(){
+// VDLU panel translations: load the active language dict on demand (each file sets a global
+// window.VDLU_I18N_<UPPER>), passed to VDLU.init({i18n}). English is the widget built-in default.
+function loadVdluI18n(lang){
+  return new Promise(function(resolve){
+    if(!lang || lang==="en") return resolve(null);
+    var g = (lang==="pt") ? "VDLU_I18N_PT_BR" : "VDLU_I18N_"+lang.toUpperCase();
+    if(typeof window[g]!=="undefined") return resolve(window[g]);
+    var s=document.createElement("script");
+    s.src="vdlu-i18n/"+(lang==="pt"?"pt-BR":lang)+".js";
+    s.onload=function(){ resolve(typeof window[g]!=="undefined"?window[g]:null); };
+    s.onerror=function(){ resolve(null); };
+    document.head.appendChild(s);
+  });
+}
+async function initVdlu(){
   if(typeof VDLU==="undefined") return;
-  VDLU.init({
+  var opts={
     moduleDir:"/data/adb/modules/vddropbear",
     vdluDir:"/data/adb/vddropbear/vdlu",
     modid:"vddropbear",
     module:"VD Dropbear",
     exec:vdluExec,
     toast:m=>toast(m)
-  });
+  };
+  var dict=await loadVdluI18n(I18N && I18N.detect());
+  if(dict) opts.i18n=dict;
+  VDLU.init(opts);
   VDLU.mountUpdatesPanel("vdlu-updates");
   VDLU.onWebUIOpen();
 }
+// re-localize the Updates panel when the UI language changes
+document.addEventListener("webui:i18n-applied", async function(){
+  if(typeof VDLU==="undefined" || typeof VDLU.applyI18n!=="function") return;
+  var dict=await loadVdluI18n(I18N && I18N.detect());
+  VDLU.applyI18n(dict || {});
+});
 
 /* ---- init ---- */
 I18N.primeFromCache();     // paint cached translation (no English flash) before anything renders
 buildLangSel();
+csEnhance($("#langSel")); csEnhance($("#pwUser"));   // themed dropdowns (native <select> breaks the theme)
 syncThemeUI();
-syncScaleUI();
 syncAria();
 (async function init(){
   try{
@@ -331,6 +351,6 @@ syncAria();
     await loadPw();
     updatePwMeter();
   }catch(e){ toast(String(e.message||e),true); }
-  try{ initVdlu(); }catch(e){}
+  try{ await initVdlu(); }catch(e){}
   I18N.init().then(relocalize);   // detect + fetch the device language, then re-render dynamic content
 })();

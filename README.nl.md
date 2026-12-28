@@ -85,11 +85,11 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
   - login-shell, `HOME`, extra environment
   - idle timeout, keepalive, receive window
   - lokale / remote port forwarding en gateway ports (allemaal standaard **uit**)
-  - type host-key (ed25519 / rsa / ecdsa)
+  - type host-key (ed25519 / ecdsa)
 - **Verborgen versiebanner.** Het SSH-protocol vereist *een* banner, dus die kan niet worden verwijderd, maar
   VD Dropbear vervangt hem door een nietszeggende, zodat scanners de exacte server of versie niet kunnen
   vingerafdrukken en er geen aanvallen voor bekende versies op kunnen richten.
-- **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiliging)).
+- **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiligingsmodel)).
 - **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
   als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
   (`shell`, `system`). De WebUI dwingt een
@@ -132,7 +132,7 @@ Flash de module-zip in de KernelSU-, APatch- of Magisk-manager (of vanaf de opdr
 `ksud module install` / `apd module install`), open de **WebUI** van de module om de poort in te stellen en je
 sleutels toe te voegen, en start daarna opnieuw op (of druk op **Action** om hem nu te starten).
 
-## Beveiliging
+## Beveiligingsmodel
 
 ### Waar geheimen leven: BFU vs AFU
 
@@ -162,17 +162,18 @@ je wel een wachtwoord instelt, dwingt de WebUI een minimale sterkte af en bewaar
 
 Het serverbinaire wordt gebouwd uit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** met een
 kleine, controleerbare set patches (zie [`patches/`](patches/)): een neutrale/configureerbare identiteitsstring,
-config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, en de Android-`openpty`-fix voor
-interactieve PTY's. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
+config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, en een patch voor de sessie-home
+en login-shell. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
 [`.github/workflows/`](.github/workflows/) en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Incrementele updates (VDLU)
 
 VD Dropbear levert de **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)**-engine mee (ingebed in `vdlu/`): de module werkt zichzelf bij door alleen de gewijzigde bestanden op te halen (inhoudsgeadresseerde blobs + een ondertekende `manifest.json`), in plaats van de hele `.zip` opnieuw te downloaden. **Hardened**-profiel: de ed25519-handtekening is verplicht en downgrades worden geblokkeerd, de volledige `.zip` blijft geldig als fallback.
 
-- **Alleen LIVE** (geen reboot): updates worden toegepast bij de volgende boot via `service.sh` (`setsid`, op de achtergrond, blokkeert de boot nooit), een no-op wanneer geen enkele feed bereikbaar is.
+- **Standaard aan:** de engine controleert de ondertekende feed en installeert wat er is gewijzigd bij het opstarten (op de achtergrond, zonder de boot ooit te blokkeren) en wanneer je de WebUI opent. Beide schakelaars staan in het tabblad **Updates**.
+- **LIVE** (geen reboot): bestanden worden ter plekke vervangen. Een no-op wanneer geen enkele feed bereikbaar is.
 - **Status** in `/data/adb/<module>/vdlu/`, buiten de module, zodat die een reflash overleeft.
-- **WebUI:** een **Updates**-paneel met een voortgangstoast en annuleren, automatisch bijwerken is opt-in.
+- **WebUI:** een **Updates**-paneel met een voortgangstoast en annuleren, een netwerkbeleid en een stille modus.
 
 ## Documentatie
 
@@ -191,9 +192,9 @@ Elke wikipagina is ook vertaald naar elke taal in de schakelaar hierboven, dezel
 
 ## Zie ook
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: globale spoofing van apparaatvingerafdruk en Play Integrity, voor het hele apparaat met bereik per app en een WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: globale spoofing van de apparaatvingerafdruk, voor het hele apparaat met bereik per app en een WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: volledige back-up en herstel van apps en gegevens als root, volledig aangestuurd vanuit een WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: je Google-diensten (RCS, Wallet, Play Integrity-attestaties), op je apparaat gelezen zonder internet.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: je Google-diensten (RCS, Wallet, Play Integrity-attestaties), op je apparaat gelezen via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: een moeiteloze root-sideload-installer voor losse, batch- en split-APK's, met een schakelaar voor de Play Protect-verifier en spoofing van de installatiebron.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: een methode-debugger voor het apparaat die elk item leest via elke methode die het kan lezen en ze naast elkaar vergelijkt.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: een flashloze, incrementele zelfupdate-engine, ingebed in KernelSU-, APatch- en Magisk-modules.

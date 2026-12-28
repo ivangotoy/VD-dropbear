@@ -79,6 +79,7 @@
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | 로그인 셸(절대 경로). 비우면 계정 기본값을 사용합니다. |
 | `HOME_DIR` | `/data/adb` | 세션의 `HOME` 및 시작 디렉터리(절대 경로). 비우면 root의 홈(`/`)을 사용합니다. |
+| `PASS_ENV` | `1` | 세션이 데몬의 플랫폼 environment(BOOTCLASSPATH 등)를 상속합니다. SSH로 실행되어 Android 프레임워크(am, content, pm)를 호출하는 root-ops 도구에 필요합니다. |
 | `EXTRA_ENV` | `""` | 추가 환경 변수, `K=V;K2=V2` (`PASS_ENV` 켜짐 필요). |
 | `IDLE_TIMEOUT` | `0` | N초 유휴 후 연결을 끊습니다. `0` 은 비활성화. |
 | `KEEPALIVE` | `0` | N초마다 keepalive를 보냅니다. `0` 은 비활성화. |

@@ -45,7 +45,7 @@ satu perangkat, semua yang spesifik berupa konfigurasi runtime atau sebuah secre
   membaca stdin dan melepaskan daemon ke sesinya sendiri, sehingga manajer tidak menggantung.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend dan halaman WebUI.
 - `patches/`: patch kecil yang dapat diaudit, diterapkan ke Dropbear upstream saat build.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: proses build.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: proses build. `.github/workflows/release.yml`: sebuah dispatch manual yang mem-zip tree yang di-commit dan mempublikasikan rilis.
 
 ## Siklus hidup daemon (instance tunggal)
 
@@ -83,7 +83,9 @@ Server SSH tetap Dropbear upstream, perubahan kami hanya beberapa patch yang dap
 - banner identitas yang netral dan dapat dikonfigurasi saat runtime;
 - `authorized_keys` dibaca dari jalur yang diatur lewat environment (agar kunci berada di secret store);
 - autentikasi kata sandi terhadap berkas hash PBKDF2, bukan `crypt()`/shadow sistem yang tidak ada di
-  Android (lihat [BUILDING.md](../BUILDING.md)).
+  Android (lihat [BUILDING.md](../BUILDING.md));
+- sebuah patch home sesi dan shell login agar `HOME_DIR` dan `LOGIN_SHELL` berlaku (bionic tidak punya
+  `/etc/passwd`, jadi tanpa itu home dan shell root terpaku).
 
 ## WebUI
 

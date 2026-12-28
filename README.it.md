@@ -77,7 +77,7 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
 ## Funzionalità
 
 - **Un solo daemon, sempre.** Si avvia al boot e dal pulsante **Action** del manager, e puoi
-  **avviarlo / fermarlo / riavviarlo** dalla WebUI in qualsiasi momento, mai più di un'istanza.
+  **avviarlo / arrestarlo / riavviarlo** dalla WebUI in qualsiasi momento, mai più di un'istanza.
 - **Tutto è configurabile** dalla WebUI (o da `/data/adb/vddropbear/config`):
   - porta, e bind su loopback / all / IPv4 / IPv6 / indirizzi specifici
   - **avvio prima del primo sblocco (BFU) o solo dopo di esso (AFU)**, un singolo interruttore
@@ -85,11 +85,11 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
   - shell di login, `HOME`, environment aggiuntivo
   - idle timeout, keepalive, receive window
   - port forwarding locale / remoto e gateway ports (tutti **disattivati** di default)
-  - tipo di host-key (ed25519 / rsa / ecdsa)
+  - tipo di host-key (ed25519 / ecdsa)
 - **Banner di versione nascosto.** Il protocollo SSH richiede *un* banner, quindi non può essere rimosso,
   ma VD Dropbear lo sostituisce con uno privo di informazioni, così gli scanner non possono identificare
   il server o la versione esatti e puntargli contro attacchi mirati a versioni note.
-- **Segreti conservati con criterio** (vedi [Modello di sicurezza](#sicurezza)).
+- **Segreti conservati con criterio** (vedi [Modello di sicurezza](#modello-di-sicurezza)).
 - **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Un login viene
   eseguito come l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account
   Android con privilegi inferiori (`shell`, `system`). La WebUI impone una
@@ -133,7 +133,7 @@ Flasha lo zip del modulo nel manager KernelSU, APatch o Magisk (o da riga di com
 `ksud module install` / `apd module install`), apri la **WebUI** del modulo per impostare la porta e
 aggiungere le tue chiavi, poi riavvia (o premi **Action** per avviarlo subito).
 
-## Sicurezza
+## Modello di sicurezza
 
 ### Dove vivono i segreti: BFU vs AFU
 
@@ -166,7 +166,7 @@ testo in chiaro.
 Il binario del server è compilato a partire dall'**upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
 con un piccolo set di patch verificabili (vedi [`patches/`](patches/)): una stringa di identità
 neutra/configurabile, percorsi guidati dalla configurazione per `authorized_keys` e il file delle password,
-e la correzione `openpty` per Android per le PTY interattive. I binari vengono ricompilati in locale con `scripts/build.sh` e
+e una patch di home di sessione e shell di login. I binari vengono ricompilati in locale con `scripts/build.sh` e
 committati, con il loro sha256 in `module/bin/PROVENANCE.json`, che la CI verifica prima di assemblare lo zip. Vedi [`.github/workflows/`](.github/workflows/) e
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -174,9 +174,10 @@ committati, con il loro sha256 in `module/bin/PROVENANCE.json`, che la CI verifi
 
 VD Dropbear include il motore **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (incorporato in `vdlu/`): il modulo si aggiorna da solo scaricando soltanto i file cambiati (blob indirizzati per contenuto + un `manifest.json` firmato), invece di riscaricare l'intero `.zip`. Profilo **Hardened**: la firma ed25519 è obbligatoria e i downgrade sono bloccati, il `.zip` completo resta valido come fallback.
 
-- **Solo LIVE** (senza riavvio): gli aggiornamenti si applicano al boot successivo tramite `service.sh` (`setsid`, in background, senza mai bloccare il boot), un no-op quando nessun feed è raggiungibile.
+- **Attivo per impostazione predefinita:** controlla il feed firmato e installa ciò che è cambiato al boot (in background, senza mai bloccarlo) e quando apri la WebUI. Entrambi gli interruttori sono nella scheda **Aggiornamenti**.
+- **LIVE** (senza riavvio): i file vengono sostituiti sul posto. Un no-op quando nessun feed è raggiungibile.
 - **Stato** in `/data/adb/<module>/vdlu/`, fuori dal modulo, così sopravvive a un reflash.
-- **WebUI:** un pannello **Updates** con un toast di avanzamento e annulla, l'aggiornamento automatico è opt-in.
+- **WebUI:** un pannello **Aggiornamenti** con un toast di avanzamento e annulla, un criterio di rete e una modalità silenziosa.
 
 ## Documentazione
 
@@ -195,10 +196,10 @@ Ogni pagina della wiki è tradotta anche in ciascuna lingua del selettore qui so
 
 ## Vedi anche
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: spoofing globale dell'impronta del dispositivo e di Play Integrity, sull'intero dispositivo con ambito per app e una WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: spoofing globale dell'impronta del dispositivo, sull'intero dispositivo con ambito per app e una WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: backup e ripristino completi di app e dati come root, gestiti interamente da una WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: i tuoi servizi Google (RCS, Wallet, attestazioni Play Integrity), letti sul tuo dispositivo senza internet.
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**: un installer root via sideload senza attriti per APK singoli, in batch e split, con un interruttore per il verificatore Play Protect e spoofing della sorgente di installazione.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: i tuoi servizi Google (RCS, Wallet, attestazioni Play Integrity), letti sul tuo dispositivo tramite root.
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: un installer root via sideload senza attriti per APK singoli, in batch e split, con un interruttore per il verificatore Play Protect e spoofing dell'origine di installazione.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: un debugger di metodi per il dispositivo che legge ogni voce tramite ogni metodo in grado di leggerla e li confronta fianco a fianco.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: un motore di autoaggiornamento incrementale e senza flash, integrato nei moduli KernelSU, APatch e Magisk.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: la casa e il catalogo dell'ecosistema Android di VD171.

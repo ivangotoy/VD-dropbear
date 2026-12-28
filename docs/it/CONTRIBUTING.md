@@ -46,17 +46,18 @@ docs/       documentation (mirrored to the wiki)
 
 ## Build
 
-Il binario è prodotto dalla CI a partire da **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**
-più le patch in `patches/`. Per compilare in locale ti serve l'Android NDK:
+Il binario è compilato a partire da **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** più
+le patch in `patches/`, committato sotto `module/bin/` e ricompilato dalla CI solo per dimostrarne la
+riproducibilità. Per compilare in locale ti serve l'Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 L'insieme di patch è volutamente minimo e verificabile: una stringa d'identità neutra/configurabile,
-percorsi guidati dalla configurazione per `authorized_keys` e per il file delle password, il fix
-`openpty` di Android e la configurazione a runtime. Mantieni le nuove patch piccole, documentate e
-giustificate nella PR.
+percorsi guidati dalla configurazione per `authorized_keys` e per il file delle password, e una patch
+di home di sessione e shell di login. Mantieni le nuove patch piccole, documentate e giustificate
+nella PR.
 
 ## Pull request
 

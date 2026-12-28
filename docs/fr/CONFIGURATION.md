@@ -85,6 +85,7 @@ Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **r
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de connexion (chemin absolu). Vide, utilise celui du compte par défaut. |
 | `HOME_DIR` | `/data/adb` | `HOME` et répertoire de départ de la session (chemin absolu). Vide, utilise le home de root (`/`). |
+| `PASS_ENV` | `1` | La session hérite de l'environnement de plateforme du démon (BOOTCLASSPATH, etc.). Nécessaire pour les outils root-ops lancés via SSH qui appellent le framework Android (am, content, pm). |
 | `EXTRA_ENV` | `""` | Environnement supplémentaire, `K=V;K2=V2` (nécessite `PASS_ENV` activé). |
 | `IDLE_TIMEOUT` | `0` | Déconnecte après N secondes d'inactivité. `0` désactive. |
 | `KEEPALIVE` | `0` | Envoie un keepalive toutes les N secondes. `0` désactive. |

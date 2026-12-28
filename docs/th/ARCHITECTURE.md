@@ -45,7 +45,7 @@ VD Dropbear เป็นโมดูล KernelSU / APatch / Magisk ที่ร�
   และแยก daemon ออกไปเป็นเซสชันของตัวเอง ดังนั้นตัวจัดการจึงไม่ค้าง
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: แบ็กเอนด์และหน้าของ WebUI
 - `patches/`: แพตช์ขนาดเล็กที่ตรวจสอบได้ ซึ่งนำไปใช้กับ upstream Dropbear ขณะบิลด์
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: การบิลด์
+- `scripts/build.sh`, `scripts/build-bundles.sh`: การบิลด์ `.github/workflows/release.yml`: การ dispatch ด้วยมือที่ซิป tree ที่คอมมิตแล้วและเผยแพร่รีลีส
 
 ## วงจรชีวิตของ daemon (อินสแตนซ์เดียว)
 
@@ -80,7 +80,9 @@ SSH server ยังคงเป็น upstream Dropbear, การเปลี�
 - แบนเนอร์ระบุตัวตนที่เป็นกลางและกำหนดค่าได้ขณะรันไทม์;
 - `authorized_keys` ที่อ่านจากเส้นทางที่กำหนดผ่านสภาพแวดล้อม (เพื่อให้คีย์อยู่ในที่เก็บความลับ);
 - การยืนยันตัวตนด้วยรหัสผ่านโดยเทียบกับไฟล์แฮช PBKDF2 แทนที่จะเป็น `crypt()`/shadow ของระบบ ซึ่ง Android
-  ไม่มี (ดู [BUILDING.md](../BUILDING.md))
+  ไม่มี (ดู [BUILDING.md](../BUILDING.md));
+- แพตช์สำหรับโฮมของเซสชันและเชลล์เข้าสู่ระบบ เพื่อให้ `HOME_DIR` และ `LOGIN_SHELL` มีผลใช้งานจริง (bionic
+  ไม่มี `/etc/passwd` ดังนั้นหากไม่มีแพตช์นี้ โฮมและเชลล์ของ root จะถูกกำหนดตายตัว).
 
 ## WebUI
 

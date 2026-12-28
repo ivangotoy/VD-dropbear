@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Budowanie
 
-Plik binarny jest tworzony przez CI z **oryginalnego [mkj/dropbear](https://github.com/mkj/dropbear)**
-plus łatki w `patches/`. Do lokalnego budowania potrzebujesz Android NDK:
+Plik binarny jest budowany z **oryginalnego [mkj/dropbear](https://github.com/mkj/dropbear)**
+plus łatki w `patches/`, commitowany w `module/bin/` i przebudowywany przez CI wyłącznie po to, by
+udowodnić odtwarzalność. Do lokalnego budowania potrzebujesz Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Zestaw łatek jest celowo minimalny i audytowalny: neutralny/konfigurowalny ciąg tożsamości, oparte na
-konfiguracji ścieżki do `authorized_keys` i pliku hasła, poprawka `openpty` dla Androida oraz
-konfiguracja uruchomieniowa. Prosimy, aby nowe łatki były małe, udokumentowane i uzasadnione w PR.
+konfiguracji ścieżki do `authorized_keys` i pliku hasła oraz poprawka katalogu domowego i powłoki
+logowania sesji. Prosimy, aby nowe łatki były małe, udokumentowane i uzasadnione w PR.
 
 ## Pull requesty
 

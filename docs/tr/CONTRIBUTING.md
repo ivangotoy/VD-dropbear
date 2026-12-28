@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Derleme
 
-İkili dosya CI tarafından **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ve `patches/`
-içindeki yamalardan üretilir. Yerelde derlemek için Android NDK'ya ihtiyacınız var:
+İkili dosya, **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ve `patches/` içindeki
+yamalardan derlenir, `module/bin/` altına commit edilir ve yalnızca yeniden üretilebilirliği kanıtlamak
+için CI tarafından yeniden derlenir. Yerelde derlemek için Android NDK'ya ihtiyacınız var:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Yama kümesi bilinçli olarak asgari ve denetlenebilirdir: nötr/yapılandırılabilir bir kimlik dizesi,
-`authorized_keys` ve parola dosyası için yapılandırmayla sürülen yollar, Android `openpty` düzeltmesi ve
-çalışma zamanı yapılandırması. Lütfen yeni yamaları küçük, belgelenmiş ve PR'de gerekçelendirilmiş
+`authorized_keys` ve parola dosyası için yapılandırmayla sürülen yollar ve oturumun ev dizini ile oturum
+açma kabuğu için bir yama. Lütfen yeni yamaları küçük, belgelenmiş ve PR'de gerekçelendirilmiş
 tutun.
 
 ## Pull request'ler

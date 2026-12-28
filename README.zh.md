@@ -83,10 +83,10 @@ shell、SFTP 和 rsync，没有 `adb_enabled` 这一破绽，没有 USB 调试�
   - 登录 shell、`HOME`、额外的环境变量
   - 空闲超时、keepalive、接收窗口
   - 本地 / 远程端口转发和 gateway 端口（默认全部**关闭**）
-  - 主机密钥类型（ed25519 / rsa / ecdsa）
+  - 主机密钥类型（ed25519 / ecdsa）
 - **隐藏的版本横幅。** SSH 协议要求必须有*一个*横幅，因此无法将其移除，但 VD Dropbear 将其替换为一条毫无
   信息量的横幅，这样扫描器就无法指纹识别出确切的服务器或版本，从而对其发动针对已知版本的攻击。
-- **以合理方式存储机密**（见[安全模型](#安全)）。
+- **以合理方式存储机密**（见[安全模型](#安全模型)）。
 - **自带你自己的凭据。** 添加授权密钥和密码账户。登录会以你用来认证的账户身份运行：默认是 **root**，也可以是
   权限更低的 Android 账户（`shell`、`system`）。WebUI 会强制要求最低密码强度，并且
   绝不以明文存储密码。
@@ -121,7 +121,7 @@ shell，并且可以：
 在 KernelSU、APatch 或 Magisk 管理器中刷入模块 zip（或在命令行用 `ksud module install` /
 `apd module install`），打开模块的 **WebUI** 以设置端口并添加你的密钥，然后重启（或按 **Action** 立即启动它）。
 
-## 安全
+## 安全模型
 
 ### 机密存放在哪里：BFU 对比 AFU
 
@@ -135,7 +135,7 @@ shell，并且可以：
   此时它的机密存放在 DE 存储上，在解锁前可读，这是一种有意为之且有文档记录的取舍。只有在你确实需要解锁前
   SSH 时才启用它。
 
-我们有意**不**在 CE 之上叠加我们自己的加密：它已经用用户的凭据加密过了，而再套一层密码就需要一把必须存放在
+我们有意**不**在 CE 之上叠加我们自己的加密：它已经用用户的凭据加密过了，而再套一层加密就需要一把必须存放在
 某处的密钥（放在 DE 上会被暴露；从用户凭据派生它则不过是在重新实现一遍 CE）。那只会带来虚假的安全感，而非真正
 的保护。
 
@@ -148,16 +148,17 @@ shell，并且可以：
 
 服务器二进制文件从**上游 [mkj/dropbear](https://github.com/mkj/dropbear)** 构建，带有一小套可审计的
 补丁（见 [`patches/`](patches/)）：一个中性/可配置的身份字符串、为 `authorized_keys` 和密码文件提供的由
-配置驱动的路径，以及用于交互式 PTY 的 Android `openpty` 修复。二进制文件在本地用 `scripts/build.sh` 重新构建后提交，其 sha256 记录在
+配置驱动的路径，以及一个会话主目录和登录 shell 补丁。二进制文件在本地用 `scripts/build.sh` 重新构建后提交，其 sha256 记录在
 `module/bin/PROVENANCE.json` 中，CI 在打包 zip 之前会校验。见 [`.github/workflows/`](.github/workflows/) 和 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## 增量更新（VDLU）
 
 VD Dropbear 内置 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** 引擎（随附于 `vdlu/`）：模块只拉取发生变化的文件来更新自身（按内容寻址的 blob + 一个带签名的 `manifest.json`），而不是重新下载整个 `.zip`。**Hardened** 配置：ed25519 签名为强制项，降级被阻止，完整的 `.zip` 仍作为回退保持有效。
 
-- **仅 LIVE**（无需重启）：更新在下次开机时通过 `service.sh` 应用（`setsid`，后台运行，绝不拖慢开机），当没有任何 feed 可达时为 no-op。
+- **默认开启：** 它会在开机时（后台运行，绝不拖慢开机）以及你打开 WebUI 时检查已签名的订阅源，并安装发生变化的内容。两个开关都在 **更新** 标签页中。
+- **LIVE**（无需重启）：文件就地替换。当没有任何订阅源可达时为 no-op。
 - **状态**位于 `/data/adb/<module>/vdlu/`，在模块之外，因而可在刷入后保留。
-- **WebUI：** 一个带进度提示和取消的 **Updates** 面板，自动更新为可选开启（opt-in）。
+- **WebUI：** 一个 **更新** 面板，带进度提示和取消、网络策略以及静默模式。
 
 ## 文档
 
@@ -176,9 +177,9 @@ VD Dropbear 内置 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU
 
 ## 另见
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: 对整个设备进行全局设备指纹和 Play Integrity 伪装，支持按应用范围和 WebUI。
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: 对整个设备进行全局设备指纹伪装，支持按应用范围和 WebUI。
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: 以 root 权限完整备份和恢复应用与数据，全部通过 WebUI 操作。
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: 你的 Google 服务（RCS、Wallet、Play Integrity 认证），在设备上离线读取。
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: 你的 Google 服务（RCS、Wallet、Play Integrity 认证），在设备上通过 root 读取。
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: 一款顺畅的 root 侧载安装器，支持单个、批量和分割 APK，带 Play Protect 验证器开关和安装来源伪装。
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: 一款设备方法调试器，用每一种能读取某项数据的方法读取它，并将结果并排比较。
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: 一个嵌入 KernelSU、APatch 和 Magisk 模块的免刷机增量自更新引擎。

@@ -149,7 +149,7 @@ de CI:
   Android-dropbear wordt geleverd.
 - Een **statische, non-PIE**-build start niet eens: bionic weigert hem met
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Dus de build is **dynamisch** (`make` zonder `STATIC=1`; `-pie`), en linkt alleen de bionic-libc, op
+- Dus de build is **dynamisch** (`make` zonder `STATIC=1`, `-pie`), en linkt alleen de bionic-libc, op
   elk toestel aanwezig. libtomcrypt blijft statisch in het binary ingebed, dus er is geen extra
   bibliotheek om te leveren.
 
@@ -175,7 +175,8 @@ hangt er sowieso niet van af.)
 ## Ingebedde tools: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` cross-compileert de bestandsoverdracht-tools als dynamische binaries naar
-`module/bin/<abi>/`. De CI draait het direct na `build.sh`.
+`module/bin/<abi>/`. De CI herbouwt het direct na `build.sh` om te bewijzen dat de gecommitte binaries
+reproduceerbaar zijn.
 
 - **rsync** (met ingebedde popt + zlib) compileert schoon zodra je zijn configure vertelt dat bionic
   geen `lutimes` heeft (`ac_cv_func_lutimes=no`).

@@ -51,7 +51,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 है, फिर `vddropbear` और `dropbearkey` को `module/bin/<abi>/` में क्रॉस-कंपाइल करता है। आउटपुट एक **डायनामिक**
 ELF है (`file` बताता है `dynamically linked, interpreter /system/bin/linker64 … for Android 24`), जो उस
 bionic libc से लिंक है जो हर Android डिवाइस में पहले से है। libtomcrypt बाइनरी के अंदर एम्बेडेड रहता है, केवल C
-लाइब्रेरी डायनामिक है। देखें [डायनामिक, static-PIE नहीं](#डयनमक-static-pie-नह)।
+लाइब्रेरी डायनामिक है। देखें [डायनामिक, static-PIE नहीं](#डायनामिक-static-pie-नहीं)।
 
 बाइनरी `module/bin/<abi>/` में **कमिट की गई हैं**, उनके sha256 `module/bin/PROVENANCE.json` में हैं; CI उन्हें जाँचता है और दोबारा नहीं बनाता। देखें
 [`.gitignore`](../../.gitignore)।
@@ -142,7 +142,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
   बाइनरी है, जो हर स्थापित Android dropbear के भेजे जाने का तरीका भी है।
 - एक **स्टैटिक, non-PIE** बिल्ड शुरू ही नहीं होता: bionic इसे
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic` के साथ अस्वीकार करता है।
-- तो बिल्ड **डायनामिक** है (`STATIC=1` के बिना `make`; `-pie`), केवल bionic libc से लिंक करते हुए, जो हर
+- तो बिल्ड **डायनामिक** है (`STATIC=1` के बिना `make`, `-pie`), केवल bionic libc से लिंक करते हुए, जो हर
   डिवाइस पर मौजूद है। libtomcrypt अब भी बाइनरी में स्थैतिक रूप से एम्बेडेड है, इसलिए भेजने के लिए कोई अतिरिक्त
   लाइब्रेरी नहीं है।
 
@@ -166,7 +166,8 @@ daemon कभी शुरू नहीं होता। इसलिए म�
 ## एम्बेडेड टूल: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` फ़ाइल-ट्रांसफ़र टूल को डायनामिक बाइनरी के रूप में `module/bin/<abi>/` में
-क्रॉस-कंपाइल करता है। CI इसे `build.sh` के ठीक बाद चलाता है।
+क्रॉस-कंपाइल करता है। CI इसे `build.sh` के ठीक बाद दोबारा बिल्ड करता है ताकि यह साबित हो कि कमिट की गई
+बाइनरियाँ पुनरुत्पादनीय हैं।
 
 - **rsync** (एम्बेडेड popt + zlib के साथ) तब साफ़ कंपाइल होता है जब आप इसके configure को बता देते हैं कि bionic
   में `lutimes` नहीं है (`ac_cv_func_lutimes=no`)।

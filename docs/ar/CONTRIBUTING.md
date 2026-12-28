@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## البناء
 
-يُنتَج الملف الثنائي عبر CI من **[mkj/dropbear](https://github.com/mkj/dropbear) الأصلي** بالإضافة إلى
-التصحيحات الموجودة في `patches/`. وللبناء محلياً تحتاج إلى Android NDK:
+يُبنى الملف الثنائي من **[mkj/dropbear](https://github.com/mkj/dropbear) الأصلي** بالإضافة إلى
+التصحيحات الموجودة في `patches/`، ويُودَع تحت `module/bin/`، ويعيد الـ CI بناءه فقط لإثبات قابلية
+إعادة الإنتاج. وللبناء محلياً تحتاج إلى Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 مجموعة التصحيحات مُصمَّمة عمداً لتكون بالحد الأدنى وقابلة للتدقيق: سلسلة هوية محايدة/قابلة للضبط،
-ومسارات تُحدَّد عبر الإعدادات لـ `authorized_keys` وملف كلمة المرور، وإصلاح `openpty` الخاص بأندرويد،
-وإعداد وقت التشغيل. من فضلك أبقِ التصحيحات الجديدة صغيرة وموثَّقة ومبرَّرة في الـ PR.
+ومسارات تُحدَّد عبر الإعدادات لـ `authorized_keys` وملف كلمة المرور، وتصحيح للدليل الرئيسي للجلسة
+وصدفة الدخول. من فضلك أبقِ التصحيحات الجديدة صغيرة وموثَّقة ومبرَّرة في الـ PR.
 
 ## طلبات الدمج
 

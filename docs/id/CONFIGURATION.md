@@ -84,6 +84,7 @@ Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root**
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell login (jalur absolut). Kosong berarti memakai default akun. |
 | `HOME_DIR` | `/data/adb` | `HOME` dan direktori awal sesi (jalur absolut). Kosong berarti memakai home root (`/`). |
+| `PASS_ENV` | `1` | Teruskan environment platform milik daemon (`BOOTCLASSPATH` dll.) ke sesi login, diperlukan oleh alat root-ops yang dijalankan lewat SSH yang memanggil kerangka kerja Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Environment tambahan, `K=V;K2=V2` (perlu `PASS_ENV` aktif). |
 | `IDLE_TIMEOUT` | `0` | Putuskan setelah N detik tidak aktif. `0` menonaktifkan. |
 | `KEEPALIVE` | `0` | Kirim keepalive setiap N detik. `0` menonaktifkan. |

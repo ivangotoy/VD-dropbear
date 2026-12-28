@@ -42,7 +42,8 @@ specific is runtime config or a secret.
 - `module/service.sh`: boot entry. Honours the BFU/AFU start policy, in AFU mode it waits for
   credential-encrypted storage to unlock without stalling boot (up to 15 minutes after boot; after
   that, start it from the WebUI or the Action button).
-- `module/action.sh` is the manager's **Action** button: (re)launch the daemon. It never reads stdin
+- `module/action.sh` is the manager's **Action** button: start the daemon when it is stopped, report
+  it when it already runs (open sessions are left alone). It never reads stdin
   and detaches the daemon into its own session, so the manager does not hang. A failed start prints the
   last five lines of `state/daemon.log`.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: the WebUI backend and page.

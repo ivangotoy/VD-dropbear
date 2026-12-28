@@ -162,7 +162,7 @@ Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا
 ## الأدوات المُضمَّنة: sftp-server وscp وrsync
 
 يترجم `scripts/build-bundles.sh` تقاطعيًا أدوات نقل الملفات كملفات ثنائية ديناميكية إلى `module/bin/<abi>/`.
-يشغّله الـ CI مباشرة بعد `build.sh`.
+يعيد الـ CI بناءه مباشرة بعد `build.sh` لإثبات أن الملفات الثنائية المُودَعة قابلة لإعادة الإنتاج.
 
 - **rsync** (مع popt + zlib مُضمَّنين) يُترجَم نظيفًا بمجرد أن تُخبر `configure` الخاص به أن bionic لا تملك
   `lutimes` (`ac_cv_func_lutimes=no`).

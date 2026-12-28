@@ -45,7 +45,7 @@ VD Dropbear एक KernelSU / APatch / Magisk मॉड्यूल है ज�
   और डेमॉन को उसके अपने सत्र में अलग कर देता है, ताकि मैनेजर अटके नहीं।
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI बैकएंड और पृष्ठ।
 - `patches/`: बिल्ड के समय अपस्ट्रीम Dropbear पर लागू किए गए छोटे, ऑडिट-योग्य पैच।
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: बिल्ड।
+- `scripts/build.sh`, `scripts/build-bundles.sh`: बिल्ड। `.github/workflows/release.yml`: एक मैनुअल dispatch जो कमिट किए गए ट्री को ज़िप करता है और रिलीज़ प्रकाशित करता है।
 
 ## डेमॉन जीवनचक्र (एकल इंस्टेंस)
 
@@ -83,7 +83,9 @@ SSH सर्वर अपस्ट्रीम Dropbear ही रहता ह
 - एक तटस्थ, रनटाइम पर कॉन्फ़िगर किया जा सकने वाला पहचान बैनर;
 - `authorized_keys` को एक एनवायरनमेंट में सेट किए गए पथ से पढ़ा जाता है (ताकि कुंजियाँ सीक्रेट स्टोर में रहें);
 - सिस्टम के `crypt()`/shadow के बजाय एक PBKDF2 हैश फ़ाइल के विरुद्ध पासवर्ड प्रमाणीकरण, क्योंकि Android में
-  वह नहीं होता (देखें [BUILDING.md](../BUILDING.md))।
+  वह नहीं होता (देखें [BUILDING.md](../BUILDING.md));
+- एक सत्र होम और लॉगिन-शेल पैच ताकि HOME_DIR और LOGIN_SHELL प्रभावी हों (bionic में कोई /etc/passwd नहीं
+  है, इसलिए इसके बिना रूट का होम और शेल तय थे)।
 
 ## WebUI
 

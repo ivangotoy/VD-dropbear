@@ -51,7 +51,7 @@ ABIS="arm64-v8a" ./scripts/build.sh
 คอมไพล์ข้าม `vddropbear` และ `dropbearkey` ไปยัง `module/bin/<abi>/` เอาต์พุตเป็น ELF แบบ **ไดนามิก**
 (`file` รายงานว่า `dynamically linked, interpreter /system/bin/linker64 … for Android 24`) ซึ่งลิงก์กับ
 bionic libc ที่ทุกอุปกรณ์ Android มีอยู่แล้ว libtomcrypt ยังคงฝังอยู่ภายในไบนารี มีเพียงไลบรารี C เท่านั้น
-ที่เป็นไดนามิก ดู [ไดนามิก ไม่ใช่ static-PIE](#ไดนามก-ไมใช-static-pie)
+ที่เป็นไดนามิก ดู [ไดนามิก ไม่ใช่ static-PIE](#ไดนามิก-ไม่ใช่-static-pie)
 
 ไบนารี **ถูกคอมมิต** ไว้ใน `module/bin/<abi>/` พร้อมค่า sha256 ใน `module/bin/PROVENANCE.json` CI จะตรวจสอบและไม่บิลด์ใหม่ ดู [`.gitignore`](../../.gitignore)
 
@@ -139,7 +139,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
   ไบนารีไดนามิกปกติ ซึ่งก็เป็นวิธีที่ dropbear สำหรับ Android ที่ตั้งมั่นทุกตัวถูกส่งมอบเช่นกัน
 - การสร้าง **สแตติก ไม่ใช่ PIE** ไม่แม้แต่จะเริ่มทำงาน: bionic ปฏิเสธมันด้วย
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`
-- ดังนั้นการสร้างจึงเป็น **ไดนามิก** (`make` โดยไม่มี `STATIC=1`; `-pie`) โดยลิงก์เฉพาะ bionic libc ที่มีอยู่
+- ดังนั้นการสร้างจึงเป็น **ไดนามิก** (`make` โดยไม่มี `STATIC=1`, `-pie`) โดยลิงก์เฉพาะ bionic libc ที่มีอยู่
   บนทุกอุปกรณ์ libtomcrypt ยังคงฝังแบบสแตติกในไบนารี จึงไม่มีไลบรารีเพิ่มเติมที่ต้องส่งมอบ
 
 บทเรียนสำหรับการทดสอบ: **`qemu-aarch64` (qemu-user) ไม่ใช่ smoke test ที่ถูกต้อง** ที่นี่ (มันก็ segfault
@@ -161,7 +161,7 @@ stderr») **ไม่มีอยู่** ในไบนารีนี้ ก�
 ## เครื่องมือที่ฝัง: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` คอมไพล์ข้ามเครื่องมือถ่ายโอนไฟล์เป็นไบนารีไดนามิกไปยัง `module/bin/<abi>/`
-CI รันมันทันทีหลัง `build.sh`
+CI บิลด์มันใหม่ทันทีหลัง `build.sh` เพื่อพิสูจน์ว่าไบนารีที่คอมมิตไว้ทำซ้ำได้
 
 - **rsync** (พร้อม popt + zlib ที่ฝัง) คอมไพล์อย่างสะอาดทันทีที่คุณบอก configure ของมันว่า bionic ไม่มี
   `lutimes` (`ac_cv_func_lutimes=no`)

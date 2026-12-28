@@ -148,7 +148,7 @@ Ini penting, dan dipelajari dengan cara sulit, **di perangkat nyata**, bukan di 
   mapan dikirimkan.
 - Build **statis, non-PIE** bahkan tidak memulai: bionic menolaknya dengan
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Jadi build-nya **dinamis** (`make` tanpa `STATIC=1`; `-pie`), hanya menautkan libc bionic yang hadir di
+- Jadi build-nya **dinamis** (`make` tanpa `STATIC=1`, `-pie`), hanya menautkan libc bionic yang hadir di
   setiap perangkat. libtomcrypt tetap tertanam secara statis di dalam biner, jadi tidak ada pustaka
   tambahan untuk dikirim.
 
@@ -174,7 +174,8 @@ port toh tidak bergantung padanya.)
 ## Alat bawaan: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` mengompilasi silang alat transfer berkas sebagai biner dinamis ke
-`module/bin/<abi>/`. CI menjalankannya tepat setelah `build.sh`.
+`module/bin/<abi>/`. CI membangunnya ulang tepat setelah `build.sh` untuk membuktikan biner yang
+di-commit dapat direproduksi.
 
 - **rsync** (dengan popt + zlib bawaan) dikompilasi bersih begitu Anda memberi tahu configure-nya bahwa
   bionic tidak punya `lutimes` (`ac_cv_func_lutimes=no`).

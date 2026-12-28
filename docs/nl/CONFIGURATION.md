@@ -79,6 +79,7 @@ Een login draait als het account waarmee je je authenticeert: standaard **root**
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login-shell (absoluut pad). Leeg gebruikt de standaard van het account. |
 | `HOME_DIR` | `/data/adb` | `HOME` en startmap van de sessie (absoluut pad). Leeg gebruikt de home van root (`/`). |
+| `PASS_ENV` | `1` | De sessie erft de platform-environment van de daemon (BOOTCLASSPATH, enz.). Nodig voor root-ops-tools die via SSH draaien en het Android-framework aanroepen (am, content, pm). |
 | `EXTRA_ENV` | `""` | Extra omgeving, `K=V;K2=V2` (vereist `PASS_ENV` aan). |
 | `IDLE_TIMEOUT` | `0` | Verbreek na N seconden inactiviteit. `0` schakelt dit uit. |
 | `KEEPALIVE` | `0` | Stuur elke N seconden een keepalive. `0` schakelt dit uit. |

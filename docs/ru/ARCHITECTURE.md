@@ -46,7 +46,8 @@ VD Dropbear является модулем KernelSU / APatch / Magisk, кото
   отделяет демон в отдельную сессию, поэтому менеджер не зависает.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: бэкенд и страница WebUI.
 - `patches/`: небольшие, поддающиеся аудиту патчи, применяемые к апстрим-Dropbear при сборке.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: сборка.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: сборка. `.github/workflows/release.yml`: ручной
+  запуск (dispatch), который упаковывает закоммиченное дерево в zip и публикует релиз.
 
 ## Жизненный цикл демона (единственный экземпляр)
 
@@ -85,7 +86,9 @@ SSH-сервер остаётся апстрим-Dropbear, наши измене
 - нейтральный, настраиваемый во время выполнения баннер идентификации;
 - `authorized_keys`, читаемые из пути, заданного в окружении (чтобы ключи находились в хранилище секретов);
 - аутентификация по паролю по файлу с хешем PBKDF2 вместо системного `crypt()`/shadow, которого в
-  Android нет (см. [BUILDING.md](../BUILDING.md)).
+  Android нет (см. [BUILDING.md](../BUILDING.md));
+- патч домашнего каталога и шелла входа сессии, чтобы `HOME_DIR` и `LOGIN_SHELL` вступали в силу (в
+  bionic нет `/etc/passwd`, поэтому без него домашний каталог и шелл root были фиксированными).
 
 ## WebUI
 

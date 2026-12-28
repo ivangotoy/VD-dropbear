@@ -46,7 +46,8 @@ dispositivo concreto, todo lo específico es configuración en tiempo de ejecuci
   daemon en su propia sesión, de modo que el gestor no se queda colgado.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: el backend y la página de la WebUI.
 - `patches/`: parches pequeños y auditables aplicados a Dropbear upstream en tiempo de compilación.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: la compilación.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: la compilación. `.github/workflows/release.yml`: un
+  dispatch manual que empaqueta el árbol commiteado en un zip y publica la release.
 
 ## Ciclo de vida del daemon (una sola instancia)
 
@@ -87,7 +88,9 @@ El servidor SSH se mantiene como Dropbear upstream, nuestros cambios son unos po
 - `authorized_keys` leído desde una ruta fijada por el entorno (para que las claves vivan en el almacén
   de secretos);
 - autenticación por contraseña contra un archivo de hash PBKDF2 en lugar de la función `crypt()`/shadow
-  del sistema, de la que Android carece (consulta [BUILDING.md](../BUILDING.md)).
+  del sistema, de la que Android carece (consulta [BUILDING.md](../BUILDING.md));
+- un parche de home de sesión y shell de inicio de sesión para que `HOME_DIR` y `LOGIN_SHELL` surtan
+  efecto (bionic no tiene `/etc/passwd`, así que sin él el home y el shell de root quedaban fijos).
 
 ## La WebUI
 

@@ -32,12 +32,11 @@
 
 ## Det enda du behöver förstå
 
-VD Dropbear startar en SSH-server, och **varje anslutning som autentiserar sig framgångsrikt får ett
-root-skal**. Säkerheten för din enhet är därför lika med säkerheten för den här serverns konfiguration
+VD Dropbear startar en SSH-server, och **en inloggning ger som standard ett root-skal**. Säkerheten för din enhet är därför lika med säkerheten för den här serverns konfiguration
 och inloggningsuppgifter. Vänligen:
 
 - **Föredra publika nycklar framför lösenord.** Lösenordsinloggning är av som standard.
-- Om du måste använda ett lösenord, använd ett starkt. WebUI:n kräver en miniminivå och lagrar bara en hash.
+- Om du måste använda ett lösenord, använd ett starkt. WebUI:et kräver en miniminivå och lagrar bara en hash.
 - **Exponera inte porten mot det öppna internet.** Bind till loopback eller ett betrott LAN, eller nå
   den över ett VPN / en tunnel.
 - Förstå **BFU-avvägningen**: att aktivera start före upplåsning lägger värdnyckeln och
@@ -50,12 +49,15 @@ och inloggningsuppgifter. Vänligen:
 - En neutral, föga avslöjande versionsbanner så att nätverksskannrar inte kan fingeravtrycka exakt
   server och version.
 - Inloggningsuppgifter på credential-encrypted lagring som standard (dekrypteras först efter att du låst upp).
-- Ingen telemetri, inga egna nätverksanrop, ingen analys. Den körs helt på din enhet.
+- SSH-daemonen gör inga egna nätverksanrop, ingen telemetri, ingen analys. Den inkrementella
+  uppdateraren (VDLU) är **på som standard**: vid uppstart och när WebUI:et öppnas laddar den ner sin signerade feed
+  från git.digtvbg.com och installerar det som ändrats. Stäng av båda reglagen på fliken **Uppdateringar** för att
+  förhindra det.
 
 ## Versioner som stöds
 
-Säkerhetsfixar hamnar i den senaste utgåvan. Serverbinären följer upstream Dropbear;
-säkerhetsutgåvor från upstream byggs om och levereras så snart CI:n plockar upp dem.
+Säkerhetsfixar hamnar i den senaste utgåvan. Serverbinären följer upstream Dropbear. En
+säkerhetsutgåva från upstream byggs om och checkas in för hand, och levereras sedan i nästa utgåva.
 
 ## Rapportera en sårbarhet
 

@@ -46,16 +46,16 @@ docs/       documentation (mirrored to the wiki)
 
 ## Bygga
 
-Binären produceras av CI från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus
-patcharna i `patches/`. För att bygga lokalt behöver du Android NDK:
+Binären byggs från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus patcharna i
+`patches/`, checkas in under `module/bin/` och byggs om av CI bara för att bevisa reproducerbarhet. För att bygga lokalt behöver du Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # hämtar den spårade upstream, applicerar patchar, bygger alla fyra ABI:er
 ```
 
 Patchuppsättningen är avsiktligt minimal och granskningsbar: en neutral/konfigurerbar identitetssträng,
-konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, Androids `openpty`-fix och
-körtidskonfiguration. Håll gärna nya patchar små, dokumenterade och motiverade i PR:en.
+konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen, samt en patch för sessionens hem
+och inloggningsskal. Håll gärna nya patchar små, dokumenterade och motiverade i PR:en.
 
 ## Pull-förfrågningar
 

@@ -84,6 +84,7 @@ Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: m�
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell đăng nhập (đường dẫn tuyệt đối). Để trống thì dùng mặc định của tài khoản. |
 | `HOME_DIR` | `/data/adb` | `HOME` và thư mục khởi đầu của phiên (đường dẫn tuyệt đối). Để trống thì dùng home của root (`/`). |
+| `PASS_ENV` | `1` | Truyền môi trường nền tảng của daemon (`BOOTCLASSPATH`, v.v.) cho các phiên đăng nhập, cần cho các công cụ thao tác root chạy qua SSH mà gọi đến framework Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Môi trường bổ sung, `K=V;K2=V2` (cần bật `PASS_ENV`). |
 | `IDLE_TIMEOUT` | `0` | Ngắt kết nối sau N giây không hoạt động. `0` vô hiệu hóa. |
 | `KEEPALIVE` | `0` | Gửi một keepalive mỗi N giây. `0` vô hiệu hóa. |

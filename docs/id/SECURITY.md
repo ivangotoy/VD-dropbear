@@ -32,9 +32,8 @@
 
 ## Satu hal yang perlu dipahami
 
-VD Dropbear menjalankan server SSH, dan **setiap koneksi yang berhasil terautentikasi menerima shell
-root**. Karena itu, keamanan perangkat Anda setara dengan keamanan konfigurasi dan kredensial server
-ini. Mohon:
+VD Dropbear menjalankan server SSH, dan **sebuah login secara default mendapat shell root**. Karena itu,
+keamanan perangkat Anda setara dengan keamanan konfigurasi dan kredensial server ini. Mohon:
 
 - **Utamakan kunci publik daripada kata sandi.** Login kata sandi mati secara default.
 - Jika Anda harus memakai kata sandi, gunakan yang kuat. WebUI menetapkan batas minimum dan hanya menyimpan hash.
@@ -50,12 +49,15 @@ ini. Mohon:
 - Banner versi yang netral dan tak informatif agar pemindai jaringan tidak bisa mengenali server dan
   versi persisnya.
 - Kredensial di penyimpanan credential-encrypted secara default (didekripsi hanya setelah Anda unlock).
-- Tanpa telemetri, tanpa panggilan jaringan sendiri, tanpa analitik. Ia berjalan sepenuhnya di perangkat Anda.
+- Daemon SSH tidak melakukan panggilan jaringannya sendiri, tanpa telemetri, tanpa analitik. Pembaru
+  inkremental (VDLU) **aktif secara default**: saat boot dan saat WebUI dibuka, ia mengunduh feed-nya yang
+  ditandatangani dari git.digtvbg.com dan memasang yang berubah. Matikan kedua sakelar di tab **Pembaruan** untuk
+  menghentikannya.
 
 ## Versi yang didukung
 
-Perbaikan keamanan masuk ke rilis terbaru. Binary server mengikuti Dropbear upstream, rilis keamanan
-upstream dibangun ulang dan dikirim segera setelah CI mengambilnya.
+Perbaikan keamanan masuk ke rilis terbaru. Biner server mengikuti Dropbear upstream, dan sebuah rilis
+keamanan upstream dibangun ulang dan di-commit secara manual, lalu dikirim pada rilis berikutnya.
 
 ## Melaporkan kerentanan
 

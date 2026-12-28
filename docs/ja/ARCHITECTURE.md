@@ -39,7 +39,7 @@ VD Dropbearは、ちょうど1つのDropbear SSHデーモンを実行するKerne
 - `module/action.sh`：マネージャの **Action** ボタン。デーモンを（再）起動します。stdinを一切読まず、デーモンを自身のセッションへ切り離すため、マネージャがハングしません。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUIのバックエンドとページ。
 - `patches/`：ビルド時にupstreamのDropbearへ適用される、小さく監査可能なパッチ。
-- `scripts/build.sh`、`scripts/build-bundles.sh`、`.github/workflows/release.yml`：ビルド。
+- `scripts/build.sh`、`scripts/build-bundles.sh`：ビルド。`.github/workflows/release.yml`：コミットされたツリーを zip にまとめてリリースを公開する手動ディスパッチ。
 
 ## デーモンのライフサイクル（単一インスタンス）
 
@@ -57,7 +57,8 @@ SSHサーバーはupstreamのDropbearのままで、私たちの変更はレビ�
 
 - 中立で、ランタイムに設定可能なアイデンティティバナー；
 - 環境変数で設定したパスから読み込む `authorized_keys`（これにより鍵はシークレットストアに置かれる）；
-- Androidにはないシステムの `crypt()`/shadow の代わりに、PBKDF2ハッシュファイルに対して行うパスワード認証（[BUILDING.md](../BUILDING.md) を参照）。
+- Androidにはないシステムの `crypt()`/shadow の代わりに、PBKDF2ハッシュファイルに対して行うパスワード認証（[BUILDING.md](../BUILDING.md) を参照）；
+- セッションのホームとログインシェルのパッチ。これにより `HOME_DIR` と `LOGIN_SHELL` が有効になります（bionic には `/etc/passwd` がないため、これがなければ root のホームとシェルは固定されていました）。
 
 ## WebUI
 

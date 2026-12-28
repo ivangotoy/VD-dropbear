@@ -32,9 +32,8 @@
 
 ## Điều duy nhất cần hiểu
 
-VD Dropbear khởi động một máy chủ SSH, và **mọi kết nối xác thực thành công đều nhận được một root
-shell**. Do đó, sự an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu hình và thông tin xác
-thực của máy chủ này. Vui lòng:
+VD Dropbear khởi động một máy chủ SSH, và **theo mặc định một lần đăng nhập nhận được root shell**. Do đó, sự
+an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu hình và thông tin xác thực của máy chủ này. Vui lòng:
 
 - **Ưu tiên khóa công khai hơn mật khẩu.** Đăng nhập bằng mật khẩu tắt theo mặc định.
 - Nếu bạn buộc phải dùng mật khẩu, hãy dùng một mật khẩu mạnh. WebUI áp mức tối thiểu và chỉ lưu một
@@ -52,13 +51,14 @@ thực của máy chủ này. Vui lòng:
   vân tay chính xác máy chủ và phiên bản.
 - Thông tin xác thực nằm trên kho credential-encrypted theo mặc định (chỉ được giải mã sau khi bạn mở
   khóa).
-- Không có telemetry, không có lời gọi mạng của riêng nó, không có phân tích. Nó chạy hoàn toàn trên
-  thiết bị của bạn.
+- Daemon SSH không thực hiện lời gọi mạng nào của riêng nó, không telemetry, không phân tích. Trình cập
+  nhật tăng dần (VDLU) **được bật theo mặc định**: khi khởi động và khi WebUI được mở, nó tải feed đã ký của mình
+  từ git.digtvbg.com và cài đặt những gì đã thay đổi. Để dừng việc đó, hãy tắt cả hai công tắc trong thẻ **Cập nhật**.
 
 ## Các phiên bản được hỗ trợ
 
-Các bản sửa bảo mật đến với bản phát hành mới nhất. Tệp nhị phân máy chủ bám theo Dropbear upstream, các
-bản phát hành bảo mật upstream được build lại và phát hành ngay khi CI nhận được chúng.
+Các bản sửa bảo mật đến với bản phát hành mới nhất. Tệp nhị phân máy chủ bám theo Dropbear upstream, một
+bản phát hành bảo mật upstream được dựng lại và commit bằng tay, rồi phát hành trong bản kế tiếp.
 
 ## Báo cáo một lỗ hổng
 

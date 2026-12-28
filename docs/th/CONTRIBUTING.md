@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## การบิลด์
 
-ไบนารีถูกสร้างโดย CI จาก **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** พร้อมกับแพตช์
-ใน `patches/` หากต้องการบิลด์ในเครื่อง คุณต้องมี Android NDK:
+ไบนารีถูกบิลด์จาก **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** บวกกับแพตช์ใน `patches/`
+โดยคอมมิตไว้ใน `module/bin/` และ CI บิลด์มันใหม่เพียงเพื่อพิสูจน์ว่าทำซ้ำได้ หากต้องการบิลด์ในเครื่อง
+คุณต้องมี Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 ชุดแพตช์ถูกออกแบบให้มีขนาดน้อยที่สุดและตรวจสอบได้โดยเจตนา: สตริงระบุตัวตนที่เป็นกลาง/กำหนดค่าได้
-เส้นทางที่ขับเคลื่อนด้วยการกำหนดค่าสำหรับ `authorized_keys` และไฟล์รหัสผ่าน การแก้ไข `openpty` ของ Android
-และการกำหนดค่าขณะรันไทม์ โปรดทำให้แพตช์ใหม่มีขนาดเล็ก มีเอกสารประกอบ และมีเหตุผลรองรับใน PR
+เส้นทางที่ขับเคลื่อนด้วยการกำหนดค่าสำหรับ `authorized_keys` และไฟล์รหัสผ่าน และแพตช์สำหรับโฮมของเซสชันและ
+เชลล์เข้าสู่ระบบ โปรดทำให้แพตช์ใหม่มีขนาดเล็ก มีเอกสารประกอบ และมีเหตุผลรองรับใน PR
 
 ## Pull request
 

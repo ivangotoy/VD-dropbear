@@ -47,7 +47,8 @@ verdrahtet, alles Spezifische ist Laufzeitkonfiguration oder ein Geheimnis.
   nie stdin und löst den Daemon in eine eigene Sitzung ab, sodass der Manager nicht hängen bleibt.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: das WebUI-Backend und die Seite.
 - `patches/`: kleine, prüfbare Patches, die zur Buildzeit auf das Upstream-Dropbear angewendet werden.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: der Build.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: der Build. `.github/workflows/release.yml`: ein
+  manueller Dispatch, der den committeten Baum zippt und das Release veröffentlicht.
 
 ## Daemon-Lebenszyklus (eine einzige Instanz)
 
@@ -89,7 +90,9 @@ Der SSH-Server bleibt Upstream-Dropbear, unsere Änderungen sind einige wenige �
 - `authorized_keys` wird aus einem per Umgebung gesetzten Pfad gelesen (damit die Schlüssel im
   Geheimnisspeicher liegen);
 - Passwort-Authentifizierung gegen eine PBKDF2-Hash-Datei statt gegen das systemeigene
-  `crypt()`/shadow, das Android fehlt (siehe [BUILDING.md](../BUILDING.md)).
+  `crypt()`/shadow, das Android fehlt (siehe [BUILDING.md](../BUILDING.md));
+- ein Sitzungs-Home- und Login-Shell-Patch, damit `HOME_DIR` und `LOGIN_SHELL` wirksam werden (bionic
+  hat kein `/etc/passwd`, ohne ihn waren Home und Shell von root fest).
 
 ## Die WebUI
 

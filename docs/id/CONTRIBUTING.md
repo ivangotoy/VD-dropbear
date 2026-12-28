@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Membangun
 
-Binary diproduksi oleh CI dari **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ditambah
-patch di `patches/`. Untuk membangun secara lokal Anda memerlukan Android NDK:
+Binary dibangun dari **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** ditambah patch di
+`patches/`, di-commit di `module/bin/` dan dibangun ulang oleh CI hanya untuk membuktikan
+reprodusibilitas. Untuk membangun secara lokal Anda memerlukan Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Kumpulan patch sengaja dibuat minimal dan dapat diaudit: string identitas netral/dapat dikonfigurasi,
-jalur berbasis konfigurasi untuk `authorized_keys` dan berkas kata sandi, perbaikan `openpty` Android,
-serta konfigurasi runtime. Mohon jaga patch baru tetap kecil, terdokumentasi, dan dibenarkan di PR.
+jalur berbasis konfigurasi untuk `authorized_keys` dan berkas kata sandi, serta sebuah patch home sesi
+dan shell login. Mohon jaga patch baru tetap kecil, terdokumentasi, dan dibenarkan di PR.
 
 ## Pull request
 

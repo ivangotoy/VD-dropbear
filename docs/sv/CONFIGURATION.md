@@ -84,6 +84,7 @@ En inloggning körs som det konto du autentiserar dig som: **root** som standard
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Inloggningsskal (absolut sökväg). Tom använder kontots standard. |
 | `HOME_DIR` | `/data/adb` | Sessionens `HOME` och startkatalog (absolut sökväg). Tom använder roots hem (`/`). |
+| `PASS_ENV` | `1` | Skicka daemonens plattformsmiljö (`BOOTCLASSPATH` osv.) till inloggningssessioner, behövs av root-verktyg som körs över SSH och anropar Androids ramverk (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Extra miljö, `K=V;K2=V2` (kräver att `PASS_ENV` är på). |
 | `IDLE_TIMEOUT` | `0` | Koppla ner efter N sekunders inaktivitet. `0` inaktiverar. |
 | `KEEPALIVE` | `0` | Skicka en keepalive var N:e sekund. `0` inaktiverar. |

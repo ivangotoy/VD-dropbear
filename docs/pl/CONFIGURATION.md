@@ -84,6 +84,7 @@ Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** l
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Powłoka logowania (ścieżka bezwzględna). Pusta wartość używa domyślnej dla konta. |
 | `HOME_DIR` | `/data/adb` | `HOME` i katalog startowy sesji (ścieżka bezwzględna). Pusta wartość używa katalogu domowego roota (`/`). |
+| `PASS_ENV` | `1` | Sesja dziedziczy platformowy environment demona (BOOTCLASSPATH itp.). Wymagane przez narzędzia root-ops uruchamiane przez SSH, które odwołują się do frameworka Androida (am, content, pm). |
 | `EXTRA_ENV` | `""` | Dodatkowe środowisko, `K=V;K2=V2` (wymaga włączonego `PASS_ENV`). |
 | `IDLE_TIMEOUT` | `0` | Rozłącz po N sekundach bezczynności. `0` wyłącza. |
 | `KEEPALIVE` | `0` | Wysyłaj keepalive co N sekund. `0` wyłącza. |

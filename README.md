@@ -133,7 +133,7 @@ Flash the module zip in the KernelSU, APatch or Magisk manager (or from the comm
 `ksud module install` / `apd module install`), open the module's
 **WebUI** to set the port and add your keys, then reboot (or press **Action** to start it now).
 
-## Security
+## Security model
 
 ### Where secrets live: BFU vs AFU
 
@@ -175,10 +175,11 @@ the files that changed (content-addressed blobs + a signed `manifest.json`), ins
 whole `.zip`. **Hardened** profile: the ed25519 signature is mandatory and downgrades are blocked, the
 full `.zip` stays valid as a fallback.
 
-- **LIVE-only** (no reboot): updates apply on the next boot via `service.sh` (`setsid`, backgrounded,
-  never stalling boot), a no-op when no feed is reachable.
+- **On by default:** it checks the signed feed, and installs what changed, at boot (in the background,
+  never stalling it) and when you open the WebUI. Both switches are in the **Updates** tab.
+- **LIVE** (no reboot): files are replaced in place. A no-op when no feed is reachable.
 - **State** in `/data/adb/<module>/vdlu/`, outside the module, so it survives a reflash.
-- **WebUI:** an **Updates** panel with a progress toast and cancel, auto-update (at boot and when the panel opens) is on by default and can be turned off there.
+- **WebUI:** an **Updates** panel with a progress toast and cancel, a network policy and a silent mode.
 
 ## Documentation
 
@@ -197,9 +198,9 @@ Every wiki page is also translated into each language in the switcher above, the
 
 ## See also
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: global device fingerprint and Play Integrity spoofing, whole-device with per-app scope and a WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: global device fingerprint spoofing, whole-device with per-app scope and a WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: full app and data backup and restore as root, driven entirely from a WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: your Google services (RCS, Wallet, Play Integrity attestations), read on your device with no internet.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: your Google services (RCS, Wallet, Play Integrity attestations), read on your device via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: a frictionless root sideload installer for single, batch and split APKs, with a Play Protect verifier toggle and install-source spoofing.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: a device method debugger that reads each item through every method that can read it and compares them side by side.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: a flashless, incremental self-update engine embedded into KernelSU, APatch and Magisk modules.

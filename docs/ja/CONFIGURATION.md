@@ -79,6 +79,7 @@
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | ログインシェル（絶対パス）。空の場合はアカウントの既定を使います。 |
 | `HOME_DIR` | `/data/adb` | セッションの `HOME` と開始ディレクトリ（絶対パス）。空の場合は root のホーム（`/`）を使います。 |
+| `PASS_ENV` | `1` | ログインセッションにデーモンのプラットフォーム environment（BOOTCLASSPATH など）を渡します。SSH 経由で実行され Android フレームワーク（am、content、pm）を呼び出す root-ops ツールに必要です。 |
 | `EXTRA_ENV` | `""` | 追加の環境変数、`K=V;K2=V2`（`PASS_ENV` を有効にする必要があります）。 |
 | `IDLE_TIMEOUT` | `0` | N秒アイドルで切断します。`0` で無効。 |
 | `KEEPALIVE` | `0` | N秒ごとにkeepaliveを送ります。`0` で無効。 |

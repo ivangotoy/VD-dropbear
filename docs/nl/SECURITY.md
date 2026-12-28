@@ -32,7 +32,7 @@
 
 ## Het enige dat je moet begrijpen
 
-VD Dropbear start een SSH-server, en **elke verbinding die zich met succes authenticeert, krijgt een root-shell**. De beveiliging van je toestel is daarom gelijk aan de beveiliging van de configuratie en inloggegevens van deze server. Daarom:
+VD Dropbear start een SSH-server, en **een login opent standaard een root-shell**. De beveiliging van je toestel is daarom gelijk aan de beveiliging van de configuratie en inloggegevens van deze server. Daarom:
 
 - **Geef de voorkeur aan publieke sleutels boven wachtwoorden.** Wachtwoordlogin staat standaard uit.
 - Als je toch een wachtwoord moet gebruiken, kies dan een sterk wachtwoord. De WebUI dwingt een minimum af en slaat alleen een hash op.
@@ -44,11 +44,11 @@ VD Dropbear start een SSH-server, en **elke verbinding die zich met succes authe
 
 - Een neutrale, nietszeggende versiebanner zodat netwerkscanners de exacte server en versie niet kunnen fingerprinten.
 - Inloggegevens standaard op credential-encrypted opslag (pas ontsleuteld nadat je ontgrendelt).
-- Geen telemetrie, geen eigen netwerkverkeer, geen analytics. Het draait volledig op je toestel.
+- De SSH-daemon doet geen eigen netwerkverkeer, geen telemetrie, geen analytics. De incrementele updater (VDLU) staat **standaard aan**: bij het opstarten en wanneer de WebUI wordt geopend, downloadt hij zijn ondertekende feed van git.digtvbg.com en installeert wat er is gewijzigd. Zet beide schakelaars in het tabblad **Updates** uit om dat te voorkomen.
 
 ## Ondersteunde versies
 
-Beveiligingsfixes landen op de nieuwste release. De serverbinary volgt upstream Dropbear, upstream beveiligingsreleases worden herbouwd en uitgeleverd zodra de CI ze oppikt.
+Beveiligingsfixes landen op de nieuwste release. De serverbinary volgt upstream Dropbear, een upstream-beveiligingsrelease wordt met de hand herbouwd en gecommit, en daarna in de volgende release uitgeleverd.
 
 ## Een kwetsbaarheid melden
 

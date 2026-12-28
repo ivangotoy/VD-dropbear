@@ -143,7 +143,7 @@ Các tệp nhị phân là **động** (liên kết với bionic hệ thống qu
   phối.
 - Một bản build **tĩnh, non-PIE** thậm chí không khởi động: bionic từ chối nó với
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Vậy nên bản build là **động** (`make` không có `STATIC=1`; `-pie`), chỉ liên kết libc bionic, hiện diện
+- Vậy nên bản build là **động** (`make` không có `STATIC=1`, `-pie`), chỉ liên kết libc bionic, hiện diện
   trên mọi thiết bị. libtomcrypt vẫn được nhúng tĩnh vào tệp nhị phân, nên không có thư viện phụ nào để
   phân phối.
 
@@ -168,7 +168,8 @@ phụ thuộc vào nó.)
 ## Công cụ nhúng: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` biên dịch chéo các công cụ truyền tệp thành tệp nhị phân động vào
-`module/bin/<abi>/`. CI chạy nó ngay sau `build.sh`.
+`module/bin/<abi>/`. CI dựng lại nó ngay sau `build.sh` để chứng minh các tệp nhị phân đã commit có thể
+tái tạo được.
 
 - **rsync** (với popt + zlib nhúng) biên dịch sạch ngay khi bạn báo cho configure của nó rằng bionic
   không có `lutimes` (`ac_cv_func_lutimes=no`).

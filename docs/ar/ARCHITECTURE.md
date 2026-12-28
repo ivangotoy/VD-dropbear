@@ -44,7 +44,7 @@ VD Dropbear هو وحدة KernelSU / APatch / Magisk تشغّل خادم Dropbea
   ويفصل الخادم الخفي إلى جلسته الخاصة، فلا يتجمّد المدير.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: الواجهة الخلفية لـ WebUI وصفحتها.
 - `patches/`: تصحيحات صغيرة قابلة للتدقيق تُطبَّق على Dropbear الأصلي وقت البناء.
-- `scripts/build.sh` و`scripts/build-bundles.sh` و`.github/workflows/release.yml`: عملية البناء.
+- `scripts/build.sh` و`scripts/build-bundles.sh`: عملية البناء. أما `.github/workflows/release.yml` فهو إرسال يدوي يضغط الشجرة المُودَعة وينشر الإصدار.
 
 ## دورة حياة الخادم الخفي (نسخة واحدة)
 
@@ -81,7 +81,9 @@ VD Dropbear هو وحدة KernelSU / APatch / Magisk تشغّل خادم Dropbea
 - لافتة هوية محايدة قابلة للضبط وقت التشغيل؛
 - قراءة `authorized_keys` من مسار يُحدَّد عبر البيئة (كي تقيم المفاتيح في مخزن الأسرار)؛
 - مصادقة كلمة المرور مقابل ملف بصمات PBKDF2 بدلاً من `crypt()`/shadow في النظام، وهو ما يفتقر إليه
-  أندرويد (انظر [BUILDING.md](../BUILDING.md)).
+  أندرويد (انظر [BUILDING.md](../BUILDING.md))؛
+- تصحيح للدليل الرئيسي للجلسة وصدفة الدخول كي يصبح `HOME_DIR` و`LOGIN_SHELL` فعّالَين (لا تملك bionic
+  ملف `/etc/passwd`، فبدونه كان الدليل الرئيسي للجذر وصدفته ثابتَين).
 
 ## واجهة WebUI
 

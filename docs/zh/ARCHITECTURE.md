@@ -43,7 +43,7 @@ VD Dropbear 是一个 KernelSU / APatch / Magisk 模块，仅运行一个 Dropbe
   的会话中，因此管理器不会卡住。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUI 的后端和页面。
 - `patches/`：在构建时应用到 upstream Dropbear 上的小而可审计的补丁。
-- `scripts/build.sh`、`scripts/build-bundles.sh`、`.github/workflows/release.yml`：构建。
+- `scripts/build.sh`、`scripts/build-bundles.sh`：构建。`.github/workflows/release.yml`：一个手动触发（dispatch），它将已提交的代码树打包成 zip 并发布该版本。
 
 ## 守护进程生命周期（单实例）
 
@@ -68,7 +68,9 @@ SSH 服务器仍为 upstream Dropbear；我们的改动只是几个可供审阅�
 - 一个中性的、可在运行时配置的身份横幅；
 - `authorized_keys` 从由环境设定的路径读取（因此密钥存放在 secret 存储中）；
 - 密码认证针对一个 PBKDF2 哈希文件进行，而非系统的 `crypt()`/shadow，后者 Android 并不具备（见
-  [BUILDING.md](../BUILDING.md)）。
+  [BUILDING.md](../BUILDING.md)）；
+- 一个会话主目录和登录 shell 补丁，使 `HOME_DIR` 和 `LOGIN_SHELL` 生效（bionic 没有 `/etc/passwd`，因此没有它
+  时 root 的主目录和 shell 是固定的）。
 
 ## WebUI
 

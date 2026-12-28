@@ -45,7 +45,7 @@ VD Dropbear یک ماژول KernelSU / APatch / Magisk است که دقیقاً 
   دیمون را به نشست خودش جدا می‌کند، بنابراین مدیر معلق نمی‌ماند.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: بک‌اند و صفحهٔ WebUI.
 - `patches/`: وصله‌های کوچک و قابل‌ممیزی که در زمان ساخت روی Dropbear upstream اعمال می‌شوند.
-- `scripts/build.sh`، `scripts/build-bundles.sh`، `.github/workflows/release.yml`: ساخت.
+- `scripts/build.sh`، `scripts/build-bundles.sh`: ساخت. `.github/workflows/release.yml`: یک دیسپچ دستی که درخت کامیت‌شده را زیپ می‌کند و ریلیز را منتشر می‌کند.
 
 ## چرخهٔ عمر دیمون (نمونهٔ واحد)
 
@@ -82,7 +82,8 @@ VD Dropbear یک ماژول KernelSU / APatch / Magisk است که دقیقاً 
 - یک بنر هویت خنثی و قابل‌پیکربندی در زمان اجرا؛
 - `authorized_keys` که از مسیری تعیین‌شده با محیط خوانده می‌شود (تا کلیدها در انبار راز قرار گیرند)؛
 - احراز هویت با رمز عبور در برابر یک فایل هش PBKDF2 به‌جای `crypt()`/shadow سیستم که اندروید فاقد آن است
-  (نگاه کنید به [BUILDING.md](../BUILDING.md)).
+  (نگاه کنید به [BUILDING.md](../BUILDING.md))؛
+- یک وصلهٔ خانهٔ نشست و شل ورود تا `HOME_DIR` و `LOGIN_SHELL` اثرگذار شوند (bionic فاقد `/etc/passwd` است، پس بدون آن خانه و شل روت ثابت بودند).
 
 ## WebUI
 

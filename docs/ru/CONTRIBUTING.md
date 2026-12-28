@@ -46,17 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## Сборка
 
-Бинарник собирается в CI из **апстрима [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчи в
-`patches/`. Для локальной сборки вам нужен Android NDK:
+Бинарник собирается из **апстрима [mkj/dropbear](https://github.com/mkj/dropbear)** плюс патчи в
+`patches/`, он закоммичен в `module/bin/` и пересобирается в CI только для того, чтобы доказать
+воспроизводимость. Для локальной сборки вам нужен Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Набор патчей намеренно минимален и поддаётся аудиту: нейтральная/настраиваемая строка идентификации,
-задаваемые конфигурацией пути к `authorized_keys` и файлу паролей, исправление `openpty` для Android и
-конфигурация времени выполнения. Пожалуйста, делайте новые патчи небольшими, документированными и
-обоснованными в PR.
+задаваемые конфигурацией пути к `authorized_keys` и файлу паролей, а также патч домашнего каталога и
+шелла входа сессии. Пожалуйста, делайте новые патчи небольшими, документированными и обоснованными в PR.
 
 ## Pull request'ы
 

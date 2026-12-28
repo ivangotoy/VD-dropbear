@@ -32,8 +32,7 @@
 
 ## La seule chose à comprendre
 
-VD Dropbear démarre un serveur SSH, et **chaque connexion qui s'authentifie avec succès reçoit un shell
-root**. La sécurité de votre appareil équivaut donc à la sécurité de la configuration et des identifiants
+VD Dropbear démarre un serveur SSH, et **une connexion ouvre par défaut un shell root**. La sécurité de votre appareil équivaut donc à la sécurité de la configuration et des identifiants
 de ce serveur. Merci de :
 
 - **Préférer les clés publiques aux mots de passe.** La connexion par mot de passe est désactivée par
@@ -42,7 +41,7 @@ de ce serveur. Merci de :
   stocke qu'un hachage.
 - **Ne pas exposer le port à l'Internet public.** Faites le bind sur loopback ou un LAN de confiance, ou
   atteignez-le via un VPN / tunnel.
-- Comprendre le **compromis BFU** : activer le démarrage avant déverrouillage place la host key et les
+- Comprendre le **compromis BFU** : activer le démarrage avant déverrouillage place la clé d'hôte et les
   identifiants sur un stockage chiffré par appareil, lisible avant que l'appareil soit déverrouillé.
   Laissez-le désactivé sauf si vous avez besoin de SSH avant le déverrouillage.
 - Laisser la redirection désactivée sauf si vous en avez besoin (elle est désactivée par défaut).
@@ -53,13 +52,16 @@ de ce serveur. Merci de :
   identifier le serveur et la version exacts.
 - Des identifiants sur un stockage chiffré par identifiants par défaut (déchiffré uniquement après votre
   déverrouillage).
-- Pas de télémétrie, pas d'appels réseau propres, pas d'analytique. Il s'exécute entièrement sur votre
-  appareil.
+- Le démon SSH ne fait aucun appel réseau propre, aucune télémétrie, aucune analytique. Le programme de
+  mise à jour incrémentielle (VDLU) est **activé par défaut** : au démarrage et à l'ouverture de la WebUI, il
+  télécharge son flux signé depuis git.digtvbg.com et installe ce qui a changé. Désactivez les deux interrupteurs
+  dans l'onglet **Mises à jour** pour l'empêcher.
 
 ## Versions prises en charge
 
-Les correctifs de sécurité arrivent sur la dernière version. Le binaire du serveur suit Dropbear upstream ;
-les versions de sécurité d'upstream sont recompilées et livrées dès que la CI les récupère.
+Les correctifs de sécurité arrivent sur la dernière version. Le binaire du serveur suit Dropbear upstream.
+Une version de sécurité d'upstream est recompilée et commitée à la main, puis livrée dans la release
+suivante.
 
 ## Signaler une vulnérabilité
 

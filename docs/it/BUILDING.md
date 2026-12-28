@@ -148,7 +148,7 @@ Questo conta, ed è stato imparato nel modo duro, **su un dispositivo reale**, n
   distribuito ogni dropbear Android consolidato.
 - Una build **statica, non-PIE** non parte nemmeno: bionic la rifiuta con
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Quindi la build è **dinamica** (`make` senza `STATIC=1`; `-pie`), collegando solo la libc bionic,
+- Quindi la build è **dinamica** (`make` senza `STATIC=1`, `-pie`), collegando solo la libc bionic,
   presente su ogni dispositivo. libtomcrypt resta incorporato staticamente nel binario, quindi non c'è
   alcuna libreria extra da distribuire.
 
@@ -173,7 +173,8 @@ port-forwarding comunque non ne dipende.)
 ## Strumenti incorporati: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` cross-compila gli strumenti di trasferimento file come binari dinamici in
-`module/bin/<abi>/`. La CI lo esegue subito dopo `build.sh`.
+`module/bin/<abi>/`. La CI lo riesegue subito dopo `build.sh` per dimostrare che i binari committati
+sono riproducibili.
 
 - **rsync** (con popt + zlib incorporati) compila pulito non appena dici al suo configure che bionic non
   ha `lutimes` (`ac_cv_func_lutimes=no`).

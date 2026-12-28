@@ -82,6 +82,7 @@
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | 登录 shell（绝对路径）。留空则使用账户默认值。 |
 | `HOME_DIR` | `/data/adb` | 会话的 `HOME` 和起始目录（绝对路径）。留空则使用 root 的主目录（`/`）。 |
+| `PASS_ENV` | `1` | 会话会继承守护进程的平台环境（`BOOTCLASSPATH` 等）。通过 SSH 运行并调用 Android 框架（`am`、`content`、`pm`）的 root 操作工具需要它。 |
 | `EXTRA_ENV` | `""` | 额外环境变量，`K=V;K2=V2`（需开启 `PASS_ENV`）。 |
 | `IDLE_TIMEOUT` | `0` | 空闲 N 秒后断开连接。`0` 表示禁用。 |
 | `KEEPALIVE` | `0` | 每 N 秒发送一次 keepalive。`0` 表示禁用。 |

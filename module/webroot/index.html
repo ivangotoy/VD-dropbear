@@ -33,6 +33,7 @@
 <script src="boot.js"></script>
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="cs-dropdown.css">
 <link rel="stylesheet" href="vdlu.css">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -89,13 +90,13 @@
 <section class="card tabpanel" id="tab-settings" role="tabpanel" aria-labelledby="tabbtn-settings" tabindex="0">
   <h2 data-i18n="set_interface">Interface</h2>
   <label class="field"><span class="lab" data-i18n="set_language">Language</span>
-    <select id="langSel"></select></label>
+    <select id="langSel" data-cs></select></label>
   <div class="toggle">
     <div><div class="tl" data-i18n="set_theme">Theme</div><div class="help" data-i18n="set_theme_help">System follows the device, or pick dark or light.</div></div>
     <button id="themeCycle" class="ghost" type="button">-</button>
   </div>
-  <label class="field" style="margin-top:12px"><span class="lab"><span data-i18n="set_scale">Interface scale</span> <b id="scaleVal" style="color:var(--accent)">100%</b></span>
-    <input type="range" id="scaleRange" min="0.85" max="1.2" step="0.05" value="1"></label>
+  <label class="field" style="margin-top:12px"><span class="lab"><span data-i18n="ui_scale">Interface scale</span> <b style="color:var(--accent)" data-scale-readout>100%</b></span>
+    <input type="range" data-scale min="0.85" max="1.2" step="0.05"></label>
 
   <h2 style="margin-top:20px" data-i18n="set_title">Daemon settings</h2>
   <div class="sub"><span data-i18n="set_sub_1">Changes are saved to the config, press</span> <b data-i18n="btn_save">Save &amp; restart</b> <span data-i18n="set_sub_2">to apply.</span></div>
@@ -124,7 +125,7 @@
   <div class="sub" data-i18n="pw_sub">A password login is a login for the account you pick (root by default). Hashes use PBKDF2-HMAC-SHA256, computed in this page, the password itself never leaves it.</div>
   <ul class="list" id="pwList"><li class="empty" data-i18n="loading">loading…</li></ul>
   <label class="field" style="margin-top:12px"><span class="lab" data-i18n="pw_user">User</span>
-    <select id="pwUser">
+    <select id="pwUser" data-cs>
       <option value="root" selected>root</option>
       <option value="shell">shell</option>
       <option value="system">system</option>
@@ -145,18 +146,91 @@
   <div id="vdlu-updates"></div>
 </section>
 
-<!-- ABOUT (See also) -->
-<section class="card tabpanel" id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" tabindex="0">
-  <h2 data-i18n="about_seealso">See also</h2>
-  <div class="sub" data-i18n="about_sub">Other modules in VD171's Android ecosystem.</div>
-  <div class="seealso">
-    <a href="https://github.com/VD171/COPG-VD" target="_blank" rel="noopener"><b>COPG-VD</b><span data-i18n="about_sib_copg">global device fingerprint and Play Integrity spoofing, whole-device with per-app scope and a WebUI.</span></a>
-    <a href="https://github.com/VD171/VD-Backup" target="_blank" rel="noopener"><b>VDBackup</b><span data-i18n="about_sib_vdbackup">full app and data backup and restore as root, driven entirely from a WebUI.</span></a>
-    <a href="https://github.com/VD171/VD-Google" target="_blank" rel="noopener"><b>VDGoogle</b><span data-i18n="about_sib_vdgoogle">your Google services (RCS, Wallet, Play Integrity attestations), read on your device with no internet.</span></a>
-    <a href="https://github.com/VD171/VD-Installer" target="_blank" rel="noopener"><b>VDInstaller</b><span data-i18n="about_sib_vdinstaller">a frictionless root sideload installer for single, batch and split APKs, with a Play Protect verifier toggle and install-source spoofing.</span></a>
-    <a href="https://github.com/VD171/VD-Infos" target="_blank" rel="noopener"><b>VDInfos</b><span data-i18n="about_sib_vdinfos">a device method debugger that reads each item through every method that can read it and compares them side by side.</span></a>
-    <a href="https://github.com/VD171/VDLiveUpdate" target="_blank" rel="noopener"><b>VDLiveUpdate</b><span data-i18n="about_sib_vdliveupdate">a flashless, incremental self-update engine embedded into KernelSU, APatch and Magisk modules.</span></a>
-    <a href="https://github.com/VD171/VD-Modules" target="_blank" rel="noopener"><b>VDModules</b><span data-i18n="about_sib_vdmodules">the home and catalog of VD171's Android ecosystem.</span></a>
+<!-- ABOUT -->
+<section class="tabpanel" id="tab-about" role="tabpanel" aria-labelledby="tabbtn-about" tabindex="0">
+  <div class="callout">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+    <span data-i18n="about_callout">This WebUI runs on your device. Only its update features reach the internet, and only when you use them.</span>
+  </div>
+
+  <div class="seclabel" data-i18n="about_project">Project</div>
+  <div class="card aboutcard">
+    <a class="aboutrow link" href="https://github.com/VD171" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
+      <div class="atx"><div class="lbl" data-i18n="about_developer">Developer</div><div class="val">VD171</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-dropbear" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path></svg></span>
+      <div class="atx"><div class="lbl" data-i18n="about_source">Source</div><div class="val">github.com/VD171/VD-dropbear</div></div>
+    </a>
+    <div class="aboutrow">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 13l-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10M12.8 7.2l4 4M19 11l-4-4M15 3l6 6"></path></svg></span>
+      <div class="atx"><div class="lbl" data-i18n="about_license">License</div><div class="val">Apache-2.0</div></div>
+    </div>
+  </div>
+
+  <div class="seclabel" data-i18n="about_seealso">See also</div>
+  <div class="card aboutcard">
+    <a class="aboutrow link" href="https://github.com/VD171/COPG-VD" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">COPG-VD</div><div class="desc" data-i18n="about_sib_copg">Global device fingerprint and Play Integrity spoofing, whole-device with per-app scope and a WebUI.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-Backup" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDBackup</div><div class="desc" data-i18n="about_sib_vdbackup">Full app and data backup and restore as root, driven entirely from a WebUI.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-Google" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDGoogle</div><div class="desc" data-i18n="about_sib_vdgoogle">Your Google services (RCS, Wallet, Play Integrity attestations), read on your device via root.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-Installer" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDInstaller</div><div class="desc" data-i18n="about_sib_vdinstaller">A frictionless root sideload installer for single, batch and split APKs, with a Play Protect verifier toggle and install-source spoofing.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-Infos" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDInfos</div><div class="desc" data-i18n="about_sib_vdinfos">A device method debugger that reads each item through every method that can read it and compares them side by side.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VDLiveUpdate" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDLiveUpdate</div><div class="desc" data-i18n="about_sib_vdliveupdate">A flashless, incremental self-update engine embedded into KernelSU, APatch and Magisk modules.</div></div>
+    </a>
+    <a class="aboutrow link" href="https://github.com/VD171/VD-Modules" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6M10 14L21 3"></path></svg></span>
+      <div class="atx"><div class="val">VDModules</div><div class="desc" data-i18n="about_sib_vdmodules">The home and catalog of VD171's Android ecosystem.</div></div>
+    </a>
+  </div>
+
+  <div class="seclabel" data-i18n="about_contacts">Contacts</div>
+  <div class="card aboutcard">
+    <a class="aboutrow link" href="https://vd171.ru" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"></path></svg></span>
+      <div class="atx"><div class="val">vd171.ru</div></div>
+    </a>
+    <a class="aboutrow link" href="https://vd.priv8.ru" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"></path></svg></span>
+      <div class="atx"><div class="val">vd.priv8.ru</div></div>
+    </a>
+    <a class="aboutrow link" href="https://xdaforums.com/t/VD-Dropbear.4808524/" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-9 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 0 1 12 3a8.38 8.38 0 0 1 9 8.5z"></path></svg></span>
+      <div class="atx"><div class="lbl">XDA</div><div class="val">xdaforums.com/t/VD-Dropbear</div></div>
+    </a>
+    <a class="aboutrow link" href="https://t.me/VD_Priv8" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg></span>
+      <div class="atx"><div class="lbl">Telegram</div><div class="val">@VD_Priv8</div></div>
+    </a>
+    <a class="aboutrow link" href="https://t.me/Priv8_VD" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg></span>
+      <div class="atx"><div class="lbl">Channel</div><div class="val">@Priv8_VD</div></div>
+    </a>
+    <a class="aboutrow link" href="https://discord.com/users/1296831918989639721" target="_blank" rel="noopener">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>
+      <div class="atx"><div class="lbl">Discord</div><div class="val">@VD.Priv8</div></div>
+    </a>
+    <a class="aboutrow link" href="mailto:vd.priv8@pm.me">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M22 6l-10 7L2 6"></path></svg></span>
+      <div class="atx"><div class="lbl">E-mail</div><div class="val">vd.priv8@pm.me</div></div>
+    </a>
   </div>
 </section>
 
@@ -170,6 +244,7 @@
 
 <script src="lang/en.js"></script>
 <script src="i18n.js"></script>
+<script src="cs-dropdown.js"></script>
 <script src="vdlu.js"></script>
 <script src="shell.js"></script>
 <script src="scripts.js"></script>

@@ -145,7 +145,7 @@ This matters, and it was learned the hard way, **on a real device**, not in CI:
   normal dynamic binary, which is also how every long-standing Android dropbear ships.
 - A **static, non-PIE** build does not even start: bionic rejects it with
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- So the build is **dynamic** (`make` without `STATIC=1`; `-pie`), linking only bionic libc, present on
+- So the build is **dynamic** (`make` without `STATIC=1`, `-pie`), linking only bionic libc, present on
   every device. libtomcrypt is still statically bundled into the binary, so there is no extra library to
   ship.
 

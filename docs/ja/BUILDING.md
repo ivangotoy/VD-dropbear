@@ -146,7 +146,7 @@ PBKDF2-HMAC-SHA256 を直接実装します（RFC 2898。SHA-256 では `dkLen =
   は定着したすべての Android 版 dropbear の配布形態でもあります。
 - **静的・非 PIE** ビルドは起動すらしません。bionic が
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic` で拒否します。
-- したがってビルドは **動的** です（`STATIC=1` なしの `make`; `-pie`）。あらゆる端末に存在する bionic
+- したがってビルドは **動的** です（`STATIC=1` なしの `make`, `-pie`）。あらゆる端末に存在する bionic
   libc だけをリンクします。libtomcrypt は今も静的にバイナリへ埋め込まれるので、配布する追加ライブラリは
   ありません。
 
@@ -172,7 +172,7 @@ stderr」）オプションはこのバイナリに **存在しません**。渡
 ## 同梱ツール: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` はファイル転送ツールを動的バイナリとして `module/bin/<abi>/` へクロスコンパ
-イルします。CI は `build.sh` の直後にそれを実行します。
+イルします。CI は `build.sh` の直後にそれを再ビルドし、コミットされたバイナリが再現可能であることを証明します。
 
 - **rsync**（同梱の popt + zlib 付き）は、configure に bionic は `lutimes` を持たないと伝えれば
   （`ac_cv_func_lutimes=no`）きれいにコンパイルされます。

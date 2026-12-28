@@ -84,6 +84,7 @@ Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan o
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Oturum açma kabuğu (mutlak yol). Boş bırakılırsa hesabın varsayılanı kullanılır. |
 | `HOME_DIR` | `/data/adb` | Oturumun `HOME` değeri ve başlangıç dizini (mutlak yol). Boş bırakılırsa root'un ev dizini (`/`) kullanılır. |
+| `PASS_ENV` | `1` | Daemon'ın platform ortamını (`BOOTCLASSPATH` vb.) oturum açma oturumlarına geçirir. SSH üzerinden çalıştırılan ve Android çerçevesine (`am`, `content`, `pm`) komut gönderen root işlem araçları için gereklidir. |
 | `EXTRA_ENV` | `""` | Ek ortam, `K=V;K2=V2` (`PASS_ENV` açık olmalı). |
 | `IDLE_TIMEOUT` | `0` | N saniye boşta kaldıktan sonra bağlantıyı kes. `0` devre dışı bırakır. |
 | `KEEPALIVE` | `0` | Her N saniyede bir keepalive gönder. `0` devre dışı bırakır. |

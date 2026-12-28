@@ -89,12 +89,12 @@ que tout ce qui se trouve sur l'appareil peut lire.
   - shell de connexion, `HOME`, environnement supplémentaire
   - délai d'inactivité, keepalive, fenêtre de réception
   - redirection de ports locale / distante et gateway ports (tout **désactivé** par défaut)
-  - type de clé d'hôte (ed25519 / rsa / ecdsa)
+  - type de clé d'hôte (ed25519 / ecdsa)
 - **Bannière de version masquée.** Le protocole SSH exige *une* bannière, elle ne peut donc pas être
   supprimée, mais VD Dropbear la remplace par une bannière sans intérêt pour que les scanners ne
   puissent pas identifier précisément le serveur ou la version et lui lancer des attaques ciblant une
   version connue.
-- **Secrets stockés judicieusement** (voir [Modèle de sécurité](#sécurité)).
+- **Secrets stockés judicieusement** (voir [Modèle de sécurité](#modèle-de-sécurité)).
 - **Apporte tes propres identifiants.** Ajoute des clés autorisées et des comptes à mot de passe. Une
   connexion s'exécute en tant que le compte avec lequel tu t'authentifies : **root** par défaut, ou un
   compte Android de moindre privilège (`shell`, `system`). La WebUI impose une force minimale de mot de
@@ -140,7 +140,7 @@ Flashe le zip du module dans le gestionnaire KernelSU, APatch ou Magisk (ou en l
 `ksud module install` / `apd module install`), ouvre la **WebUI** du module pour régler le port et
 ajouter tes clés, puis redémarre (ou appuie sur **Action** pour le lancer tout de suite).
 
-## Sécurité
+## Modèle de sécurité
 
 ### Où vivent les secrets : BFU vs AFU
 
@@ -173,8 +173,8 @@ et ne stocke qu'une empreinte, jamais de texte en clair.
 Le binaire du serveur est compilé à partir de l'**upstream
 [mkj/dropbear](https://github.com/mkj/dropbear)** avec un petit jeu de correctifs auditables (voir
 [`patches/`](patches/)) : une chaîne d'identité neutre/configurable, des chemins pilotés par la
-configuration pour `authorized_keys` et le fichier de mots de passe, et le correctif `openpty`
-d'Android pour les PTY interactifs. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
+configuration pour `authorized_keys` et le fichier de mots de passe, et un correctif de home de session
+et de shell de connexion. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
 leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assembler le zip. Voir [`.github/workflows/`](.github/workflows/) et
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -182,9 +182,10 @@ leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assemb
 
 VD Dropbear embarque le moteur **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (intégré dans `vdlu/`): le module se met à jour lui-même en ne récupérant que les fichiers modifiés (blobs adressés par contenu + un `manifest.json` signé), au lieu de retélécharger tout le `.zip`. Profil **Hardened**: la signature ed25519 est obligatoire et les downgrades sont bloqués, le `.zip` complet reste valide comme solution de repli.
 
-- **LIVE uniquement** (sans redémarrage): les mises à jour s'appliquent au prochain démarrage via `service.sh` (`setsid`, en arrière-plan, sans jamais bloquer le démarrage), un no-op quand aucun flux n'est joignable.
+- **Activé par défaut :** il vérifie le flux signé et installe ce qui a changé au démarrage (en arrière-plan, sans jamais le bloquer) et quand tu ouvres la WebUI. Les deux interrupteurs se trouvent dans l'onglet **Mises à jour**.
+- **LIVE** (sans redémarrage) : les fichiers sont remplacés sur place. Un no-op quand aucun flux n'est joignable.
 - **État** dans `/data/adb/<module>/vdlu/`, hors du module, pour qu'il survive à un reflash.
-- **WebUI:** un panneau **Updates** avec un toast de progression et une annulation, la mise à jour automatique est opt-in.
+- **WebUI:** un panneau **Mises à jour** avec un toast de progression et une annulation, une politique réseau et un mode silencieux.
 
 ## Documentation
 
@@ -203,9 +204,9 @@ Chaque page du wiki est aussi traduite dans chacune des langues du sélecteur ci
 
 ## Voir aussi
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: usurpation globale de l'empreinte de l'appareil et de Play Integrity, pour tout l'appareil avec une portée par application et une WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: usurpation globale de l'empreinte de l'appareil, pour tout l'appareil avec une portée par application et une WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: sauvegarde et restauration complètes des applications et des données en root, entièrement pilotées depuis une WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: vos services Google (RCS, Wallet, attestations Play Integrity), lus sur votre appareil sans internet.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: vos services Google (RCS, Wallet, attestations Play Integrity), lus sur votre appareil via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: un installateur root par sideload sans friction pour les APK uniques, par lots et scindés, avec un commutateur pour le vérificateur Play Protect et l'usurpation de la source d'installation.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: un débogueur de méthodes pour l'appareil qui lit chaque élément via toutes les méthodes capables de le lire et les compare côte à côte.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: un moteur d'auto-mise à jour incrémentale et sans flash, intégré aux modules KernelSU, APatch et Magisk.

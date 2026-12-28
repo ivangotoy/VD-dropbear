@@ -45,7 +45,8 @@ riêng biệt đều là cấu hình thời gian chạy hoặc một secret.
   stdin và tách daemon ra phiên riêng của nó, nên trình quản lý không bị treo.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend và trang của WebUI.
 - `patches/`: các bản vá nhỏ, có thể kiểm tra, được áp dụng lên Dropbear upstream khi build.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: quá trình build.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: quá trình build. `.github/workflows/release.yml`: một
+  lần điều phối thủ công nén cây đã commit và công bố bản phát hành.
 
 ## Vòng đời của daemon (một thực thể duy nhất)
 
@@ -82,7 +83,9 @@ Máy chủ SSH vẫn là Dropbear upstream, các thay đổi của chúng tôi l
 - một banner nhận dạng trung tính, cấu hình được ở thời gian chạy;
 - `authorized_keys` được đọc từ một đường dẫn đặt qua biến môi trường (nên khóa nằm trong kho secret);
 - xác thực mật khẩu dựa trên một tệp hash PBKDF2 thay vì `crypt()`/shadow của hệ thống, thứ mà Android
-  không có (xem [BUILDING.md](../BUILDING.md)).
+  không có (xem [BUILDING.md](../BUILDING.md));
+- một bản vá home phiên và login shell để `HOME_DIR` và `LOGIN_SHELL` có hiệu lực (bionic không có
+  `/etc/passwd`, nên nếu thiếu nó thì home và shell của root bị cố định).
 
 ## WebUI
 

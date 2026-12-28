@@ -85,11 +85,11 @@ SFTP と rsync）を提供します。`adb_enabled` の痕跡も、USB デバッ
   - ログインシェル、`HOME`、追加の environment
   - idle timeout、keepalive、receive window
   - ローカル／リモートのポートフォワーディングと gateway ports（すべてデフォルトで **オフ**）
-  - host-key の種類（ed25519 / rsa / ecdsa）
+  - host-key の種類（ed25519 / ecdsa）
 - **バージョンバナーの隠蔽。** SSH プロトコルは *何らかの* バナーを要求するため削除はできませんが、VD Dropbear は
   情報を持たないものに差し替えます。そのためスキャナーは正確なサーバーやバージョンを特定できず、既知バージョンを
   狙った攻撃を向けることができません。
-- **秘密情報は理にかなった形で保存**（[セキュリティモデル](#セキュリティ)を参照）。
+- **秘密情報は理にかなった形で保存**（[セキュリティモデル](#セキュリティモデル)を参照）。
 - **自分の認証情報を持ち込む。** 認可された鍵とパスワードアカウントを追加できます。ログインは認証に使ったアカウント
   として実行されます。デフォルトは **root** ですが、権限の低い Android アカウント（`shell`、`system`）でもログイン
   できます。WebUI はパスワードの最低強度を強制し、パスワードを平文で保存することは決してありません。
@@ -127,7 +127,7 @@ KernelSU、APatch、または Magisk のマネージャーでモジュールの 
 `ksud module install` / `apd module install`）、モジュールの **WebUI** を開いてポートを設定し鍵を追加してから、
 再起動してください（または **Action** を押して今すぐ起動します）。
 
-## セキュリティ
+## セキュリティモデル
 
 ### 秘密情報の置き場所: BFU と AFU
 
@@ -155,7 +155,7 @@ CE を再実装するだけです）。それは偽りの安心感を買うだ�
 
 サーバーバイナリは **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** からビルドされ、
 小さく監査可能なパッチ群が当てられています（[`patches/`](patches/)を参照）: 中立／設定可能なアイデンティティ文字列、
-`authorized_keys` とパスワードファイルの設定駆動のパス、そして対話的 PTY のための Android 向け `openpty` 修正です。
+`authorized_keys` とパスワードファイルの設定駆動のパス、そしてセッションのホームとログインシェルのパッチです。
 バイナリは `scripts/build.sh` でローカルに再ビルドしてコミットされ、その sha256 は `module/bin/PROVENANCE.json` にあり、CI が zip を組み立てる前に検証します。
 [`.github/workflows/`](.github/workflows/) と [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照してください。
 
@@ -163,9 +163,10 @@ CE を再実装するだけです）。それは偽りの安心感を買うだ�
 
 VD Dropbear は **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** エンジンを同梱しています（`vdlu/` にベンダリング）: モジュールは変更されたファイルだけを取得して自身を更新します（内容アドレス指定の blob + 署名付きの `manifest.json`）。`.zip` 全体を再ダウンロードしません。**Hardened** プロファイル: ed25519 署名は必須でダウングレードはブロックされ、完全な `.zip` はフォールバックとして有効なまま残ります。
 
-- **LIVE のみ**（再起動なし）: 更新は次回の起動時に `service.sh` 経由で適用されます（`setsid`、バックグラウンド、起動を決して止めません）。到達可能なフィードがないときは no-op です。
+- **既定で有効:** 起動時（バックグラウンドで実行し、起動を決して止めません）と WebUI を開いたときに、署名付きフィードを確認し、変更分をインストールします。どちらのスイッチも **アップデート** タブにあります。
+- **LIVE**（再起動なし）: ファイルはその場で置き換えられます。到達可能なフィードがないときは no-op です。
 - **状態**は `/data/adb/<module>/vdlu/`、モジュールの外にあるため、再フラッシュを生き延びます。
-- **WebUI:** 進捗トーストとキャンセルを備えた **Updates** パネル。自動更新はオプトイン（opt-in）です。
+- **WebUI:** 進捗トーストとキャンセル、ネットワークポリシー、サイレントモードを備えた **アップデート** パネル。
 
 ## ドキュメント
 
@@ -184,13 +185,13 @@ wiki の各ページは上の切り替えメニューにある各言語にも翻
 
 ## 関連プロジェクト
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: アプリごとのスコープと WebUI を備えた、端末全体のグローバルなデバイスフィンガープリントと Play Integrity の偽装。
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: アプリごとのスコープと WebUI を備えた、端末全体のグローバルなデバイスフィンガープリントの偽装。
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: root でアプリとデータを丸ごとバックアップ・復元し、すべて WebUI から操作します。
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: あなたのGoogleサービス（RCS、Wallet、Play Integrity認証）を、インターネットなしで端末上で読み取ります。
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: あなたのGoogleサービス（RCS、Wallet、Play Integrity認証）を、root 経由で端末上で読み取ります。
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: Play Protect 検証の切り替えとインストール元の偽装を備えた、単体・一括・分割 APK 向けの摩擦のない root サイドロードインストーラー。
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: 各項目を、それを読み取れるあらゆる方法で読み取り、結果を並べて比較する端末メソッドのデバッガー。
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: KernelSU・APatch・Magisk モジュールに組み込む、フラッシュ不要の差分自己更新エンジン。
-- **[VDModules](https://github.com/VD171/VD-Modules)**: VD171のAndroidエコシステムの拠点でありカタログ.
+- **[VDModules](https://github.com/VD171/VD-Modules)**: VD171のAndroidエコシステムの拠点でありカタログ。
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: Pixel の `build.prop` フィンガープリントのデータセット（[@T3SL4](https://github.com/0x11DFE) のフォーク）。
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: 小さな Go CLI から Telegram をオブジェクトストアとして使えます。
 

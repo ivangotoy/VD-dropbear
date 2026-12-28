@@ -91,7 +91,10 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
    scripts/repack-baseline.sh [--prev prev/manifest.json] [--out feed_dir]
    ```
 
-   It reads the version from `module/module.prop`. `--out` also stages the feed (`manifest.json` + `blobs/`).
+   It reads the version from `module/module.prop`. `--out` also stages the feed (`manifest.json` + `blobs/`),
+and when a baseline for this versionCode is already committed it pins the feed `manifest.json` to that
+committed baseline (a re-pack stamps a new build time, so its canon would otherwise diverge the live feed
+from the released zip). Blobs are content-addressed, so they are identical either way.
 
    The manual equivalent (`<versionCode>` is `versionCode` from `module.prop`, monotonic, hardened blocks
    downgrades, `--prev` is the previous release manifest so paths gone since then land in `delete[]`):

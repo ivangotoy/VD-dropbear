@@ -144,7 +144,7 @@ Bu önemlidir ve zor yoldan öğrenildi, **gerçek bir cihazda**, CI'da değil:
   normal dinamik bir ikilidir ki bu, yerleşik her Android dropbear'ının da dağıtılma biçimidir.
 - **statik, non-PIE** bir derleme başlamaz bile: bionic onu şununla reddeder:
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Yani derleme **dinamiktir** (`STATIC=1` olmadan `make`; `-pie`), yalnızca her cihazda bulunan bionic
+- Yani derleme **dinamiktir** (`STATIC=1` olmadan `make`, `-pie`), yalnızca her cihazda bulunan bionic
   libc'ye bağlanır. libtomcrypt hâlâ ikiliye statik olarak gömülüdür, bu yüzden dağıtılacak ekstra bir
   kütüphane yoktur.
 
@@ -170,7 +170,8 @@ zaten ona bağlı değildir.)
 ## Gömülü araçlar: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` dosya aktarım araçlarını `module/bin/<abi>/` içine dinamik ikililer olarak
-çapraz derler. CI onu `build.sh`'den hemen sonra çalıştırır.
+çapraz derler. CI onu, commit edilen ikili dosyaların yeniden üretilebilir olduğunu kanıtlamak için
+`build.sh`'den hemen sonra yeniden derler.
 
 - **rsync** (gömülü popt + zlib ile), configure'una bionic'te `lutimes` olmadığını söyler söylemez temiz
   derlenir (`ac_cv_func_lutimes=no`).

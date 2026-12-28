@@ -86,11 +86,11 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
   - shell login, `HOME`, environment tambahan
   - idle timeout, keepalive, receive window
   - port forwarding lokal / remote dan gateway ports (semua **nonaktif** secara bawaan)
-  - tipe host-key (ed25519 / rsa / ecdsa)
+  - tipe host-key (ed25519 / ecdsa)
 - **Banner versi tersembunyi.** Protokol SSH mewajibkan adanya *sebuah* banner, jadi ia tidak bisa
   dihapus, tetapi VD Dropbear menggantinya dengan yang tidak informatif sehingga pemindai tidak dapat
   mengenali server atau versi persisnya dan mengarahkan serangan berbasis versi yang diketahui padanya.
-- **Rahasia disimpan secara bijak** (lihat [Model keamanan](#keamanan)).
+- **Rahasia disimpan secara bijak** (lihat [Model keamanan](#model-keamanan)).
 - **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diotorisasi dan akun berkata sandi. Sebuah
   login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara bawaan, atau akun
   Android dengan hak lebih rendah (`shell`, `system`). WebUI
@@ -134,7 +134,7 @@ Flash zip modul di manajer KernelSU, APatch, atau Magisk (atau dari baris perint
 `ksud module install` / `apd module install`), buka **WebUI** modul untuk mengatur port dan
 menambahkan kunci Anda, lalu reboot (atau tekan **Action** untuk menjalankannya sekarang).
 
-## Keamanan
+## Model keamanan
 
 ### Di mana rahasia berada: BFU vs AFU
 
@@ -166,7 +166,7 @@ tidak pernah teks biasa.
 Biner server dibangun dari **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** dengan
 seperangkat patch kecil yang dapat diaudit (lihat [`patches/`](patches/)): string identitas yang
 netral/dapat dikonfigurasi, jalur yang digerakkan konfigurasi untuk `authorized_keys` dan berkas kata
-sandi, serta perbaikan `openpty` Android untuk PTY interaktif. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
+sandi, serta sebuah patch home sesi dan shell login. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
 dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa CI sebelum menyusun zip. Lihat [`.github/workflows/`](.github/workflows/) dan
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -174,9 +174,10 @@ dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa
 
 VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (tertanam di `vdlu/`): modul memperbarui dirinya sendiri dengan hanya mengambil berkas yang berubah (blob beralamat konten + `manifest.json` bertanda tangan), alih-alih mengunduh ulang seluruh `.zip`. Profil **Hardened**: tanda tangan ed25519 wajib dan downgrade diblokir, `.zip` penuh tetap valid sebagai cadangan.
 
-- **Hanya LIVE** (tanpa reboot): pembaruan diterapkan pada boot berikutnya melalui `service.sh` (`setsid`, berjalan di latar, tidak pernah menghambat boot), no-op bila tidak ada feed yang terjangkau.
+- **Aktif secara bawaan:** mesin ini memeriksa feed yang ditandatangani dan memasang yang berubah, saat boot (di latar, tidak pernah menghambatnya) dan saat Anda membuka WebUI. Kedua sakelarnya ada di tab **Pembaruan**.
+- **LIVE** (tanpa reboot): berkas diganti di tempat. No-op bila tidak ada feed yang terjangkau.
 - **Status** di `/data/adb/<module>/vdlu/`, di luar modul, sehingga bertahan dari reflash.
-- **WebUI:** panel **Updates** dengan toast kemajuan dan batal, pembaruan otomatis bersifat opt-in.
+- **WebUI:** panel **Pembaruan** dengan toast kemajuan dan batal, kebijakan jaringan, dan mode senyap.
 
 ## Dokumentasi
 
@@ -195,10 +196,10 @@ Setiap halaman wiki juga diterjemahkan ke setiap bahasa pada pengalih di atas, s
 
 ## Lihat juga
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: pemalsuan sidik jari perangkat global dan Play Integrity, seluruh perangkat dengan cakupan per-aplikasi dan sebuah WebUI.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: pemalsuan sidik jari perangkat global, seluruh perangkat dengan cakupan per-aplikasi dan sebuah WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: pencadangan dan pemulihan penuh aplikasi dan data sebagai root, dikendalikan sepenuhnya dari sebuah WebUI.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: layanan Google Anda (RCS, Wallet, atestasi Play Integrity), dibaca di perangkat tanpa internet.
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**: penginstal sideload root yang mulus untuk APK tunggal, massal, dan terpisah, dengan sakelar verifier Play Protect dan pemalsuan sumber pemasangan.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: layanan Google Anda (RCS, Wallet, atestasi Play Integrity), dibaca di perangkat melalui root.
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: penginstal sideload root yang mulus untuk APK tunggal, massal, dan split, dengan sakelar verifier Play Protect dan pemalsuan sumber pemasangan.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: debugger metode perangkat yang membaca setiap item melalui semua metode yang bisa membacanya lalu membandingkannya secara berdampingan.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: mesin pembaruan mandiri inkremental tanpa flash yang disematkan ke dalam modul KernelSU, APatch, dan Magisk.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: rumah dan katalog ekosistem Android VD171.

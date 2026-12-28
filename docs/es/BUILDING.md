@@ -147,7 +147,7 @@ estáticos. Esto importa, y se aprendió por las malas, **en un dispositivo real
   de Android consolidado.
 - Una compilación **estática, no-PIE** ni siquiera arranca: bionic la rechaza con
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Así que la compilación es **dinámica** (`make` sin `STATIC=1`; `-pie`), enlazando solo la libc bionic,
+- Así que la compilación es **dinámica** (`make` sin `STATIC=1`, `-pie`), enlazando solo la libc bionic,
   presente en todo dispositivo. libtomcrypt sigue incrustado estáticamente en el binario, así que no hay
   biblioteca extra que entregar.
 
@@ -172,7 +172,8 @@ de puertos no depende de él de todos modos.)
 ## Herramientas incluidas: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` compila de forma cruzada las herramientas de transferencia de archivos como
-binarios dinámicos en `module/bin/<abi>/`. La CI lo ejecuta justo después de `build.sh`.
+binarios dinámicos en `module/bin/<abi>/`. La CI lo reconstruye justo después de `build.sh` para
+demostrar que los binarios commiteados son reproducibles.
 
 - **rsync** (con popt + zlib incluidos) compila limpio en cuanto le dices a su configure que bionic no
   tiene `lutimes` (`ac_cv_func_lutimes=no`).

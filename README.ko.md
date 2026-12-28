@@ -85,11 +85,11 @@ VD Dropbear는 프라이빗한 대안입니다. 루팅된 기기에서 진짜 SS
   - 로그인 셸, `HOME`, 추가 environment
   - idle timeout, keepalive, receive window
   - 로컬 / 원격 포트 포워딩과 gateway ports(모두 기본적으로 **꺼짐**)
-  - host-key 유형(ed25519 / rsa / ecdsa)
+  - host-key 유형(ed25519 / ecdsa)
 - **숨겨진 버전 배너.** SSH 프로토콜은 *어떤* 배너를 요구하므로 제거할 수는 없지만, VD Dropbear는 이를 아무런
   정보도 주지 않는 것으로 교체합니다. 그래서 스캐너가 정확한 서버나 버전을 식별하여 알려진 버전을 겨냥한 공격을
   들이댈 수 없습니다.
-- **비밀 정보는 합리적으로 저장**([보안 모델](#보안) 참조).
+- **비밀 정보는 합리적으로 저장**([보안 모델](#보안-모델) 참조).
 - **자신의 자격 증명을 가져오기.** 승인된 키와 비밀번호 계정을 추가하세요. 로그인은 인증에 사용한 계정으로
   실행됩니다. 기본값은 **root**이며, 권한이 낮은 Android 계정(`shell`, `system`)으로도 로그인할 수 있습니다.
   WebUI는 최소 비밀번호 강도를 강제하며 비밀번호를 평문으로 저장하는 일이 결코 없습니다.
@@ -126,7 +126,7 @@ KernelSU, APatch 또는 Magisk 매니저에서 모듈 zip을 플래시하거나(
 `ksud module install` / `apd module install`), 모듈의 **WebUI**를 열어 포트를 설정하고 키를 추가한 다음,
 재부팅하세요(또는 **Action**을 눌러 지금 바로 시작합니다).
 
-## 보안
+## 보안 모델
 
 ### 비밀 정보가 사는 곳: BFU 대 AFU
 
@@ -153,7 +153,7 @@ KernelSU, APatch 또는 Magisk 매니저에서 모듈 zip을 플래시하거나(
 
 서버 바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**에서 빌드되며, 작고 감사 가능한
 패치 세트가 적용됩니다([`patches/`](patches/) 참조): 중립적/설정 가능한 아이덴티티 문자열, `authorized_keys`와
-비밀번호 파일을 위한 설정 기반 경로, 그리고 대화형 PTY를 위한 안드로이드 `openpty` 수정입니다. 바이너리는
+비밀번호 파일을 위한 설정 기반 경로, 그리고 세션 홈과 로그인 셸 패치입니다. 바이너리는
 `scripts/build.sh`로 로컬에서 다시 빌드해 커밋하며, sha256은 `module/bin/PROVENANCE.json`에 있고 CI가 zip을 만들기 전에 검증합니다. [`.github/workflows/`](.github/workflows/)와
 [`CONTRIBUTING.md`](CONTRIBUTING.md)를 참조하세요.
 
@@ -161,9 +161,10 @@ KernelSU, APatch 또는 Magisk 매니저에서 모듈 zip을 플래시하거나(
 
 VD Dropbear는 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** 엔진을 포함합니다(`vdlu/`에 벤더링): 모듈은 변경된 파일만 가져와 자신을 업데이트합니다(내용 주소 지정 blob + 서명된 `manifest.json`). 전체 `.zip`을 다시 내려받지 않습니다. **Hardened** 프로파일: ed25519 서명이 필수이고 다운그레이드가 차단되며, 전체 `.zip`은 폴백으로 유효하게 남습니다.
 
-- **LIVE 전용**(재부팅 없음): 업데이트는 다음 부팅 시 `service.sh`를 통해 적용됩니다(`setsid`, 백그라운드, 부팅을 결코 멈추지 않음). 도달 가능한 피드가 없으면 no-op입니다.
+- **기본적으로 켜짐:** 부팅 시(백그라운드에서, 부팅을 결코 멈추지 않음)와 WebUI를 열 때 서명된 피드를 확인하고 변경된 것을 설치합니다. 두 스위치 모두 **업데이트** 탭에 있습니다.
+- **LIVE**(재부팅 없음): 파일이 제자리에서 교체됩니다. 도달 가능한 피드가 없으면 no-op입니다.
 - **상태**는 `/data/adb/<module>/vdlu/`, 모듈 바깥에 있어 리플래시에서도 살아남습니다.
-- **WebUI:** 진행 토스트와 취소가 있는 **Updates** 패널, 자동 업데이트는 opt-in입니다.
+- **WebUI:** 진행 토스트와 취소, 네트워크 정책, 조용한 모드를 갖춘 **업데이트** 패널.
 
 ## 문서
 
@@ -182,9 +183,9 @@ wiki의 각 페이지는 위 전환 메뉴의 각 언어로도 번역되어 있�
 
 ## 함께 보기
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: 앱별 범위와 WebUI를 갖춘, 기기 전체의 전역 기기 지문 및 Play Integrity 스푸핑.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: 앱별 범위와 WebUI를 갖춘, 기기 전체의 전역 기기 지문 스푸핑.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: WebUI에서 전부 제어하는, root 권한의 전체 앱 및 데이터 백업과 복원.
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: 당신의 Google 서비스(RCS, Wallet, Play Integrity 증명)를 인터넷 없이 기기에서 읽습니다.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: 사용자의 Google 서비스(RCS, Wallet, Play Integrity 증명)를 root를 통해 기기에서 읽습니다.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: Play Protect 검사기 토글과 설치 출처 스푸핑을 갖춘, 단일·일괄·분할 APK용 매끄러운 root 사이드로드 설치 프로그램.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: 각 항목을 그것을 읽을 수 있는 모든 방법으로 읽어 나란히 비교하는 기기 메서드 디버거.
 - **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: KernelSU, APatch, Magisk 모듈에 내장된 플래시가 필요 없는 증분 자체 업데이트 엔진.

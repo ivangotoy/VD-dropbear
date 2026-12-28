@@ -45,7 +45,7 @@ jobs:
       - name: Shell lint
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
-          shellcheck -S error -s sh module/*.sh module/common/*.sh module/vdlu/update.sh module/vdlu/vdlu-verify
+          shellcheck -S error -s sh module/*.sh module/common/*.sh module/.vd/*.sh module/vdlu/update.sh module/vdlu/vdlu-verify
           shellcheck -S error .github/scripts/*.sh scripts/*.sh
 
       - name: Validate JSON
@@ -60,7 +60,7 @@ jobs:
       - name: i18n accent-fold guard
         run: |
           acc=""
-          for c in .github/scripts/i18n-accents.sh tooling/i18n-accents.sh ../VD-Kit/tooling/i18n-accents.sh; do
+          for c in .github/scripts/i18n-accents.sh; do
             [ -f "$c" ] && { acc="$c"; break; }
           done
           if [ -n "$acc" ]; then sh "$acc" .; else echo "i18n-accents: not vendored here; enforced in the local pre-push ritual"; fi
@@ -83,17 +83,12 @@ jobs:
           [ "$ran" = 0 ] && echo "no vendored guard exposes --self-test here (nothing to prove)"
           exit $rc
 
-      # Kit guards (STANDARDS §8): vendor-parity (kit tools) + engine-parity (vendored VDLU engine
-      # vs the canonical VDLiveUpdate). Both need the reference repos checked out BESIDE this one
-      # (../VD-ModuleKit, ../VDLiveUpdate); they are separate repos, so in bare github CI these SKIP
-      # cleanly. They are the gate LOCALLY (run on every change) + release-workflow-lint runs here too.
-      - name: Kit + engine parity (skip if references absent)
-        run: |
-          vp=../VD-ModuleKit/tooling/vendor-parity.sh
-          ep=../VD-ModuleKit/tooling/engine-parity.sh
-          if [ -f "$vp" ]; then sh "$vp" . || exit 1; else echo "vendor-parity: VD-ModuleKit not beside repo (skip)"; fi
-          if [ -f "$ep" ]; then sh "$ep" . || exit 1; else echo "engine-parity: VD-ModuleKit not beside repo (skip)"; fi
-          sh .github/scripts/release-workflow-lint.sh . || exit 1
+      # Release-workflow lint (STANDARDS §8): self-contained, so it gates in CI. The vendor-parity and
+      # engine-parity checks (vendored tooling / VDLU engine vs the canonical) run in the local pre-push
+      # ritual, where the reference repos are present; bare github CI cannot reach them, so they are not
+      # attempted here.
+      - name: Release-workflow lint
+        run: sh .github/scripts/release-workflow-lint.sh . || exit 1
 
       - name: Release preflight (version surfaces, baseline, links, shell parse, bot-author guard)
         run: bash scripts/preflight.sh

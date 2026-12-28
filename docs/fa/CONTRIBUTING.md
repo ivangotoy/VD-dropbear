@@ -46,15 +46,16 @@ docs/       documentation (mirrored to the wiki)
 
 ## ساخت
 
-باینری توسط CI از **[mkj/dropbear](https://github.com/mkj/dropbear) upstream** به‌علاوهٔ وصله‌های موجود در
-`patches/` تولید می‌شود. برای ساخت محلی به Android NDK نیاز دارید:
+باینری از **[mkj/dropbear](https://github.com/mkj/dropbear) upstream** به‌علاوهٔ وصله‌های موجود در
+`patches/` ساخته می‌شود، زیر `module/bin/` کامیت می‌شود و CI آن را تنها برای اثبات بازتولیدپذیری بازسازی
+می‌کند. برای ساخت محلی به Android NDK نیاز دارید:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 مجموعهٔ وصله‌ها عمداً حداقلی و قابل‌ممیزی است: یک رشتهٔ هویت خنثی/قابل‌پیکربندی، مسیرهای هدایت‌شده با
-پیکربندی برای `authorized_keys` و فایل رمز عبور، اصلاح `openpty` اندروید، و پیکربندی در زمان اجرا. لطفاً
+پیکربندی برای `authorized_keys` و فایل رمز عبور، و یک وصلهٔ خانهٔ نشست و شل ورود. لطفاً
 وصله‌های جدید را کوچک، مستند و توجیه‌شده در PR نگه دارید.
 
 ## Pull requestها

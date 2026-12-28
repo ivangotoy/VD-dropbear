@@ -84,6 +84,7 @@ Um login é executado como a conta com a qual você se autentica: **root** por p
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de login (caminho absoluto). Vazio usa o padrão da conta. |
 | `HOME_DIR` | `/data/adb` | `HOME` e diretório inicial da sessão (caminho absoluto). Vazio usa o home do root (`/`). |
+| `PASS_ENV` | `1` | Passa o environment de plataforma do daemon (`BOOTCLASSPATH` etc.) às sessões de login, necessário para ferramentas de root-ops executadas via SSH que recorrem ao framework do Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Ambiente extra, `K=V;K2=V2` (requer `PASS_ENV` ligado). |
 | `IDLE_TIMEOUT` | `0` | Desconecta após N segundos ociosos. `0` desativa. |
 | `KEEPALIVE` | `0` | Envia um keepalive a cada N segundos. `0` desativa. |

@@ -32,8 +32,7 @@
 
 ## Das Eine, das man verstehen muss
 
-VD Dropbear startet einen SSH-Server, und **jede Verbindung, die sich erfolgreich authentifiziert,
-erhält eine Root-Shell**. Die Sicherheit deines Geräts entspricht daher der Sicherheit der
+VD Dropbear startet einen SSH-Server, und **eine Anmeldung öffnet standardmäßig eine Root-Shell**. Die Sicherheit deines Geräts entspricht daher der Sicherheit der
 Konfiguration und der Zugangsdaten dieses Servers. Bitte:
 
 - **Bevorzuge öffentliche Schlüssel gegenüber Passwörtern.** Die Passwortanmeldung ist standardmäßig aus.
@@ -42,7 +41,7 @@ Konfiguration und der Zugangsdaten dieses Servers. Bitte:
 - **Gib den Port nicht ins öffentliche Internet frei.** Binde an Loopback oder ein vertrauenswürdiges
   LAN, oder erreiche ihn über ein VPN / einen Tunnel.
 - Verstehe den **BFU-Kompromiss**: Das Aktivieren von Start-vor-Entsperrung legt den Host-Schlüssel
-  und die Zugangsdaten auf gerätverschlüsselten Speicher, lesbar bevor das Gerät entsperrt ist. Lass
+  und die Zugangsdaten auf geräteverschlüsselten Speicher, lesbar bevor das Gerät entsperrt ist. Lass
   es aus, es sei denn, du brauchst SSH vor der Entsperrung.
 - Lass die Weiterleitung aus, solange du sie nicht brauchst (sie ist standardmäßig aus).
 
@@ -52,13 +51,16 @@ Konfiguration und der Zugangsdaten dieses Servers. Bitte:
   Version nicht per Fingerprint erkennen können.
 - Zugangsdaten standardmäßig auf mit Zugangsdaten verschlüsseltem Speicher (erst nach der
   Entsperrung entschlüsselt).
-- Keine Telemetrie, keine eigenen Netzwerkaufrufe, keine Analytik. Es läuft vollständig auf deinem Gerät.
+- Der SSH-Daemon macht keine eigenen Netzwerkaufrufe, keine Telemetrie, keine Analytik. Der inkrementelle
+  Updater (VDLU) ist **standardmäßig aktiv**: Beim Booten und beim Öffnen der WebUI lädt er seinen signierten
+  Feed von git.digtvbg.com und installiert, was sich geändert hat. Schalte beide Schalter im Tab
+  **Aktualisierungen** aus, um das zu verhindern.
 
 ## Unterstützte Versionen
 
 Sicherheitskorrekturen landen im neuesten Release. Die Server-Binärdatei folgt dem
-Upstream-Dropbear, Upstream-Sicherheitsreleases werden neu gebaut und ausgeliefert, sobald die CI sie
-aufgreift.
+Upstream-Dropbear, ein Upstream-Sicherheitsrelease wird von Hand neu gebaut und committet und dann im
+nächsten Release ausgeliefert.
 
 ## Eine Schwachstelle melden
 

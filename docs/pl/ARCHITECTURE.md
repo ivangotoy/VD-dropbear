@@ -45,7 +45,8 @@ jedno urządzenie, wszystko, co specyficzne, to konfiguracja uruchomieniowa lub 
   stdin i odłącza demona do jego własnej sesji, więc menedżer się nie zawiesza.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend i strona WebUI.
 - `patches/`: małe, audytowalne łatki nakładane na oryginalny Dropbear w czasie budowania.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: proces budowania.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: proces budowania. `.github/workflows/release.yml`:
+  ręczny dispatch, który pakuje commitowane drzewo do zip i publikuje wydanie.
 
 ## Cykl życia demona (pojedyncza instancja)
 
@@ -84,7 +85,10 @@ Serwer SSH pozostaje oryginalnym Dropbearem, nasze zmiany to kilka łatek do prz
 - neutralny, konfigurowalny w czasie działania banner tożsamości;
 - `authorized_keys` odczytywane ze ścieżki ustawionej w środowisku (aby klucze znajdowały się w magazynie sekretów);
 - uwierzytelnianie hasłem względem pliku z hashem PBKDF2 zamiast systemowego `crypt()`/shadow, którego
-  Androidowi brakuje (zobacz [BUILDING.md](../BUILDING.md)).
+  Androidowi brakuje (zobacz [BUILDING.md](../BUILDING.md));
+- poprawka katalogu domowego i powłoki logowania sesji, dzięki której `HOME_DIR` i `LOGIN_SHELL`
+  zaczynają działać (bionic nie ma `/etc/passwd`, więc bez niej katalog domowy i powłoka roota były
+  ustalone na stałe).
 
 ## WebUI
 

@@ -144,7 +144,7 @@ statické. Na tom záleží a bylo to naučeno tvrdě, **na skutečném zaříze
   zavedený dropbear pro Android.
 - Build **statický, non-PIE** se ani nespustí: bionic jej odmítne s
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Takže build je **dynamický** (`make` bez `STATIC=1`; `-pie`), linkující jen bionic libc, přítomnou na
+- Takže build je **dynamický** (`make` bez `STATIC=1`, `-pie`), linkující jen bionic libc, přítomnou na
   každém zařízení. libtomcrypt je stále staticky vestavěný v binárce, takže není žádná knihovna navíc k
   dodání.
 
@@ -170,7 +170,8 @@ něm stejně nezávisí.)
 ## Vestavěné nástroje: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` křížově kompiluje nástroje pro přenos souborů jako dynamické binárky do
-`module/bin/<abi>/`. CI jej spouští hned po `build.sh`.
+`module/bin/<abi>/`. CI jej znovu sestavuje hned po `build.sh`, aby prokázalo, že jsou commitnuté
+binárky reprodukovatelné.
 
 - **rsync** (s vestavěnými popt + zlib) se zkompiluje čistě, jakmile jeho configure řekneš, že bionic
   nemá `lutimes` (`ac_cv_func_lutimes=no`).

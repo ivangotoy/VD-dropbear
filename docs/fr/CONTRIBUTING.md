@@ -46,17 +46,18 @@ docs/       documentation (mirrored to the wiki)
 
 ## Compilation
 
-Le binaire est produit par la CI à partir de **[mkj/dropbear](https://github.com/mkj/dropbear) upstream**
-plus les correctifs de `patches/`. Pour compiler en local, il vous faut le NDK Android :
+Le binaire est compilé à partir de **[mkj/dropbear](https://github.com/mkj/dropbear) upstream** plus les
+correctifs de `patches/`, commité dans `module/bin/` et recompilé par la CI uniquement pour prouver la
+reproductibilité. Pour compiler en local, il vous faut le NDK Android :
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 Le jeu de correctifs est délibérément minimal et auditable : une chaîne d'identité neutre/configurable,
-des chemins pilotés par la configuration pour `authorized_keys` et le fichier de mots de passe, le
-correctif `openpty` d'Android, et la configuration à l'exécution. Merci de garder les nouveaux correctifs
-petits, documentés et justifiés dans la PR.
+des chemins pilotés par la configuration pour `authorized_keys` et le fichier de mots de passe, et un
+correctif de home de session et de shell de connexion. Merci de garder les nouveaux correctifs petits,
+documentés et justifiés dans la PR.
 
 ## Pull requests
 

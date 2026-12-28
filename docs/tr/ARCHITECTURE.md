@@ -45,7 +45,7 @@ kodlanmamıştır, özgül olan her şey çalışma zamanı yapılandırması ve
   ve daemon'u kendi oturumuna ayırır, böylece yönetici takılmaz.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI arka ucu ve sayfası.
 - `patches/`: derleme sırasında upstream Dropbear'a uygulanan küçük, denetlenebilir yamalar.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: derleme.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: derleme. `.github/workflows/release.yml`: commit edilen ağacı zip'leyen ve sürümü yayımlayan, elle tetiklenen bir dispatch.
 
 ## Daemon yaşam döngüsü (tek örnek)
 
@@ -84,7 +84,9 @@ SSH sunucusu upstream Dropbear olarak kalır, değişikliklerimiz birkaç incele
 - nötr, çalışma zamanında yapılandırılabilir bir kimlik banner'ı;
 - ortamda ayarlanan bir yoldan okunan `authorized_keys` (böylece anahtarlar sır deposunda bulunur);
 - Android'de bulunmayan sistem `crypt()`/shadow'u yerine bir PBKDF2 karma dosyasına karşı parola
-  kimlik doğrulaması (bkz. [BUILDING.md](../BUILDING.md)).
+  kimlik doğrulaması (bkz. [BUILDING.md](../BUILDING.md));
+- `HOME_DIR` ve `LOGIN_SHELL`'in etkili olması için bir oturum ev dizini ve oturum açma kabuğu yaması
+  (bionic'te `/etc/passwd` yoktur, bu yüzden o olmadan root'un ev dizini ve kabuğu sabitti).
 
 ## WebUI
 

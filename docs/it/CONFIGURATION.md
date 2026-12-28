@@ -84,6 +84,7 @@ Un accesso viene eseguito con l'account con cui ti autentichi: **root** per impo
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell di login (percorso assoluto). Vuota usa il default dell'account. |
 | `HOME_DIR` | `/data/adb` | `HOME` e directory iniziale della sessione (percorso assoluto). Vuota usa la home di root (`/`). |
+| `PASS_ENV` | `1` | Passa l'environment di piattaforma del demone (BOOTCLASSPATH, ecc.) alle sessioni di login, necessario per gli strumenti root-ops eseguiti tramite SSH che richiamano il framework Android (am, content, pm). |
 | `EXTRA_ENV` | `""` | Environment aggiuntivo, `K=V;K2=V2` (richiede `PASS_ENV` attivo). |
 | `IDLE_TIMEOUT` | `0` | Disconnetti dopo N secondi di inattività. `0` disabilita. |
 | `KEEPALIVE` | `0` | Invia un keepalive ogni N secondi. `0` disabilita. |

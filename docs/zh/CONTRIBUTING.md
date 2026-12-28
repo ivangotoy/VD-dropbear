@@ -45,15 +45,15 @@ docs/       documentation (mirrored to the wiki)
 
 ## 构建
 
-二进制文件由 CI 从 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 加上 `patches/` 中的补丁生成。
-要在本地构建，你需要 Android NDK：
+二进制文件从 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 加上 `patches/` 中的补丁构建，提交在
+`module/bin/` 下，CI 仅为证明可复现而重新构建它们。要在本地构建，你需要 Android NDK：
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 补丁集被有意保持最小且可审计：一个中性/可配置的身份字符串、用于 `authorized_keys` 和密码文件的由配置驱动的路
-径、Android 的 `openpty` 修复，以及运行时配置。请保持新补丁短小、带文档，并在 PR 中给出理由。
+径，以及一个会话主目录和登录 shell 补丁。请保持新补丁短小、带文档，并在 PR 中给出理由。
 
 ## Pull request
 

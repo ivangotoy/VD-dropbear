@@ -39,7 +39,7 @@ VD Dropbear is een KernelSU / APatch / Magisk-module die precies één Dropbear 
 - `module/action.sh`: de **Action**-knop van de manager: de daemon (opnieuw) starten. Die leest nooit stdin en maakt de daemon los in zijn eigen sessie, zodat de manager niet blijft hangen.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: de WebUI-backend en de pagina.
 - `patches/`: kleine, controleerbare patches die bij het bouwen op upstream Dropbear worden toegepast.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: de build.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: de build. `.github/workflows/release.yml`: een handmatige dispatch die de gecommitte tree zipt en de release publiceert.
 
 ## Levenscyclus van de daemon (één instantie)
 
@@ -57,7 +57,8 @@ De SSH-server blijft upstream Dropbear, onze wijzigingen zijn een paar controlee
 
 - een neutrale, tijdens runtime configureerbare identiteitsbanner;
 - `authorized_keys` die wordt gelezen vanuit een via de omgeving ingesteld pad (zodat sleutels in de geheimenopslag staan);
-- wachtwoordauthenticatie tegen een PBKDF2-hashbestand in plaats van de systeem-`crypt()`/shadow, die Android niet heeft (zie [BUILDING.md](../BUILDING.md)).
+- wachtwoordauthenticatie tegen een PBKDF2-hashbestand in plaats van de systeem-`crypt()`/shadow, die Android niet heeft (zie [BUILDING.md](../BUILDING.md));
+- een patch voor de sessie-home en login-shell zodat `HOME_DIR` en `LOGIN_SHELL` effect hebben (bionic heeft geen `/etc/passwd`, dus zonder deze patch lagen de home en shell van root vast).
 
 ## De WebUI
 

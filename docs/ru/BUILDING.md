@@ -145,7 +145,7 @@ hLen` для SHA-256). Мы объявляем `hmac_memory` сами (та же
   dropbear для Android.
 - Сборка **статическая, non-PIE** даже не запускается: bionic отклоняет её с
   `executable's TLS segment is underaligned … needs to be at least 64 for ARM64 Bionic`.
-- Поэтому сборка **динамическая** (`make` без `STATIC=1`; `-pie`), линкующая только libc bionic,
+- Поэтому сборка **динамическая** (`make` без `STATIC=1`, `-pie`), линкующая только libc bionic,
   присутствующую на каждом устройстве. libtomcrypt по-прежнему статически встроен в бинарник, так что нет
   никакой дополнительной библиотеки для поставки.
 
@@ -170,7 +170,8 @@ Dropbear обнаруживает его с помощью NDK (`HAVE_OPENPTY` �
 ## Встроенные инструменты: sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` кросс-компилирует инструменты передачи файлов как динамические бинарники в
-`module/bin/<abi>/`. CI запускает его сразу после `build.sh`.
+`module/bin/<abi>/`. CI пересобирает его сразу после `build.sh`, чтобы доказать, что закоммиченные
+бинарники воспроизводимы.
 
 - **rsync** (со встроенными popt + zlib) компилируется чисто, как только вы сообщаете его configure, что
   в bionic нет `lutimes` (`ac_cv_func_lutimes=no`).

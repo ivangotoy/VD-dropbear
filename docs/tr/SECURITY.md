@@ -32,11 +32,10 @@
 
 ## Anlaşılması gereken tek şey
 
-VD Dropbear bir SSH sunucusu başlatır ve **başarıyla kimlik doğrulayan her bağlantı bir root kabuğu
-alır**. Dolayısıyla cihazınızın güvenliği, bu sunucunun yapılandırmasının ve kimlik bilgilerinin
-güvenliğine eşittir. Lütfen:
+VD Dropbear bir SSH sunucusu başlatır ve **oturum açma varsayılan olarak root kabuğu verir**. Dolayısıyla
+cihazınızın güvenliği, bu sunucunun yapılandırmasının ve kimlik bilgilerinin güvenliğine eşittir. Lütfen:
 
-- **Parolalar yerine genel anahtarları tercih edin.** Parolayla oturum açma varsayılan olarak kapalıdır.
+- **Parolalar yerine açık anahtarları tercih edin.** Parolayla oturum açma varsayılan olarak kapalıdır.
 - Parola kullanmanız gerekiyorsa güçlü bir parola kullanın. WebUI bir asgari değer dayatır ve yalnızca bir karma saklar.
 - **Bağlantı noktasını kamuya açık internete açmayın.** Loopback'e veya güvenilir bir LAN'a bağlayın
   ya da bir VPN / tünel üzerinden erişin.
@@ -50,12 +49,12 @@ güvenliğine eşittir. Lütfen:
 - Ağ tarayıcılarının tam sunucu ve sürümü parmak izleyememesi için nötr, bilgi vermeyen bir sürüm
   banner'ı.
 - Varsayılan olarak credential-encrypted depoda kimlik bilgileri (yalnızca kilidi açtıktan sonra şifresi çözülür).
-- Telemetri yok, kendine ait ağ çağrıları yok, analitik yok. Tamamen cihazınızda çalışır.
+- SSH daemon'u kendine ait hiçbir ağ çağrısı yapmaz, telemetri yok, analitik yok. Artımlı güncelleyici (VDLU) **varsayılan olarak açıktır**: önyüklemede ve WebUI açıldığında imzalı beslemesini git.digtvbg.com'dan indirir ve değişenleri kurar. Bunu durdurmak için **Güncellemeler** sekmesindeki iki anahtarı da kapatın.
 
 ## Desteklenen sürümler
 
-Güvenlik düzeltmeleri en son sürüme iner. Sunucu ikilisi upstream Dropbear'ı izler, upstream güvenlik
-sürümleri, CI onları aldığı anda yeniden derlenir ve gönderilir.
+Güvenlik düzeltmeleri en son sürüme iner. Sunucu ikilisi upstream Dropbear'ı izler. Bir upstream
+güvenlik sürümü elle yeniden derlenip commit edilir, ardından bir sonraki sürümde gönderilir.
 
 ## Bir güvenlik açığını bildirme
 

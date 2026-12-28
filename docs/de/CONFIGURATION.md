@@ -85,6 +85,7 @@ Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standar
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login-Shell (absoluter Pfad). Leer nutzt den Standard des Kontos. |
 | `HOME_DIR` | `/data/adb` | `HOME` und Startverzeichnis der Sitzung (absoluter Pfad). Leer nutzt das Home von root (`/`). |
+| `PASS_ENV` | `1` | Die Sitzung erbt die Plattformumgebung des Daemons (`BOOTCLASSPATH` usw.). Nötig für root-Ops-Tools über SSH, die auf das Android-Framework zugreifen (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Zusätzliche Umgebung, `K=V;K2=V2` (benötigt aktives `PASS_ENV`). |
 | `IDLE_TIMEOUT` | `0` | Nach N Leerlaufsekunden trennen. `0` deaktiviert. |
 | `KEEPALIVE` | `0` | Alle N Sekunden ein Keepalive senden. `0` deaktiviert. |

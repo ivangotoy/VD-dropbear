@@ -61,16 +61,44 @@ bad=[f'{a}/{b}' for b,m in d['binaries'].items() for a,i in m['abi'].items()
 sys.exit(1 if bad else 0)
 PY
 else info "no module/bin (slim build without committed bins)"; fi
+# Naming-provenance audit over EVERY bundled binary (module/bin/ AND module/vdlu/verify/ per-ABI):
+# each must be named in a PROVENANCE.json beside it (STANDARDS 8). [2] hashes module/bin/ only; this
+# adds the vdlu/verify/ verify binaries that the module/bin/ loop never reaches.
+if [ -x .github/scripts/provenance-check.sh ]; then
+  sh .github/scripts/provenance-check.sh module >/dev/null 2>&1 \
+    && ok "every bundled binary (bin/ + vdlu/verify/) named in a PROVENANCE.json" \
+    || bad "a bundled binary lacks naming provenance (see provenance-check.sh)"
+fi
 
-# 3. baseline.json carries a signature and module.prop's versionCode (the signature itself and the
-#    file hashes are not verified here; scripts/repack-baseline.sh produces and signs it).
-echo "[3] baseline.json signed and at module.prop's versionCode"
-python3 - <<'PY' && ok "baseline signed + version matches module.prop" || bad "baseline unsigned or version drift"
-import json,sys
+# 3. baseline.json IS a fresh pack of the current tree: signed, versionCode matches module.prop,
+#    and every listed file's raw sha256 matches the committed tree (module/<path>, with a repo-root
+#    fallback for the notices CI copies into module/). A baseline that lags the tree would ship an OTA
+#    manifest mismatching the zip (a broken or reverting update), so this FAILS until repack-baseline.sh
+#    is re-run. Expected RED on a dev tree with staged, not-yet-repacked changes (re-pack at release prep).
+#    fork: with .forgejo/module-ci.sh present the drift is only listed. The baseline here is upstream's,
+#    for upstream's bytes; the fork's build() drops it and its release packs and signs its own.
+echo "[3] baseline.json signed + versionCode + per-file tree-hash"
+python3 - <<'PY' && ok "baseline signed + versionCode, file hashes checked" || bad "baseline stale/unsigned (re-run scripts/repack-baseline.sh before release)"
+import json,sys,hashlib,os
 d=json.load(open('module/vdlu/baseline.json'))
 mp=dict((k.strip(),v.strip()) for k,v in
         (l.rstrip('\n').split('=',1) for l in open('module/module.prop') if '=' in l))
-sys.exit(0 if d.get('sig') and str(d.get('version'))==mp.get('versionCode') else 1)
+errs=[]
+d.get('sig') or errs.append('baseline unsigned')
+str(d.get('version'))==mp.get('versionCode') or errs.append(f"versionCode {d.get('version')} != module.prop {mp.get('versionCode')}")
+drift=[]
+for e in d.get('files',[]):
+    p=e['path']; h=None
+    for cand in (f'module/{p}', p):
+        if os.path.exists(cand): h=hashlib.sha256(open(cand,'rb').read()).hexdigest(); break
+    if h is None: drift.append(f'{p} (missing)')
+    elif h!=e.get('sha256'): drift.append(p)
+if drift and os.path.exists('.forgejo/module-ci.sh'):
+    print(f'    {len(drift)} file(s) differ from upstream\'s baseline (the fork\'s release signs its own)'); drift=[]
+drift and errs.append(f'{len(drift)} file(s) differ from the signed baseline (re-pack):')
+for x in errs: print('   ',x)
+for x in drift[:30]: print('     -',x)
+sys.exit(1 if errs else 0)
 PY
 
 # 4. Zero broken relative markdown links (excl. third-party build artifacts).
@@ -108,7 +136,7 @@ else info "no gen-doc-nav.py"; fi
 # 7. Scripts parse.
 echo "[7] scripts parse"
 sherr=0
-for s in module/common/*.sh module/*.sh module/vdlu/update.sh module/vdlu/vdlu-verify scripts/*.sh .github/scripts/*.sh; do
+for s in module/common/*.sh module/*.sh module/.vd/*.sh module/vdlu/update.sh module/vdlu/vdlu-verify scripts/*.sh .github/scripts/*.sh; do
   [ -f "$s" ] || continue; sh -n "$s" 2>/dev/null || { bad "sh -n failed: $s"; sherr=1; }
 done
 [ "$sherr" = 0 ] && ok "all shell scripts pass sh -n"

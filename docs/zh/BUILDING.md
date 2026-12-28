@@ -156,7 +156,7 @@ rsync 和端口转发这样的非交互式用法反正也不依赖它。）
 ## 内置工具：sftp-server、scp、rsync
 
 `scripts/build-bundles.sh` 将文件传输工具作为动态二进制交叉编译到 `module/bin/<abi>/`。CI 在 `build.sh`
-之后立即运行它。
+之后立即重新构建它，以证明已提交的二进制文件可复现。
 
 - **rsync**（带内置的 popt + zlib）一旦你告诉它的 configure bionic 没有 `lutimes`
   （`ac_cv_func_lutimes=no`），就能干净地编译。

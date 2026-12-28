@@ -45,7 +45,7 @@ körtidskonfiguration eller en hemlighet.
   kopplar loss daemonen till sin egen session, så hanteraren hänger sig inte.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI:ns backend och sida.
 - `patches/`: små, granskningsbara patchar som appliceras på upstream Dropbear vid byggtid.
-- `scripts/build.sh`, `scripts/build-bundles.sh`, `.github/workflows/release.yml`: bygget.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: bygget. `.github/workflows/release.yml`: en manuell dispatch som zippar det incheckade trädet och publicerar releasen.
 
 ## Daemonens livscykel (en instans)
 
@@ -82,7 +82,9 @@ SSH-servern förblir upstream Dropbear, våra ändringar är ett fåtal granskni
 - en neutral, körtidskonfigurerbar identitetsbanner;
 - `authorized_keys` läses från en sökväg satt via miljön (så att nycklar ligger i hemlighetslagret);
 - lösenordsautentisering mot en PBKDF2-hashfil i stället för systemets `crypt()`/shadow, som Android
-  saknar (se [BUILDING.md](../BUILDING.md)).
+  saknar (se [BUILDING.md](../BUILDING.md));
+- en patch för sessionens hem och inloggningsskal så att `HOME_DIR` och `LOGIN_SHELL` får effekt (bionic
+  saknar `/etc/passwd`, så utan den var roots hem och skal fasta).
 
 ## WebUI:n
 

@@ -105,7 +105,7 @@ Per impostazione predefinita il daemon si avvia solo **dopo** che hai sbloccato 
 volta (AFU), perché i suoi secret risiedono sullo storage credential-encrypted. Se hai bisogno di SSH
 **prima** del primo sblocco (per esempio per sbloccare un dispositivo da remoto dopo un riavvio),
 attiva **Start before first unlock (BFU)**. I secret passano allora allo storage device-encrypted, che
-è leggibile prima dello sblocco: un compromesso deliberato e documentato. Vedi [Security model](../../README.it.md#sicurezza) nel
+è leggibile prima dello sblocco: un compromesso deliberato e documentato. Vedi [Modello di sicurezza](../../README.it.md#modello-di-sicurezza) nel
 README.
 
 ## 7. Controllare il daemon

@@ -36,7 +36,7 @@
 module/                     the installable module
   module.prop               id, name, version
   service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: (re)launch the daemon
+  action.sh                 manager Action: start the daemon if stopped
   customize.sh              install-time setup
   uninstall.sh              stop the daemon on removal
   .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
@@ -57,7 +57,8 @@ scripts/
   build.sh                  build the daemon for all ABIs
   build-bundles.sh          build sftp-server, scp, rsync for all ABIs
 docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (manual dispatch -> tag + publish), wiki-sync.yml
+.github/workflows/         ci.yml (lint+preflight), release.yml (manual dispatch -> tag + publish),
+                           reproducible-binaries.yml, wiki-sync.yml
 .forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
 tests/run.sh                this fork's test suite (POSIX sh)
 UPSTREAM_VERSION            the pinned upstream Dropbear tag

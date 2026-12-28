@@ -174,7 +174,8 @@ SFTP, rsync et le port-forwarding n'en dépend de toute façon pas.)
 ## Outils intégrés : sftp-server, scp, rsync
 
 `scripts/build-bundles.sh` cross-compile les outils de transfert de fichiers en binaires dynamiques
-dans `module/bin/<abi>/`. La CI le lance juste après `build.sh`.
+dans `module/bin/<abi>/`. La CI le recompile juste après `build.sh` pour prouver que les binaires
+commités sont reproductibles.
 
 - **rsync** (avec popt + zlib intégrés) compile proprement une fois que vous dites à son configure que
   bionic n'a pas `lutimes` (`ac_cv_func_lutimes=no`).

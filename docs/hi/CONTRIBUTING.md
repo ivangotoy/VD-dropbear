@@ -46,16 +46,17 @@ docs/       documentation (mirrored to the wiki)
 
 ## बिल्डिंग
 
-बाइनरी को CI द्वारा **अपस्ट्रीम [mkj/dropbear](https://github.com/mkj/dropbear)** और `patches/` के
-पैच से बनाया जाता है। स्थानीय रूप से बिल्ड करने के लिए आपको Android NDK चाहिए:
+बाइनरी **अपस्ट्रीम [mkj/dropbear](https://github.com/mkj/dropbear)** और `patches/` के पैच से बनाई जाती
+है, `module/bin/` के अंतर्गत कमिट की जाती है और CI द्वारा केवल पुनरुत्पादनीयता साबित करने के लिए दोबारा
+बिल्ड की जाती है। स्थानीय रूप से बिल्ड करने के लिए आपको Android NDK चाहिए:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds arm64 + arm32
+scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
 ```
 
 पैच सेट जानबूझकर न्यूनतम और ऑडिट-योग्य है: एक तटस्थ/कॉन्फ़िगर करने योग्य पहचान स्ट्रिंग,
-`authorized_keys` और पासवर्ड फ़ाइल के लिए कॉन्फ़िग-संचालित पथ, Android का `openpty` फ़िक्स, और रनटाइम
-कॉन्फ़िगरेशन। कृपया नए पैच छोटे, प्रलेखित, और PR में उचित-ठहराए हुए रखें।
+`authorized_keys` और पासवर्ड फ़ाइल के लिए कॉन्फ़िग-संचालित पथ, और एक सत्र होम तथा लॉगिन-शेल पैच। कृपया
+नए पैच छोटे, प्रलेखित, और PR में उचित-ठहराए हुए रखें।
 
 ## Pull requests
 
