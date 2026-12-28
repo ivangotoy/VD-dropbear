@@ -70,16 +70,8 @@ if [ "$ENABLED" != "1" ]; then
 fi
 
 echo "VD Dropbear: starting the daemon..."
+# fork: no wait of its own here, vddb_start returns once the launch is settled (vddb_wait_spawned)
 vddb_start
-
-# The daemon starts in its own session, so it may take a moment to appear in the
-# process table. Poll a short, bounded window instead of racing the first check:
-# a premature check used to report FAILED while the daemon was still coming up.
-_i=0
-while [ "$_i" -lt 25 ] && ! vddb_is_running; do
-    _i=$((_i + 1))
-    "$VDDB_TOYBOX" sleep 0.2 2>/dev/null
-done
 
 if vddb_is_running; then
     echo "VD Dropbear is running."

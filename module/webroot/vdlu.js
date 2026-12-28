@@ -565,8 +565,7 @@
   }
 
   // ---- "Updates" tab/panel -----------------------------------------------------------------------
-  // shown: the values to fill the panel with instead of the saved config (applyI18n)
-  function mountUpdatesPanel(el, shown) {
+  function mountUpdatesPanel(el) {
     panelEl = typeof el === 'string' ? document.getElementById(el) : el;
     if (!panelEl) return;
     panelEl.classList.add('vdlu-panel');
@@ -628,15 +627,7 @@
       });
     });
 
-    if (shown) return Promise.resolve(fillPanelFromConfig({ map: shown }));
     return readConfig().then(fillPanelFromConfig);
-  }
-  // what the panel shows now, saved or not, as a config map
-  function shownValues() {
-    var m = {};
-    [].forEach.call(panelEl.querySelectorAll('.vdlu-fld [data-cfg]'), function (f) { m[f.getAttribute('data-cfg')] = f.value; });
-    [].forEach.call(panelEl.querySelectorAll('.vdlu-sw[data-cfg]'), function (sw) { m[sw.getAttribute('data-cfg')] = sw.classList.contains('on') ? '1' : '0'; });
-    return m;
   }
 
   function fillPanelFromConfig(cfg) {
@@ -755,17 +746,13 @@
   // strings into the active table and RE-RENDERS every visible surface (config panel, reboot banner, live
   // toast) so the widget follows the new language WITHOUT a re-init or a page reload. Idempotent.
   // fork: the English defaults first, so a key the dict lacks (English passes an empty one) does not keep
-  // the former language; the re-built panel keeps the values it showed, with the Save button of unsaved ones.
+  // the former language.
   function applyI18n(dict) {
     if (dict) {
       Object.keys(DEFAULT_I18N).forEach(function (k) { I[k] = DEFAULT_I18N[k]; });
       Object.keys(dict).forEach(function (k) { if (dict[k] != null) I[k] = dict[k]; });
     }
-    if (panelEl) {
-      var clean = panelEl.querySelector('[data-a=save]').hidden;
-      mountUpdatesPanel(panelEl, shownValues());                                               // panel re-built with fresh T()
-      panelEl.querySelector('[data-a=save]').hidden = clean;
-    }
+    if (panelEl) mountUpdatesPanel(panelEl);                                                   // panel re-built with fresh T()
     refreshBanner();                                                                           // reboot banner re-translated if shown
     if (elToast && !elToast.hidden && lastToast) renderToast(lastToast.j, lastToast.opts);     // live toast re-rendered (function lines re-resolve T())
     return window.VDLU;
