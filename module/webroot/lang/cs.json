@@ -130,7 +130,7 @@
   "toast_restarting": "Restartování…",
   "toast_saving": "Uloženo, restartování…",
   "err_webui": "Tato stránka musí být otevřena z WebUI správce rootu.",
-  "about_callout": "Toto WebUI běží na tvém zařízení. Na internet sahají jen jeho aktualizační funkce, a jen když je používáš.",
+  "about_callout": "Toto WebUI běží na tvém zařízení. Na internet sahají jen jeho aktualizační funkce.",
   "about_project": "Projekt",
   "about_developer": "Vývojář",
   "about_source": "Zdroj",

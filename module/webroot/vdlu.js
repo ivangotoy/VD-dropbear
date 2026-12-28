@@ -532,14 +532,21 @@
   // returned. Run it in the BACKGROUND writing the result atomically (tmp then mv, so a poll never reads a
   // half-written file), then poll that file -- the same non-blocking model `run` already uses. The UI stays
   // interactive throughout. Widget-only: the engine already prints the JSON result on `check`.
+  // fork: one check at a time. Two would share check.json and lose each other's answer, so a call made
+  // while one runs gets the same promise.
+  var checking = null;
   function check() {
-    return ensureToolchain().then(function () {
+    if (checking) return checking;
+    checking = ensureToolchain().then(function () {
       var f = C.vdluDir + '/check.json';
       var cmd = 'rm -f ' + q(f) + ' ' + q(f + '.tmp') + ' 2>/dev/null; ( ( '
         + envPrefix() + engine() + ' check >' + q(f + '.tmp') + ' 2>&1; mv -f ' + q(f + '.tmp') + ' ' + q(f)
         + ' ) & ) ; echo started';
       return ex(cmd).then(function () { return pollCheckFile(f); });
     });
+    var end = function () { checking = null; };
+    checking.then(end, end);
+    return checking;
   }
 
   function pollCheckFile(f) {
@@ -558,7 +565,8 @@
   }
 
   // ---- "Updates" tab/panel -----------------------------------------------------------------------
-  function mountUpdatesPanel(el) {
+  // shown: the values to fill the panel with instead of the saved config (applyI18n)
+  function mountUpdatesPanel(el, shown) {
     panelEl = typeof el === 'string' ? document.getElementById(el) : el;
     if (!panelEl) return;
     panelEl.classList.add('vdlu-panel');
@@ -620,7 +628,15 @@
       });
     });
 
+    if (shown) return Promise.resolve(fillPanelFromConfig({ map: shown }));
     return readConfig().then(fillPanelFromConfig);
+  }
+  // what the panel shows now, saved or not, as a config map
+  function shownValues() {
+    var m = {};
+    [].forEach.call(panelEl.querySelectorAll('.vdlu-fld [data-cfg]'), function (f) { m[f.getAttribute('data-cfg')] = f.value; });
+    [].forEach.call(panelEl.querySelectorAll('.vdlu-sw[data-cfg]'), function (sw) { m[sw.getAttribute('data-cfg')] = sw.classList.contains('on') ? '1' : '0'; });
+    return m;
   }
 
   function fillPanelFromConfig(cfg) {
@@ -738,9 +754,18 @@
   // Runtime language switch: the host shell/i18n calls this when the UI language changes. Re-merges the
   // strings into the active table and RE-RENDERS every visible surface (config panel, reboot banner, live
   // toast) so the widget follows the new language WITHOUT a re-init or a page reload. Idempotent.
+  // fork: the English defaults first, so a key the dict lacks (English passes an empty one) does not keep
+  // the former language; the re-built panel keeps the values it showed, with the Save button of unsaved ones.
   function applyI18n(dict) {
-    if (dict) { Object.keys(dict).forEach(function (k) { if (dict[k] != null) I[k] = dict[k]; }); }
-    if (panelEl) mountUpdatesPanel(panelEl);                                                   // panel re-built with fresh T()
+    if (dict) {
+      Object.keys(DEFAULT_I18N).forEach(function (k) { I[k] = DEFAULT_I18N[k]; });
+      Object.keys(dict).forEach(function (k) { if (dict[k] != null) I[k] = dict[k]; });
+    }
+    if (panelEl) {
+      var clean = panelEl.querySelector('[data-a=save]').hidden;
+      mountUpdatesPanel(panelEl, shownValues());                                               // panel re-built with fresh T()
+      panelEl.querySelector('[data-a=save]').hidden = clean;
+    }
     refreshBanner();                                                                           // reboot banner re-translated if shown
     if (elToast && !elToast.hidden && lastToast) renderToast(lastToast.j, lastToast.opts);     // live toast re-rendered (function lines re-resolve T())
     return window.VDLU;

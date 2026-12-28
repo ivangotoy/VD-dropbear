@@ -111,9 +111,12 @@
     for (var i = 0; i < els.length; i++) els[i].value = String(s);   // reflect the current scale
     scaleReadout(s);
   }
-  document.addEventListener("change", function (e) {
-    var t = e.target;
-    if (t && t.matches && t.matches("input[data-scale]")) scaleReadout(applyScale(t.value));
+  // fork: "input" too, so the scale and the percentage follow the knob while it is dragged
+  ["input", "change"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var t = e.target;
+      if (t && t.matches && t.matches("input[data-scale]")) scaleReadout(applyScale(t.value));
+    });
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scaleInit);
   else scaleInit();

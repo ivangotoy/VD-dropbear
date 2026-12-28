@@ -93,10 +93,10 @@ for e in d.get('files',[]):
         if os.path.exists(cand): h=hashlib.sha256(open(cand,'rb').read()).hexdigest(); break
     if h is None: drift.append(f'{p} (missing)')
     elif h!=e.get('sha256'): drift.append(p)
-if drift and os.path.exists('.forgejo/module-ci.sh'):
-    print(f'    {len(drift)} file(s) differ from upstream\'s baseline (the fork\'s release signs its own)'); drift=[]
-drift and errs.append(f'{len(drift)} file(s) differ from the signed baseline (re-pack):')
+fork=os.path.exists('.forgejo/module-ci.sh')
+drift and not fork and errs.append(f'{len(drift)} file(s) differ from the signed baseline (re-pack):')
 for x in errs: print('   ',x)
+if drift and fork: print(f'    {len(drift)} file(s) differ from upstream\'s baseline (the fork\'s release signs its own)')
 for x in drift[:30]: print('     -',x)
 sys.exit(1 if errs else 0)
 PY

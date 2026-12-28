@@ -130,7 +130,7 @@
   "toast_restarting": "正在重启…",
   "toast_saving": "已保存，正在重启…",
   "err_webui": "此页面必须从 root 管理器的 WebUI 中打开。",
-  "about_callout": "此 WebUI 在你的设备上运行. 只有它的更新功能会联网，而且仅在你使用它们时。",
+  "about_callout": "此 WebUI 在你的设备上运行. 只有它的更新功能会联网。",
   "about_project": "项目",
   "about_developer": "开发者",
   "about_source": "源代码",

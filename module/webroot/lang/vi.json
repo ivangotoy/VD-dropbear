@@ -130,7 +130,7 @@
   "toast_restarting": "Đang khởi động lại…",
   "toast_saving": "Đã lưu, đang khởi động lại…",
   "err_webui": "Trang này phải được mở từ WebUI của trình quản lý root.",
-  "about_callout": "WebUI này chạy trên thiết bị của bạn. Chỉ các tính năng cập nhật của nó truy cập internet, và chỉ khi bạn sử dụng chúng.",
+  "about_callout": "WebUI này chạy trên thiết bị của bạn. Chỉ các tính năng cập nhật của nó truy cập internet.",
   "about_project": "Dự án",
   "about_developer": "Nhà phát triển",
   "about_source": "Mã nguồn",

@@ -18,7 +18,7 @@ window.VDLU_I18N_FR = {
   noResponse: 'Aucune réponse', noResponseSub: 'le moteur n\'a pas démarré ou s\'est terminé sans journal',
   checkBtn: 'Rechercher des mises à jour', updateNow: 'Mettre à jour', automation: 'Automatisation',
   onOpen: 'À l\'ouverture de la WebUI', onOpenSub: 'Exécute VDLU en arrière-plan (applique à chaud, prépare la <code>.so</code> pour le redémarrage).',
-  onReboot: 'Au redémarrage', onRebootSub: 'En pre-zygote, applique tout, y compris la <code>.so</code>, sans redémarrage supplémentaire.',
+  onReboot: 'Au redémarrage', onRebootSub: 'Recherche et applique les mises à jour en arrière-plan au démarrage ; une <code>.so</code> ainsi préparée est remplacée au démarrage suivant.',
   bootRetryEvery: 'Réessai au démarrage toutes les (s)', bootRetryUpTo: 'Réessai au démarrage jusqu\'à (min)', bootRetryHint: 'Si l\'appareil démarre hors ligne, continuer à réessayer la récupération du manifeste. 0 min = désactivé.',
   source: 'Source', saveSource: 'Enregistrer la source', savedDot: 'Enregistré.',
   netPolicy: 'Réseau', netAny: 'Wi-Fi + mobile', netWifi: 'Wi-Fi uniquement', netMobile: 'Mobile uniquement',

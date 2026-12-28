@@ -130,7 +130,7 @@
   "toast_restarting": "Memulai ulang…",
   "toast_saving": "Tersimpan, memulai ulang…",
   "err_webui": "Halaman ini harus dibuka dari WebUI pengelola root.",
-  "about_callout": "WebUI ini berjalan di perangkat Anda. Hanya fitur pembaruannya yang mengakses internet, dan hanya saat Anda menggunakannya.",
+  "about_callout": "WebUI ini berjalan di perangkat Anda. Hanya fitur pembaruannya yang mengakses internet.",
   "about_project": "Proyek",
   "about_developer": "Pengembang",
   "about_source": "Sumber",

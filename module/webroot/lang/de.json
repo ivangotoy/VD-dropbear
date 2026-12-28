@@ -130,7 +130,7 @@
   "toast_restarting": "Wird neu gestartet…",
   "toast_saving": "Gespeichert, wird neu gestartet…",
   "err_webui": "Diese Seite muss aus der WebUI des Root-Managers geöffnet werden.",
-  "about_callout": "Diese WebUI läuft auf deinem Gerät. Nur ihre Update-Funktionen gehen ins Internet, und nur wenn du sie nutzt.",
+  "about_callout": "Diese WebUI läuft auf deinem Gerät. Nur ihre Update-Funktionen gehen ins Internet.",
   "about_project": "Projekt",
   "about_developer": "Entwickler",
   "about_source": "Quelle",

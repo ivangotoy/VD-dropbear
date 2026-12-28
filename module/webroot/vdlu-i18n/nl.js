@@ -18,7 +18,7 @@ window.VDLU_I18N_NL = {
   noResponse: 'Geen reactie', noResponseSub: 'de engine is niet gestart of eindigde zonder journal',
   checkBtn: 'Controleren op updates', updateNow: 'Nu bijwerken', automation: 'Automatisering',
   onOpen: 'Bij openen WebUI', onOpenSub: 'Voert VDLU op de achtergrond uit (past LIVE toe, zet de <code>.so</code> klaar voor de herstart).',
-  onReboot: 'Bij herstart', onRebootSub: 'In pre-zygote wordt alles toegepast, inclusief de <code>.so</code>, zonder extra herstart.',
+  onReboot: 'Bij herstart', onRebootSub: 'Zoekt bij het opstarten op de achtergrond naar updates en past ze toe; een <code>.so</code> die daarbij wordt klaargezet, wordt bij de volgende keer opstarten verwisseld.',
   bootRetryEvery: 'Opnieuw proberen bij opstarten elke (s)', bootRetryUpTo: 'Opnieuw proberen bij opstarten tot (min)', bootRetryHint: 'Als het apparaat offline opstart, blijf het ophalen van het manifest proberen. 0 min = uit.',
   source: 'Bron', saveSource: 'Bron opslaan', savedDot: 'Opgeslagen.',
   netPolicy: 'Netwerk', netAny: 'Wi-Fi + mobiel', netWifi: 'Alleen Wi-Fi', netMobile: 'Alleen mobiel',

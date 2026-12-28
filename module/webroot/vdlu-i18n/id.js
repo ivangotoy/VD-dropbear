@@ -18,7 +18,7 @@ window.VDLU_I18N_ID = {
   noResponse: 'Tidak ada respons', noResponseSub: 'mesin tidak memulai atau berakhir tanpa jurnal',
   checkBtn: 'Periksa pembaruan', updateNow: 'Perbarui sekarang', automation: 'Otomatisasi',
   onOpen: 'Saat WebUI dibuka', onOpenSub: 'Menjalankan VDLU di latar belakang (menerapkan langsung, menyiapkan <code>.so</code> untuk mulai ulang).',
-  onReboot: 'Saat mulai ulang', onRebootSub: 'Di pre-zygote menerapkan semuanya, termasuk <code>.so</code>, tanpa mulai ulang tambahan.',
+  onReboot: 'Saat mulai ulang', onRebootSub: 'Memeriksa dan menerapkan pembaruan di latar belakang saat boot; <code>.so</code> yang disiapkannya ditukar pada boot berikutnya.',
   bootRetryEvery: 'Coba ulang saat boot setiap (dtk)', bootRetryUpTo: 'Coba ulang saat boot hingga (mnt)', bootRetryHint: 'Jika perangkat boot tanpa koneksi, terus coba unduh manifes. 0 mnt = nonaktif.',
   source: 'Sumber', saveSource: 'Simpan sumber', savedDot: 'Tersimpan.',
   netPolicy: 'Jaringan', netAny: 'Wi-Fi + seluler', netWifi: 'Hanya Wi-Fi', netMobile: 'Hanya seluler',

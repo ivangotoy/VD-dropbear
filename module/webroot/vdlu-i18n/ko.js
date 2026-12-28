@@ -18,7 +18,7 @@ window.VDLU_I18N_KO = {
   noResponse: '응답 없음', noResponseSub: '엔진이 시작되지 않았거나 저널 없이 종료되었습니다',
   checkBtn: '업데이트 확인', updateNow: '지금 업데이트', automation: '자동화',
   onOpen: 'WebUI 열 때', onOpenSub: 'VDLU를 백그라운드에서 실행합니다(라이브로 적용하고 재부팅을 위해 <code>.so</code>를 준비합니다).',
-  onReboot: '재부팅 시', onRebootSub: 'pre-zygote에서 <code>.so</code>를 포함한 모든 것을 추가 재부팅 없이 적용합니다.',
+  onReboot: '재부팅 시', onRebootSub: '부팅 시 백그라운드에서 업데이트를 확인하고 적용합니다. 이때 준비된 <code>.so</code>는 다음 부팅 때 교체됩니다.',
   bootRetryEvery: '부팅 시 재시도 간격(초)', bootRetryUpTo: '부팅 시 재시도 최대(분)', bootRetryHint: '기기가 오프라인으로 부팅되면 매니페스트 가져오기를 계속 재시도합니다. 0분 = 끔.',
   source: '소스', saveSource: '소스 저장', savedDot: '저장됨.',
   netPolicy: '네트워크', netAny: 'Wi-Fi + 모바일', netWifi: 'Wi-Fi 전용', netMobile: '모바일 전용',

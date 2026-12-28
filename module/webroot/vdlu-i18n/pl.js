@@ -18,7 +18,7 @@ window.VDLU_I18N_PL = {
   noResponse: 'Brak odpowiedzi', noResponseSub: 'silnik nie uruchomił się lub zakończył bez dziennika',
   checkBtn: 'Sprawdź aktualizacje', updateNow: 'Aktualizuj teraz', automation: 'Automatyzacja',
   onOpen: 'Po otwarciu WebUI', onOpenSub: 'Uruchamia VDLU w tle (stosuje LIVE, przygotowuje <code>.so</code> do restartu).',
-  onReboot: 'Przy restarcie', onRebootSub: 'W pre-zygote stosuje wszystko, w tym <code>.so</code>, bez dodatkowego restartu.',
+  onReboot: 'Przy restarcie', onRebootSub: 'Przy rozruchu wyszukuje i stosuje aktualizacje w tle; przygotowana przy tym <code>.so</code> zostaje podmieniona przy następnym rozruchu.',
   bootRetryEvery: 'Ponawianie przy starcie co (s)', bootRetryUpTo: 'Ponawianie przy starcie do (min)', bootRetryHint: 'Jeśli urządzenie uruchomi się offline, ponawiaj pobieranie manifestu. 0 min = wył.',
   source: 'Źródło', saveSource: 'Zapisz źródło', savedDot: 'Zapisano.',
   netPolicy: 'Sieć', netAny: 'Wi-Fi + komórkowa', netWifi: 'Tylko Wi-Fi', netMobile: 'Tylko komórkowa',

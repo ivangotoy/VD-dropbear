@@ -18,7 +18,7 @@ window.VDLU_I18N_TH = {
   noResponse: 'ไม่มีการตอบสนอง', noResponseSub: 'เอนจินไม่เริ่มทำงานหรือจบลงโดยไม่มีบันทึก',
   checkBtn: 'ตรวจหาการอัปเดต', updateNow: 'อัปเดตเดี๋ยวนี้', automation: 'ระบบอัตโนมัติ',
   onOpen: 'เมื่อเปิด WebUI', onOpenSub: 'เรียกใช้ VDLU ในพื้นหลัง (นำไปใช้แบบสด เตรียม <code>.so</code> ไว้สำหรับการรีบูต)',
-  onReboot: 'เมื่อรีบูต', onRebootSub: 'ในช่วง pre-zygote จะนำทุกอย่างไปใช้ รวมถึง <code>.so</code> โดยไม่ต้องรีบูตเพิ่ม',
+  onReboot: 'เมื่อรีบูต', onRebootSub: 'ตรวจหาและใช้การอัปเดตในพื้นหลังเมื่อบูต ส่วน <code>.so</code> ที่เตรียมไว้จะถูกสลับเมื่อบูตครั้งถัดไป',
   bootRetryEvery: 'ลองใหม่ตอนบูตทุก (วินาที)', bootRetryUpTo: 'ลองใหม่ตอนบูตได้ถึง (นาที)', bootRetryHint: 'หากอุปกรณ์บูตขณะออฟไลน์ ให้ลองดึงรายการไฟล์ต่อไป 0 นาที = ปิด',
   source: 'แหล่งที่มา', saveSource: 'บันทึกแหล่งที่มา', savedDot: 'บันทึกแล้ว',
   netPolicy: 'เครือข่าย', netAny: 'Wi-Fi + มือถือ', netWifi: 'Wi-Fi เท่านั้น', netMobile: 'มือถือเท่านั้น',

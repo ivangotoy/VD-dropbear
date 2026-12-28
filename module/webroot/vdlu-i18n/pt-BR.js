@@ -18,7 +18,7 @@ window.VDLU_I18N_PT_BR = {
   noResponse: 'Sem resposta', noResponseSub: 'o engine não iniciou ou terminou sem journal',
   checkBtn: 'Procurar atualização', updateNow: 'Atualizar agora', automation: 'Automação',
   onOpen: 'Ao abrir a WebUI', onOpenSub: 'Dispara o VDLU em background (aplica LIVE, encena a <code>.so</code> p/ o reboot).',
-  onReboot: 'No reboot', onRebootSub: 'Em pre-zygote aplica tudo, inclusive a <code>.so</code>, sem reboot extra.',
+  onReboot: 'No reboot', onRebootSub: 'Busca e aplica atualizações em segundo plano no boot; uma <code>.so</code> que ele deixar preparada é trocada no boot seguinte.',
   source: 'Fonte', saveSource: 'Salvar fonte', savedDot: 'Salvo.',
   savedToast: 'salvo', saveFail: 'falha ao salvar', sourceSaved: 'fonte salva',
   searching: 'Procurando…', upToDate: 'Atualizado', nothingNew: 'nada novo',

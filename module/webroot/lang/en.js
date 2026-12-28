@@ -155,7 +155,7 @@ window.__I18N_EN = {
 
   "about_seealso": "See also",
   "about_sub": "Other modules in VD171's Android ecosystem.",
-  "about_callout": "This WebUI runs on your device. Only its update features reach the internet, and only when you use them.",
+  "about_callout": "This WebUI runs on your device. Only its update features reach the internet.",
   "about_project": "Project",
   "about_developer": "Developer",
   "about_source": "Source",

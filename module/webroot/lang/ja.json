@@ -130,7 +130,7 @@
   "toast_restarting": "再起動しています…",
   "toast_saving": "保存しました。再起動しています…",
   "err_webui": "このページは root マネージャーの WebUI から開く必要があります。",
-  "about_callout": "この WebUI はデバイス上で動作し、アップデート機能だけがインターネットに接続します。それも使用したときだけです。",
+  "about_callout": "この WebUI はデバイス上で動作し、アップデート機能だけがインターネットに接続します。",
   "about_project": "プロジェクト",
   "about_developer": "開発者",
   "about_source": "ソース",

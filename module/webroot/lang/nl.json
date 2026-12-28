@@ -130,7 +130,7 @@
   "toast_restarting": "Herstarten…",
   "toast_saving": "Opgeslagen, herstarten…",
   "err_webui": "Deze pagina moet worden geopend vanuit de WebUI van de rootmanager.",
-  "about_callout": "Deze WebUI draait op je apparaat. Alleen de update-functies bereiken het internet, en alleen wanneer je ze gebruikt.",
+  "about_callout": "Deze WebUI draait op je apparaat. Alleen de update-functies bereiken het internet.",
   "about_project": "Project",
   "about_developer": "Ontwikkelaar",
   "about_source": "Bron",

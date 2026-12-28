@@ -130,7 +130,7 @@
   "toast_restarting": "Startar om…",
   "toast_saving": "Sparat, startar om…",
   "err_webui": "Den här sidan måste öppnas från root-hanterarens WebUI.",
-  "about_callout": "Denna WebUI körs på din enhet. Bara dess uppdateringsfunktioner når internet, och bara när du använder dem.",
+  "about_callout": "Denna WebUI körs på din enhet. Bara dess uppdateringsfunktioner når internet.",
   "about_project": "Projekt",
   "about_developer": "Utvecklare",
   "about_source": "Källa",

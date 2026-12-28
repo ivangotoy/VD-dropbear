@@ -18,7 +18,7 @@ window.VDLU_I18N_SV = {
   noResponse: 'Inget svar', noResponseSub: 'motorn startade inte eller avslutades utan journal',
   checkBtn: 'Sök efter uppdateringar', updateNow: 'Uppdatera nu', automation: 'Automatisering',
   onOpen: 'När WebUI öppnas', onOpenSub: 'Kör VDLU i bakgrunden (tillämpar live, förbereder <code>.so</code> för omstarten).',
-  onReboot: 'Vid omstart', onRebootSub: 'I pre-zygote tillämpas allt, inklusive <code>.so</code>, utan extra omstart.',
+  onReboot: 'Vid omstart', onRebootSub: 'Söker efter och tillämpar uppdateringar i bakgrunden vid start; en <code>.so</code> som förbereds då byts ut vid nästa start.',
   bootRetryEvery: 'Nytt försök vid start var (s)', bootRetryUpTo: 'Nytt försök vid start upp till (min)', bootRetryHint: 'Om enheten startar offline, fortsätt försöka hämta manifestet. 0 min = av.',
   source: 'Källa', saveSource: 'Spara källa', savedDot: 'Sparat.',
   netPolicy: 'Nätverk', netAny: 'Wi-Fi + mobilt', netWifi: 'Endast Wi-Fi', netMobile: 'Endast mobilt',

@@ -130,7 +130,7 @@
   "toast_restarting": "Ponowne uruchamianie…",
   "toast_saving": "Zapisano, ponowne uruchamianie…",
   "err_webui": "Tę stronę należy otworzyć z WebUI menedżera root.",
-  "about_callout": "To WebUI działa na Twoim urządzeniu. Z internetem łączą się tylko jego funkcje aktualizacji, i tylko gdy ich używasz.",
+  "about_callout": "To WebUI działa na Twoim urządzeniu. Z internetem łączą się tylko jego funkcje aktualizacji.",
   "about_project": "Projekt",
   "about_developer": "Deweloper",
   "about_source": "Źródło",

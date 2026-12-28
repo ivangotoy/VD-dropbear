@@ -463,7 +463,9 @@ validate_meta() {
 	# dev hot-sync) = a revert. Dev runs `trusted` with a file:// feed and must debug auto-update without its
 	# hot-syncs being reverted. Same-version REPAIR (on-disk corruption), if ever wanted, is an explicit
 	# opt-in, never this auto path. rc5 = up to date (distinct from rc4 = ahead/downgrade-blocked).
-	if [ -f "$CURRENT" ] && isnum "$FROMVER" && [ "$ver" -eq "$FROMVER" ]; then
+	# fork: "installed" is current.json naming that version, written when an apply is complete. module.prop
+	# alone (it raises FROMVER) also names it after a run that broke off half-way: that one is planned again.
+	if isnum "$FROMVER" && [ "$ver" -eq "$FROMVER" ] && grep -qxF "version$TAB$ver" "$WORK/current.flat" 2>/dev/null; then
 		echo "VDLU: up to date (feed $ver == installed $FROMVER); no same-version apply" >&2; return 5
 	fi
 	prof=$(cfg profile hardened | tr -d '[:space:]')   # fail-closed (see verify_manifest): anything != trusted = hardened

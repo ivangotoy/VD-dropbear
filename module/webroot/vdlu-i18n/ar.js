@@ -18,7 +18,7 @@ window.VDLU_I18N_AR = {
   noResponse: 'لا استجابة', noResponseSub: 'لم يبدأ المحرك أو انتهى دون سجل',
   checkBtn: 'التحقق من التحديثات', updateNow: 'تحديث الآن', automation: 'الأتمتة',
   onOpen: 'عند فتح WebUI', onOpenSub: 'يشغّل VDLU في الخلفية (يطبّق مباشرةً، ويجهّز <code>.so</code> لإعادة التشغيل).',
-  onReboot: 'عند إعادة التشغيل', onRebootSub: 'في pre-zygote يطبّق كل شيء، بما في ذلك <code>.so</code>، دون إعادة تشغيل إضافية.',
+  onReboot: 'عند إعادة التشغيل', onRebootSub: 'يبحث عن التحديثات ويطبّقها في الخلفية عند الإقلاع؛ وأي <code>.so</code> يجهّزه يُستبدَل عند الإقلاع التالي.',
   bootRetryEvery: 'إعادة المحاولة عند الإقلاع كل (ث)', bootRetryUpTo: 'إعادة المحاولة عند الإقلاع حتى (د)', bootRetryHint: 'إذا أقلع الجهاز دون اتصال، تابع محاولة تنزيل البيان. 0 دقيقة = إيقاف.',
   source: 'المصدر', saveSource: 'حفظ المصدر', savedDot: 'تم الحفظ.',
   netPolicy: 'الشبكة', netAny: 'Wi-Fi + بيانات الجوال', netWifi: 'Wi-Fi فقط', netMobile: 'بيانات الجوال فقط',

@@ -130,7 +130,7 @@
   "toast_restarting": "Riavvio in corso…",
   "toast_saving": "Salvato, riavvio in corso…",
   "err_webui": "Questa pagina deve essere aperta dalla WebUI del gestore root.",
-  "about_callout": "Questa WebUI viene eseguita sul tuo dispositivo. Solo le sue funzioni di aggiornamento accedono a internet, e soltanto quando le usi.",
+  "about_callout": "Questa WebUI viene eseguita sul tuo dispositivo. Solo le sue funzioni di aggiornamento accedono a internet.",
   "about_project": "Progetto",
   "about_developer": "Sviluppatore",
   "about_source": "Sorgente",

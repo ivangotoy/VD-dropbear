@@ -601,6 +601,105 @@ save-restart:E:$e
 #btnRestart:E:$e
 lists:[null,null] E:$e|E:$e"
 }
+# Settings, interface scale: scale and percentage follow the knob while it is dragged ("input"), not only
+# when it is let go ("change"). The real shell.js on a small stand-in for the DOM; needs node.
+t_webui_scale_slider_live() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cat > "$W/s.js" <<'JS'
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: function () { return null; }, setItem: function () {} } });
+var L = {}, css = {}, readout = {}, slider = { matches: function (q) { return q === 'input[data-scale]'; } };
+globalThis.window = globalThis;
+globalThis.document = { readyState: 'complete', documentElement: { style: { setProperty: function (k, v) { css[k] = v; } } },
+  querySelectorAll: function (q) { return q === '[data-scale-readout]' ? [readout] : q === 'input[data-scale]' ? [slider] : []; },
+  addEventListener: function (t, f) { (L[t] = L[t] || []).push(f); } };
+(0, eval)(require('fs').readFileSync(process.argv[2], 'utf8'));
+var out = ['input', 'change'].map(function (t, i) {
+  slider.value = ['1.15', '0.9'][i]; (L[t] || []).forEach(function (f) { f({ target: slider }); });
+  return css['--ui-scale'] + ' ' + readout.textContent;
+});
+console.log(out.join('|'));
+JS
+    expect_eq "$(node "$W/s.js" "$MOD/webroot/shell.js" 2>&1)" "1.15 115%|0.9 90%"
+}
+# An update broken off between index.html and scripts.js leaves the scripts.js of an older version, which
+# stops at once without #scaleRange and #scaleVal (a dead page until the resume): the slider and the
+# percentage have these ids, each once
+t_webui_scale_ids_kept() {
+    h=$(cat "$MOD/webroot/index.html")
+    expect_eq "$(printf '%s\n' "$h" | grep -c 'id="scaleRange"')" 1 && expect_eq "$(printf '%s\n' "$h" | grep -c 'id="scaleVal"')" 1 || return 1
+    printf '%s\n' "$h" | grep -q '<input type="range"[^>]* id="scaleRange" data-scale ' || { fail "#scaleRange is not the slider"; return 1; }
+    printf '%s\n' "$h" | grep -q '<b id="scaleVal" [^>]*data-scale-readout>' || fail "#scaleVal is not the percentage"
+}
+# The themed dropdown opens inside the screen and next to its trigger at every interface scale: the body is
+# zoomed, a rect is in scaled px since Chromium 128 and in unscaled px before, the window's size is scaled,
+# offsetWidth/Height and style are not. The real cs-dropdown.js on a stand-in with that geometry; needs node.
+t_webui_dropdown_scaled() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cat > "$W/d.js" <<'JS'
+var zoom, rectZoom, at, last, VW = 360, VH = 800, PW = 270, PH = 124, T = { w: 120, h: 44 };
+function box() { return { style: {}, dataset: {}, options: [], classList: { add: function () {}, remove: function () {} },
+  addEventListener: function () {}, appendChild: function (x) { last = x; }, remove: function () {}, querySelector: function () { return null; },
+  offsetWidth: PW, offsetHeight: PH }; }
+globalThis.window = { get innerWidth() { return VW; }, get innerHeight() { return VH; }, addEventListener: function () {} };
+globalThis.document = { readyState: 'complete', body: box(), createElement: box, addEventListener: function () {}, querySelectorAll: function () { return []; } };
+globalThis.Shell = { getScale: function () { return zoom; } };
+(0, eval)(require('fs').readFileSync(process.argv[2], 'utf8') + ';globalThis.csOpen = csOpen; globalThis.csClose = csClose;');
+var bad = [], n = 0;
+[0.85, 1, 1.2].forEach(function (z) { [z, 1].forEach(function (rz) { [[20, 20], [20, 450], [20, 545], [20, 740], [220, 300]].forEach(function (p) {
+  // p: the trigger's place on the screen; at: the same in the body's unscaled px
+  zoom = z; at = { left: p[0] / z, top: p[1] / z };
+  var trig = box(); trig.offsetWidth = T.w; trig.offsetHeight = T.h;
+  trig.getBoundingClientRect = function () { return { left: at.left * rz, top: at.top * rz, width: T.w * rz, height: T.h * rz, right: (at.left + T.w) * rz, bottom: (at.top + T.h) * rz }; };
+  csOpen(box(), trig); n++;
+  var top = parseFloat(last.style.top), left = parseFloat(last.style.left);
+  var inside = top >= 0 && left >= 0 && (top + PH) * z <= VH && (left + PW) * z <= VW;
+  var beside = Math.abs(top - (at.top + T.h + 4)) < 0.01 || Math.abs(top + PH + 4 - at.top) < 0.01;
+  var width = Math.abs(parseFloat(last.style.minWidth) - T.w) < 0.01;
+  if (!inside || !beside || !width) bad.push('scale ' + z + ' rects ' + (rz === z ? 'scaled' : 'unscaled') + ' at ' + p + ': top ' + top * z + ' left ' + left * z);
+  csClose();
+}); }); });
+console.log(n + ' ' + (bad.join('; ') || 'ok'));
+JS
+    expect_eq "$(node "$W/d.js" "$MOD/webroot/cs-dropdown.js" 2>&1)" "30 ok"
+}
+# The updater checks at boot and when the WebUI opens, on by default (vdlu/config.default): the About tab
+# does not say in any language that it reaches the internet "only when you use" it
+t_webui_about_updater_text() {
+    grep -q '^auto_on_reboot=1' "$REPO/module/vdlu/config.default" || { fail "the updater is off by default: say so in the About tab"; return 1; }
+    en=$(sed -n 's/^  "about_callout": "\(.*\)",$/\1/p' "$MOD/webroot/lang/en.js")
+    expect_eq "$en" "This WebUI runs on your device. Only its update features reach the internet." || return 1
+    grep -qF "data-i18n=\"about_callout\">$en</span>" "$MOD/webroot/index.html" || { fail "index.html differs from en.js"; return 1; }
+    n=0
+    while IFS='|' read -r _l _x; do
+        _s=$(sed -n 's/^  "about_callout": "\(.*\)",$/\1/p' "$MOD/webroot/lang/$_l.json")
+        [ -n "$_s" ] || { fail "$_l: no about_callout"; return 1; }
+        expect_not "$_s" "$_x" || { fail "$_l: $_s"; return 1; }
+        n=$((n + 1))
+    done <<'EOF'
+ar|تستخدم
+cs|používáš
+de|nutzt
+es|usas
+fa|استفاده
+fr|utilisez
+hi|उपयोग
+id|menggunakan
+it|usi.
+ja|使用
+ko|사용
+nl|gebruikt
+pl|używasz
+pt|você
+ru|пользуетесь
+sv|använder
+th|ใช้งาน
+tr|kullandı
+uk|користуєтеся
+vi|sử dụng
+zh|使用
+EOF
+    expect_eq "$n" "$(ls "$MOD/webroot/lang/"*.json | wc -l | tr -d ' ')"
+}
 # F27: a WebUI argument reaches the backend as one literal word: a user name read back
 # from a hand-edited passwd file is not run by the shell (page JS, needs node: else SKIP)
 t_webui_args_quoted() {
@@ -1140,6 +1239,28 @@ t_action_restart_single_instance() {
     wait_for '[ "$(listener)" != "$p1" ]' || { fail "no new daemon"; return 1; }
     wait_for '! alive "$p1"' || { fail "old daemon still alive"; return 1; }
     expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1
+}
+# Action with a running daemon names what that daemon listens on (its own arguments), not a config edited
+# since the start, and reports a daemon that still runs after the config was switched off, saying so
+t_action_running_reported() {
+    cfg PORT=2299
+    sh "$MOD/action.sh" >/dev/null
+    wait_for '[ -s "$FAKE/argv.$(listener)" ]' || { fail "daemon never started"; return 1; }
+    p=$(listener)
+    cfg PORT=2399 LISTEN_ALL=1
+    out=$(sh "$MOD/action.sh")
+    expect_has "$out" "  pid    : $p
+  port   : 2299
+  listen : 127.0.0.1:2299, [::1]:2299
+" || { fail "$out"; return 1; }
+    expect_not "$out" "disabled" || return 1
+    cfg ENABLED=0 PORT=2399
+    out=$(sh "$MOD/action.sh")
+    alive "$p" || { fail "Action ended the daemon"; return 1; }
+    expect_has "$out" "VD Dropbear is already running." || return 1
+    expect_has "$out" "disabled in the config (ENABLED=0)" || return 1
+    expect_has "$out" "  port   : 2299" || return 1
+    expect_not "$out" "Nothing to launch"
 }
 # F2: start/stop/restart re-run the backend for status; the shipped file is not executable (0644)
 t_webui_lifecycle_verbs() {
@@ -1927,6 +2048,33 @@ t_vdlu_lost_plan_not_done() {
     [ ! -e "$MD/gone.txt" ] || { fail "delete-only: deleted path kept"; return 1; }
     expect_has "$(cat "$VD/journal.json")" '"state":"DONE"'
 }
+# A run broken off after the new module.prop is in place, whose plan is then lost: the other files are still
+# old, so the feed's version is not "up to date" (current.json, written when an apply is complete, names
+# the old one). check reports the update and the next run finishes it. Once it is finished, a file edited
+# by hand is not overwritten by the same version.
+t_vdlu_lost_plan_after_version() {
+    vdlu_setup
+    vdlu_tree "$W/v1" 1; mkdir "$W/v1/webroot"; echo "p 1" > "$W/v1/webroot/page.js"
+    (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -); vfeed "$W/v1" "$W/feed" 1; cp "$W/feed/manifest.json" "$VD/current.json"
+    rm -rf "$W/feed"; vdlu_tree "$W/v2" 2; mkdir "$W/v2/webroot"; echo "p 2" > "$W/v2/webroot/page.js"; vfeed "$W/v2" "$W/feed" 2
+    printf '#!/bin/sh\n"%s" "$@" || exit 1\nfor d; do :; done\n[ "$d" != "%s/module.prop" ] || : > "%s/cancel"\n' \
+        "$(command -v mv)" "$MD" "$VD" > "$W/mv"
+    chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"
+    out=$(veng run 2>&1); rm "$STUB/mv"
+    expect_eq "$(sed -n 's/^versionCode=//p' "$MD/module.prop") $(cat "$MD/webroot/page.js")" "2 p 1" || { fail "not broken off after module.prop: $out"; return 1; }
+    rm "$VD/plan.tsv"
+    veng boot >/dev/null 2>&1
+    expect_has "$(cat "$VD/journal.json")" "update plan lost" || return 1
+    vcheck; expect_has "$out" '"update":true' || return 1
+    out=$(veng run 2>&1); rc=$?
+    expect_eq "$rc" 0 || { fail "next run: $out"; return 1; }
+    expect_eq "$(cat "$MD/webroot/page.js")" "p 2" || return 1
+    expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' || return 1
+    echo "by hand" > "$MD/webroot/page.js"
+    vcheck; expect_has "$out" '"update":false' || return 1
+    veng run >/dev/null 2>&1; veng boot >/dev/null 2>&1
+    expect_eq "$(cat "$MD/webroot/page.js")" "by hand"
+}
 # B7: SIGTERM ends a run instead of only dropping its lock: the run (held on a blob read) stops with
 # its lock released and nothing committed, and a resume then finishes the update.
 t_vdlu_term_ends_run() {
@@ -2168,6 +2316,104 @@ t_vdlu_webui_late_cancel_removed() {
     toast_js "$W/t.js"
     printf '%s\n' "cancelRequested = true; finishDone({ state: 'DONE', target: 2 }); console.log(CMDS.join(';'));" >> "$W/t.js"
     expect_has "$(node "$W/t.js")" "rm -f '/vd/cancel'"
+}
+# Two checks at once (the automatic one of the opening page and the button) share one engine run and both get
+# its answer; the next check after it, also after a failed one, starts a new run. The real vdlu.js against a
+# stand-in for the shell that writes and removes check.json; needs node.
+t_vdlu_webui_checks_share_answer() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cat > "$W/c.js" <<'JS'
+globalThis.window = globalThis; globalThis.document = { createElement: function () { return {}; }, body: { appendChild: function () {} } };
+(0, eval)(require('fs').readFileSync(process.argv[2], 'utf8'));
+var file = '', runs = 0, busy = false, down = false;
+VDLU.init({ modid: 'm', pollMs: 5, exec: function (c) {
+  if (/\/config'/.test(c)) return Promise.resolve('source=file:///f\n');
+  if (/ check >/.test(c)) {
+    if (down) return Promise.reject('down');
+    file = ''; runs++;                     // the engine: busy while another run holds the lock
+    if (busy) file = '{"ok":false,"error":"busy"}';
+    else { busy = true; var n = runs; setTimeout(function () { busy = false; file = '{"update":true,"run":' + n + '}'; }, 60); }
+    return Promise.resolve('started');
+  }
+  if (/^cat .*check\.json/.test(c)) return Promise.resolve(file);
+  if (/^rm -f .*check\.json/.test(c)) file = '';
+  return Promise.resolve('');
+} });
+function one() { return VDLU.check().then(function (r) { return r.run || r.error; }, function (e) { return 'failed: ' + e; }); }
+(async function () {
+  var a = one(), b = new Promise(function (r) { setTimeout(r, 20); }).then(one), R = [];
+  R.push((await Promise.all([a, b])).join(' '));
+  R.push(await one());
+  down = true; R.push(await one()); down = false;
+  R.push(await one());
+  console.log(R.join('|')); process.exit(0);
+})();
+JS
+    expect_eq "$(node "$W/c.js" "$REPO/module/webroot/vdlu.js" 2>&1)" "1 1|2|failed: down|3"
+}
+# A language switch re-builds the Updates panel: back to English gives the English texts again (its
+# dictionary is empty), and what the user typed or switched and has not saved yet stays, with the Save
+# button; an untouched panel gets no Save button, and one whose config is still being read is filled when
+# it arrives. The real vdlu.js on a stand-in for the panel (its fields and switches); needs node.
+t_vdlu_webui_language_switch() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cat > "$W/l.js" <<'JS'
+var fs = require('fs');
+function el() { var s = new Set(), L = {}, h = '';
+  return { style: {}, options: [], parts: {}, fields: [], value: '', hidden: false,
+    classList: { add: function (c) { s.add(c); }, remove: function (c) { s.delete(c); }, contains: function (c) { return s.has(c); },
+      toggle: function (c, on) { (on === undefined ? !s.has(c) : on) ? s.add(c) : s.delete(c); } },
+    addEventListener: function (t, f) { (L[t] = L[t] || []).push(f); }, fire: function (t) { (L[t] || []).forEach(function (f) { f({}); }); },
+    getAttribute: function (k) { return k === 'data-cfg' ? this.k : null; }, appendChild: function () {}, insertBefore: function () {},
+    get innerHTML() { return h; },
+    set innerHTML(v) { var me = this; h = v; me.fields = []; me.parts = {};
+      v.replace(/<(input|select|span) class="([\w-]+)"[^>]*data-cfg="(\w+)"/g, function (_, t, c, k) { var f = el(); f.k = k; f.c = c; me.fields.push(f); });
+      v.replace(/data-a="(\w+)"( hidden)?/g, function (_, a, hid) { (me.parts['[data-a=' + a + ']'] = el()).hidden = !!hid; }); },
+    querySelectorAll: function (q) { return this.fields.filter(function (f) {
+      return /^\.vdlu-sw/.test(q) ? f.c === 'vdlu-sw' : /^\.vdlu-num/.test(q) ? f.c === 'vdlu-num'
+        : /^\.vdlu-fld/.test(q) ? f.c !== 'vdlu-sw' && !(/:not/.test(q) && f.c === 'vdlu-num') : false; }); },
+    querySelector: function (q) { var m = /data-cfg=(\w+)/.exec(q); return (m ? this.fields.filter(function (f) { return f.k === m[1]; })[0] : this.parts[q]) || null; } };
+}
+globalThis.window = globalThis; globalThis.document = { createElement: el, body: el(), getElementById: el };
+(0, eval)(fs.readFileSync(process.argv[2], 'utf8')); (0, eval)(fs.readFileSync(process.argv[3], 'utf8'));
+var gate = null, CFG = 'source=file:///f\nnet_policy=any\nauto_on_webui_open=1\nboot_retry_minutes=5\n';
+VDLU.init({ modid: 'm', toast: function () {}, exec: function (c) {
+  if (/^cat > /.test(c)) return new Promise(function () {});          // a save that has not finished
+  if (/^cat .*\/config'/.test(c)) return gate ? gate.then(function () { return CFG; }) : Promise.resolve(CFG);
+  return Promise.resolve('');
+} });
+var P = el(), R = [];
+function f(k) { return P.querySelector('[data-cfg=' + k + ']'); }
+function show() { return [/data-a="check">([^<]*)</.exec(P.innerHTML)[1], f('source').value, f('net_policy').value, f('boot_retry_minutes').value,
+  f('auto_on_webui_open').classList.contains('on') ? 'on' : 'off', P.querySelector('[data-a=save]').hidden ? '-' : 'save'].join(','); }
+function later() { return new Promise(function (r) { setTimeout(r, 10); }); }
+async function lang(d) { VDLU.applyI18n(d); VDLU.applyI18n(d); await later(); R.push(show()); }   // the page applies it more than once
+(async function () {
+  var open; gate = new Promise(function (r) { open = r; });
+  VDLU.mountUpdatesPanel(P); VDLU.applyI18n(VDLU_I18N_DE); open(); gate = null; await later(); R.push(show());
+  await lang({});
+  f('source').value = 'typed'; f('source').fire('input'); f('net_policy').value = 'wifi'; f('net_policy').fire('change');
+  f('boot_retry_minutes').value = '9'; f('auto_on_webui_open').fire('click');
+  await lang(VDLU_I18N_DE); await lang({});
+  console.log(R.join('\n'));
+})();
+JS
+    expect_eq "$(node "$W/l.js" "$REPO/module/webroot/vdlu.js" "$REPO/module/webroot/vdlu-i18n/de.js" 2>&1)" "Nach Updates suchen,file:///f,any,5,on,-
+Check for updates,file:///f,any,5,on,-
+Nach Updates suchen,typed,wifi,9,off,save
+Check for updates,typed,wifi,9,off,save"
+}
+# The boot run starts from service.sh, after zygote: a .so it stages is swapped at the next boot. No
+# translation of the Updates panel says that everything is applied before zygote without another reboot.
+t_vdlu_webui_boot_text() {
+    grep -q 'vdlu/update.sh" boot' "$REPO/module/service.sh" || { fail "the boot run is not in service.sh"; return 1; }
+    n=0
+    for _f in "$REPO/module/webroot/vdlu.js" "$REPO/module/webroot/vdlu-i18n/"*.js; do
+        _s=$(sed -n "s/.*onRebootSub: '\(.*\)',\$/\1/p" "$_f")
+        expect_has "$_s" "<code>.so</code>" && expect_not "$_s" "zygote" || { fail "${_f##*/}: $_s"; return 1; }
+        n=$((n + 1))
+    done
+    expect_eq "$n" 22
 }
 # F1: the engine's lock records the boot it was taken in: a lock left by a run killed at power-off is
 # taken after the reboot even when its pid now belongs to a live process; in the same boot that lock
@@ -3300,6 +3546,19 @@ t_preflight_fork_baseline() {
     rm "$W/pf/.forgejo/module-ci.sh"
     expect_has "$(pf_run "$W/pf")" "baseline stale/unsigned"
 }
+# preflight [3] on the fork names the files that differ from upstream's baseline under their count, and
+# still does not fail for them. Needs bash, python3.
+t_preflight_fork_drift_named() {
+    command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
+    mkdir -p "$W/pf/module/vdlu" "$W/pf/.forgejo"; : > "$W/pf/.forgejo/module-ci.sh"
+    printf 'version=v1.00\nversionCode=10000\n' > "$W/pf/module/module.prop"; echo fork > "$W/pf/module/a.sh"
+    echo '{"version":10000,"version_name":"v1.00","sig":"x","files":[{"path":"a.sh","sha256":"00"},{"path":"gone.sh","sha256":"00"}]}' > "$W/pf/module/vdlu/baseline.json"
+    out=$(pf_run "$W/pf")
+    expect_has "$out" "2 file(s) differ from upstream's baseline (the fork's release signs its own)
+     - a.sh
+     - gone.sh (missing)" || return 1
+    expect_has "$out" "baseline signed + versionCode, file hashes checked" && expect_not "$out" "baseline stale/unsigned"
+}
 # T5: preflight [8] flags a personal token handed to `gh release create` as GH_TOKEN (it looked at
 # `token:` inputs only); the upstream release.yml (GH_TOKEN: github.token) still passes.
 t_preflight_release_pat() {
@@ -3458,9 +3717,9 @@ t_build_configure_no_wtmp_lastlog() {
     done
 }
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
-t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
-t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_dropdown_scaled t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
+t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

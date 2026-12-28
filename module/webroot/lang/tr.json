@@ -130,7 +130,7 @@
   "toast_restarting": "Yeniden başlatılıyor…",
   "toast_saving": "Kaydedildi, yeniden başlatılıyor…",
   "err_webui": "Bu sayfa root yöneticisinin WebUI'sinden açılmalıdır.",
-  "about_callout": "Bu WebUI cihazınızda çalışır. Yalnızca güncelleme işlevleri internete erişir, o da yalnızca siz onları kullandığınızda.",
+  "about_callout": "Bu WebUI cihazınızda çalışır. Yalnızca güncelleme işlevleri internete erişir.",
   "about_project": "Proje",
   "about_developer": "Geliştirici",
   "about_source": "Kaynak",

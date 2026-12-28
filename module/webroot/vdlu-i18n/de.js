@@ -18,7 +18,7 @@ window.VDLU_I18N_DE = {
   noResponse: 'Keine Antwort', noResponseSub: 'die Engine startete nicht oder endete ohne Journal',
   checkBtn: 'Nach Updates suchen', updateNow: 'Jetzt aktualisieren', automation: 'Automatisierung',
   onOpen: 'Beim Öffnen der WebUI', onOpenSub: 'Führt VDLU im Hintergrund aus (wendet LIVE an, stellt die <code>.so</code> für den Neustart bereit).',
-  onReboot: 'Beim Neustart', onRebootSub: 'Wendet in pre-zygote alles an, auch die <code>.so</code>, ohne zusätzlichen Neustart.',
+  onReboot: 'Beim Neustart', onRebootSub: 'Sucht beim Booten im Hintergrund nach Updates und wendet sie an; eine dabei bereitgestellte <code>.so</code> wird beim nächsten Booten ausgetauscht.',
   bootRetryEvery: 'Boot-Wiederholung alle (s)', bootRetryUpTo: 'Boot-Wiederholung bis zu (Min.)', bootRetryHint: 'Wenn das Gerät offline startet, den Manifest-Abruf weiter wiederholen. 0 Min. = aus.',
   source: 'Quelle', saveSource: 'Quelle speichern', savedDot: 'Gespeichert.',
   netPolicy: 'Netzwerk', netAny: 'WLAN + Mobilfunk', netWifi: 'Nur WLAN', netMobile: 'Nur Mobilfunk',

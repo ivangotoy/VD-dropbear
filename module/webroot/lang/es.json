@@ -130,7 +130,7 @@
   "toast_restarting": "Reiniciando…",
   "toast_saving": "Guardado, reiniciando…",
   "err_webui": "Esta página debe abrirse desde la WebUI del gestor de root.",
-  "about_callout": "Esta WebUI se ejecuta en tu dispositivo. Solo sus funciones de actualización acceden a internet, y solo cuando las usas.",
+  "about_callout": "Esta WebUI se ejecuta en tu dispositivo. Solo sus funciones de actualización acceden a internet.",
   "about_project": "Proyecto",
   "about_developer": "Desarrollador",
   "about_source": "Fuente",

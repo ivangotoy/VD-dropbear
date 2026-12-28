@@ -130,7 +130,7 @@
   "toast_restarting": "Redémarrage…",
   "toast_saving": "Enregistré, redémarrage…",
   "err_webui": "Cette page doit être ouverte depuis la WebUI du gestionnaire root.",
-  "about_callout": "Cette WebUI s'exécute sur votre appareil. Seules ses fonctions de mise à jour accèdent à Internet, et uniquement lorsque vous les utilisez.",
+  "about_callout": "Cette WebUI s'exécute sur votre appareil. Seules ses fonctions de mise à jour accèdent à Internet.",
   "about_project": "Projet",
   "about_developer": "Développeur",
   "about_source": "Source",

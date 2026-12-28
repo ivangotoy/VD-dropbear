@@ -18,7 +18,7 @@ window.VDLU_I18N_HI = {
   noResponse: 'कोई प्रतिक्रिया नहीं', noResponseSub: 'इंजन शुरू नहीं हुआ या बिना जर्नल के समाप्त हो गया',
   checkBtn: 'अपडेट जाँचें', updateNow: 'अभी अपडेट करें', automation: 'स्वचालन',
   onOpen: 'WebUI खुलने पर', onOpenSub: 'VDLU को पृष्ठभूमि में चलाता है (लाइव लागू करता है, रीबूट के लिए <code>.so</code> तैयार करता है)।',
-  onReboot: 'रीबूट पर', onRebootSub: 'pre-zygote में सब कुछ लागू करता है, <code>.so</code> सहित, बिना अतिरिक्त रीबूट के।',
+  onReboot: 'रीबूट पर', onRebootSub: 'बूट होने पर पृष्ठभूमि में अपडेट खोजता और लागू करता है; इसकी तैयार की हुई <code>.so</code> अगले बूट पर बदली जाती है।',
   bootRetryEvery: 'बूट पर पुनः प्रयास हर (से)', bootRetryUpTo: 'बूट पर पुनः प्रयास अधिकतम (मिन)', bootRetryHint: 'यदि डिवाइस ऑफ़लाइन बूट होता है, तो मैनिफ़ेस्ट डाउनलोड का प्रयास करते रहें। 0 मिन = बंद।',
   source: 'स्रोत', saveSource: 'स्रोत सहेजें', savedDot: 'सहेजा गया।',
   netPolicy: 'नेटवर्क', netAny: 'Wi-Fi + मोबाइल', netWifi: 'केवल Wi-Fi', netMobile: 'केवल मोबाइल',

@@ -130,7 +130,7 @@
   "toast_restarting": "Reiniciando…",
   "toast_saving": "Salvo, reiniciando…",
   "err_webui": "Esta página precisa ser aberta pela WebUI do gerenciador de root.",
-  "about_callout": "Esta WebUI roda no seu aparelho. Só as funções de atualização acessam a internet, e só quando você as usa.",
+  "about_callout": "Esta WebUI roda no seu aparelho. Só as funções de atualização acessam a internet.",
   "about_project": "Projeto",
   "about_developer": "Desenvolvedor",
   "about_source": "Código-fonte",

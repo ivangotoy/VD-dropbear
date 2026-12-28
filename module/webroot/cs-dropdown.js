@@ -77,13 +77,18 @@ function csOpen(sel, trig) {
         panel.appendChild(el);
     });
     document.body.appendChild(panel);
-    const r = trig.getBoundingClientRect();
+    // fork: the body is zoomed by the interface scale. offsetWidth/Height and style are in its unscaled px, the
+    // window's size is in scaled px, and so is a rect since Chromium 128 (before: unscaled, rz is 1 then).
+    // Everything is brought to unscaled px here.
+    const b = trig.getBoundingClientRect(), rz = b.width / trig.offsetWidth || 1, z = Shell.getScale();
+    const r = { left: b.left / rz, top: b.top / rz, bottom: b.bottom / rz, width: b.width / rz };
+    const vw = window.innerWidth / z, vh = window.innerHeight / z;
     panel.style.minWidth = r.width + 'px';
     const pw = panel.offsetWidth, ph = panel.offsetHeight;
     let left = r.left;
-    if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
+    if (left + pw > vw - 8) left = vw - pw - 8;
     panel.style.left = Math.max(8, left) + 'px';
-    const below = window.innerHeight - r.bottom;
+    const below = vh - r.bottom;
     panel.style.top = (below < ph + 8 && r.top > below ? r.top - ph - 4 : r.bottom + 4) + 'px';
     trig.classList.add('cs-open');
     csPanel = { sel, trig, panel };
