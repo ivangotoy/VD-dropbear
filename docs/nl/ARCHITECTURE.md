@@ -36,7 +36,7 @@ VD Dropbear is een KernelSU / APatch / Magisk-module die precies één Dropbear 
 
 - `module/common/vddropbear.sh`: de kernbibliotheek: config laden (met veilige ingebouwde standaardwaarden), de geheimenopslag bepalen, een hostsleutel verzekeren, de Dropbear-argumentvector opbouwen, en één enkele daemon-instantie beheren (start / stop / status / restart).
 - `module/service.sh`: opstartingang. Respecteert het BFU/AFU-startbeleid, in AFU-modus wacht die op het ontgrendelen van credential-encrypted opslag zonder het opstarten op te houden.
-- `module/action.sh`: de **Action**-knop van de manager: de daemon (opnieuw) starten. Die leest nooit stdin en maakt de daemon los in zijn eigen sessie, zodat de manager niet blijft hangen.
+- `module/action.sh`: de **Action**-knop van de manager: een gestopte daemon starten. Die leest nooit stdin en maakt de daemon los in zijn eigen sessie, zodat de manager niet blijft hangen.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: de WebUI-backend en de pagina.
 - `patches/`: kleine, controleerbare patches die bij het bouwen op upstream Dropbear worden toegepast.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: de build. `.github/workflows/release.yml`: een handmatige dispatch die de gecommitte tree zipt en de release publiceert.

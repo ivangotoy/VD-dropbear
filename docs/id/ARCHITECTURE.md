@@ -41,7 +41,7 @@ satu perangkat, semua yang spesifik berupa konfigurasi runtime atau sebuah secre
   satu instance daemon tunggal (start / stop / status / restart).
 - `module/service.sh`: titik masuk boot. Mematuhi kebijakan start BFU/AFU, dalam mode AFU ia menunggu
   penyimpanan credential-encrypted terbuka tanpa menahan proses boot.
-- `module/action.sh`, tombol **Action** pada manajer: (men)jalankan ulang daemon. Ia tidak pernah
+- `module/action.sh`, tombol **Action** pada manajer: menjalankan daemon yang berhenti. Ia tidak pernah
   membaca stdin dan melepaskan daemon ke sesinya sendiri, sehingga manajer tidak menggantung.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend dan halaman WebUI.
 - `patches/`: patch kecil yang dapat diaudit, diterapkan ke Dropbear upstream saat build.

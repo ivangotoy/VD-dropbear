@@ -43,7 +43,7 @@ verdrahtet, alles Spezifische ist Laufzeitkonfiguration oder ein Geheimnis.
 - `module/service.sh`: Einstiegspunkt beim Booten. Befolgt die BFU/AFU-Startrichtlinie, im
   AFU-Modus wartet er darauf, dass der mit Zugangsdaten verschlüsselte Speicher entsperrt wird, ohne
   den Bootvorgang aufzuhalten.
-- `module/action.sh`, die **Action**-Schaltfläche des Managers: den Daemon (neu) starten. Er liest
+- `module/action.sh`, die **Action**-Schaltfläche des Managers: einen gestoppten Daemon starten. Er liest
   nie stdin und löst den Daemon in eine eigene Sitzung ab, sodass der Manager nicht hängen bleibt.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: das WebUI-Backend und die Seite.
 - `patches/`: kleine, prüfbare Patches, die zur Buildzeit auf das Upstream-Dropbear angewendet werden.

@@ -110,7 +110,7 @@ bilinçli, belgelenmiş bir takas. README'deki [Güvenlik modeli](../../README.t
 ## 7. Daemon'u denetleme
 
 - **WebUI:** Başlat / Durdur / Yeniden başlat ve canlı durum (çalışıyor, PID, bağlantı noktası, mod, host key parmak izi).
-- **Yönetici Action düğmesi:** daemon'u (yeniden) başlatır.
+- **Yönetici Action düğmesi:** durmuş daemon'u başlatır.
 - Ayrıca önyüklemede otomatik olarak başlar (siz devre dışı bırakmadıkça).
 
 ## 8. Arayüzü kişiselleştir

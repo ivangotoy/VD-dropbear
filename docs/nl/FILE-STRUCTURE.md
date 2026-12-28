@@ -36,7 +36,7 @@
 module/                     the installable module
   module.prop               id, name, version
   service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: (re)launch the daemon
+  action.sh                 manager Action: start the daemon if stopped
   customize.sh              install-time setup
   uninstall.sh              stop the daemon on removal
   common/

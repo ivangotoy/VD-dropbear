@@ -42,7 +42,7 @@ dispositivo concreto, todo lo específico es configuración en tiempo de ejecuci
   restart).
 - `module/service.sh`: punto de entrada en el arranque. Respeta la política de inicio BFU/AFU, en modo
   AFU espera a que se desbloquee el almacenamiento cifrado por credenciales sin bloquear el arranque.
-- `module/action.sh`, el botón **Action** del gestor: (re)lanza el daemon. Nunca lee stdin y separa el
+- `module/action.sh`, el botón **Action** del gestor: inicia el daemon si está detenido. Nunca lee stdin y separa el
   daemon en su propia sesión, de modo que el gestor no se queda colgado.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: el backend y la página de la WebUI.
 - `patches/`: parches pequeños y auditables aplicados a Dropbear upstream en tiempo de compilación.

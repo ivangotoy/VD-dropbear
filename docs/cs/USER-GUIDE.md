@@ -109,7 +109,7 @@ odemčením (například abys zařízení po restartu odemkl na dálku), zapni
 ## 7. Ovládání démona
 
 - **WebUI:** Start / Stop / Restart a živý stav (běží, PID, port, režim, otisk hostitelského klíče).
-- **Tlačítko Action ve správci:** (znovu)spustí démona.
+- **Tlačítko Action ve správci:** spustí zastaveného démona.
 - Startuje také automaticky při bootu (pokud jej nevypneš).
 
 ## 8. Přizpůsob si rozhraní

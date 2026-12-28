@@ -110,7 +110,7 @@ liệu. Xem [Mô hình bảo mật](../../README.vi.md#mô-hình-bảo-mật) tr
 
 - **WebUI:** Start / Stop / Restart, và trạng thái trực tiếp (đang chạy, PID, cổng, chế độ, dấu vân tay
   của host key).
-- **Nút Action của trình quản lý:** (tái) khởi chạy daemon.
+- **Nút Action của trình quản lý:** khởi chạy daemon đang dừng.
 - Nó cũng tự động khởi động khi boot (trừ khi bạn vô hiệu hóa nó).
 
 ## 8. Cá nhân hóa giao diện

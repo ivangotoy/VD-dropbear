@@ -42,7 +42,7 @@ VD Dropbear є модулем KernelSU / APatch / Magisk, що запускає 
   (start / stop / status / restart).
 - `module/service.sh`: вхід під час завантаження. Дотримується політики запуску BFU/AFU, у режимі AFU
   чекає на розблокування credential-encrypted сховища, не затримуючи завантаження.
-- `module/action.sh`: кнопка **Action** у менеджері: (пере)запуск демона. Вона ніколи не читає stdin
+- `module/action.sh`: кнопка **Action** у менеджері: запуск зупиненого демона. Вона ніколи не читає stdin
   і від'єднує демон у власну сесію, тож менеджер не зависає.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: бекенд і сторінка WebUI.
 - `patches/`: невеликі, придатні для аудиту патчі, що застосовуються до upstream-версії Dropbear під

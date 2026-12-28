@@ -41,7 +41,7 @@ tutto ciò che è specifico è configurazione di runtime o un secret.
   argomenti di Dropbear e gestisce una singola istanza del daemon (start / stop / status / restart).
 - `module/service.sh`: punto d'ingresso all'avvio. Rispetta la politica di avvio BFU/AFU, in modalità
   AFU attende che lo storage credential-encrypted si sblocchi senza bloccare l'avvio.
-- `module/action.sh`, il pulsante **Action** del manager: (ri)avvia il daemon. Non legge mai lo stdin
+- `module/action.sh`, il pulsante **Action** del manager: avvia il daemon se è fermo. Non legge mai lo stdin
   e distacca il daemon nella sua sessione, così il manager non si blocca.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: il backend e la pagina della WebUI.
 - `patches/`: piccole patch verificabili applicate a Dropbear upstream in fase di build.

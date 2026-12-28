@@ -36,7 +36,7 @@ VD Dropbearは、ちょうど1つのDropbear SSHデーモンを実行するKerne
 
 - `module/common/vddropbear.sh`：中核となるライブラリ。設定の読み込み（安全な組み込みの既定値付き）、シークレットストアの解決、ホスト鍵の確保、Dropbearの引数ベクタの構築、そして単一のデーモンインスタンスの管理（start / stop / status / restart）。
 - `module/service.sh`：起動エントリ。BFU/AFUの起動ポリシーを尊重し、AFUモードでは起動を止めることなく、認証情報で暗号化されたストレージのアンロックを待ちます。
-- `module/action.sh`：マネージャの **Action** ボタン。デーモンを（再）起動します。stdinを一切読まず、デーモンを自身のセッションへ切り離すため、マネージャがハングしません。
+- `module/action.sh`：マネージャの **Action** ボタン。停止中のデーモンを起動します。stdinを一切読まず、デーモンを自身のセッションへ切り離すため、マネージャがハングしません。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUIのバックエンドとページ。
 - `patches/`：ビルド時にupstreamのDropbearへ適用される、小さく監査可能なパッチ。
 - `scripts/build.sh`、`scripts/build-bundles.sh`：ビルド。`.github/workflows/release.yml`：コミットされたツリーを zip にまとめてリリースを公開する手動ディスパッチ。

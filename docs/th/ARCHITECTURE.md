@@ -41,7 +41,7 @@ VD Dropbear เป็นโมดูล KernelSU / APatch / Magisk ที่ร�
   และจัดการ daemon เพียงอินสแตนซ์เดียว (start / stop / status / restart)
 - `module/service.sh`: จุดเริ่มต้นเมื่อบูต ทำตามนโยบายการเริ่ม BFU/AFU, ในโหมด AFU
   มันจะรอให้ที่เก็บแบบ credential-encrypted ปลดล็อกโดยไม่ทำให้การบูตค้าง
-- `module/action.sh`: ปุ่ม **Action** ของตัวจัดการ: (เริ่มใหม่) daemon มันไม่อ่าน stdin เลย
+- `module/action.sh`: ปุ่ม **Action** ของตัวจัดการ: เริ่ม daemon ที่หยุดอยู่ มันไม่อ่าน stdin เลย
   และแยก daemon ออกไปเป็นเซสชันของตัวเอง ดังนั้นตัวจัดการจึงไม่ค้าง
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: แบ็กเอนด์และหน้าของ WebUI
 - `patches/`: แพตช์ขนาดเล็กที่ตรวจสอบได้ ซึ่งนำไปใช้กับ upstream Dropbear ขณะบิลด์

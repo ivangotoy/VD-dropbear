@@ -109,7 +109,7 @@ en medveten, dokumenterad avvägning. Se [Säkerhetsmodell](../../README.sv.md#s
 ## 7. Styra daemonen
 
 - **WebUI:** Start / Stopp / Omstart, och status i realtid (körning, PID, port, läge, värdnyckelns fingeravtryck).
-- **Hanterarens Action-knapp:** (åter)startar daemonen.
+- **Hanterarens Action-knapp:** startar en stoppad daemon.
 - Den startar också automatiskt vid uppstart (om du inte inaktiverar den).
 
 ## 8. Anpassa gränssnittet

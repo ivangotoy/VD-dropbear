@@ -41,7 +41,7 @@ jedno urządzenie, wszystko, co specyficzne, to konfiguracja uruchomieniowa lub 
   wektora argumentów Dropbeara i zarządzanie pojedynczą instancją demona (start / stop / status / restart).
 - `module/service.sh`: punkt wejścia przy starcie. Respektuje politykę uruchamiania BFU/AFU, w trybie
   AFU czeka na odblokowanie magazynu szyfrowanego poświadczeniami, nie blokując rozruchu.
-- `module/action.sh`: przycisk **Action** menedżera: (ponowne) uruchomienie demona. Nigdy nie czyta
+- `module/action.sh`: przycisk **Action** menedżera: uruchomienie zatrzymanego demona. Nigdy nie czyta
   stdin i odłącza demona do jego własnej sesji, więc menedżer się nie zawiesza.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend i strona WebUI.
 - `patches/`: małe, audytowalne łatki nakładane na oryginalny Dropbear w czasie budowania.

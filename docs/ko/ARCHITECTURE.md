@@ -36,7 +36,7 @@ VD Dropbear는 정확히 하나의 Dropbear SSH 데몬을 실행하는 KernelSU 
 
 - `module/common/vddropbear.sh`: 핵심 라이브러리: 설정 읽기(안전한 내장 기본값 포함), 시크릿 저장소 확인, 호스트 키 보장, Dropbear 인자 벡터 구성, 그리고 단일 데몬 인스턴스 관리(start / stop / status / restart).
 - `module/service.sh`: 부팅 진입점. BFU/AFU 시작 정책을 따르며, AFU 모드에서는 부팅을 멈추지 않고 자격 증명 암호화 저장소의 잠금 해제를 기다립니다.
-- `module/action.sh`: 매니저의 **Action** 버튼: 데몬을 (재)실행합니다. stdin을 전혀 읽지 않고 데몬을 자신의 세션으로 분리하므로 매니저가 멈추지 않습니다.
+- `module/action.sh`: 매니저의 **Action** 버튼: 중지된 데몬을 시작합니다. stdin을 전혀 읽지 않고 데몬을 자신의 세션으로 분리하므로 매니저가 멈추지 않습니다.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI 백엔드와 페이지.
 - `patches/`: 빌드 시점에 upstream Dropbear에 적용되는, 작고 감사 가능한 패치.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: 빌드. `.github/workflows/release.yml`: 커밋된 트리를 zip으로 묶어 릴리스를 게시하는 수동 디스패치.

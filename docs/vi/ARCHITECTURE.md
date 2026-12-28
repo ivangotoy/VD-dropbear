@@ -41,7 +41,7 @@ riêng biệt đều là cấu hình thời gian chạy hoặc một secret.
   thể daemon duy nhất (start / stop / status / restart).
 - `module/service.sh`: điểm vào khi khởi động. Tuân theo chính sách khởi động BFU/AFU, ở chế độ AFU nó
   chờ kho credential-encrypted được mở khóa mà không làm nghẽn quá trình khởi động.
-- `module/action.sh`: nút **Action** của trình quản lý: (tái) khởi chạy daemon. Nó không bao giờ đọc
+- `module/action.sh`: nút **Action** của trình quản lý: khởi chạy daemon đang dừng. Nó không bao giờ đọc
   stdin và tách daemon ra phiên riêng của nó, nên trình quản lý không bị treo.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend và trang của WebUI.
 - `patches/`: các bản vá nhỏ, có thể kiểm tra, được áp dụng lên Dropbear upstream khi build.

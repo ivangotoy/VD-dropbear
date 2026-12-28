@@ -41,7 +41,7 @@ specifické je buď běhová konfigurace, nebo tajemství.
   Dropbearu a spravuje jedinou instanci démona (start / stop / stav / restart).
 - `module/service.sh`: vstupní bod při startu. Respektuje politiku spuštění BFU/AFU, v režimu AFU
   čeká na odemčení úložiště šifrovaného přihlašovacími údaji, aniž by blokoval start.
-- `module/action.sh`, tlačítko **Action** ve správci: (znovu)spustí démona. Nikdy nečte stdin
+- `module/action.sh`, tlačítko **Action** ve správci: spustí zastaveného démona. Nikdy nečte stdin
   a odpojí démona do vlastní relace, takže se správce nezasekne.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend WebUI a jeho stránka.
 - `patches/`: malé, auditovatelné záplaty aplikované na upstreamový Dropbear při sestavení.

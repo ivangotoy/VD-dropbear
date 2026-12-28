@@ -109,7 +109,7 @@ unlock: sebuah trade-off yang disengaja dan terdokumentasi. Lihat [Model keamana
 ## 7. Mengendalikan daemon
 
 - **WebUI:** Start / Stop / Restart, dan status langsung (berjalan, PID, port, mode, fingerprint host key).
-- **Tombol Action manajer:** (men)jalankan ulang daemon.
+- **Tombol Action manajer:** menjalankan daemon yang berhenti.
 - Ia juga mulai otomatis saat boot (kecuali Anda menonaktifkannya).
 
 ## 8. Personalisasi antarmuka

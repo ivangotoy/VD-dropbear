@@ -112,7 +112,7 @@ dispositivo, que es legible antes del desbloqueo: un compromiso deliberado y doc
 
 - **WebUI:** Start / Stop / Restart, y estado en vivo (en ejecución, PID, puerto, modo, huella de la host
   key).
-- **Botón Action del gestor:** (re)lanza el daemon.
+- **Botón Action del gestor:** inicia el daemon si está detenido.
 - También se inicia automáticamente en el arranque (salvo que lo deshabilites).
 
 ## 8. Personaliza la interfaz

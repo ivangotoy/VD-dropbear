@@ -41,7 +41,7 @@ dispositivo, tudo o que é específico é configuração de execução ou um seg
   Dropbear e gerenciar uma única instância do daemon (start / stop / status / restart).
 - `module/service.sh`: entrada de boot. Respeita a política de início BFU/AFU, no modo AFU, aguarda o
   armazenamento criptografado por credencial desbloquear sem travar o boot.
-- `module/action.sh`: o botão **Action** do gerenciador: (re)iniciar o daemon. Ele nunca lê o stdin e
+- `module/action.sh`: o botão **Action** do gerenciador: inicia o daemon se estiver parado. Ele nunca lê o stdin e
   desacopla o daemon em sua própria sessão, para que o gerenciador não trave.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: o backend e a página da WebUI.
 - `patches/`: patches pequenos e auditáveis aplicados ao Dropbear upstream no momento da compilação.

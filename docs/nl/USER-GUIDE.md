@@ -95,7 +95,7 @@ Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (A
 ## 7. De daemon besturen
 
 - **WebUI:** Start / Stop / Restart, en live status (draait, PID, poort, modus, vingerafdruk van de hostsleutel).
-- **Action-knop van de manager:** (her)start de daemon.
+- **Action-knop van de manager:** start een gestopte daemon.
 - Die start ook automatisch bij het opstarten (tenzij je het uitschakelt).
 
 ## 8. Personaliseer de interface

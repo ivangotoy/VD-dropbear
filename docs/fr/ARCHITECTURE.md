@@ -42,7 +42,7 @@ tout ce qui est spécifique est de la configuration à l'exécution ou un secret
   restart).
 - `module/service.sh` : point d'entrée au démarrage. Respecte la politique de démarrage BFU/AFU, en
   mode AFU, il attend que le stockage chiffré par identifiants se déverrouille sans bloquer le démarrage.
-- `module/action.sh`, le bouton **Action** du gestionnaire : (re)lancer le démon. Il ne lit jamais
+- `module/action.sh`, le bouton **Action** du gestionnaire : démarre le démon s'il est arrêté. Il ne lit jamais
   stdin et détache le démon dans sa propre session, de sorte que le gestionnaire ne se fige pas.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html` : le backend et la page de la WebUI.
 - `patches/` : de petits correctifs auditables appliqués à Dropbear upstream au moment de la compilation.

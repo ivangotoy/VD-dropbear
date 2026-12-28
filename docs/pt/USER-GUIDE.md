@@ -111,7 +111,7 @@ documentado. Veja [Modelo de segurança](../../README.pt.md#modelo-de-segurança
 
 - **WebUI:** Start / Stop / Restart, e status ao vivo (em execução, PID, porta, modo, impressão
   digital da chave de host).
-- **Botão Action do gerenciador:** (re)inicia o daemon.
+- **Botão Action do gerenciador:** inicia o daemon se estiver parado.
 - Ele também inicia automaticamente no boot (a menos que você desative).
 
 ## 8. Personalize a interface

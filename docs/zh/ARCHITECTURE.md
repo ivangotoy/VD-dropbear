@@ -39,7 +39,7 @@ VD Dropbear 是一个 KernelSU / APatch / Magisk 模块，仅运行一个 Dropbe
   构建 Dropbear 参数向量，以及管理单个守护进程实例（start / stop / status / restart）。
 - `module/service.sh`：启动入口。遵循 BFU/AFU 启动策略；在 AFU 模式下，它等待 credential-encrypted 存储解锁，
   而不会拖慢启动。
-- `module/action.sh`：管理器的 **Action** 按钮：（重新）启动守护进程。它从不读取 stdin，并将守护进程分离到自己
+- `module/action.sh`：管理器的 **Action** 按钮：启动已停止的守护进程。它从不读取 stdin，并将守护进程分离到自己
   的会话中，因此管理器不会卡住。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUI 的后端和页面。
 - `patches/`：在构建时应用到 upstream Dropbear 上的小而可审计的补丁。

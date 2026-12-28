@@ -41,7 +41,7 @@ VD Dropbear एक KernelSU / APatch / Magisk मॉड्यूल है ज�
   डेमॉन इंस्टेंस का प्रबंधन (start / stop / status / restart)।
 - `module/service.sh`: बूट प्रवेश। BFU/AFU स्टार्ट नीति का पालन करता है, AFU मोड में यह बूट को अटकाए बिना
   क्रेडेंशियल-एन्क्रिप्टेड स्टोरेज के अनलॉक होने का इंतज़ार करता है।
-- `module/action.sh`, मैनेजर का **Action** बटन: डेमॉन को (फिर से) चालू करना। यह कभी stdin नहीं पढ़ता
+- `module/action.sh`, मैनेजर का **Action** बटन: रुके हुए डेमॉन को चालू करना। यह कभी stdin नहीं पढ़ता
   और डेमॉन को उसके अपने सत्र में अलग कर देता है, ताकि मैनेजर अटके नहीं।
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI बैकएंड और पृष्ठ।
 - `patches/`: बिल्ड के समय अपस्ट्रीम Dropbear पर लागू किए गए छोटे, ऑडिट-योग्य पैच।

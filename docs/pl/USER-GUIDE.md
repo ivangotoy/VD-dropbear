@@ -113,7 +113,7 @@ który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Z
 
 - **WebUI:** Start / Stop / Restart oraz status na żywo (działa, PID, port, tryb,
   odcisk klucza hosta).
-- **Przycisk Action menedżera:** (ponownie) uruchamia demona.
+- **Przycisk Action menedżera:** uruchamia zatrzymanego demona.
 - Uruchamia się także automatycznie przy starcie (chyba że to wyłączysz).
 
 ## 8. Spersonalizuj interfejs

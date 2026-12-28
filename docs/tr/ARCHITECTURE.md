@@ -41,7 +41,7 @@ kodlanmamıştır, özgül olan her şey çalışma zamanı yapılandırması ve
   vektörünü oluşturur ve tek bir daemon örneğini yönetir (başlat / durdur / durum / yeniden başlat).
 - `module/service.sh`: önyükleme girişi. BFU/AFU başlatma politikasına uyar, AFU modunda, önyüklemeyi
   tıkamadan credential-encrypted deposunun kilidinin açılmasını bekler.
-- `module/action.sh`: yöneticinin **Action** düğmesi: daemon'u (yeniden) başlatır. Asla stdin okumaz
+- `module/action.sh`: yöneticinin **Action** düğmesi: durmuş daemon'u başlatır. Asla stdin okumaz
   ve daemon'u kendi oturumuna ayırır, böylece yönetici takılmaz.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI arka ucu ve sayfası.
 - `patches/`: derleme sırasında upstream Dropbear'a uygulanan küçük, denetlenebilir yamalar.

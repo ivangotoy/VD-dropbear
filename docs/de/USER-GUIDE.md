@@ -114,7 +114,7 @@ Kompromiss. Siehe [Sicherheitsmodell](../../README.de.md#sicherheitsmodell) in d
 ## 7. Den Daemon steuern
 
 - **WebUI:** Start / Stopp / Neustart und Live-Status (läuft, PID, Port, Modus, Host-Schlüssel-Fingerprint).
-- **Action-Schaltfläche des Managers:** startet den Daemon (neu).
+- **Action-Schaltfläche des Managers:** startet einen gestoppten Daemon.
 - Er startet außerdem automatisch beim Booten (sofern du ihn nicht deaktivierst).
 
 ## 8. Die Oberfläche anpassen

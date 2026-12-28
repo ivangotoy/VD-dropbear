@@ -111,7 +111,7 @@ README.
 ## 7. Controllare il daemon
 
 - **WebUI:** Start / Stop / Restart, e stato in tempo reale (in esecuzione, PID, porta, modalità, fingerprint della host key).
-- **Pulsante Action del manager:** (ri)avvia il daemon.
+- **Pulsante Action del manager:** avvia il daemon se è fermo.
 - Si avvia anche automaticamente all'avvio (a meno che tu non lo disabiliti).
 
 ## 8. Personalizza l'interfaccia

@@ -113,7 +113,7 @@ appareil, lisible avant le déverrouillage : un compromis délibéré et documen
 
 - **WebUI :** Start / Stop / Restart, et état en direct (en marche, PID, port, mode, empreinte de la host
   key).
-- **Bouton Action du gestionnaire :** (re)lance le démon.
+- **Bouton Action du gestionnaire :** démarre le démon s'il est arrêté.
 - Il démarre aussi automatiquement au boot (sauf si vous le désactivez).
 
 ## 8. Personnaliser l'interface

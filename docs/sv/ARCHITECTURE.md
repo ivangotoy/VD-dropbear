@@ -41,7 +41,7 @@ körtidskonfiguration eller en hemlighet.
   argumentvektor och hanterar en enda daemon-instans (start / stopp / status / omstart).
 - `module/service.sh`: uppstartsingång. Följer BFU/AFU-startpolicyn, i AFU-läge väntar den på att det
   credential-encrypted lagret ska låsas upp utan att bromsa uppstarten.
-- `module/action.sh`: hanterarens **Action**-knapp: (åter)starta daemonen. Den läser aldrig stdin och
+- `module/action.sh`: hanterarens **Action**-knapp: starta en stoppad daemon. Den läser aldrig stdin och
   kopplar loss daemonen till sin egen session, så hanteraren hänger sig inte.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI:ns backend och sida.
 - `patches/`: små, granskningsbara patchar som appliceras på upstream Dropbear vid byggtid.
