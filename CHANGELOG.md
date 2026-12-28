@@ -52,6 +52,23 @@ module (`module.prop`) and on GitHub Releases.
 - **A corrupted numeric setting falls back to its documented default** instead of silently dropping
   the option, and the port is bounded to a valid range.
 
+### Fork build (Forgejo)
+
+- **An update that was broken off is finished again.** After the new `module.prop` was in place and the
+  saved plan was lost, the engine took the module for up to date and left the other files old. It now
+  says "up to date" only when the record of the finished update names that version.
+- **Two update checks at once give the same answer.** The one from opening the WebUI and the one from
+  the button lost each other's result.
+- **The Updates panel returns to English** when the interface language does, and its 21 translations say
+  what this fork does at boot. The About tab no longer says that updates reach the internet only when used.
+- **The scale slider follows the finger**, and the page keeps working when an update breaks off between
+  `index.html` and `scripts.js`. The slider is in the **Settings** tab, under **Interface**.
+- **The Action button reports a running daemon with the port and binds it really runs with**, also when it
+  is disabled in the config. It waits once for a start, and still prints the host-key fingerprint and, for
+  a failed start, the last log lines. **Restart** in the WebUI keeps open SSH sessions, as before.
+- **The licence text of popt is included** (rsync's own copy is built in).
+- Documents in all 22 languages corrected where the code says something else.
+
 ## [v1.20] (2026-12-18)
 
 ### Changed
