@@ -87,8 +87,10 @@ for dir; do
 		[ -z "$odd" ] || { echo "gen-sha256: a backslash or newline in a file name cannot be checked on the device: $odd" >&2; rc=1; continue; }
 		# every file is answered for: one that cannot be hashed fails the run and leaves no empty companion behind
 		find "$dir" -type f ! -name '*.sha256' -exec sh -c '
-			for f; do ( cd "$(dirname "$f")" && sha256sum "$(basename "$f")" >"$(basename "$f").sha256" ) || exit 1; done
-		' _ {} +
+			r=0
+			for f; do b=$(basename "$f"); ( cd "$(dirname "$f")" && sha256sum -- "$b" >"$b.sha256" ) || { rm -f "$f.sha256"; echo "gen-sha256: cannot hash $f" >&2; r=1; }; done
+			exit $r
+		' _ {} + || { rc=1; continue; }
 		echo "gen-sha256: $dir -> $(find "$dir" -type f -name '*.sha256' | wc -l | tr -d ' ') companions"
 	else
 		find "$dir" -type f -name '*.sha256' -exec sh -c '
