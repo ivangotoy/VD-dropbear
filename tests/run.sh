@@ -3722,10 +3722,353 @@ t_build_configure_no_wtmp_lastlog() {
         ! grep -a -q -E '/var/log/(wtmp|lastlog)' "$REPO/module/bin/$_a/vddropbear" || { fail "$_a vddropbear still records wtmp/lastlog"; return 1; }
     done
 }
+# --- cases: a damaged zip or a full disk at flash time (F2) ----------------------
+# flash_tools: $W/fl/unzip answers as the busybox unzip the root managers run (archival/unzip.c): it walks
+# the central directory, reads flags, method, crc and sizes from each local header, and dies with exit 1 at the
+# first entry it cannot unpack: what it wrote so far stays, a cut-short file too, and nothing after it
+# is written (Info-ZIP's unzip goes on with the next file, so the host's own is no stand-in here).
+# $W/fl/installer is the part of the managers' install_module (Magisk util_functions.sh, KernelSU and
+# APatch installer.sh) that unpacks the zip and sources customize.sh; unzip's exit status is not looked at.
+# $W/fl/whole.py <zip> <module dir>: silent when every file of the zip but META-INF is there with the zip's
+# bytes and nothing else is, else it prints what is wrong. Returns 77 when a tool is missing.
+flash_tools() {
+    for _t in bash python3 zip unzip; do command -v "$_t" >/dev/null 2>&1 || return 77; done
+    mkdir -p "$W/fl"
+    cat > "$W/fl/unzip.py" <<'PY'
+import fnmatch, os, struct, sys, zlib
+def die(m):
+    sys.stdout.flush(); sys.stderr.write("unzip: " + m + "\n"); sys.exit(1)
+flags, base, src, want, skip = set(), None, None, [], []
+args = sys.argv[1:]
+while args:
+    a = args.pop(0)
+    if a.startswith("-") and len(a) > 1:
+        for k, c in enumerate(a[1:], 2):
+            if c == "d":
+                base = a[k:] or (args.pop(0) if args else die("usage")); break
+            if c not in "lnotpqxjvK": die("invalid option -- '%s'" % c)
+            flags.add(c)
+    elif src is None: src = a
+    else: (skip if "x" in flags else want).append(a)
+if src is None: die("usage")
+try: b = open(src, "rb").read()
+except OSError: die("can't open %s[.zip]" % src)
+if base:
+    try: os.mkdir(base)
+    except OSError: pass
+    try: os.chdir(base)
+    except OSError as e: die("can't change directory to '%s': %s" % (base, e.strerror))
+def take(p, n):
+    if p + n > len(b): die("short read")
+    return b[p:p + n]
+listing, quiet = flags & {"l", "v"}, flags & {"q", "p", "t"}
+if not quiet: print("Archive:  " + src)
+end = b.rfind(b"PK\5\6")
+if end < 0: die("short read")
+cd, n, total = struct.unpack("<I", take(end + 16, 4))[0], 0, 0
+while take(cd, 4) != b"PK\5\6":
+    c = take(cd + 4, 42)
+    nl, el, cl = struct.unpack("<3H", c[24:30])
+    attr, off = struct.unpack("<2I", c[34:42])
+    cd += 46 + nl + el + cl
+    _, fl, method, tm, dt, crc, csize, usize, nl, el = struct.unpack("<5H3I2H", take(off + 4, 26))
+    if fl & 8: crc, csize, usize = struct.unpack("<3I", c[12:24])
+    if fl & 1: die("zip flag 1 (encryption) is not supported")
+    if nl > 0xfff: die("bad archive")
+    name = os.fsdecode(take(off + 30, nl))
+    pos, mode = off + 30 + nl + el, attr >> 16 if c[1] == 3 else 0o666
+    if any(fnmatch.fnmatchcase(name, p) for p in skip) or want and not any(fnmatch.fnmatchcase(name, p) for p in want): continue
+    n += 1; total += usize
+    if listing:
+        print("%9u  %02u-%02u-%04u %02u:%02u   %s" % (usize, dt >> 5 & 15, dt & 31, (dt >> 9) + 1980, tm >> 11, tm >> 5 & 63, name)); continue
+    if "t" in flags: fd = os.open("/dev/null", os.O_WRONLY)
+    elif "p" in flags: fd = 1
+    else:
+        if "j" in flags: name = os.path.basename(name)
+        if not name: continue
+        try:
+            if name.endswith("/"): os.makedirs(name, mode & 0o777, exist_ok=True); continue
+            if os.path.dirname(name): os.makedirs(os.path.dirname(name), exist_ok=True)
+            if os.path.lexists(name) and "o" not in flags: continue
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode & 0o777)
+        except OSError as e: die("can't open '%s': %s" % (name, e.strerror))
+        if not quiet: print("  inflating: " + name)
+    def put(d):
+        while d:
+            try: d = d[os.write(fd, d):]
+            except OSError as e: die("write error: " + e.strerror)
+    if method == 0: put(take(pos, usize))   # the crc of a stored entry is not checked
+    elif method == 8:
+        z, got, size = zlib.decompressobj(-15), 0, 0
+        for i in range(0, csize, 4096):
+            try: d = z.decompress(b[pos + i:pos + min(i + 4096, csize)])
+            except zlib.error: die("inflate error")
+            got, size = zlib.crc32(d, got), size + len(d); put(d)
+        if not z.eof: die("inflate error")
+        if got != crc: die("crc error")
+        if size != usize: sys.stderr.write("unzip: bad length\n")
+    else: die("unsupported method %u" % method)
+    if fd != 1: os.close(fd)
+if listing and not quiet: print(" --------                     -------\n%9u                     %u files" % (total, n))
+PY
+    printf '#!/bin/sh\nexec "%s" -I "%s/fl/unzip.py" "$@"\n' "$(command -v python3)" "$W" > "$W/fl/unzip"
+    chmod 755 "$W/fl/unzip"
+    cat > "$W/fl/whole.py" <<'PY'
+import os, sys, zipfile
+z, d = zipfile.ZipFile(sys.argv[1]), sys.argv[2]
+want = {i.filename for i in z.infolist() if not i.is_dir() and not i.filename.startswith("META-INF/")}
+have = {os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs}
+bad = [n for n in sorted(want & have) if z.read(n) != open(os.path.join(d, n), "rb").read()]
+if want != have or bad:
+    print("%d of %d files; missing %s, extra %s, different %s" % (len(want & have), len(want), sorted(want - have)[:3], sorted(have - want)[:3], bad[:3]))
+PY
+    cat > "$W/fl/installer" <<'EOF'
+umask 022
+ui_print() { echo "$1"; }
+abort() { ui_print "$1"; rm -rf "$MODPATH"; exit 1; }
+grep_prop() { sed -n "s/^$1=//p" "$2" | head -n 1; }
+set_perm() { :; }
+set_perm_recursive() { :; }
+ZIPFILE=$FL_ZIP MODPATH=$FL_MOD
+case "$FL_BY" in ksu) KSU=true; export ZIPFILE KSU ;; apatch) APATCH=true; export ZIPFILE APATCH ;; esac   # Magisk exports none
+rm -rf "$MODPATH"; mkdir -p "$MODPATH"
+unzip -o "$ZIPFILE" customize.sh -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2
+[ -z "$FL_FREE" ] || rm -f "$FL_FREE"   # another process frees space in between
+[ -f "$MODPATH/customize.sh" ] && . "$MODPATH/customize.sh"
+echo "- Done (installer)"
+exit 0
+EOF
+}
+# flash_zip <zip> [magisk|ksu|apatch]: flashes <zip> into $W/flashed-mod; FO = its output, FR = its exit status
+flash_zip() {
+    FO=$(env -u ZIPFILE -u MODPATH FL_ZIP="$1" FL_MOD="$W/flashed-mod" FL_BY="${2:-magisk}" FL_FREE= PATH="$W/fl:$PATH" \
+        sh "$W/fl/installer" 2>"$W/flash.err"); FR=$?
+}
+gate_said() { printf '%s\n' "$FO" | grep -iE 'sha256|integrity|abort|whole' | tr '\n' ' '; }
+# flash_ok <label> <zip>: the last flash_zip installed the whole <zip> and says "integrity verified"
+flash_ok() {
+    expect_eq "$FR" 0 && expect_has "$FO" "integrity verified" && expect_eq "$(python3 -I "$W/fl/whole.py" "$2" "$W/flashed-mod")" "" \
+        || { fail "[$1] $(gate_said)$(tail -n 1 "$W/flash.err")"; return 1; }
+}
+# flash_refused <label>: the last flash_zip was aborted: exit status not 0, no module left, nothing called verified
+flash_refused() {
+    case "$FR:$FO" in 0:*|*"integrity verified"*) ;; *) [ -e "$W/flashed-mod" ] || return 0 ;; esac
+    fail "[$1] not refused: exit $FR, $(find "$W/flashed-mod" -type f 2>/dev/null | wc -l | tr -d ' ') files installed, service.sh $([ -f "$W/flashed-mod/service.sh" ] && echo there || echo missing); $(grep '^unzip: ' "$W/flash.err" | tail -n 1); the flash said: $(gate_said)"
+}
+# zip_damage <zip> <out> <entry> <data|crc|flags>: a copy with one byte changed: in the middle of the entry's
+# data, or in the crc or the flags field of its local header
+zip_damage() {
+    python3 -I - "$@" <<'PY'
+import struct, sys, zipfile
+src, dst, name, what = sys.argv[1:]
+b = bytearray(open(src, "rb").read()); i = zipfile.ZipFile(src).getinfo(name); h = i.header_offset
+n, e = struct.unpack("<HH", b[h + 26:h + 30])
+b[{"data": h + 30 + n + e + i.compress_size // 2, "crc": h + 14, "flags": h + 6}[what]] ^= 1
+open(dst, "wb").write(b)
+PY
+}
+# refuse_damaged <zip> <"entry:field">...: one flash of <zip> per damaged byte, each must be refused
+refuse_damaged() {
+    _z=$1 _bad=0; shift
+    for _e; do
+        zip_damage "$_z" "$W/bad.zip" "${_e%:*}" "${_e##*:}" || { fail "zip_damage $_e"; return 1; }
+        flash_zip "$W/bad.zip"; flash_refused "$_e" || _bad=1
+    done
+    return $_bad
+}
+# a zip with one damaged byte in a file's data (a bad download): Magisk's unzip stops there and everything
+# after it is missing. The flash is refused wherever the byte is: an early binary, service.sh in the
+# middle, the last file of the zip. Needs bash, python3, zip, unzip (else SKIP).
+t_gate_damaged_file_refused() {
+    flash_tools || return $?
+    build_zip "$W/out" || return 1
+    flash_zip "$W/out/module.zip"; flash_ok "undamaged" "$W/out/module.zip" || return 1
+    _last=$(unzip -Z1 "$W/out/module.zip" | grep -v -e '/$' -e '\.sha256$' | tail -n 1)
+    refuse_damaged "$W/out/module.zip" bin/arm64-v8a/vddropbear:data service.sh:data "$_last:data"
+}
+# the damaged byte is in an entry's header: unzip stops before it creates that file, or after it wrote it whole,
+# so every file on the disk matches its companion while the rest of the module is missing. Needs what the
+# case above needs.
+t_gate_damaged_header_refused() {
+    flash_tools || return $?
+    build_zip "$W/out" || return 1
+    refuse_damaged "$W/out/module.zip" service.sh:flags service.sh.sha256:crc webroot/index.html:flags
+}
+# the zip as released (version set, signed baseline.json added by the release step) with one damaged byte is
+# refused like the built one, also when the byte is in that baseline.json. Needs what the release cases need.
+t_gate_damaged_release_refused() {
+    flash_tools || return $?
+    release_setup || return $?
+    release_run rel || return 1
+    expect_eq "$RR" 0 || { fail "$(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    refuse_damaged "$F/asset.zip" service.sh:data vdlu/baseline.json:data
+}
+# the disk fills up while flashing: a real file system of a given size (tmpfs, in a user and mount namespace of
+# its own). A flash that ends well has installed every file and verified it; any other one is aborted.
+# Sizes: half the unpacked module; one page less than it needs, exactly that, one and two pages more; and
+# half of it again on a disk that has room when the check starts (one page, 64 KiB), because
+# another process deleted a file. Needs unshare with user namespaces and mount (else SKIP).
+t_gate_full_disk_refused() {
+    flash_tools || return $?
+    mkdir -p "$W/disk"
+    unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    build_zip "$W/out" || return 1
+    # ondisk: the KiB the unpacked zip takes; ondisk <size KiB> <KiB a file of another process holds and frees>: a flash
+    cat > "$W/fl/ondisk" <<'EOF'
+D=$W/disk
+mount -t tmpfs -o size="${1:-65536}k" none "$D" || exit 99
+if [ "$#" = 0 ]; then
+    unzip -o "$FL_ZIP" -x 'META-INF/*' -d "$D/m" >/dev/null 2>&1 || exit 99
+    df -Pk "$D" | awk 'END { print $3 }'; exit 0
+fi
+mkdir -p "$D/root/data/adb"
+[ "$2" = 0 ] || dd if=/dev/zero of="$D/cache" bs=1024 count="$2" 2>/dev/null
+FL_FREE=$D/cache VDDB_ROOT=$D/root FL_MOD=$D/mod FL_BY=magisk; export FL_FREE VDDB_ROOT FL_MOD FL_BY
+sh "$W/fl/installer" 2> "$W/flash.err"; rc=$?
+[ "$rc" != 0 ] || { w=$(python3 -I "$W/fl/whole.py" "$FL_ZIP" "$D/mod"); [ -z "$w" ] || echo "NOT WHOLE: $w"; }
+exit "$rc"
+EOF
+    ondisk() { env -u ZIPFILE -u MODPATH FL_ZIP="$W/out/module.zip" W="$W" PATH="$W/fl:$PATH" unshare -Urm sh "$W/fl/ondisk" "$@"; }
+    _u=$(ondisk) && [ "$_u" -gt 1024 ] || { fail "size of the unpacked zip: [$_u]"; return 1; }
+    FO=$(ondisk $((_u + 4096)) 0); FR=$?   # with room to spare this disk takes the zip
+    expect_eq "$FR" 0 && expect_has "$FO" "integrity verified" && expect_not "$FO" "NOT WHOLE" || return 1
+    _bad=0
+    for _s in "$((_u / 2)) 0" "$((_u - 4)) 0" "$_u 0" "$((_u + 4)) 0" "$((_u + 8)) 0" "$((_u / 2)) 4" "$((_u / 2)) 64"; do
+        FO=$(ondisk $_s); FR=$?
+        [ "$FR" != 99 ] || { fail "mount"; return 1; }
+        case "$FR:$FO" in
+            0:*"NOT WHOLE"*) ;;
+            0:*"integrity verified"*) continue ;;
+            0:*|*"integrity verified"*) ;;
+            *) continue ;;
+        esac
+        fail "[disk of ${_s% *} KiB for $_u KiB, ${_s#* } KiB freed after unzip] exit $FR: $(gate_said)"; _bad=1
+    done
+    return $_bad
+}
+# an undamaged zip, as built and as released (version set, signed baseline.json added), flashes on Magisk,
+# KernelSU and APatch: every file there with its bytes, "integrity verified"; the build's check for orphan
+# and uncovered files passes on both. Needs what the release cases need.
+t_gate_good_zip_all_managers() {
+    flash_tools || return $?
+    release_setup || return $?
+    release_run rel || return 1
+    expect_eq "$RR" 0 || { fail "$(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    unzip -Z1 "$F/asset.zip" | grep -qx vdlu/baseline.json || { fail "released zip has no baseline.json"; return 1; }
+    for _z in "$W/out/module.zip" "$F/asset.zip"; do
+        for _m in magisk ksu apatch; do flash_zip "$_z" "$_m"; flash_ok "$_m ${_z##*/}" "$_z" || return 1; done
+        out=$(sh "$REPO/.github/scripts/zip-orphan-check.sh" "$_z" 2>&1) || { fail "$out"; return 1; }
+    done
+}
+# a zip with the files of one ABI only: build() makes it from a tree and provenance files that name only that
+# ABI; it flashes as verified. Needs bash, python3, zip, unzip (else SKIP).
+t_gate_one_abi_zip() {
+    flash_tools || return $?
+    cat > "$W/prune.py" <<'PY'
+import json, os, shutil
+keep = "arm64-v8a"
+for d in ("bin", "vdlu/verify"):
+    for a in os.listdir(d):
+        if os.path.isdir(f"{d}/{a}") and a != keep: shutil.rmtree(f"{d}/{a}")
+p = json.load(open("bin/PROVENANCE.json"))
+for m in p["binaries"].values(): m["abi"] = {keep: m["abi"][keep]}
+json.dump(p, open("bin/PROVENANCE.json", "w"))
+q = "../.forgejo/vdlu/PROVENANCE.json"; p = json.load(open(q))
+p["files"] = {k: v for k, v in p["files"].items() if not k.startswith("curl/") or k.split("/")[1] == keep}
+json.dump(p, open(q, "w"))
+PY
+    BUILD_EDIT="python3 -I '$W/prune.py'" build_zip "$W/out" || return 1
+    expect_eq "$(unzip -Z1 "$W/out/module.zip" | sed -n 's|^bin/\([^/]*\)/$|\1|p')" arm64-v8a || return 1
+    flash_zip "$W/out/module.zip"; flash_ok "arm64-v8a only" "$W/out/module.zip"
+}
+# a flash environment without `sha256sum -c` (an applet that knows no -c, or no sha256sum at all) still
+# installs the whole undamaged zip, says that it was not checked and does not call it verified.
+# Needs bash, python3, zip, unzip (else SKIP).
+t_gate_no_sha256sum_check() {
+    flash_tools || return $?
+    build_zip "$W/out" || return 1
+    printf '#!/bin/sh\nfor a; do case "$a" in --check|-c) echo "sha256sum: invalid option -- c" >&2; exit 1 ;; esac; done\nexec "%s" "$@"\n' \
+        "$(command -v sha256sum)" > "$W/no-c"
+    printf '#!/bin/sh\necho "sha256sum: not found" >&2; exit 127\n' > "$W/no-tool"
+    for _k in no-c no-tool; do
+        cp "$W/$_k" "$W/fl/sha256sum"; chmod 755 "$W/fl/sha256sum"
+        flash_zip "$W/out/module.zip"
+        expect_eq "$FR" 0 && expect_eq "$(python3 -I "$W/fl/whole.py" "$W/out/module.zip" "$W/flashed-mod")" "" \
+            && expect_not "$FO" "integrity verified" || { fail "[$_k] $(gate_said)"; return 1; }
+        printf '%s\n' "$FO" | grep -qiE 'skip|not checked|not verified' || { fail "[$_k] not said that nothing was checked: $FO"; return 1; }
+    done
+}
+# file names with spaces flash as verified; with such a file changed, or missing while its companion is
+# there, the flash is refused, and the good zip still flashes after that; the self tests of the gate and of
+# zip-orphan-check.sh pass (the gate's one also has the dir that cannot be written to, unless run as
+# root). Needs bash, python3, zip, unzip (else SKIP).
+t_gate_spaces_and_self_tests() {
+    flash_tools || return $?
+    for _s in module/.vd/sha256-gate.sh .github/scripts/zip-orphan-check.sh; do
+        cp "$REPO/$_s" "$W/st.sh"; chmod 755 "$W/st.sh"
+        out=$(TMPDIR=$W sh "$W/st.sh" --self-test 2>&1); rc=$?
+        expect_eq "$rc" 0 && expect_has "$out" "SELF-TEST OK" || { fail "$_s: $out"; return 1; }
+    done
+    BUILD_EDIT='mkdir "webroot/my dir" && echo one > "webroot/my dir/a  file.txt" && echo two > "webroot/ lead.txt"' build_zip "$W/out" || return 1
+    flash_zip "$W/out/module.zip"; flash_ok "names with spaces" "$W/out/module.zip" || return 1
+    for _k in changed missing; do
+        python3 -I - "$W/out/module.zip" "$W/bad.zip" "webroot/my dir/a  file.txt" "$_k" <<'PY' || { fail "repack"; return 1; }
+import sys, zipfile
+src, dst, name, how = sys.argv[1:]
+z = zipfile.ZipFile(src)
+with zipfile.ZipFile(dst, "w") as o:
+    for i in z.infolist():
+        if i.filename != name: o.writestr(i, z.read(i))
+        elif how == "changed": o.writestr(i, b"0ne\n")
+PY
+        flash_zip "$W/bad.zip"; flash_refused "$_k" || return 1
+    done
+    flash_zip "$W/out/module.zip"; flash_ok "the good zip after refused ones" "$W/out/module.zip"
+}
+# a phone that runs the release in the repo's own feed (its tree put together from .forgejo/vdlu-feed) takes the
+# feed the release step makes from this tree: every file is the new release's (but vdlu/ and the other ABIs'
+# bin/, which the engine leaves alone), versionCode too, and the next check finds nothing to do. The signature check is a stub that accepts all (the old feed is signed with the
+# owner's key). Needs what the release cases need.
+t_vdlu_feed_updates_published_release() {
+    release_setup || return $?
+    mkdir -p "$W/seed0/.forgejo" "$W/new"
+    cp "$REPO/.forgejo/update.json" "$W/seed0/.forgejo/"; cp -R "$REPO/.forgejo/vdlu-feed" "$W/seed0/.forgejo/"
+    SEED_DIR=$W/seed0 release_run rel || return 1
+    expect_eq "$RR" 0 || { fail "$(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    git --git-dir="$RD/forge/owner/repo.git" archive main .forgejo/vdlu-feed | tar -x -C "$W/new"
+    _nf=$W/new/.forgejo/vdlu-feed
+    vdlu_setup; cp "$MD/vdlu/ed25519-mini" "$W/accept-all"; rm -rf "$MD"; mkdir -p "$MD"
+    python3 -I - "$REPO/.forgejo/vdlu-feed" "$MD" > "$W/py" 2>&1 <<'PY' || { fail "$(tail -n 1 "$W/py")"; return 1; }
+import gzip, hashlib, json, os, sys
+feed, d = sys.argv[1:]
+for f in json.load(open(feed + "/manifest.json"))["files"]:
+    p, b = os.path.join(d, f["path"]), os.path.join(feed, "blobs", f["sha256"])
+    data = gzip.open(b + ".gz").read() if f["enc"] == "gz" else open(b, "rb").read()
+    assert hashlib.sha256(data).hexdigest() == f["sha256"], f["path"]
+    os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "wb").write(data); os.chmod(p, int(f["mode"], 8))
+PY
+    mkdir -p "$MD/vdlu/keyring"   # the feed never holds the keyring and the verifier: they come from the flash
+    cp "$W/accept-all" "$MD/vdlu/ed25519-mini"; cp "$W/keys/test-2026.pub" "$MD/vdlu/keyring/"
+    cp "$REPO/.forgejo/vdlu-feed/manifest.json" "$VD/current.json"
+    sed -i "s|^source=.*|source=file://$_nf|" "$VD/config"
+    out=$(veng run 2>&1); rc=$?
+    expect_eq "$rc" 0 || { fail "update: $out"; return 1; }
+    python3 -I - "$_nf/manifest.json" "$MD" > "$W/py" 2>&1 <<'PY' || { fail "$(tail -n 1 "$W/py")"; return 1; }
+import hashlib, json, os, sys
+m, d = json.load(open(sys.argv[1])), sys.argv[2]
+mine = [f for f in m["files"] if not f["path"].startswith(("vdlu/", "bin/arm", "bin/x86/"))]
+bad = [f["path"] for f in mine if not os.path.isfile(os.path.join(d, f["path"]))
+       or hashlib.sha256(open(os.path.join(d, f["path"]), "rb").read()).hexdigest() != f["sha256"]]
+sys.exit("not the new release's: " + " ".join(bad[:5])) if bad else None
+PY
+    expect_eq "$(sed -n 's/^versionCode=//p' "$MD/module.prop")" "$(sed -n 's/.*"version":\([0-9]*\),.*/\1/p' "$_nf/manifest.json")" || return 1
+    out=$(veng check 2>&1); expect_has "$out" '{"update":false,'
+}
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
