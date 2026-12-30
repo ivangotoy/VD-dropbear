@@ -4065,10 +4065,302 @@ PY
     expect_eq "$(sed -n 's/^versionCode=//p' "$MD/module.prop")" "$(sed -n 's/.*"version":\([0-9]*\),.*/\1/p' "$_nf/manifest.json")" || return 1
     out=$(veng check 2>&1); expect_has "$out" '{"update":false,'
 }
+# --- net_policy: which network the updater may load over -------------------------
+# vnet_setup: version 1 installed, version 2 in an https feed, on a phone described by vnet. The stand-ins
+# answer as Android does: `ip` with the rules and the per-network tables netd makes (RouteController.cpp,
+# Android 8 and 16: the uids 0-99999 go into the VPN, the rule "fwmark 0x0/0xffff" names the network Android
+# uses as the default one), `dumpsys connectivity` with that network's number, `curl` with the feed while there
+# is a network. curl.log has "<default network> <url>" per request; $W/loud whatever else would send or wake.
+vnet_setup() {
+    rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1" "$W/v2"; rm -f "$W/curl.log" "$W/net.next" "$W/loud"; vdlu_setup
+    vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2; : > "$W/curl.log"
+    sed -i 's|^source=.*|source=https://feed.example.invalid/f|' "$VD/config"
+    cat > "$STUB/curl" <<EOF
+#!/bin/sh
+o=""; u=""; p=""
+for a in "\$@"; do [ "\$p" = -o ] && o=\$a; p=\$a; u=\$a; done
+. "$W/net"; echo "\$DEF \$u" >> "$W/curl.log"
+[ "\$DEF" != none ] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+cp "$W/feed/\${u#https://feed.example.invalid/f/}" "\$o" 2>/dev/null || exit 22
+EOF
+    { printf '#!/bin/sh\nW="%s"\n' "$W"; cat <<'EOF'; } > "$STUB/ip"
+. "$W/net"
+bad() { echo "$1" >&2; exit 255; }
+next() { [ ! -f "$W/net.next" ] || mv "$W/net.next" "$W/net"; }    # the phone changes right after this answer
+trap next EXIT
+NETS=$DEF; [ "$DEF" != none ] || NETS=""; NETS="$NETS $ALSO"; IFS_=""; for n in $NETS; do case "$n" in v4-*) IFS_="$IFS_ ${n#v4-}" ;; esac; IFS_="$IFS_ $n"; done
+[ "$MODE" != get ] || { [ "$#" = 3 ] && [ "$1 $2" = "route get" ]; } || bad "Object \"$1\" is unknown, try \"ip help\"."
+F=4 ONE="" DET=""
+while :; do case "$1" in
+    -4) F=4 ;; -6) F=6 ;; -o|-oneline) ONE=1 ;; -d|-details) DET=1 ;; -s|-N|-n) : ;; -f|-family) shift; [ "$1" != inet6 ] || F=6 ;;
+    -*) bad "Option \"$1\" is unknown, try \"ip -help\"." ;; *) break ;; esac; shift; done
+obj=$1; [ "$#" = 0 ] || shift
+no() { _i=0; for _n in $NETS; do [ "$_n" != "$1" ] && [ "${_n#v4-}" != "$1" ] || { echo "$_i"; return; }; _i=$((_i + 1)); done; }
+# the routes of one interface in its own table, as `table all` shows them
+own() {
+    _b=$(($(no "$1") * 32)) _t="table $1 "; case " $NETS " in *" v4-$1 "*) _six=1 ;; *) _six="" ;; esac
+    case "$1:$F" in
+        v4-*:4) echo "default dev $1 ${_t}proto static scope link" ;;
+        v4-*:6) : ;;
+        *:6) [ -z "$_six" ] || echo "default via fe80::1 dev $1 ${_t}proto static metric 1024 pref medium" ;;
+        *) [ -n "$_six" ] || printf '%s\n' "default via 192.0.2.$((_b + 1)) dev $1 ${_t}proto static" "192.0.2.$_b/27 dev $1 ${_t}proto static scope link" ;;
+    esac
+}
+vpn() { [ -z "$VPN" ] || if [ "$F" = 4 ]; then echo "default dev $VPN table $VPN proto static scope link"; else echo "unreachable default dev lo table $VPN proto static metric 1024 pref medium"; fi; }
+main() { [ "$F" = 6 ] || for n in $IFS_; do own "$n" | sed -n "/^192/{s/table [^ ]* //;s/static/kernel/;s/\$/ src 192.0.2.$(($(no "$n") * 32 + 5))/;p;}"; done; }
+if [ "$MODE" = 8 ]; then set -- 10500 11000 12000 13000 14000 15000 16000 17000 19000 21000 22000 "$@"; else set -- 11000 12000 13000 16000 17000 18000 19000 20000 23000 28000 31000 "$@"; fi
+oif=$1 loc=$2 sec=$3 exp=$4 out=$5 l1=$6 l2=$7 l3=$8 imp=$9; shift 9; fall=$1 dfl=$2; shift 2
+rules() {
+    r() { printf '%s:\tfrom all %s\n' "$1" "$2"; }
+    r 0 "lookup local"; r 10000 "fwmark 0xc0000/0xd0000 lookup legacy_system"
+    for n in $IFS_; do r $oif "iif lo oif $n uidrange 0-0 lookup $n"; done
+    [ -z "$VPN" ] || { r $loc "iif $VPN lookup local_network"; r $sec "fwmark 0x0/0x20000 iif lo uidrange 0-99999 lookup $VPN"; r $sec "fwmark 0xc00c8/0xcffff lookup $VPN"; }
+    r $exp "fwmark 0x10063/0x1ffff iif lo lookup local_network"
+    for n in $IFS_; do r $exp "fwmark 0x1006$((4 + $(no "$n")))/0x1ffff iif lo lookup $n"; done
+    [ -z "$VPN" ] || r $exp "fwmark 0x100c8/0x1ffff iif lo uidrange 0-99999 lookup $VPN"
+    for n in $IFS_; do r $out "iif lo oif $n lookup $n"; done
+    [ -z "$VPN" ] || r $out "iif lo oif $VPN uidrange 0-99999 lookup $VPN"
+    r $l1 "fwmark 0x0/0x10000 lookup legacy_system"; r $l2 "fwmark 0x0/0x10000 lookup legacy_network"; r $l3 "fwmark 0x0/0x10000 lookup local_network"
+    for n in $IFS_; do r $imp "fwmark 0x6$((4 + $(no "$n")))/0x1ffff iif lo lookup $n"; done
+    [ "$DEF" = none ] || for n in $IFS_; do [ "${n#v4-}" = "${DEF#v4-}" ] || continue; [ -z "$VPN" ] || r $fall "fwmark 0xc8/0xffff lookup $n"; r $dfl "fwmark 0x0/0xffff iif lo lookup $n"; done
+    r 32000 unreachable
+}
+get() {
+    a="" m=0 o="" u=0
+    while [ "$#" -gt 0 ]; do case "$1" in to) a=$2; shift ;; mark) m=$2; shift ;; oif|dev) o=$2; shift ;; uid) u=$2; shift ;; from|iif|ipproto) shift ;; *) a=$1 ;; esac; [ "$#" = 0 ] || shift; done
+    case "$a" in '') bad "need at least a destination address" ;; *:*) F=6 ;; esac
+    id=$((m & 0xffff)); w=""
+    if [ -n "$o" ]; then w=$o
+    elif [ -n "$VPN" ] && [ "$u" -le 99999 ] && { [ $((m & 0x20000)) = 0 ] || [ "$id" = 200 ]; }; then w=$VPN
+    elif [ "$id" != 0 ]; then for n in $NETS; do [ $((100 + $(no "$n"))) != "$id" ] || w=$n; done
+    elif [ "$DEF" != none ]; then w=$DEF; fi
+    [ "$w" != "$VPN" ] || [ "$F" = 4 ] || { echo "RTNETLINK answers: No route to host" >&2; exit 2; }
+    [ "$F" = 4 ] || w=${w#v4-}
+    x=""; [ -z "$w" ] || if [ "$w" = "$VPN" ]; then x="dev $w table $w src 192.0.2.250"; else
+        x=$(own "$w" | sed -n '/^default/{s/^default //;s/ proto.*//;p;}'); s=192.0.2.$(($(no "$w") * 32 + 5)); [ "$F" = 4 ] || s=2001:db8::5; [ -z "$x" ] || x="$x src $s"; fi
+    [ -n "$x" ] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }
+    [ $((m)) = 0 ] || x="$x mark $m"; [ -n "$ONE" ] && sep='\' || sep='
+'
+    printf '%s\n' "$a $x uid $u $sep    cache "
+}
+show() {
+    t="" d="" only=""
+    while [ "$#" -gt 0 ]; do case "$1" in table) t=$2; shift ;; dev|oif) d=$2; shift ;; default|0/0|0.0.0.0/0|::/0) only=1 ;; esac; [ "$#" = 0 ] || shift; done
+    case " main all 0 $IFS_ $VPN " in *" ${t:-main} "*) : ;; *) bad "Error: argument \"$t\" is wrong: table id value is invalid" ;; esac
+    case "$t" in ''|main) main ;; all|0) vpn; for n in $IFS_; do own "$n"; done; main ;; "$VPN") vpn | sed "s/ table $t / /" ;; *) own "$t" | sed "s/ table $t / /" ;; esac \
+        | { [ -z "$only" ] && cat || grep default; } | { [ -z "$d" ] && cat || sed -n "s/ dev $d / /p"; }
+}
+links() { # addr|link [name]
+    k=$1; shift; want=""; for a; do case "$a" in show|list|ls|dev|up) : ;; *) want=$a ;; esac; done
+    case " $IFS_ $VPN lo " in *" ${want:-lo} "*) : ;; *) echo "Device \"$want\" does not exist." >&2; exit 1 ;; esac
+    i=0; for n in lo $IFS_ $VPN; do
+        i=$((i + 1)); [ -z "$want" ] || [ "$n" = "$want" ] || continue
+        case "$n" in lo) f=LOOPBACK h="link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00" ;; wlan*|eth*|usb*|seth*) f=BROADCAST,MULTICAST h="link/ether 02:00:00:00:00:00 brd ff:ff:ff:ff:ff:ff" ;; v4-*|"$VPN") f=POINTOPOINT,NOARP h="link/none" ;; *) f=NOARP h="link/rawip" ;; esac
+        echo "$i: $n: <$f,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000"; echo "    $h"
+        [ -z "$DET" ] || case "$n" in tun*|v4-*) echo "    tun" ;; wg*) echo "    wireguard" ;; esac
+        [ "$k" = link ] || case "$n" in lo) echo "    inet 127.0.0.1/8 scope host lo" ;; "$VPN") echo "    inet 192.0.2.250/32 scope global $n" ;; *) echo "    inet 192.0.2.$(($(no "$n") * 32 + 5))/27 scope global $n" ;; esac
+    done | if [ -n "$ONE" ]; then awk '/^[0-9]/{if(l!="")print l; l=$0; next} {l=l "\\" $0} END{print l}'; else cat; fi
+}
+case "$obj" in
+    ru|rul|rule|rules) case "$*" in *table\ *|*lookup\ *) rules | grep " lookup ${*##* }\$" ;; *) rules ;; esac ;;
+    r|ro|rou|rout|route) case "$1" in g|ge|get) shift; get "$@" ;; *) show "$@" ;; esac ;;
+    l|li|lin|link) links link "$@" ;; a|ad|add|addr|address) links addr "$@" ;;
+    *) bad "Object \"$obj\" is unknown, try \"ip help\"." ;;
+esac
+exit 0
+EOF
+    { printf '#!/bin/sh\n. "%s/net"\n' "$W"; cat <<'EOF'; } > "$STUB/dumpsys"
+[ "$1" = connectivity ] && [ "$MODE" != get ] || { echo "Can't find service: $1" >&2; exit 0; }
+kind() { case "$1" in *wlan*) echo WIFI ;; eth*|usb*) echo ETHERNET ;; *) echo CELLULAR ;; esac; }
+nai() { echo "  NetworkAgentInfo{network{$1}  handle{$(($1 * 4294967296 + 3405697037))}  ni{$2 CONNECTED extra: } created everValidated lastValidated  lp{{InterfaceName: $3 LinkAddresses: [ ] DnsAddresses: [ ] MTU: 1500 Routes: [ 0.0.0.0/0 -> 0.0.0.0 $3 ]}}  nc{[ Transports: $4 Capabilities: INTERNET&TRUSTED&VALIDATED ]}}"; }
+echo "Active default network: $([ "$DEF" = none ] && echo none || echo 100)"; echo; echo "Current Networks:"
+i=100; [ "$DEF" != none ] || { DEF=""; i=101; }
+for n in $DEF $ALSO; do nai $i "$(kind "$n")" "${n#v4-}" "$(kind "$n")"; i=$((i + 1)); done
+[ -z "$VPN" ] || nai 200 VPN "$VPN" "${DEF:+$(kind "$DEF")|}VPN"
+EOF
+    for _t in ping ping6 nc wget nslookup svc; do printf '#!/bin/sh\necho "%s $*" >> "%s/loud"\nexit 1\n' "$_t" "$W" > "$STUB/$_t"; chmod 755 "$STUB/$_t"; done
+    chmod 755 "$STUB/curl" "$STUB/ip" "$STUB/dumpsys"
+}
+# vnet <default network|none> [vpn|-] [other networks that are up|-] [mode] [file]: v4-X = X with IPv6 only and
+# the 464XLAT interface v4-X; mode 16 or 8 = the rules of that Android, get = an `ip` that knows nothing but
+# `ip route get <address>` and no connectivity service to ask
+vnet() {
+    [ "${2:--}" = - ] && _vp="" || _vp=$2; [ "${3:--}" = - ] && _al="" || _al=$3
+    printf 'DEF=%s\nVPN=%s\nALSO="%s"\nMODE=%s\n' "$1" "$_vp" "$_al" "${4:-16}" > "$W/${5:-net}"
+}
+vpolicy() { sed -i "s/^net_policy=.*/net_policy=$1/" "$VD/config"; }
+# what came of it, for the policy $1: "loaded" (version 2 is in), "waits" (nothing loaded or changed, the page is
+# told what it waits for), or what is there instead
+vnet_result() {
+    _s=$(sed -n 's/.*"state":"\([A-Z_]*\)".*/\1/p' "$VD/journal.json" 2>/dev/null); _b=$(grep -c /blobs/ "$W/curl.log")
+    case "$_s:$(cat "$MD/a.txt"):$_b" in
+        "DONE:a 2:"[1-9]*) echo loaded; return ;;
+        "DEFERRED:a 1:0") grep -q "\"current\":\"waiting for $1 network\"" "$VD/journal.json" && { echo waits; return; } ;;
+    esac
+    echo "$_s, $(cat "$MD/a.txt"), $_b files loaded"
+}
+# vnet_rows: one fresh phone per line "<policy> <default network> <vpn> <others up> <mode> <expected>"; every
+# line that came out otherwise is told
+vnet_rows() {
+    _wrong=""
+    while read -r _po _de _vn _ot _mo _want; do
+        [ -n "$_po" ] || continue
+        vnet_setup; vpolicy "$_po"; vnet "$_de" "$_vn" "$_ot" "$_mo"; veng run > "$W/o" 2>&1 < /dev/null
+        _got=$(vnet_result "$_po"); [ "$_got" = "$_want" ] || _wrong="$_wrong
+      policy $_po, default $_de, vpn $_vn, also up $_ot, ip $_mo: expected $_want, got $_got"
+    done
+    [ -z "$_wrong" ] || fail "$_wrong"
+}
+# F1: "Wi-Fi only" loads nothing over mobile data when a VPN runs on top of it, on old and new Android, on an
+# IPv6-only mobile network, and when Wi-Fi is up but Android uses mobile data; neither when the VPN goes down
+# while the network is looked at, nor in the wait after a boot. Wi-Fi below the VPN then finishes the update.
+t_vdlu_net_wifi_only_vpn_over_mobile() {
+    vnet_rows <<'EOF' || return 1
+wifi rmnet_data1 tun0 - 16 waits
+wifi rmnet_data1 tun0 - 8 waits
+wifi v4-rmnet_data1 tun0 - 16 waits
+wifi ccmni0 wg0 - 16 waits
+wifi rmnet_data1 tun0 wlan0 16 waits
+EOF
+    vnet_setup; vpolicy wifi; vnet rmnet_data1 tun0; vnet rmnet_data1 - - 16 net.next
+    veng run > "$W/o" 2>&1; expect_eq "VPN goes down: $(vnet_result wifi)" "VPN goes down: waits" || return 1
+    vnet wlan0 tun0; veng run > "$W/o" 2>&1; expect_eq "Wi-Fi: $(vnet_result wifi)" "Wi-Fi: loaded" || return 1
+    vnet_setup; vpolicy wifi; vnet_boot "none" "rmnet_data1 tun0" "wlan0 tun0"
+    expect_eq "boot: $(vnet_result wifi); $(vnet_over)" "boot: loaded; none wlan0"
+}
+# F1: "mobile data only" loads over mobile data with a VPN on top too
+t_vdlu_net_mobile_only_vpn_over_mobile() {
+    vnet_rows <<'EOF'
+mobile rmnet_data1 tun0 - 16 loaded
+mobile rmnet_data1 tun0 - 8 loaded
+mobile v4-rmnet_data1 tun0 - 16 loaded
+mobile ccmni0 wg0 wlan0 16 loaded
+EOF
+}
+# F1: the mobile data interface of Unisoc phones, seth_lte0, is mobile data
+t_vdlu_net_unisoc_is_mobile() {
+    vnet_rows <<'EOF'
+wifi seth_lte0 - - 16 waits
+wifi v4-seth_lte0 - - 16 waits
+wifi seth_lte0 tun0 - 16 waits
+mobile seth_lte0 - - 16 loaded
+mobile seth_lte0 tun0 - 16 loaded
+EOF
+}
+# F1: a tunnel and no way to learn what is below it: with "Wi-Fi only" and "mobile data only" the update waits.
+# Once the phone can tell, the next run finishes it.
+t_vdlu_net_unknown_below_vpn_waits() {
+    vnet_rows <<'EOF' || return 1
+wifi rmnet_data1 tun0 - get waits
+wifi wlan0 tun0 - get waits
+mobile rmnet_data1 tun0 - get waits
+EOF
+    vnet rmnet_data1 tun0; veng run > "$W/o" 2>&1; expect_eq "$(vnet_result mobile)" loaded
+}
+# vnet_boot <network>...: `boot` with the wait switched on, started on the first network ("<default> [vpn]"); each
+# sleep of the engine brings the next one. vnet_over: the networks requests went over, each once, in order.
+vnet_boot() {
+    printf '%s\n' boot_retry_minutes=1 boot_retry_interval=5 >> "$VD/config"; vnet $1; shift; _i=0; for _p; do _i=$((_i + 1)); vnet ${_p% *} "$(case "$_p" in *' '*) echo "${_p#* }" ;; *) echo - ;; esac)" - 16 "net.s$_i"; done
+    printf '#!/bin/sh\nn=$(($(cat "%s/slept" 2>/dev/null || echo 0) + 1)); echo $n > "%s/slept"\n[ ! -f "%s/net.s$n" ] || mv "%s/net.s$n" "%s/net"\n' "$W" "$W" "$W" "$W" "$W" > "$STUB/sleep"
+    chmod 755 "$STUB/sleep"; rm -f "$W/slept"; veng boot > "$W/o" 2>&1; rm -f "$STUB/sleep"
+}
+vnet_over() { cut -d' ' -f1 "$W/curl.log" | uniq | tr '\n' ' ' | sed 's/ $//'; }
+# net_policy=any loads over whatever has a route, also when nobody can tell what it is
+t_vdlu_net_any_loads_everywhere() {
+    vnet_rows <<'EOF'
+any wlan0 - - 16 loaded
+any rmnet_data1 - - 16 loaded
+any seth_lte0 - - 16 loaded
+any v4-rmnet_data1 tun0 - 16 loaded
+any wlan0 tun0 rmnet_data1 8 loaded
+any rmnet_data1 tun0 - get loaded
+EOF
+}
+# Wi-Fi, Ethernet and USB, IPv6-only Wi-Fi (v4-wlan0) too, count as Wi-Fi, below a VPN as well and with mobile data
+# up beside them; "mobile data only" waits there. A VPN that goes down while the network is looked at does no harm.
+t_vdlu_net_wifi_kinds() {
+    vnet_rows <<'EOF' || return 1
+wifi wlan0 - - 16 loaded
+wifi v4-wlan0 - - 16 loaded
+wifi eth0 - - 16 loaded
+wifi usb0 - - 16 loaded
+wifi wlan0 tun0 - 16 loaded
+wifi v4-wlan0 tun0 - 16 loaded
+wifi eth0 tun0 - 8 loaded
+wifi usb0 wg0 - 16 loaded
+wifi wlan0 tun0 rmnet_data1 16 loaded
+wifi wlan0 tun0 rmnet_data1 8 loaded
+mobile wlan0 - rmnet_data1 16 waits
+mobile v4-wlan0 - - 16 waits
+mobile wlan0 tun0 rmnet_data1 16 waits
+EOF
+    vnet_setup; vpolicy wifi; vnet wlan0 tun0; vnet wlan0 - - 16 net.next
+    veng run > "$W/o" 2>&1; expect_eq "$(vnet_result wifi)" loaded
+}
+# mobile data without a VPN: "Wi-Fi only" waits, also when Wi-Fi is up but not the network Android uses, and
+# "mobile data only" loads. Looking at the network asks for nothing but the manifest and wakes nothing. A second run
+# there still waits; after a restart on Wi-Fi the boot run finishes the update.
+t_vdlu_net_mobile_kinds() {
+    vnet_rows <<'EOF' || return 1
+mobile rmnet_data1 - - 16 loaded
+mobile ccmni0 - - 8 loaded
+mobile v4-rmnet_data1 - - 16 loaded
+wifi ccmni0 - - 16 waits
+wifi v4-rmnet_data1 - - 16 waits
+wifi rmnet_data1 - wlan0 16 waits
+wifi rmnet_data1 - - 8 waits
+EOF
+    expect_eq "$(cat "$W/curl.log")" "rmnet_data1 https://feed.example.invalid/f/manifest.json" || return 1
+    [ ! -e "$W/loud" ] || { fail "sent or woke something: $(cat "$W/loud")"; return 1; }
+    veng run > "$W/o" 2>&1; expect_eq "again: $(vnet_result wifi)" "again: waits" || return 1
+    vnet wlan0; veng boot > "$W/o" 2>&1; expect_eq "boot on Wi-Fi: $(vnet_result wifi)" "boot on Wi-Fi: loaded"
+}
+# no route: nothing is loaded, whatever the policy, and the next run with a route finishes the update. A boot
+# without a route waits, asks nothing over a network the policy does not allow, and finishes on the one it does.
+t_vdlu_net_no_route() {
+    for _pol in any wifi mobile; do
+        [ "$_pol" = mobile ] && { _held=wlan0 _good=rmnet_data1; } || { _held=rmnet_data1 _good=wlan0; }
+        vnet_setup; vpolicy wifi; [ "$_pol" != mobile ] || vpolicy mobile
+        vnet "$_held"; veng run > "$W/o" 2>&1; vpolicy "$_pol"
+        vnet none; veng run > "$W/o" 2>&1; expect_eq "$_pol, no route: $(vnet_result "$_pol")" "$_pol, no route: waits" || return 1
+        vnet "$_good"; veng run > "$W/o" 2>&1; expect_eq "$_pol, route back: $(vnet_result "$_pol")" "$_pol, route back: loaded" || return 1
+    done
+    vnet_setup; vpolicy wifi; vnet_boot none none rmnet_data1 wlan0
+    expect_eq "boot: $(vnet_result wifi); $(vnet_over)" "boot: loaded; none wlan0"
+}
+# an `ip` that knows only `ip route get <address>` still tells Wi-Fi from mobile data; without any `ip` the
+# network counts as Wi-Fi
+t_vdlu_net_old_or_no_ip() {
+    vnet_rows <<'EOF' || return 1
+wifi wlan0 - - get loaded
+wifi v4-wlan0 - - get loaded
+wifi rmnet_data1 - - get waits
+mobile rmnet_data1 - - get loaded
+EOF
+    mkdir "$W/cmds"; _ifs=$IFS; IFS=:; for _d in $PATH; do [ "$_d" = "$STUB" ] || ln -s "$_d"/* "$W/cmds/" 2>/dev/null; done; IFS=$_ifs; rm -f "$W/cmds/ip"
+    for _r in any:loaded wifi:loaded mobile:waits; do
+        vnet_setup; vpolicy "${_r%:*}"; vnet wlan0 - - get; rm "$STUB/ip"
+        (PATH=$STUB:$W/cmds; export PATH; ! command -v ip >/dev/null 2>&1 || exit 9; veng run > "$W/o" 2>&1; exit 0) || { fail "still an ip on PATH"; return 1; }
+        expect_eq "no ip, ${_r%:*}:$(vnet_result "${_r%:*}")" "no ip, $_r" || return 1
+    done
+}
+# never held back: the check for an update on a network the policy does not allow, and a file:// source
+t_vdlu_net_check_and_file_source_free() {
+    vnet_setup; vpolicy wifi; vnet rmnet_data1 tun0
+    vcheck; expect_has "$out" '{"update":true,"from":1,"to":2,' || return 1
+    expect_eq "$(grep -c /blobs/ "$W/curl.log")" 0 || return 1
+    for _n in rmnet_data1 none; do
+        vnet_setup; vpolicy wifi; vnet "$_n"; sed -i "s|^source=.*|source=file://$W/feed|" "$VD/config"
+        out=$(veng run 2>&1); rc=$?
+        expect_eq "$rc" 0 || { fail "$_n: $out"; return 1; }
+        expect_eq "$_n: $(cat "$MD/a.txt")" "$_n: a 2" || return 1
+    done
+}
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
