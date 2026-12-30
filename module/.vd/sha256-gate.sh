@@ -47,8 +47,8 @@ vd_sha256_gate() {
 	if ! { mkdir -p "$_p" 2>/dev/null && echo vd >"$_p/f" 2>/dev/null && [ -s "$_p/f" ]; }; then
 		rm -rf "$_p"; abort "! Cannot write to the install dir (storage full or read-only?). Flash aborted."
 	fi
-	# capability probe: does this environment's sha256sum support -c ?
-	if ! ( cd "$_p" && sha256sum f >f.sha256 2>/dev/null && sha256sum -c f.sha256 >/dev/null 2>&1 ); then
+	# capability probe: does this environment's sha256sum support -c ? Through a pipe: a full disk is no missing tool.
+	if ! ( cd "$_p" && sha256sum f 2>/dev/null | sha256sum -c - >/dev/null 2>&1 ); then
 		rm -rf "$_p"; ui_print "  ! sha256sum -c unavailable; skipping .sha256 integrity gate"; return 0
 	fi
 	rm -rf "$_p"

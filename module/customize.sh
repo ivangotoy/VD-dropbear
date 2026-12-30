@@ -35,6 +35,12 @@ ui_print "   public Internet. Configure it from the WebUI."
 ui_print "  **************************************************"
 ui_print " "
 
+# Magisk does not look at the exit status of its unzip, which stops at the first damaged entry or failed write.
+# What comes after it is missing together with its .sha256, and the gate itself may be cut short: unpack again, and look.
+if [ -n "${ZIPFILE:-}" ] && ! unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >/dev/null; then
+    abort "! The zip does not unpack (damaged, or storage full?). Flash aborted, re-download the zip."
+fi
+
 # Flash-time integrity gate: verify every shipped file against its
 # .sha256 companion and ABORT on a mismatch (a corrupted or truncated download),
 # before any install side-effect. Skips cleanly if the env has no `sha256sum -c`.
