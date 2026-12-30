@@ -172,7 +172,7 @@ t_config_normalise() {
     expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k " || return 1
     # a number field is checked by its characters: a port above 65535, a sign, blanks, an arithmetic
     # expression (mksh's test evaluates one, and with it a command substitution in an array index) and
-    # an exponent take the default, never the argv; an empty MAX_AUTH_TRIES leaves the server's own
+    # an exponent take the default, never the argv, and so does an empty MAX_AUTH_TRIES (the server's own is 10)
     for p in 70000 0 +22 "' 22'" 1+1 "'2#11'" 9999999999; do
         a=$(args_for "PORT=$p" LISTEN_IPV6=0)
         expect_has "$a" "-p 127.0.0.1:2222 -F" || { fail "PORT=$p"; return 1; }
@@ -183,7 +183,7 @@ t_config_normalise() {
     done
     [ ! -e "$W/pwned" ] || { fail "a config number was evaluated by the shell"; return 1; }
     a=$(args_for "MAX_AUTH_TRIES=''" IDLE_TIMEOUT=1e3 KEEPALIVE=30)
-    expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -j -k -K 30 "
+    expect_eq "$a" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2222 -p [::1]:2222 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k -K 30 "
 }
 # A start logs each hand-edited config value it replaced with the default (key and value used, not the
 # bad value); a status read logs nothing
@@ -373,11 +373,11 @@ const UL = { html: "", btns: [], querySelectorAll() { return this.btns; } };
 Object.defineProperty(UL, "innerHTML", { get() { return this.html; }, set(v) {
   this.html = v;
   this.btns = (v.match(/<button[^>]*>/g) || []).map(b => { const d = {};
-    for (const m of b.matchAll(/data-([a-z]+)="([^"]*)"/g)) d[m[1]] = m[2]; return { dataset: d }; });
+    for (const m of b.matchAll(/data-([a-z0-9]+)="([^"]*)"/g)) d[m[1]] = m[2]; return { dataset: d }; });
 } });
-const $ = s => UL;
+const $ = s => UL; let CFG = null, LAST_KEYS, LAST_PW;
 JS
-    sed -n '/^const enc *=/p; /^function b64dec(/p; /^function esc(/p; /^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^function renderKeys(/,/^}/p' "$MOD/webroot/scripts.js" >> "$W/k.js"
+    sed -n '/^const enc *=/p; /^function b64dec(/p; /^function esc(/p; /^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^const ERR_KEYS = /,/};$/p; /^function ok(/,/^}/p; /^function renderList(/,/^}/p; /^function canLogin(/,/^}/p; /^let _armed=/,/^}/p; /^async function delKey(/,/^}/p; /^const _busy=/p; /^function guard(/,/^}/p; /^function renderKeys(/,/^}/p' "$MOD/webroot/scripts.js" >> "$W/k.js"
     cat >> "$W/k.js" <<'JS'
 (async () => {
   const rows = cp.execSync("sh " + SH + " list-keys", { encoding: "utf8" }).split("\n").filter(Boolean);
@@ -388,7 +388,7 @@ JS
 })();
 JS
     out=$(node "$W/k.js" "$WEBUI" 2>&1) || { fail "node run failed: $out"; return 1; }
-    expect_eq "$out" "I:toast_key_removed|E:err: key list changed, reload loads=2" || return 1
+    expect_eq "$out" "I:toast_key_removed|E:err_list loads=2" || return 1
     expect_eq "$(cat "$CE/authorized_keys")" "$k1
 $k3
 $k4"
@@ -529,7 +529,8 @@ running=1'"
 # for the page half: else that half is skipped)
 t_webui_status_last_log() {
     cfg ENABLED=0 PORT=2299
-    s=$(webui start)
+    expect_eq "$(webui start)" "err: disabled" || return 1
+    s=$(webui status)
     expect_has "$s" "running=0" || return 1
     expect_has "$(printf '%s\n' "$s" | grep '^last_log=')" "disabled (ENABLED=0), not starting" || return 1
     printf 'one\r\ntwo <img src=x onerror=alert(1)>\nthree\n' >> "$DATA/state/daemon.log"
@@ -546,10 +547,10 @@ t_webui_status_last_log() {
     expect_eq "$out" '{"t":"-"}'
 }
 # A3: the page shows a failed backend reply instead of acting on it: a failed status read is
-# "status unavailable" with the error (not "stopped"), a failed config read keeps the form and
-# Save then writes nothing (an empty form would write ENABLED=0 and blank every key), and an
-# error from Start/Stop/Restart, from the restart after Save or from a key or account list read is
-# shown, not listed as a row (page JS, needs node)
+# "status unavailable" with the error (not "stopped"), a failed config read, or one that lacks a setting,
+# keeps the form, and Save is off and writes nothing (an empty form would write ENABLED=0 and blank every
+# key), and an error from Start/Stop/Restart, from the restart after Save or from a key or account list
+# read is shown, not listed as a row. The page's own buttons are pressed (page JS, needs node)
 t_webui_page_errors() {
     node -e "" >/dev/null 2>&1 || return 77
     cat > "$W/p.js" <<'JS'
@@ -559,45 +560,54 @@ const t = k => k;
 const toast = (m, err) => TOASTS.push((err ? "E:" : "I:") + m);
 const renderStatus = s => { E.status = s; };
 const renderForm = () => { RENDERED++; };
-const renderKeys = r => { E.keys = r; }; const renderPw = r => { E.pw = r; }; let LAST_KEYS = null, LAST_PW = null;
-const collectForm = () => ({ ENABLED: "0", PORT: "" });
+const renderKeys = r => { E.keys = r; }; const renderPw = r => { E.pw = r; }; let LAST_KEYS, LAST_PW, LAST_STATUS;
+let FORM = { ENABLED: "0", PORT: "" }; const collectForm = () => FORM;
 const b64enc = s => Buffer.from(s).toString("base64");
 const b64dec = s => Buffer.from(s, "base64").toString();
 function exec(c) { const v = / backend (\S+)/.exec(c)[1]; CMDS.push(v); return Promise.resolve(R[v] || { errno: 0, stdout: "", stderr: "" }); }
-let CFG = {}; let LAST_STATUS = null;
+let CFG = null;
 JS
-    sed -n '/^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^async function apiIn(/,/^}/p' "$MOD/webroot/scripts.js" >> "$W/p.js"
-    sed -n '/^function parseKV(/p; /^function errOf(/p; /^async function refreshStatus(/,/^}/p; /^async function loadConfig(/,/^}/p; /^async function saveConfig(/,/^}/p; /^async function lifecycle(/p; /^async function loadKeys(/,/^}/p; /^async function loadPw(/,/^}/p; /^\$("#btn\(Start\|Stop\|Restart\)")\.onclick=/p' "$MOD/webroot/scripts.js" >> "$W/p.js"
+    sed -n '/^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^async function apiIn(/,/^}/p; /^const ERR_KEYS = /,/};$/p; /^function ok(/,/^}/p; /^const TOGGLES = /,/\];$/p; /^const FIELDS = /,/^\];/p; /^function parseKV(/p; /^let _statusSeq=/p; /^async function refreshStatus(/,/^}/p; /^function partialErr(/p; /^async function loadConfig(/,/^}/p; /^async function saveConfig(/,/^}/p; /^async function loadKeys(/,/^}/p; /^function canLogin(/,/^}/p; /^let _armed=/,/^}/p; /^async function loadPw(/,/^}/p; /^const _busy=/,/^}/p; /^function guard(/,/^}/p; /^const daemonAction=/,/^},"daemon",queue);/p; /^\$("#btn\(Start\|Stop\|Restart\|Save\|Reload\)")\.onclick=/p' "$MOD/webroot/scripts.js" >> "$W/p.js"
     cat >> "$W/p.js" <<'JS'
 const fail = { errno: 1, stdout: "", stderr: "boom" };
-const tick = () => new Promise(r => setTimeout(r, 20));
+const good = s => ({ errno: 0, stdout: s, stderr: "" });
+const ALL = [...TOGGLES, ...FIELDS.map(f => f[0])];
+const errs = () => TOASTS.splice(0).filter(m => m.startsWith("E:")).join("|");
+const state = () => (CFG === null ? "none" : "read") + " rendered=" + RENDERED + " save-off=" + E["#btnSave"].disabled;
 (async () => {
   const out = [];
   R = { status: fail }; await refreshStatus();
-  out.push("status:" + JSON.stringify(E.status) + " " + TOASTS.splice(0).join("|"));
-  R = { "get-config": fail }; await loadConfig();
-  out.push("load:" + Object.keys(CFG).length + " rendered=" + RENDERED + " " + TOASTS.splice(0).join("|"));
-  CMDS.length = 0; await saveConfig();
-  out.push("save-unloaded:" + CMDS.filter(v => v === "set-config").length);
-  R = { "get-config": { errno: 0, stdout: "ENABLED\t" + b64enc("1") + "\n", stderr: "" }, "set-config": { errno: 0, stdout: "ok\n", stderr: "" }, restart: fail };
-  await loadConfig(); TOASTS.length = 0; await saveConfig();
-  out.push("save-restart:" + TOASTS.filter(m => m.startsWith("E:")).join("|"));
+  out.push("status:" + JSON.stringify(E.status) + " " + errs());
+  R = { "get-config": fail }; await E["#btnReload"].onclick();
+  out.push("load:" + state() + " " + errs());
+  R = { "get-config": good("ENABLED\t" + b64enc("1") + "\n") }; await E["#btnReload"].onclick();
+  out.push("load-partial:" + state() + " " + errs());
+  CMDS.length = 0; await E["#btnSave"].onclick();
+  out.push("save-unloaded:" + CMDS.filter(v => v === "set-config").length); TOASTS.length = 0;
+  FORM = Object.fromEntries(ALL.map(k => [k, k === "PORT" ? "2299" : "1"]));
+  R = { "get-config": good(ALL.map(k => k + "\t" + b64enc(FORM[k]) + "\n").join("")), "set-config": good("ok\n"), restart: fail };
+  await E["#btnReload"].onclick();
+  out.push("load-whole:" + state() + " " + errs());
+  CMDS.length = 0; await E["#btnSave"].onclick();
+  out.push("save-restart:" + CMDS.filter(v => v === "set-config").length + " " + errs());
   for (const b of ["#btnStart", "#btnStop", "#btnRestart"]) {
-    R = { start: fail, stop: fail, restart: fail, status: { errno: 0, stdout: "running=0\n", stderr: "" } };
-    TOASTS.length = 0; E[b].onclick(); await tick();
-    out.push(b + ":" + TOASTS.filter(m => m.startsWith("E:")).join("|"));
+    R = { start: fail, stop: fail, restart: fail, status: good("running=0\n") };
+    TOASTS.length = 0; await E[b].onclick();
+    out.push(b + ":" + errs());
   }
-  R = { "list-keys": fail, "list-pw": fail }; TOASTS.length = 0; await loadKeys(); await loadPw();
-  out.push("lists:" + JSON.stringify([E.keys, E.pw]) + " " + TOASTS.join("|"));
+  R = { "list-keys": fail, "list-pw": fail }; await loadKeys(); await loadPw();
+  out.push("lists:" + JSON.stringify([E.keys, E.pw]) + " " + errs());
   process.stdout.write(out.join("\n"));
 })();
 JS
-    o=$(node "$W/p.js") || { fail "node run failed: $o"; return 1; }
+    o=$(node "$W/p.js" 2>&1) || { fail "node run failed: $o"; return 1; }
     e='err: command failed (exit 1: boom)'
     expect_eq "$o" "status:null E:$e
-load:0 rendered=0 E:$e
+load:none rendered=0 save-off=true E:$e
+load-partial:none rendered=0 save-off=true E:err_config
 save-unloaded:0
-save-restart:E:$e
+load-whole:read rendered=1 save-off=false 
+save-restart:1 E:$e
 #btnStart:E:$e
 #btnStop:E:$e
 #btnRestart:E:$e
@@ -668,7 +678,8 @@ uk|користуєтеся
 vi|sử dụng
 zh|使用
 EOF
-    expect_eq "$n" "$(ls "$MOD/webroot/lang/"*.json | wc -l | tr -d ' ')"
+    expect_eq "$(sed -n 's/^  "about_callout": "\(.*\)",$/\1/p' "$MOD/webroot/lang/en.json")" "$en" || return 1
+    expect_eq "$n" "$(ls "$MOD/webroot/lang/"*.json | grep -cv '/en\.json$')"
 }
 # F27: a WebUI argument reaches the backend as one literal word: a user name read back
 # from a hand-edited passwd file is not run by the shell (page JS, needs node: else SKIP)
@@ -719,11 +730,14 @@ t_webui_write_failure() {
     [ "$rc" != 0 ] || { fail "set-config: exit 0 on error"; return 1; }
     expect_eq "$(cat "$W/err")" ""
 }
-# F5: switching START_IN_BFU in the WebUI moves the secrets to the other store,
-# never overwrites a secret already there, and a plain start moves nothing
+# F5: switching START_IN_BFU in the WebUI moves the secrets to the other store. The secrets in use win;
+# one that was in the target store is set aside on encrypted storage (.bak), never lost and never valid
+# again by itself. Saving the same mode moves nothing; a start takes leftovers off DE storage.
 t_bfu_toggle_moves_secrets() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
-    expect_eq "$(webui_in "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" add-key)" ok || return 1
+    one="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+    two="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example"
+    expect_eq "$(webui_in "$one" add-key)" ok || return 1
     expect_eq "$(webui_in "$h" set-pw root)" ok || return 1
     printf 'FAKEKEY ed25519\n' > "$CE/hostkey_ed25519"; chmod 600 "$CE/hostkey_ed25519"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config)" ok || return 1
@@ -733,19 +747,24 @@ t_bfu_toggle_moves_secrets() {
         expect_eq "$(mode_of "$DE/$f")" "-rw-------" || return 1
     done
     expect_eq "$(mode_of "$DE")" "drwx------" || return 1
-    expect_eq "$(webui list-keys | cut -f2 | base64 -d)" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
-    # a key already in the target store wins; the other copy stays where it was
-    mkdir -p "$CE"; printf 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example\n' > "$CE/authorized_keys"
+    expect_eq "$(webui list-keys | cut -f2 | base64 -d)" "$one" || return 1
+    # a key waiting in the target store does not come back into use: it is set aside
+    mkdir -p "$CE"; printf '%s\n' "$two" > "$CE/authorized_keys"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example" || return 1
-    expect_eq "$(cat "$DE/authorized_keys")" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example" || return 1
+    expect_eq "$(cat "$CE/authorized_keys")" "$one" || return 1
+    expect_eq "$(cat "$CE/authorized_keys.bak")" "$two" || return 1
+    [ ! -e "$DE/authorized_keys" ] || { fail "readable copy left on DE"; return 1; }
     [ -f "$CE/passwd" ] && [ ! -e "$DE/passwd" ] || { fail "passwd not moved back"; return 1; }
-    # same mode saved again, and a start: nothing moves
-    printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N x@example\n' > "$DE/authorized_keys"
+    # same mode saved again: nothing moves
+    x="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N x@example"
+    printf '%s\n' "$x" > "$DE/authorized_keys"
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
+    expect_eq "$(cat "$DE/authorized_keys")" "$x" || return 1
+    # a start: the keys in use stay, the leftover goes to encrypted storage
     sh "$MOD/action.sh" >/dev/null
-    expect_eq "$(cat "$CE/authorized_keys")" "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAIQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg== two@example" || return 1
-    [ -f "$DE/authorized_keys" ] || fail "dormant DE key touched"
+    expect_eq "$(cat "$CE/authorized_keys")" "$one" || return 1
+    [ ! -e "$DE/authorized_keys" ] || { fail "leftover key still readable on DE"; return 1; }
+    expect_eq "$(cat "$CE/authorized_keys.bak")" "$x"
 }
 # F37: a START_IN_BFU switch whose secrets cannot be moved answers an error and changes
 # nothing: the config keeps the old mode and every secret stays in the old store, none
@@ -765,12 +784,12 @@ t_bfu_move_failure_reported() {
     }
     : > "$DE"
     out=$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config); rc=$?
-    expect_eq "$out" "err: secrets not moved" || return 1
+    expect_eq "$out" "err: could not move the secrets" || return 1
     [ "$rc" != 0 ] || { fail "exit 0 when the target store is not writable"; return 1; }
     rm -f "$DE"; unchanged || return 1
     printf 'ro.product.cpu.abi=x86_64\nsys.user.0.ce_available=false\n' > "$W/props"
     out=$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config); rc=$?
-    expect_eq "$out" "err: secrets not moved" || return 1
+    expect_eq "$out" "err: unlock the device first" || return 1
     [ "$rc" != 0 ] || { fail "exit 0 with CE locked"; return 1; }
     unchanged || return 1
     printf 'ro.product.cpu.abi=x86_64\nsys.user.0.ce_available=true\n' > "$W/props"
@@ -778,7 +797,7 @@ t_bfu_move_failure_reported() {
     chmod 000 "$CE/passwd"
     out=$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config); rc=$?
     chmod 600 "$CE/passwd"
-    expect_eq "$out" "err: secrets not moved" || return 1
+    expect_eq "$out" "err: could not move the secrets" || return 1
     [ "$rc" != 0 ] || { fail "exit 0 when passwd cannot be copied"; return 1; }
     rmdir "$DE" 2>/dev/null; unchanged
 }
@@ -796,6 +815,9 @@ fail_stubs() {
         chmod 755 "$STUB/$_t"
     done
 }
+# The same for a rename that fails late, a secret's or the config's own: every secret in use stays in the
+# old store and none of them in the target; a host key that was in the target is set aside on encrypted
+# storage, never lost. A source that cannot be removed after the switch is logged.
 t_bfu_rename_failure_reported() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     fail_stubs || return 1
@@ -808,13 +830,14 @@ t_bfu_rename_failure_reported() {
     unchanged() {
         expect_eq "$(cat "$DATA/config")" "$c" || return 1
         for f in authorized_keys passwd hostkey_ed25519; do [ -f "$CE/$f" ] || { fail "$f gone from CE"; return 1; }; done
-        expect_eq "$(ls -A "$DE" | tr '\n' ' ')" "hostkey_ed25519 " || return 1
-        expect_eq "$(cat "$DE/hostkey_ed25519")" "KEPT ed25519" || return 1
+        expect_eq "$(cat "$CE/hostkey_ed25519")" "FAKEKEY ed25519" || return 1
+        expect_eq "$(ls -A "$DE" | tr '\n' ' ')" "" || return 1
+        expect_eq "$(cat "$CE/hostkey_ed25519.bak")" "KEPT ed25519" || return 1
         [ -z "$(ls "$DATA" | grep config.new)" ] || fail "config temp left"
     }
     out=$(FAIL_MV=$DE/passwd webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config); rc=$?
     [ -e "$W/mv-failed" ] || { fail "mv stub not reached"; return 1; }
-    expect_eq "$out" "err: secrets not moved" || return 1
+    expect_eq "$out" "err: could not move the secrets" || return 1
     [ "$rc" != 0 ] || { fail "exit 0 when a secret could not be renamed"; return 1; }
     unchanged || return 1
     rm -f "$W/mv-failed"
@@ -829,9 +852,9 @@ t_bfu_rename_failure_reported() {
     expect_eq "$(cat "$DE/passwd")" "root:$h" || return 1
     grep -q "could not remove $CE/passwd" "$DATA/state/daemon.log" || fail "failed source removal not logged"
 }
-# A hostkey_* file whose name holds a space (a hand-made backup) never makes a switch delete
-# another secret: the kept target host key survives a failed config install, and the host key
-# left in the source store (its target existed) survives a completed switch.
+# A hostkey_* file whose name holds a space (a hand-made backup) never makes a switch lose
+# another secret: the host key in use survives a failed config install and is the one in use after a
+# completed switch; the one that was in the target store is set aside, the odd one moves along.
 t_bfu_move_odd_names() {
     fail_stubs || return 1
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
@@ -840,10 +863,12 @@ t_bfu_move_odd_names() {
     printf 'KEPT de\n' > "$DE/hostkey_ed25519"
     out=$(FAIL_MV=$DATA/config webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config)
     expect_eq "$out" "err: install failed" || return 1
-    expect_eq "$(cat "$DE/hostkey_ed25519" 2>/dev/null)" "KEPT de" || { fail "kept target host key deleted"; return 1; }
+    expect_eq "$(cat "$CE/hostkey_ed25519" 2>/dev/null)" "FAKEKEY ce" || { fail "host key in use lost"; return 1; }
+    expect_eq "$(cat "$CE/hostkey_ed25519 old" 2>/dev/null)" "OLD ce" || return 1
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config)" ok || return 1
-    expect_eq "$(cat "$DE/hostkey_ed25519" 2>/dev/null)" "KEPT de" || return 1
-    expect_eq "$(cat "$CE/hostkey_ed25519" 2>/dev/null)" "FAKEKEY ce" || fail "host key left in the source store deleted"
+    expect_eq "$(cat "$DE/hostkey_ed25519" 2>/dev/null)" "FAKEKEY ce" || return 1
+    expect_eq "$(cat "$DE/hostkey_ed25519 old" 2>/dev/null)" "OLD ce" || return 1
+    expect_eq "$(cat "$CE/hostkey_ed25519.bak" 2>/dev/null)" "KEPT de" || fail "host key of the target store lost"
 }
 # A START_IN_BFU switch with no secret to move yet (fresh install: the source store missing, or
 # present and empty) answers ok and saves the new mode
@@ -854,19 +879,17 @@ t_bfu_switch_nothing_to_move() {
     expect_eq "$(webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config)" ok || return 1
     expect_has "$(cat "$DATA/config")" "START_IN_BFU='0'"
 }
-# R1: a stale temp left in the target store by a killed earlier switch whose pid is reused (here
-# the current pid) is never renamed over a kept target file, and that file's source stays put
+# R1: a temp file left in the target store by a killed earlier switch is never renamed into place: an old
+# account or key in it must not become valid again
 t_bfu_stale_temp_ignored() {
     mkdir -p "$CE" "$DE"; chmod 700 "$CE" "$DE"
     printf 'FAKEKEY ce\n' > "$CE/hostkey_ed25519"; printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example\n' > "$CE/authorized_keys"
-    printf 'KEPT de\n' > "$DE/hostkey_ed25519"
-    out=$(MODDIR=$MOD sh -c '. "$MODDIR/common/vddropbear.sh"
-        echo STALE > "$2/hostkey_ed25519.tmp.$$"
-        vddb_stage_secrets "$1" "$2" && vddb_commit_secrets "$1" "$2" && vddb_drop_sources "$1" "$2" && echo done' _ "$CE" "$DE" 2>&1)
-    expect_eq "$out" done || return 1
-    expect_eq "$(cat "$DE/hostkey_ed25519")" "KEPT de" || { fail "stale temp renamed over the kept host key"; return 1; }
-    expect_eq "$(cat "$CE/hostkey_ed25519" 2>/dev/null)" "FAKEKEY ce" || { fail "source of the kept host key dropped"; return 1; }
-    [ -f "$DE/authorized_keys" ] && [ ! -e "$CE/authorized_keys" ] || fail "authorized_keys not moved"
+    echo STALE > "$DE/hostkey_ed25519.new"; echo STALE > "$DE/passwd.new"
+    cfg START_IN_BFU=0 PORT=2299
+    expect_eq "$(webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config)" ok || return 1
+    expect_eq "$(cat "$DE/hostkey_ed25519")" "FAKEKEY ce" || { fail "stale temp renamed over the host key"; return 1; }
+    expect_eq "$(ls -A "$DE" | tr '\n' ' ')" "authorized_keys hostkey_ed25519 " || { fail "a stale temp came into use"; return 1; }
+    [ ! -e "$CE/authorized_keys" ] || fail "authorized_keys not moved"
 }
 t_webui_status() {
     cfg PORT=2299
@@ -982,16 +1005,20 @@ t_hostkey_keygen_error_logged() {
     expect_has "$out" "dropbearkey failed: made-up keygen failure" || return 1
     [ ! -s "$FAKE/started" ] || fail "started without a host key"
 }
-# F8: the daemon log is rotated at start once it is over 1 MiB (one old copy kept)
+# F8: the daemon log is cut at start once it is over 1 MiB: its newest lines stay, in the same file (an open
+# session keeps appending to it); a small log is left alone
 t_log_rotated() {
     cfg PORT=2299
-    dd if=/dev/zero of="$DATA/state/daemon.log" bs=1024 count=1100 2>/dev/null
+    mkdir -p "$DATA/state"
+    awk 'BEGIN { for (i = 1; i <= 20000; i++) printf "line %06d of the daemon log, sixty bytes long, more or less\n", i }' > "$DATA/state/daemon.log"
+    ln "$DATA/state/daemon.log" "$W/witness"
     sh "$MOD/action.sh" >/dev/null
-    [ -f "$DATA/state/daemon.log.1" ] || { fail "no rotated copy"; return 1; }
     n=$(wc -c < "$DATA/state/daemon.log")
-    [ "$n" -lt 1048576 ] || { fail "log not rotated ($n bytes)"; return 1; }
+    [ "$n" -lt 1048576 ] || { fail "log not cut ($n bytes)"; return 1; }
+    grep -q '^line 020000 ' "$W/witness" || { fail "the newest lines are gone, or the file was replaced"; return 1; }
+    grep -q '^line 000001 ' "$W/witness" && { fail "the oldest lines were kept"; return 1; }
     webui restart >/dev/null
-    [ "$(wc -c < "$DATA/state/daemon.log.1")" -ge 1126400 ] || fail "small log rotated over the old copy"
+    grep -q '^line 020000 ' "$DATA/state/daemon.log" || fail "a small log was cut"
 }
 # F8b: the first start with no daemon.log yet must not print errors
 t_start_without_log_quiet() {
@@ -1161,21 +1188,21 @@ t_extra_env_path_record() {
     _m=$(ls "$W" | grep '^trap-' | tr '\n' ' ')
     expect_eq "$_m" ""
 }
-# A launcher that finds another start's pid record exits, also with an EXTRA_ENV PATH that holds no
-# cat: it reads the record with a builtin. Before, the record read as empty and a second daemon ran.
-# Made-up tool directory (the tools the fake daemon needs, no cat).
+# An EXTRA_ENV PATH that holds none of the tools the start itself needs does not lead to a second daemon:
+# a restart still finds the running one, stops it and starts exactly one. Made-up tool directory (the
+# tools the fake daemon needs, no cat).
 t_extra_env_path_record_held() {
     mkdir -p "$W/nocat"
     for t in env grep mkdir rm sleep tr; do ln -s "$(command -v "$t")" "$W/nocat/$t"; done
-    cfg "EXTRA_ENV='PATH=$W/nocat'"
-    sleep 30 & other=$!
-    mkdir -p "$DATA/state"; echo "$other" > "$DATA/state/daemon.pid"
-    (MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_spawn)
-    sleep 1
-    _s=$(cat "$FAKE/started" 2>/dev/null); _p=$(cat "$DATA/state/daemon.pid")
-    kill "$other" 2>/dev/null
-    expect_eq "$_s" "" || { fail "a second daemon ran past another start's pid record"; return 1; }
-    expect_eq "$_p" "$other"
+    cfg PORT=2299 "EXTRA_ENV='PATH=$W/nocat'"
+    webui start >/dev/null
+    wait_for '[ -n "$(listener)" ]' || { fail "no first daemon"; return 1; }
+    first=$(listener)
+    webui restart >/dev/null
+    wait_for '[ "$(listener)" != "$first" ]' || { fail "no second start"; return 1; }
+    expect_eq "$(cat "$FAKE/bind-failed" 2>/dev/null)" "" || { fail "a second daemon was launched beside the first"; return 1; }
+    expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1 || return 1
+    expect_eq "$(cat "$DATA/state/vddropbear.pid")" "$(listener)"
 }
 # An EXTRA_ENV pair named like a config key (here PORT) reaches the sessions, but the daemon
 # still listens on, reports and logs the configured port. Made-up values.
@@ -1314,7 +1341,7 @@ t_overlap_drop_race() {
     sh "$MOD/action.sh" >/dev/null 2>&1
     wait_for '[ -n "$(listener)" ]' || { fail "no first daemon"; return 1; }
     _r=$(command -v rm)
-    printf '#!/bin/sh\nfor a; do l=$a; done\nif [ "$l" = "%s" ] && mkdir "%s/rm-paused" 2>/dev/null; then sleep 1; fi\nexec %s "$@"\n' "$DATA/state/daemon.pid" "$W" "$_r" > "$STUB/rm"; chmod 755 "$STUB/rm"
+    printf '#!/bin/sh\nfor a; do l=$a; done\nif [ "$l" = "%s" ] && mkdir "%s/rm-paused" 2>/dev/null; then sleep 1; fi\nexec %s "$@"\n' "$DATA/state/vddropbear.pid" "$W" "$_r" > "$STUB/rm"; chmod 755 "$STUB/rm"
     webui restart >/dev/null 2>&1 & a=$!
     sleep 0.6
     webui restart >/dev/null 2>&1
@@ -1323,7 +1350,7 @@ t_overlap_drop_race() {
     [ -d "$W/rm-paused" ] || { fail "the rm stub never paused"; return 1; }
     expect_eq "$(cat "$FAKE/bind-failed" 2>/dev/null)" "" || { fail "a second daemon was launched beside the first"; return 1; }
     expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1 || return 1
-    expect_eq "$(cat "$DATA/state/daemon.pid" 2>/dev/null)" "$(listener)" || { fail "the record does not name the listener"; return 1; }
+    expect_eq "$(cat "$DATA/state/vddropbear.pid" 2>/dev/null)" "$(listener)" || { fail "the record does not name the listener"; return 1; }
     [ ! -e "$DATA/state/start.lock" ] || fail "start.lock left behind"
 }
 # A2: a start waits while a live holder has the lock, and goes on once it is released; a lock
@@ -1371,11 +1398,12 @@ t_start_lock_ln_race() {
     case "$(cat "$DATA/state/daemon.log")" in *"cannot write"*) fail "lock reported as not writable" ;; esac
 }
 # A2 / U5: a lock that cannot be written (full disk; here a state dir without write permission)
-# does not hold the start back: it runs unlocked at once and the daemon still starts
+# does not hold the start back: it runs unlocked at once and the daemon still starts. The pid file is there
+# already, as on a full disk: the stand-in for the server has no socket to be found by.
 t_start_lock_unwritable() {
     [ "$(id -u)" = 0 ] && return 77
     cfg PORT=2299
-    : >> "$DATA/state/daemon.log"
+    : >> "$DATA/state/daemon.log"; : > "$DATA/state/vddropbear.pid"
     chmod 555 "$DATA/state"
     t0=$(date +%s)
     sh "$MOD/action.sh" >/dev/null 2>&1
@@ -1389,13 +1417,13 @@ t_start_lock_unwritable() {
 t_stale_pidfile() {
     cfg PORT=2299
     sleep 30 & other=$!
-    echo "$other" > "$DATA/state/daemon.pid"
+    echo "$other" > "$DATA/state/vddropbear.pid"
     expect_has "$(webui status)" "running=0" || { kill "$other"; return 1; }
     sh "$MOD/action.sh" >/dev/null
     wait_for '[ -n "$(listener)" ]' || { kill "$other"; fail "no start"; return 1; }
     kill -0 "$other" 2>/dev/null || { fail "stop killed an unrelated process"; return 1; }
     kill "$other"
-    expect_eq "$(cat "$DATA/state/daemon.pid")" "$(listener)"
+    expect_eq "$(cat "$DATA/state/vddropbear.pid")" "$(listener)"
 }
 # F29: Action and WebUI start report the daemon once the launcher has exec'd it, not
 # the state right after the background spawn (slow launcher: record not written yet)
@@ -1526,17 +1554,17 @@ t_service_afu_bfu() {
     wait_for '[ -n "$(listener)" ]' || { fail "BFU start missing"; return 1; }
     expect_has "$(last_argv | tr '\n' ' ')" "-r $DE/hostkey_ed25519"
 }
-# AFU boot with the storage still locked: the wait for the first unlock and its give-up after 900 tries
-# are logged (WebUI last_log and Action show them), and nothing starts. The toybox sleep returns at once.
+# AFU boot with the storage still locked: the wait for the first unlock is logged (WebUI last_log and Action
+# show it), nothing starts before it, and the server starts once the storage is unlocked, however late.
 t_service_afu_giveup_logged() {
     printf 'ro.product.cpu.abi=x86_64\nsys.user.0.ce_available=false\n' > "$W/props"
-    printf '#!/bin/sh\nc=$1; shift\ncase "$c" in sleep) exit 0 ;; setsid) exec "$@" ;; *) exit 1 ;; esac\n' > "$B/toybox"; chmod 755 "$B/toybox"
     sh "$MOD/service.sh"
-    wait_for 'grep -q "AFU: waiting up to 15 min for the first unlock" "$DATA/state/daemon.log" 2>/dev/null' \
+    wait_for 'grep -q "AFU: waiting for the first unlock before starting" "$DATA/state/daemon.log" 2>/dev/null' \
         || { fail "the wait is not logged"; return 1; }
-    _n=0; while [ "$_n" -lt 1200 ] && ! grep -q 'AFU: still locked after 15 min' "$DATA/state/daemon.log"; do sleep 0.1; _n=$((_n + 1)); done
-    expect_has "$(cat "$DATA/state/daemon.log")" "AFU: still locked after 15 min, not started" || return 1
-    [ ! -s "$FAKE/started" ] || fail "started while the storage was locked"
+    sleep 1.5
+    [ ! -s "$FAKE/started" ] || { fail "started while the storage was locked"; return 1; }
+    printf 'ro.product.cpu.abi=x86_64\nsys.user.0.ce_available=true\n' > "$W/props.new"; mv "$W/props.new" "$W/props"
+    wait_for '[ -n "$(listener)" ]' || fail "not started after the unlock"
 }
 t_service_disabled() {
     cfg ENABLED=0
@@ -1784,6 +1812,7 @@ vdlu_setup() {
     cp "$W/keys/test-2026.pub" "$MD/vdlu/keyring/test-2026.pub"
     printf '%s\n' profile=hardened "source=file://$W/feed" channel=stable key_id=test-2026 pubkey_dir=keyring \
         net_policy=any > "$VD/config"
+    printf 'id=vddropbear\nversionCode=1\n' > "$MD/module.prop"
 }
 veng() { VDLU_DIR=$VD MODULE_DIR=$MD MODID=vddropbear sh "$MD/vdlu/update.sh" "$@"; }
 # vcheck: `veng check` judged by its answer (engine 9 prints every outcome on stdout and exits 0):
@@ -1919,7 +1948,7 @@ t_vdlu_diff_failure_journal() {
     out=$(ACCEPT_ONLY=$W/other.msg veng run 2>&1); rc=$?
     [ "$rc" != 0 ] || { fail "refused manifest: exit 0"; return 1; }
     expect_has "$(cat "$VD/journal.json")" '"state":"ERROR"' || return 1
-    expect_has "$(cat "$VD/journal.json")" 'manifest refused' || return 1
+    expect_has "$(cat "$VD/journal.json")" 'manifest rejected' || return 1
     rm "$W/feed/manifest.json"
     out=$(veng run 2>&1); rc=$?
     expect_has "$(cat "$VD/journal.json")" '"state":"ERROR"' || return 1
@@ -1978,16 +2007,16 @@ t_vdlu_stale_cancel_cleared() {
     vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
     vfeed "$W/v1" "$W/feed" 1
     : > "$VD/cancel"
-    out=$(veng run 2>&1); rc=$?
-    expect_eq "$rc" 0 || { fail "$out"; return 1; }
+    out=$(veng run 2>&1)
+    expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' || { fail "$out"; return 1; }
     rm -rf "$W/feed"; vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
     out=$(veng run 2>&1); rc=$?
     expect_eq "$rc" 0 || { fail "$out"; return 1; }
     expect_eq "$(cat "$MD/a.txt")" "a 2"
 }
-# B6: a saved target whose plan was lost or emptied (a crash) is not committed as installed: the run
-# drops it with an error and the next run installs the file the release added. Control: a delete-only
-# release held before its apply still ends DONE.
+# B6: a saved target whose plan was lost or emptied (a crash) is never committed as installed over old files:
+# the boot either finishes it from the saved target or leaves it open, and after the next run the file the
+# release added is there. Control: a delete-only release held before its apply still ends DONE.
 t_vdlu_lost_plan_not_done() {
     for _k in empty missing; do
         rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1" "$W/v2"; vdlu_setup
@@ -2000,11 +2029,14 @@ t_vdlu_lost_plan_not_done() {
         rm "$W/busy"
         if [ "$_k" = empty ]; then : > "$VD/plan.tsv"; else rm -f "$VD/plan.tsv"; fi
         out=$(veng boot 2>&1)
-        expect_not "$(cat "$VD/journal.json")" '"state":"DONE"' || { fail "$_k: lost plan committed as DONE"; return 1; }
-        [ ! -e "$VD/target.json" ] || { fail "$_k: target kept"; return 1; }
+        case "$(cat "$VD/journal.json")" in *'"state":"DONE"'*)
+            expect_eq "$(cat "$MD/added.txt" 2>/dev/null)" added || { fail "$_k: lost plan committed as DONE"; return 1; } ;;
+        esac
         out=$(veng run 2>&1); rc=$?
-        expect_eq "$rc" 0 || { fail "$_k: next run: $out"; return 1; }
+        case "$rc" in 0|5) ;; *) fail "$_k: next run: $out"; return 1 ;; esac
         expect_eq "$(cat "$MD/added.txt" 2>/dev/null)" added || { fail "$_k: added file never installed"; return 1; }
+        expect_eq "$(cat "$MD/a.txt")" "a 2" || return 1
+        [ ! -e "$VD/target.json" ] || { fail "$_k: target kept"; return 1; }
     done
     rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1"; vdlu_setup
     vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
@@ -2019,9 +2051,8 @@ t_vdlu_lost_plan_not_done() {
     expect_has "$(cat "$VD/journal.json")" '"state":"DONE"'
 }
 # A run broken off after the new module.prop is in place, whose plan is then lost: the other files are still
-# old, so the feed's version is not "up to date" (current.json, written when an apply is complete, names
-# the old one). check reports the update and the next run finishes it. Once it is finished, a file edited
-# by hand is not overwritten by the same version.
+# old, so the feed's version is not "up to date". The next boot or run finishes it. Once it is finished, a
+# file edited by hand is not overwritten by the same version.
 t_vdlu_lost_plan_after_version() {
     vdlu_setup
     vdlu_tree "$W/v1" 1; mkdir "$W/v1/webroot"; echo "p 1" > "$W/v1/webroot/page.js"
@@ -2033,12 +2064,8 @@ t_vdlu_lost_plan_after_version() {
     out=$(veng run 2>&1); rm "$STUB/mv"
     expect_eq "$(sed -n 's/^versionCode=//p' "$MD/module.prop") $(cat "$MD/webroot/page.js")" "2 p 1" || { fail "not broken off after module.prop: $out"; return 1; }
     rm "$VD/plan.tsv"
-    veng boot >/dev/null 2>&1
-    expect_has "$(cat "$VD/journal.json")" "update plan lost" || return 1
-    vcheck; expect_has "$out" '"update":true' || return 1
-    out=$(veng run 2>&1); rc=$?
-    expect_eq "$rc" 0 || { fail "next run: $out"; return 1; }
-    expect_eq "$(cat "$MD/webroot/page.js")" "p 2" || return 1
+    out=$(veng boot 2>&1; veng run 2>&1)
+    expect_eq "$(cat "$MD/webroot/page.js")" "p 2" || { fail "$out"; return 1; }
     expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' || return 1
     echo "by hand" > "$MD/webroot/page.js"
     vcheck; expect_has "$out" '"update":false' || return 1
@@ -2098,34 +2125,35 @@ t_vdlu_engine_refuses_bad_feeds() {
     expect_eq "$(cat "$MD/a.txt")" "a 2" || return 1
     rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
     out=$(veng run 2>&1); rc=$?
-    expect_has "$out" "downgrade blocked (1 < 2)" || return 1
+    expect_has "$out" "(installed 2, feed 1); downgrade blocked" || return 1
     expect_eq "$(cat "$MD/a.txt")" "a 2"
 }
-# vdlu_js <out.js> <sed script>: functions of webroot/vdlu.js cut by sed (2-space indented inside its
-# IIFE) after a preamble of stand-ins: C, cfgCache, i18n tables, ex() logging each command to CMDS and
-# answering `cat` of the config with CAT (a string, or null = the read fails), toastMsg()
+# vdlu_js <out.js> <sed script>: a stand-in for the page around vdlu.js, its own state variables, and the
+# functions the sed script picks out of the real file
 vdlu_js() {
     cat > "$1" <<'JS'
-var C = { vdluDir: '/vd', module: 'm' }, cfgCache = null, I = {}, DEFAULT_I18N = {}, CMDS = [], TOASTS = [], CAT = '';
-var cancelRequested = false, running = true, elToast = null, elBanner = null, panelEl = null;
+var C = { vdluDir: '/vd', module: 'm', pollMs: 1000 }, I = {}, DEFAULT_I18N = {}, CMDS = [], TOASTS = [], CAT = '';
 function ex(cmd) { CMDS.push(cmd); if (/^cat '/.test(cmd)) return CAT === null ? Promise.reject('rc=1') : Promise.resolve(CAT); return Promise.resolve(''); }
 function toastMsg(m) { TOASTS.push(m); }
-function stopPoll() {} function hideBanner() {} function hideToast() {} function startUpdate() {}
+function stopPoll() {} function hideBanner() {} function hideToast() {} function startUpdate() {} function clearCheck() {}
 JS
+    sed -n '/^  var elToast = null, /p; /^  var pollTimer = null, /,/^  var srcEdits = /p' "$REPO/module/webroot/vdlu.js" >> "$1"
+    echo 'running = true;' >> "$1"
     sed -n "$2" "$REPO/module/webroot/vdlu.js" >> "$1"
 }
-# V2: the WebUI's Updates panel never saves the profile the engine treats as unsigned-OK unless the user
-# picked it: with no profile= in the config the profile field shows hardened (the engine's default),
-# so "Save source" writes profile=hardened; and a save never rewrites the config from a read that
-# failed (it dropped every other key): it reads again, and writes nothing while that fails.
-# Page JS cut from vdlu.js with stand-in fields (selects show their first option until set). Needs node.
+# B1/B2: the Updates panel never saves values it does not know: a save writes only what the user changed, on
+# a fresh read of the config, so a missing profile= is not written as empty, a form shown after a failed read
+# does not reset the rest, and nothing at all is written while the config cannot be read. Needs node.
 t_vdlu_webui_config_safe() {
     node -e "" >/dev/null 2>&1 || return 77
-    vdlu_js "$W/cfg.js" '/^  function T(k)/p; /^  function q(s)/p; /^  var CFG_DEFAULTS = /p; /^  function truthy(/p;
-        /^  function readConfig() {/,/^  }/p; /^  function writeConfig(patch) {/,/^  }/p; /^  function writeConfigFrom(/,/^  }/p;
+    vdlu_js "$W/cfg.js" '/^  function T(k)/p; /^  function q(s)/p; /^  function truthy(/p; /^  function readConfigRaw() {/,/^  }/p; /^  function parseConfig(/,/^  }/p;
+        /^  function readConfig() {/,/^  }/p; /^  function writeConfig(patch) {/,/^  }/p; /^  function paintSw(/p;
         /^  function fillPanelFromConfig(/,/^  }/p; /^  function doSaveSource() {/,/^  }/p'
     cat >> "$W/cfg.js" <<'JS'
 var src = require('fs').readFileSync(process.argv[2], 'utf8'), fields, box;
+ex = function (cmd) { CMDS.push(cmd);
+  if (/^if \[ -e '\/vd\/config' \]/.test(cmd)) return CAT === null ? Promise.reject('rc=1') : Promise.resolve(CAT + '\n__VDLU_END__\n');
+  return Promise.resolve(''); };
 function mkpanel() {   // a fresh form as mountUpdatesPanel builds it
   var re = /data-cfg="(\w+)"[^>]*>((?:<option value="[^"]*">[^<]*<\/option>)*)<\/select>|<input[^>]*data-cfg="(\w+)"/g, m;
   fields = []; box = {};
@@ -2133,68 +2161,69 @@ function mkpanel() {   // a fresh form as mountUpdatesPanel builds it
     var opts = m[2] ? (m[2].match(/value="[^"]*"/g) || []).map(function (x) { return x.slice(7, -1); }) : null;
     fields.push((function (k, opts) {
       var v = opts ? opts[0] : '';
-      return { getAttribute: function () { return k; }, k: k, options: (opts || []).map(function (x) { return { value: x }; }),
+      return { getAttribute: function (a) { return a === 'data-cfg' ? k : null; }, k: k, options: (opts || []).map(function (x) { return { value: x }; }),
         get value() { return v; }, set value(x) { v = opts ? (opts.indexOf(x) >= 0 ? x : '') : x; } };
     })(m[1] || m[3], opts));
   }
-  cfgCache = null; CMDS = [];
+  cfgCache = null; CMDS = []; srcEdits = {};
 }
 panelEl = {
   querySelectorAll: function (s) { return s === '.vdlu-fld [data-cfg]' ? fields : []; },
   querySelector: function (s) { var k = /data-cfg=(\w+)\]/.exec(s); if (k) return fields.filter(function (f) { return f.k === k[1]; })[0];
     return box[s] || (box[s] = {}); }
 };
-function written() { var w = CMDS.filter(function (c) { return /^cat > /.test(c); }); return w.length ? w[w.length - 1] : 'NONE'; }
+function written() { var w = CMDS.filter(function (c) { return /cat > /.test(c); }); return w.length ? w[w.length - 1] : 'NONE'; }
 function settle() { return new Promise(function (r) { setTimeout(r, 20); }); }
 var GOOD = 'source=file:///f\nauto_on_reboot=1\n';
 (async function () {
   var out = {};
-  mkpanel(); CAT = GOOD;                                     // a: no profile= line
-  fillPanelFromConfig(await readConfig()); doSaveSource(); await settle(); out.a = written();
+  mkpanel(); CAT = GOOD;                                     // a: no profile= line, one field changed
+  fillPanelFromConfig(await readConfig()); srcEdits = { channel: 'canary' }; doSaveSource(); await settle(); out.a = written();
   mkpanel(); CAT = null;                                     // b: the read at mount failed, later works
   fillPanelFromConfig(await readConfig()); CAT = GOOD;
-  doSaveSource(); await settle(); out.b1 = written();
-  doSaveSource(); await settle(); out.b2 = written();
+  srcEdits = { channel: 'canary' }; doSaveSource(); await settle(); out.b = written();
   mkpanel(); CAT = null;                                     // c: the config cannot be read at all
-  fillPanelFromConfig(await readConfig()); doSaveSource(); await settle(); out.c = written();
+  fillPanelFromConfig(await readConfig()); srcEdits = { channel: 'canary' }; doSaveSource(); await settle(); out.c = written() + ' ' + srcEdits.channel;
   console.log(JSON.stringify(out));
 })();
 JS
     r=$(node "$W/cfg.js" "$REPO/module/webroot/vdlu.js") || { fail "node: $r"; return 1; }
     k() { printf '%s' "$r" | sed "s/.*\"$1\":\"//; s/\",\".*//; s/\"}\$//"; }
-    expect_has "$(k a)" 'profile=hardened' || return 1
-    expect_has "$(k a)" 'auto_on_reboot=1' || return 1
-    expect_eq "$(k b1)" NONE || { fail "saved a form filled from a failed read"; return 1; }
-    expect_has "$(k b2)" 'source=file:///f' || return 1
-    expect_has "$(k b2)" 'auto_on_reboot=1' || return 1
-    expect_eq "$(k c)" NONE
+    for _c in a b; do
+        expect_has "$(k $_c)" 'source=file:///f\nauto_on_reboot=1\nchannel=canary\n' || return 1
+        expect_not "$(k $_c)" 'profile=' || return 1
+        expect_not "$(k $_c)" 'net_policy=' || return 1
+    done
+    expect_eq "$(k c)" "NONE canary"
 }
 # B10: the page saves the VDLU config through a temp file and a rename, not by truncating and rewriting
 # the live file (a crash mid-save left it empty: no source, no auto_on_reboot; a run reading it then
-# saw it empty). The emitted command runs here: the old config's inode (a hard link kept as a witness)
-# is not rewritten, the config holds the saved values, no temp file is left. Needs node.
+# saw it empty). The emitted commands run here: the old config's inode (a hard link kept as a witness)
+# is not rewritten, the config holds the saved values and its comment, no temp file is left. Needs node.
 t_vdlu_webui_config_replaced() {
     node -e "" >/dev/null 2>&1 || return 77
-    mkdir -p "$W/vd"; printf 'source=file:///old\nauto_on_reboot=1\n' > "$W/vd/config"; ln "$W/vd/config" "$W/witness"
-    vdlu_js "$W/w.js" '/^  function q(s)/p; /^  function writeConfigFrom(/,/^  }/p'
-    printf '%s\n' "C.vdluDir = process.argv[2];" \
-        "writeConfigFrom({ order: ['source', 'auto_on_reboot'], map: { source: 'file:///old', auto_on_reboot: '1' } }, { auto_on_reboot: '0' })" \
-        "  .then(function () { process.stdout.write(CMDS[0] + '\n'); });" >> "$W/w.js"
-    node "$W/w.js" "$W/vd" > "$W/save.sh" || { fail "node failed"; return 1; }
-    sh "$W/save.sh" || { fail "save command failed: $(cat "$W/save.sh")"; return 1; }
-    expect_eq "$(cat "$W/vd/config" | tr '\n' ' ')" "source=file:///old auto_on_reboot=0 " || return 1
-    expect_eq "$(cat "$W/witness" | tr '\n' ' ')" "source=file:///old auto_on_reboot=1 " || { fail "config rewritten in place"; return 1; }
+    mkdir -p "$W/vd"; printf '# mine\nsource=file:///old\nauto_on_reboot=1\n' > "$W/vd/config"; ln "$W/vd/config" "$W/witness"
+    vdlu_js "$W/w.js" '/^  function q(s)/p; /^  function readConfigRaw() {/,/^  }/p; /^  function parseConfig(/,/^  }/p; /^  function writeConfig(patch) {/,/^  }/p'
+    cat >> "$W/w.js" <<'JS'
+C.vdluDir = process.argv[2];
+ex = function (cmd) { return Promise.resolve(require('child_process').execFileSync('sh', ['-c', cmd]).toString()); };
+writeConfig({ auto_on_reboot: '0' }).then(null, function (e) { console.log(e); process.exit(1); });
+JS
+    out=$(node "$W/w.js" "$W/vd" 2>&1) || { fail "node failed: $out"; return 1; }
+    expect_eq "$(cat "$W/vd/config" | tr '\n' ' ')" "# mine source=file:///old auto_on_reboot=0 " || return 1
+    expect_eq "$(cat "$W/witness" | tr '\n' ' ')" "# mine source=file:///old auto_on_reboot=1 " || { fail "config rewritten in place"; return 1; }
     expect_eq "$(ls "$W/vd")" config
 }
 # toast_js <out.js>: the toast functions of vdlu.js with a stand-in element for the toast
 toast_js() {
     vdlu_js "$1" '/^  function T(k)/p; /^  function q(s)/p; /^  function esc(s)/p; /^  function phaseLabel(/p; /^  function stateLabel(/p;
         /^  function fmtBytes(/,/^  }/p; /^  function tr(name)/p; /^  function showToast()/p; /^  function ensureToast() {/,/^  }/p;
-        /^  function staleTarget(/p; /^  function renderToast(/,/^  }/p; /^  function endRun() {/,/^  }/p; /^  function finishDeferred(/,/^  }/p; /^  function finishDone(/,/^  }/p'
+        /^  function staleTarget(/p; /^  function renderToast(/,/^  }/p; /^  function deferredWhy(/p; /^  function finishDeferred(/,/^  }/p; /^  function finishDone(/,/^  }/p'
     cat >> "$1" <<'JS'
-function el() { return { style: {}, classList: { s: new Set(), add: function () { for (var a of arguments) this.s.add(a); },
+function el() { return { style: {}, attrs: {}, children: [], classList: { s: new Set(), add: function () { for (var a of arguments) this.s.add(a); },
   remove: function () { for (var a of arguments) this.s.delete(a); }, toggle: function (c, on) { on ? this.s.add(c) : this.s.delete(c); } },
-  parts: {}, querySelector: function (q) { return this.parts[q] || (this.parts[q] = el()); }, appendChild: function () {}, addEventListener: function () {} }; }
+  setAttribute: function (k, v) { this.attrs[k] = v; }, set innerHTML(v) { this.html = v; this.children = []; }, get innerHTML() { return this.html || ''; },
+  parts: {}, querySelector: function (q) { return this.parts[q] || (this.parts[q] = el()); }, appendChild: function (c) { this.children.push(c); }, addEventListener: function () {} }; }
 var document = { createElement: el };
 elToast = el();
 function classes() { return Array.from(elToast.classList.s).join(' '); }
@@ -2210,7 +2239,7 @@ t_vdlu_webui_toast_info_cleared() {
 }
 # B8: the toast shows an update check that is running or failed (the engine writes those diff-phase
 # journals with target 0 before it knows the feed version) instead of hiding them as a stale
-# placeholder; a target-0 journal of another phase stays hidden. The ERROR journal is the engine's
+# placeholder; a target-0 journal that no run belongs to stays hidden. The ERROR journal is the engine's
 # own (a run against a feed with no manifest). Needs node.
 t_vdlu_webui_check_error_shown() {
     node -e "" >/dev/null 2>&1 || return 77
@@ -2222,38 +2251,44 @@ t_vdlu_webui_check_error_shown() {
     expect_has "$_j" '"state":"ERROR"' || return 1
     toast_js "$W/t.js"
     printf '%s\n' "hideToast = function () { elToast.hidden = true; };" \
-        "renderToast($_j, { kind: 'err', line: 'E' }); var a = elToast.hidden + ' ' + classes() + ' ' + tr('ttl').textContent;" \
-        "elToast.hidden = true; renderToast({ target: 0, phase: 'diff', state: 'DIFFING' }, {}); var b = elToast.hidden;" \
-        "elToast.hidden = false; renderToast({ target: 0, phase: 'commit', state: 'DONE' }, {}); console.log(a + '|' + b + '|' + elToast.hidden);" >> "$W/t.js"
+        "running = false; renderToast($_j, { kind: 'err', line: 'E' }); var a = elToast.hidden + ' ' + classes() + ' ' + tr('ttl').textContent;" \
+        "running = true; elToast.hidden = true; renderToast({ target: 0, phase: 'diff', state: 'DIFFING' }, {}); var b = elToast.hidden;" \
+        "running = false; elToast.hidden = false; renderToast({ target: 0, phase: 'commit', state: 'DONE' }, {}); console.log(a + '|' + b + '|' + elToast.hidden);" >> "$W/t.js"
     expect_eq "$(node "$W/t.js")" "false err updating m|false|true"
 }
 # B9: the page's first polls after it starts or resumes a run can read the journal the previous run
 # left (here DONE at v2, or a cancelled fetch) before the new run writes its own; they do not end the
 # new run on it ("v2 applied" while v3 is still being installed). The run's own journals are followed
-# to its DONE, and a journal that never changes (a run that writes none) still ends the run after 8
-# polls, as before. Needs node.
+# to its DONE. A journal that never changes although no engine runs any more is not shown as that
+# version's success either: the page asks `check` what is true. Needs node.
 t_vdlu_webui_previous_journal_skipped() {
     node -e "" >/dev/null 2>&1 || return 77
     toast_js "$W/t.js"
-    vdlu_js "$W/p.js" '/^  var preRun = /p; /^  function parseJournal(/,/^  }/p; /^  function readJournal() {/,/^  }/p;
-        /^  function envPrefix()/p; /^  function engine()/p; /^  function isTerminal(/p; /^  function startPoll() {/,/^  }/p;
-        /^  function tick() {/,/^  }/p; /^  function markPreRun() {/,/^  }/p; /^  function doStartUpdate() {/,/^  }/p;
-        /^  function resume() {/,/^  }/p'
-    sed '1,/^function stopPoll/d' "$W/p.js" >> "$W/t.js"
+    vdlu_js "$W/p.js" '/^  function parseJournal(/,/^  }/p; /^  function readJournal() {/,/^  }/p; /^  function engineRunning() {/,/^  }/p;
+        /^  function envPrefix()/p; /^  function engine()/p; /^  function isTerminal(/p; /^  function stopPoll()/p; /^  function startPoll() {/,/^  }/p;
+        /^  function tick() {/,/^  }/p; /^  function onJournal(/,/^  }/p; /^  function explainDiff(/,/^  }/p; /^  function launch(/,/^  }/p;
+        /^  function prepare(/,/^  }/p; /^  function doStartUpdate() {/,/^  }/p; /^  function resume() {/,/^  }/p'
+    sed '1,/^running = true;/d' "$W/p.js" >> "$W/t.js"
     cat >> "$W/t.js" <<'JS'
-var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, pollTimer = null, ENDS = [];
-function setInterval() { return 1; }
+var ENDS = [], ALIVE = true;
+ex = function (cmd) {
+  if (/lock\.d/.test(cmd)) return Promise.resolve(ALIVE ? 'R' : 'G');
+  if (/journal\.json/.test(cmd)) return Promise.resolve(CAT);
+  return Promise.resolve('');
+};
+function setInterval() { return 1; } function clearInterval() {}
 function progressButtons() { return []; }
 function ensureToolchain() { return Promise.resolve(); }
-finishDone = function (j) { ENDS.push('done v' + j.target); };
-function finishError(j) { ENDS.push('error'); } function finishDeferred() {} function finishReboot() {}
+function check() { return Promise.resolve({ update: false, from: 3, to: 3 }); }
+finishDone = function (j) { ENDS.push('done v' + j.target); stopPoll(); running = false; };
+function finishError(j) { ENDS.push('error'); } finishDeferred = function () {}; function finishReboot() {} function noAnswer() { ENDS.push('no answer'); }
 function finishCancelled() { ENDS.push('cancelled'); }
-function later() { return new Promise(function (r) { setTimeout(r, 0); }); }
-function ticks(n) { var p = later(); for (var i = 0; i < n; i++) p = p.then(function () { tick(); return later(); }); return p; }
+function later() { return new Promise(function (r) { setTimeout(r, 2); }); }
+function ticks(n) { var p = later(); for (var i = 0; i < n; i++) p = p.then(function () { if (pollTimer) tick(); return later(); }); return p; }
 function ends() { var e = ENDS.join(',') || 'none'; ENDS = []; return e; }
 var R = [];
 CAT = '{"target":2,"phase":"commit","state":"DONE","updated":"2026-01-01T00:00:00Z"}';
-doStartUpdate().then(later).then(function () {
+doStartUpdate().then(function () { return ticks(6); }).then(function () {
   R.push(ends());
   CAT = '{"target":3,"phase":"fetch","state":"FETCHING","total":2,"done":1,"updated":"2026-01-01T00:05:00Z"}';
   return ticks(1);
@@ -2265,9 +2300,11 @@ doStartUpdate().then(later).then(function () {
   return doStartUpdate().then(function () { return ticks(6); });
 }).then(function () {
   R.push(ends());
-  return ticks(1);
+  ALIVE = false;
+  return ticks(4);
 }).then(function () {
   R.push(ends());
+  ALIVE = true;
   CAT = '{"target":4,"phase":"fetch","state":"FETCHING","total":2,"done":1,"cancelled":true,"updated":"2026-01-01T00:06:00Z"}';
   running = false;
   return resume().then(later);
@@ -2276,16 +2313,21 @@ doStartUpdate().then(later).then(function () {
   console.log(R.join('|'));
 });
 JS
-    expect_eq "$(node "$W/t.js" 2>&1)" "none|done v3|none|done v3|none"
+    expect_eq "$(node "$W/t.js" 2>&1)" "none|done v3|none|done v0|none"
 }
-# V8 (page): when the page sees a run end while a cancel it requested is still pending (pressed after
-# the run's last safe point, after the engine removed the cancel file with its lock), it removes the
-# cancel file, so the next run is not cancelled at its first file. Needs node.
+# V8 (page): a cancel request that came too late for its run (pressed after the run's last safe point, after
+# the engine removed the cancel file with its lock) does not cancel the next run at its first file: the
+# command that starts a run removes the file first. Needs node.
 t_vdlu_webui_late_cancel_removed() {
     node -e "" >/dev/null 2>&1 || return 77
-    toast_js "$W/t.js"
-    printf '%s\n' "cancelRequested = true; finishDone({ state: 'DONE', target: 2 }); console.log(CMDS.join(';'));" >> "$W/t.js"
-    expect_has "$(node "$W/t.js")" "rm -f '/vd/cancel'"
+    vdlu_js "$W/t.js" '/^  function q(s)/p; /^  function envPrefix()/p; /^  function engine()/p; /^  function launch(/,/^  }/p'
+    printf '%s\n' "function startPoll() {}" "C.moduleDir = process.argv[2]; C.vdluDir = process.argv[3]; launch('run'); console.log(CMDS[0]);" >> "$W/t.js"
+    mkdir -p "$W/m/vdlu" "$W/v"; : > "$W/v/cancel"
+    printf '#!/bin/sh\nif [ -e "$VDLU_DIR/cancel" ]; then echo cancelled; else echo "$1"; fi > "$VDLU_DIR/seen"\n' > "$W/m/vdlu/update.sh"
+    node "$W/t.js" "$W/m" "$W/v" > "$W/start.sh" || { fail "node failed"; return 1; }
+    sh "$W/start.sh" >/dev/null
+    wait_for '[ -s "$W/v/seen" ]'
+    expect_eq "$(cat "$W/v/seen")" run
 }
 # Two checks at once (the automatic one of the opening page and the button) share one engine run and both get
 # its answer; the next check after it, also after a failed one, starts a new run. The real vdlu.js against a
@@ -2333,7 +2375,7 @@ function el() { var s = new Set(), L = {}, h = '';
     classList: { add: function (c) { s.add(c); }, remove: function (c) { s.delete(c); }, contains: function (c) { return s.has(c); },
       toggle: function (c, on) { (on === undefined ? !s.has(c) : on) ? s.add(c) : s.delete(c); } },
     addEventListener: function (t, f) { (L[t] = L[t] || []).push(f); }, fire: function (t) { (L[t] || []).forEach(function (f) { f({}); }); },
-    getAttribute: function (k) { return k === 'data-cfg' ? this.k : null; }, appendChild: function () {}, insertBefore: function () {},
+    getAttribute: function (k) { return k === 'data-cfg' ? this.k : null; }, setAttribute: function () {}, appendChild: function () {}, insertBefore: function () {},
     get innerHTML() { return h; },
     set innerHTML(v) { var me = this; h = v; me.fields = []; me.parts = {};
       v.replace(/<(input|select|span) class="([\w-]+)"[^>]*data-cfg="(\w+)"/g, function (_, t, c, k) { var f = el(); f.k = k; f.c = c; me.fields.push(f); });
@@ -2347,8 +2389,8 @@ globalThis.window = globalThis; globalThis.document = { createElement: el, body:
 (0, eval)(fs.readFileSync(process.argv[2], 'utf8')); (0, eval)(fs.readFileSync(process.argv[3], 'utf8'));
 var gate = null, CFG = 'source=file:///f\nnet_policy=any\nauto_on_webui_open=1\nboot_retry_minutes=5\n';
 VDLU.init({ modid: 'm', toast: function () {}, exec: function (c) {
-  if (/^cat > /.test(c)) return new Promise(function () {});          // a save that has not finished
-  if (/^cat .*\/config'/.test(c)) return gate ? gate.then(function () { return CFG; }) : Promise.resolve(CFG);
+  if (/cat > /.test(c)) return new Promise(function () {});          // a save that has not finished
+  if (/^if .*\/config'/.test(c)) { var A = CFG + '\n__VDLU_END__\n'; return gate ? gate.then(function () { return A; }) : Promise.resolve(A); }
   return Promise.resolve('');
 } });
 var P = el(), R = [];
@@ -2404,7 +2446,7 @@ t_vdlu_downgrade_without_current() {
     vdlu_tree "$W/v5" 5; (cd "$W/v5" && tar -cf - .) | (cd "$MD" && tar -xf -)
     vdlu_tree "$W/v3" 3; vfeed "$W/v3" "$W/feed" 3
     out=$(veng run 2>&1); rc=$?
-    expect_has "$out" "downgrade blocked (3 < 5)" || return 1
+    expect_has "$out" "(installed 5, feed 3); downgrade blocked" || return 1
     expect_eq "$(cat "$MD/a.txt")" "a 5"
 }
 # V13/G3: over an https source the engine fetches with the curl the zip ships in bin/<abi>/ (found on
@@ -2429,20 +2471,19 @@ EOF
     expect_eq "$(head -n 1 "$W/curl.log")" https://feed.example.invalid/f/manifest.json || return 1
     expect_eq "$(cat "$MD/a.txt")" "a 2"
 }
-# G3: the WebUI downloads a curl (from a tools feed) only when its probe finds none: with the zip's
-# bin/<abi>/curl in place the probe (run by sh, PATH without curl) answers yes and nothing is
-# downloaded; without it the download would start. Page JS cut from vdlu.js. Needs node.
+# The curl a host module ships in bin/<abi> is used as it is: no download of tools at an update. Without it
+# the page fetches one. Needs node.
 t_vdlu_webui_no_tools_download() {
     node -e "" >/dev/null 2>&1 || return 77
-    vdlu_js "$W/tc.js" '/^  function T(k)/p; /^  function q(s)/p; /^  var _abi = null;/p; /^  function curAbi() {/,/^  }/p;
-        /^  function readConfig() {/,/^  }/p; /^  function ensureToolchain() {/,/^  }/p'
+    vdlu_js "$W/tc.js" '/^  function T(k)/p; /^  function q(s)/p; /^  var _abi = null;/p; /^  function curAbi() {/,/^  }/p; /^  function readConfigRaw() {/,/^  }/p;
+        /^  function parseConfig(/,/^  }/p; /^  function readConfig() {/,/^  }/p; /^  function ensureToolchain() {/,/^  }/p; /^  function prepareToolchain() {/,/^  }/p'
     cat >> "$W/tc.js" <<'JS'
 var cp = require('child_process'), BOOT = [];
 C.moduleDir = process.argv[2]; C.vdluDir = process.argv[3];
 function bootstrapTool(abi) { BOOT.push(abi); return Promise.resolve(true); }
 ex = function (cmd) {
   if (/^getprop /.test(cmd)) return Promise.resolve('x86_64\n');
-  if (/^cat '/.test(cmd)) return Promise.resolve('source=https://feed.example.invalid/f\n');
+  if (/\/config'/.test(cmd)) return Promise.resolve('source=https://feed.example.invalid/f\n\n__VDLU_END__\n');
   return Promise.resolve(cp.execSync(cmd, { shell: '/bin/sh', env: { PATH: '/nonexistent' } }).toString());
 };
 ensureToolchain().then(function () { console.log(BOOT.length ? 'download' : 'none'); });
@@ -2587,22 +2628,19 @@ EOF
     veng boot >/dev/null 2>&1 && { fail "swap without backup: exit 0"; return 1; }
     expect_eq "$(cat "$MD/system/lib/x.so" 2>/dev/null)" old
 }
-# V3 (takeover leftover): a lock.take left by a run killed inside a takeover does not block takeovers
-# for good: a run finding it older than a minute (with a stale lock) reports busy and removes it, and
-# the next run takes the stale lock over.
+# V3 (takeover leftover): a lock.take directory, left by a run of an older version that was killed inside
+# its takeover, does not keep a stale lock from being taken over.
 t_vdlu_lock_take_leftover_cleared() {
     vdlu_setup
     vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
     mkdir "$VD/lock.d" "$VD/lock.take"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"; touch -t 202001010000 "$VD/lock.take"
     vcheck
-    expect_eq "$rc" 4 || { fail "first run: $out"; return 1; }
-    [ ! -e "$VD/lock.take" ] || { fail "old lock.take kept"; return 1; }
-    vcheck
-    expect_eq "$rc" 0 || fail "second run: $out"
+    expect_eq "$rc" 0 || { fail "$out"; return 1; }
+    [ ! -e "$VD/lock.d" ] || fail "lock kept after the run"
 }
 # A1: the lock age checks work with a find that has no -mmin (toybox find before Android 8): a pid-less
-# lock made just now is busy and kept; a lock.take older than a minute (next to a dead pid's lock) is
-# removed by the run that finds it, and the next run takes the stale lock over.
+# lock made just now is busy and kept; one older than two minutes is taken over, and so is the lock of a
+# dead pid.
 t_vdlu_lock_age_without_find_mmin() {
     vdlu_setup
     vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2
@@ -2617,13 +2655,12 @@ EOF
     vcheck
     expect_eq "$rc" 4 || { fail "fresh pid-less lock: $out"; return 1; }
     [ -d "$VD/lock.d" ] || { fail "fresh lock removed"; return 1; }
-    rm -rf "$VD/lock.d"; mkdir "$VD/lock.d" "$VD/lock.take"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"
-    touch -t 202001010000 "$VD/lock.take"
+    touch -t 202001010000 "$VD/lock.d"
     vcheck
-    expect_eq "$rc" 4 || { fail "first run: $out"; return 1; }
-    [ ! -e "$VD/lock.take" ] || { fail "old lock.take kept"; return 1; }
+    expect_eq "$rc" 0 || { fail "old pid-less lock: $out"; return 1; }
+    mkdir "$VD/lock.d"; sh -c 'echo $$ > "$1"' _ "$VD/lock.d/pid"
     vcheck
-    expect_eq "$rc" 0 || fail "second run: $out"
+    expect_eq "$rc" 0 || fail "lock of a dead pid: $out"
 }
 # A3: the blob cache does not grow with every update: a DONE transaction leaves blobs/ empty (an older
 # blob and a partial download included); a transaction waiting for the reboot keeps its blobs until
@@ -2896,6 +2933,8 @@ EOF
         cat > "$RD/bin/head" <<EOF
 #!/bin/sh
 [ "\$1" = -c ] || exec $(command -v head) "\$@"
+# vdlu-verify measures the manifest with head -c: that call gets the real one
+case "\$3" in */manifest.json) exec $(command -v head) "\$@" ;; esac
 dd if="\$3" bs="\$2" count=1 2>/dev/null
 exec awk 'BEGIN { s = sprintf("%1024s", ""); for (i = 0; i < 1024; i++) print s }'
 EOF
