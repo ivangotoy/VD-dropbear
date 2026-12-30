@@ -5090,6 +5090,8 @@ for n in $DEF $ALSO; do nai $i "$(kind "$n")" "${n#v4-}" "$(kind "$n")"; i=$((i 
 EOF
     for _t in ping ping6 nc wget nslookup svc; do printf '#!/bin/sh\necho "%s $*" >> "%s/loud"\nexit 1\n' "$_t" "$W" > "$STUB/$_t"; chmod 755 "$STUB/$_t"; done
     chmod 755 "$STUB/curl" "$STUB/ip" "$STUB/dumpsys"
+    [ -z "${VNET_V6:-}" ] || sed -i '/^own() {/a\
+    case "$1" in wlan0|rmnet_data1) [ "$F" = 4 ] || echo "default via fe80::1 dev $1 table $1 proto static metric 1024 pref medium"; return ;; esac' "$STUB/ip"
 }
 # vnet <default network|none> [vpn|-] [other networks that are up|-] [mode] [file]: v4-X = X with IPv6 only and
 # the 464XLAT interface v4-X; mode 16 or 8 = the rules of that Android, get = an `ip` that knows nothing but
@@ -5267,10 +5269,319 @@ t_vdlu_net_check_and_file_source_free() {
         expect_eq "$_n: $(cat "$MD/a.txt")" "$_n: a 2" || return 1
     done
 }
+# --- cases: what a hasty repair of these faults would break -------------------------
+# A line with a blank before the Windows line end (PORT=2299 <CR><LF>), or continued with a backslash, is read
+# too. A repair that takes the CR out of the values only after the shell has read the file leaves the CR as a command
+# word there: the setting then counts for that one command and is lost without a word.
+t_config_crlf_blank_before_end() {
+    printf '%s \r\n' ENABLED=1 PORT=2299 "HOME_DIR='/data/adb/x'" KEEPALIVE=30 > "$DATA/config"
+    printf 'RECEIVE_WINDOW=65\\\r\n536\r\n' >> "$DATA/config"
+    for e in PORT=2299 HOME_DIR=/data/adb/x KEEPALIVE=30 RECEIVE_WINDOW=65536; do
+        g=$(val "${e%%=*}")
+        [ "$g" = "${e#*=}" ] || { fail "${e%%=*} is read as [$g], the file says [${e#*=}]"; return 1; }
+    done
+    webui restart >/dev/null 2>&1; next_daemon "" || { fail "no server with this config"; return 1; }
+    case "$(last_argv)" in *"127.0.0.1:2299"*) ;; *) fail "the server does not listen on the port of the file"; return 1 ;; esac
+}
+
+# A config with LF line ends reads as before, blanks at a line's end included: an escaped blank at the end of a value,
+# and blanks at the end of the first line of a quoted value over two lines. A repair that trims all white space at the
+# line ends, not only the CR, changes both.
+t_config_lf_blanks_kept() {
+    nl='
+'
+    printf '%s\n' 'HOME_DIR=/data/adb/a\ ' "EXTRA_ENV='FOO=one  " "two'" PORT=2299 > "$DATA/config"
+    g=$(val HOME_DIR; echo .); [ "$g" = "/data/adb/a ." ] || { fail "HOME_DIR is read as [${g%.}], the file says [/data/adb/a ]"; return 1; }
+    g=$(val EXTRA_ENV); [ "$g" = "FOO=one  ${nl}two" ] || { fail "EXTRA_ENV is read as [$g], blanks inside its quotes are gone"; return 1; }
+    g=$(val PORT); [ "$g" = 2299 ] || { fail "PORT is read as [$g]"; return 1; }
+}
+
+# A config whose first line ends in LF and later ones in CR LF (lines from Windows added below what the page wrote)
+# starts the server with its values. A repair that looks at the first line only to tell a Windows file misses it.
+t_config_crlf_below_lf() {
+    printf "# VD Dropbear configuration, written by the WebUI. KEY='value'.\n" > "$DATA/config"
+    printf '%s\r\n' ENABLED=1 PORT=2299 >> "$DATA/config"
+    g=$(val PORT); [ "$g" = 2299 ] || { fail "PORT is read as [$(printf '%s' "$g" | tr '\r' '~')], ~ is a CR"; return 1; }
+    g=$(val ENABLED); [ "$g" = 1 ] || { fail "ENABLED is read as [$(printf '%s' "$g" | tr '\r' '~')], ~ is a CR"; return 1; }
+    sh "$MOD/service.sh" 2>/dev/null
+    next_daemon "" || { fail "no server after the boot"; return 1; }
+}
+
+# With the storage unlocked, a login shell whose whole folder is gone (Termux uninstalled) is not handed on either: the
+# start uses the account's own shell and names LOGIN_SHELL in daemon.log. A repair that takes a missing folder for storage
+# that is still locked hands the dead path on.
+t_login_shell_folder_gone() {
+    unlocked true; p=""
+    for m in 0 1; do
+        cfg PORT=2299 START_IN_BFU=$m "LOGIN_SHELL=$W/data/data/com.termux/files/usr/bin/bash"
+        rm -f "$DATA/state/daemon.log"
+        webui restart >/dev/null 2>&1; next_daemon "$p" || { fail "START_IN_BFU=$m: the server does not start"; return 1; }
+        p=$(listener)
+        [ -z "$(session_shell)" ] || { fail "START_IN_BFU=$m: every session is given [$(session_shell)], which is not there"; return 1; }
+        wait_for 'grep -q LOGIN_SHELL "$DATA/state/daemon.log"' || { fail "START_IN_BFU=$m: daemon.log does not name LOGIN_SHELL"; return 1; }
+    done
+}
+
+# With a config that holds a login shell that is not there, reading it (status, get-config, which the page asks for
+# again and again) writes nothing to daemon.log; only a start names the setting. A repair that logs while it loads the
+# config adds a line for each read.
+t_login_shell_read_no_log() {
+    cfg PORT=2299 "LOGIN_SHELL=$W/s/missing"
+    webui restart >/dev/null 2>&1; next_daemon "" || { fail "the server does not start"; return 1; }
+    settled; sleep 0.3
+    a=$(wc -l < "$DATA/state/daemon.log")
+    for i in 1 2 3; do webui status >/dev/null 2>&1; webui get-config >/dev/null 2>&1; done
+    b=$(wc -l < "$DATA/state/daemon.log")
+    [ "$a" = "$b" ] || { fail "six reads added $((b - a)) lines to daemon.log: $(tail -n 1 "$DATA/state/daemon.log")"; return 1; }
+}
+
+# A login shell on locked storage is handed on whatever folder it is in, not only Termux's: with START_IN_BFU=1 and a
+# boot before the first unlock, the running server uses it once the phone is unlocked. A repair that knows only
+# com.termux gives any other shell up until the next restart.
+t_login_shell_locked_any_app() {
+    unlocked false; p=""
+    for t in "$ROOT/data/data/com.example.shell/files/bash" "$ROOT/data/media/0/bin/zsh"; do
+        cfg PORT=2299 START_IN_BFU=1 "LOGIN_SHELL=$t"
+        sh "$MOD/service.sh" 2>/dev/null; next_daemon "$p" || { fail "no server before the unlock"; return 1; }
+        settled; p=$(listener)
+        [ "$(session_shell)" = "$t" ] || { fail "locked storage: the server is started with the shell [$(session_shell)], not [$t]"; return 1; }
+        webui stop >/dev/null 2>&1
+    done
+}
+
+# Started as Magisk does it (cd <module> && sh ./action.sh) with a blank HOME_DIR, the server gets the module's folder
+# as HOME by its full path, as from every other start. A repair of the tool links alone leaves HOME=".".
+t_action_magisk_blank_home() {
+    cfg PORT=2299 HOME_DIR=
+    (cd "$MOD" && sh ./action.sh) >/dev/null 2>&1
+    next_daemon "" || { fail "the server does not start"; return 1; }
+    h=$(sed -n 's/^HOME=//p' "$FAKE/env.$(listener)")
+    [ "$h" = "$MOD" ] || { fail "HOME of the server is [$h], expected [$MOD]"; return 1; }
+    l=$(readlink "$DATA/bin/scp"); [ "$l" = "$B/scp" ] || { fail "the link of scp names [$l]"; return 1; }
+}
+
+# Action called by another relative path (cd /data/adb/modules && sh vddropbear/action.sh, as from a root shell) leaves
+# links that work from any folder. A repair that knows only the folder "." leaves them relative.
+t_action_other_relative_call() {
+    printf '#!/bin/sh\necho "shipped scp"\n' > "$B/scp"; chmod 755 "$B/scp"
+    cfg PORT=2299
+    (cd "${MOD%/*}" && sh "${MOD##*/}/action.sh") >/dev/null 2>&1
+    next_daemon "" || { fail "the server does not start"; return 1; }
+    [ "$(cd / && "$DATA/bin/scp" 2>/dev/null)" = "shipped scp" ] || { fail "scp does not run, its link names [$(readlink "$DATA/bin/scp")]"; return 1; }
+}
+
+# Called by an absolute path that leads through a link, the tool links and HOME name the path as it was called, as
+# before. A repair that resolves every module path (readlink -f, pwd -P) changes them.
+t_action_path_as_called() {
+    ln -s "$MOD" "$W/through" || { fail "no symlink"; return 1; }
+    cfg PORT=2299 HOME_DIR=
+    (cd / && sh "$W/through/action.sh") >/dev/null 2>&1
+    next_daemon "" || { fail "the server does not start"; return 1; }
+    l=$(readlink "$DATA/bin/scp"); [ "$l" = "$W/through/bin/x86_64/scp" ] || { fail "the link of scp names [$l], called by [$W/through]"; return 1; }
+    h=$(sed -n 's/^HOME=//p' "$FAKE/env.$(listener)"); [ "$h" = "$W/through" ] || { fail "HOME of the server is [$h]"; return 1; }
+}
+
+# A value over two lines whose second line reads PATH=... or USER=... sets neither, so daemon.log names neither, while
+# a real SHELL pair beside it is named. A repair that takes EXTRA_ENV apart by lines names pairs that are not there.
+t_extra_env_name_inside_value() {
+    nl='
+'
+    cfg PORT=2299 "EXTRA_ENV='FOO=one${nl}PATH=/made/up${nl}USER=madeup;SHELL=/made/up/sh'"
+    webui restart >/dev/null 2>&1; next_daemon "" || { fail "the server does not start"; return 1; }
+    settled
+    wait_for 'grep -qw SHELL "$DATA/state/daemon.log"' || { fail "SHELL is set and daemon.log does not name it"; return 1; }
+    for n in PATH USER HOME LOGNAME; do
+        ! grep -qw "$n" "$DATA/state/daemon.log" || { fail "$n is not set by EXTRA_ENV, daemon.log says: $(grep -w "$n" "$DATA/state/daemon.log" | head -n 1)"; return 1; }
+    done
+}
+
+# the damaged byte is in the header of what the release step adds to the zip: refused as well. Needs what the
+# release cases need.
+t_gate_damaged_baseline_header_refused() {
+    flash_tools || return $?
+    release_setup || return $?
+    release_run rel || return 1
+    expect_eq "$RR" 0 || { fail "$(tail -n 3 "$RD/out.log" | tr '\n' ' ')"; return 1; }
+    refuse_damaged "$F/asset.zip" vdlu/baseline.json:flags vdlu/baseline.json:crc vdlu/baseline.json.sha256:flags
+}
+
+# The same input gives the same zip, byte for byte, in whatever order the file system hands out the names:
+# build() runs twice on the same files, created in opposite order, with a find that lists in opposite order.
+t_build_zip_any_file_order() {
+    command -v zip >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
+    _rf=$(command -v find)
+    cat > "$STUB/find" <<STUB_EOF
+#!/bin/sh
+o=\$(mktemp "$W/find.XXXXXX") || exit 1; z=
+for a; do case "\$a" in -print0|*'\\0'*) z=-z ;; esac; done
+"$_rf" "\$@" > "\$o"; rc=\$?
+LC_ALL=C sort \$z \$FIND_ORDER "\$o"; exit \$rc
+STUB_EOF
+    chmod 755 "$STUB/find"
+    cat > "$W/refill" <<'STUB_EOF'
+cd "$1" && mv module "$2" && mkdir module && cd "$2" || exit 1
+find . ! -type d | while IFS= read -r f; do mkdir -p "$1/module/${f%/*}" && cp -pP "$f" "$1/module/$f" || exit 1; done
+STUB_EOF
+    export W; FIND_ORDER=; export FIND_ORDER
+    BUILD_EDIT='sh "$W/refill" "$W/src" "$W/m1"'; build_zip "$W/out1" || { fail "build()"; return 1; }
+    FIND_ORDER=-r
+    BUILD_EDIT='sh "$W/refill" "$W/src" "$W/m2"'; build_zip "$W/out2" || { fail "build()"; return 1; }
+    cmp -s "$W/out1/module.zip" "$W/out2/module.zip" && return 0
+    python3 -I - "$W/out1/module.zip" "$W/out2/module.zip" <<'PY'
+import sys, zipfile
+a, b = (zipfile.ZipFile(p) for p in sys.argv[1:])
+print("two builds of the same files differ:", "entries in another order or other names" if a.namelist() != b.namelist()
+      else " ".join([n for n in a.namelist() if a.read(n) != b.read(n)][:5]) or "zip headers only")
+PY
+    return 1
+}
+
+# Magisk, KernelSU and APatch source customize.sh in their busybox, whose tools take fewer options than the
+# GNU ones of a build host (find has no -printf). An undamaged zip must flash as verified with only these.
+# The options are those of busybox 1.36.1, https://github.com/mirror/busybox/tree/1_36_1 (findutils/find.c,
+# findutils/grep.c, findutils/xargs.c, coreutils/*.c); only tools of that busybox are in PATH.
+# Not looked at: what the shell itself takes (sh of the host is used).
+t_gate_busybox_options() {
+    flash_tools || return $?
+    build_zip "$W/out" || { fail "build()"; return 1; }
+    # N: links to the host's tools; N2, before it in PATH: the ones that refuse options
+    N=$W/links N2=$W/narrow; mkdir "$N" "$N2"
+    for t in [ awk basename cat chmod chown cmp cp cut date dd df diff dirname du echo env expr false grep egrep fgrep head id \
+        ln ls md5sum mkdir mktemp mv od paste printf ps pwd readlink realpath rm rmdir sed seq sh sha1sum sha256sum sha512sum sleep sort \
+        stat tac tail tar tee test touch tr true uname uniq wc which xargs comm find; do
+        p=$(PATH=/usr/bin:/bin:$PATH command -v "$t")
+        case "$p" in /*) ;; *) p=/usr/bin/$t ;; esac
+        [ ! -x "$p" ] || ln -s "$p" "$N/$t"
+    done
+    # <tool> <short options, a colon after each that takes a value> <long options>
+    while read -r t short long; do
+        p=$(readlink "$N/$t") || continue
+        cat > "$N2/$t" <<STUB_EOF
+#!$(command -v python3) -I
+import os, sys
+T, S, L, a = "$t", "$short", "$long".split(), sys.argv[1:]
+def no(o):
+    sys.stderr.write("%s: unrecognized option: %s (busybox)\\n" % (T, o))
+    open("$W/refused", "a").write("%s %s\\n" % (T, o)); sys.exit(1)
+i = 0
+while i < len(a):
+    x = a[i]; i += 1
+    if T == "find":
+        if x in ("-name", "-iname", "-path", "-wholename", "-ipath", "-regex"): i += 1
+        elif x == "-exec":
+            while i < len(a) and a[i] not in (";", "+"): i += 1
+        elif x[:1] == "-" and x[1:] not in L and x not in ("-H", "-L") and not x[1:].isdigit(): no(x)
+        continue
+    if x == "--": break
+    if x[:2] == "--":
+        if x[2:].split("=")[0] not in L: no(x)
+    elif x[:1] == "-" and len(x) > 1:
+        for k, c in enumerate(x[1:], 2):
+            if c == ":" or c not in S: no("-" + c)
+            if S[S.index(c) + 1:][:1] == ":":
+                if k == len(x): i += 1
+                break
+    elif T == "xargs": break
+os.execv("$p", ["$p"] + a)
+STUB_EOF
+        chmod 755 "$N2/$t"
+    done <<'STUB_EOF'
+find - follow xdev depth a o and or not print print0 prune quit delete empty exec executable type perm mtime atime ctime mmin amin cmin newer inum samefile user group size context links mindepth maxdepth
+sort ngMucszbrdfimS:T:o:k:t:hV
+comm 123
+grep lnqvscFiHhe:f:LorRm:wxA:B:C:EzaI color
+wc lwmcL
+sha256sum scwbt
+tr Ccds
+uniq cduf:s:w:iz
+xargs trn:s:e:E:px0I:i:P:a: no-run-if-empty
+STUB_EOF
+    "$N2/find" "$W/out" -printf x >/dev/null 2>&1 && { fail "the narrow find takes -printf"; return 1; }
+    : > "$W/refused"
+    _p=$PATH; PATH=$N2:$N; flash_zip "$W/out/module.zip"; PATH=$_p
+    flash_ok "undamaged, busybox options only" "$W/out/module.zip" && return 0
+    [ ! -s "$W/refused" ] || { echo "busybox does not know:"; sort -u "$W/refused"; }
+    return 1
+}
+
+# Settings: the numbers at the edge of the rule of vddb_load_config.
+# RECEIVE_WINDOW has no limit of 9 digits there: 1073741824 reaches the server today (-W; it runs with its largest
+# window, https://raw.githubusercontent.com/mkj/dropbear/DROPBEAR_2026.95/src/common-runopts.c), so page and
+# set-config must save it. MAX_AUTH_TRIES 00 is 0 there and becomes 3, so both must refuse it like 0.
+t_webui_page_number_edges() {
+    cfg PORT=2299 MAX_AUTH_TRIES=2; s=$(cat "$DATA/config")
+    a=$(webui_in "$(printf 'PORT=2299\nMAX_AUTH_TRIES=00')" set-config)
+    case "$a" in *MAX_AUTH_TRIES*) ;; *) fail "set-config MAX_AUTH_TRIES=00: not refused [$a]"; return 1 ;; esac
+    [ "$(cat "$DATA/config")" = "$s" ] || { fail "set-config MAX_AUTH_TRIES=00: config written"; return 1; }
+    a=$(webui_in "$(printf 'PORT=2299\nMAX_AUTH_TRIES=2\nRECEIVE_WINDOW=1073741824')" set-config)
+    [ "$a" = ok ] || { fail "set-config RECEIVE_WINDOW=1073741824: refused [$a]"; return 1; }
+    cfg PORT=2299 MAX_AUTH_TRIES=2
+    page_run <<'JS'
+page(async () => {
+  await tab("settings"); const was = config();
+  await type(fld("MAX_AUTH_TRIES"), "00"); let r = await press("#btnSave");
+  check("page, MAX_AUTH_TRIES 00: an error that names it (said: " + r.said + ")", names(r.said, "MAX_AUTH_TRIES", EN) && !r.said.includes(EN.toast_saving));
+  check("page, MAX_AUTH_TRIES 00: nothing written", config() === was);
+  await type(fld("MAX_AUTH_TRIES"), "2"); await type(fld("RECEIVE_WINDOW"), "1073741824"); r = await press("#btnSave");
+  check("page, RECEIVE_WINDOW 1073741824: answer", r.toasts, [{ text: EN.toast_saving, err: false }]);
+  check("page, RECEIVE_WINDOW 1073741824: in the config", conf("RECEIVE_WINDOW"), "1073741824");
+  check("page, RECEIVE_WINDOW 1073741824: server got it", argv().includes(" -W 1073741824 "));
+});
+JS
+}
+
+# Settings: a language switch while a number field holds a typing error ("60-0", empty to the browser). The page
+# reads the form for this too (relocalize -> collectForm), so a refusal of the typing error belongs to Save only:
+# the switch must still translate the whole page and keep the other typed values.
+t_webui_page_language_with_typo() {
+    cfg PORT=2299 IDLE_TIMEOUT=600
+    page_run <<'JS'
+page(async () => {
+  await tab("settings"); const de = text("de"), label = k => ev(`document.querySelector('[data-k=${k}]').closest(".field").querySelector(".lab").textContent`);
+  if (de.set_IDLE_TIMEOUT === EN.set_IDLE_TIMEOUT || de.keys_empty === EN.keys_empty) throw new Error("the sample texts are the same in both languages");
+  await type(fld("HOME_DIR"), "/data/typed"); await type(fld("IDLE_TIMEOUT"), "60-0");
+  if (!(await ev(el(fld("IDLE_TIMEOUT")) + ".validity.badInput"))) throw new Error("the browser takes 60-0 as a number");
+  await language("de");
+  check("label of the setting", await label("IDLE_TIMEOUT"), de.set_IDLE_TIMEOUT);
+  check("the empty key list", await shown("#keyList"), de.keys_empty);
+  check("the password hint", await shown("#pwHint"), de.pw_hint_min);
+  check("the other typed value", await val(fld("HOME_DIR")), "/data/typed");
+});
+JS
+}
+
+# names the updater has never heard of: a mobile data interface (cell0, made up) and a VPN that is not called tun or
+# wg (ipsec0, as Android names its own) with no way to learn what is below it; neither counts as Wi-Fi
+t_vdlu_net_unknown_names() {
+    vnet_rows <<'EOF'
+any cell0 - - 16 loaded
+wifi cell0 - - 16 waits
+wifi cell0 tun0 - 16 waits
+wifi rmnet_data1 ipsec0 - get waits
+mobile rmnet_data1 ipsec0 - 16 loaded
+wifi wlan0 ipsec0 - 16 loaded
+EOF
+}
+# networks with IPv6 only and no 464XLAT interface: below the VPN 1.1.1.1 has no route, only the IPv6 address has one
+# (VNET_V6: wlan0 and rmnet_data1 of the stand-in are such networks)
+t_vdlu_net_ipv6_only_below_vpn() {
+    VNET_V6=1; vnet_setup; vnet wlan0
+    ! "$STUB/ip" route get 1.1.1.1 >/dev/null 2>&1 && expect_has "$("$STUB/ip" route get 2606:4700:4700::1111)" "dev wlan0" || { fail "the stand-in is not IPv6-only"; return 1; }
+    vnet_rows <<'EOF'
+any wlan0 - - 16 loaded
+wifi wlan0 - - 16 loaded
+wifi wlan0 tun0 - 16 loaded
+wifi wlan0 tun0 - 8 loaded
+mobile rmnet_data1 tun0 - 16 loaded
+wifi rmnet_data1 tun0 - 16 waits
+EOF
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release
+t_config_crlf_blank_before_end t_config_lf_blanks_kept t_config_crlf_below_lf t_login_shell_folder_gone t_login_shell_read_no_log t_login_shell_locked_any_app t_action_magisk_blank_home t_action_other_relative_call t_action_path_as_called t_extra_env_name_inside_value t_gate_damaged_baseline_header_refused t_build_zip_any_file_order t_gate_busybox_options t_webui_page_number_edges t_webui_page_language_with_typo t_vdlu_net_unknown_names t_vdlu_net_ipv6_only_below_vpn"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
