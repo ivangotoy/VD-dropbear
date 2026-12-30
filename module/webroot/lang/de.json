@@ -142,6 +142,7 @@
   "err_disabled": "Der Daemon ist deaktiviert. Schalte in den Einstellungen Aktiviert ein und speichere.",
   "err_start": "Der Daemon ist nicht gestartet. Siehe /data/adb/vddropbear/state/daemon.log",
   "err_port": "Der Port muss zwischen 1 und 65535 liegen.",
+  "err_shell": "Die Login-Shell muss der Pfad einer ausführbaren Datei sein. Leer lassen für den Konto-Standard.",
   "err_restored": "Der Daemon konnte mit dem neuen Port oder den neuen Adressen nicht starten und lauscht daher wieder auf den vorherigen. Prüfe die Einstellungen.",
   "status_missing": "Lauscht nicht auf",
   "err_partial": "Der Daemon läuft, konnte aber nicht auf ${addrs} lauschen: Diese Adresse gibt es auf dem Gerät gerade nicht. Starte den Daemon neu, sobald es sie gibt.",

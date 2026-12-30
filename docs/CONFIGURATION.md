@@ -93,10 +93,10 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `LOGIN_SHELL` | `""` | Login shell (absolute path). Blank = account default. |
+| `LOGIN_SHELL` | `""` | Login shell (absolute path). Blank = account default. The WebUI refuses a path that is not an executable file; a start with one uses the account default and says so in `daemon.log`. Before the first unlock the path is not checked. |
 | `HOME_DIR` | `/data/adb` | Session `HOME` and starting directory (absolute path). Blank = root's home (`/`). Only root can enter the default one. |
 | `PASS_ENV` | `1` | Pass the daemon's platform environment (`BOOTCLASSPATH` etc.) to login sessions, needed by root-ops tools run over SSH that shell out to the Android framework (`am`, `content`, `pm`). |
-| `EXTRA_ENV` | `""` | Extra environment, `'K=V;K2=V2'` (needs `PASS_ENV` on). An entry that is not `NAME=value` is skipped. Names starting with `DROPBEAR_` are ignored. |
+| `EXTRA_ENV` | `""` | Extra environment, `'K=V;K2=V2'` (needs `PASS_ENV` on). An entry that is not `NAME=value` is skipped. Names starting with `DROPBEAR_` are ignored. `PATH`, `HOME`, `SHELL`, `USER` and `LOGNAME` never reach a session, the server sets them itself, and the start names them in `daemon.log`: use `HOME_DIR` for the home directory and `LOGIN_SHELL` for the shell. |
 | `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` disables. |
 | `KEEPALIVE` | `0` | Send a keepalive every N seconds. `0` disables. |
 | `RECEIVE_WINDOW` | `""` | Dropbear receive window size. Empty uses the default. |

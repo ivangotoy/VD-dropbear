@@ -142,6 +142,7 @@
   "err_disabled": "De daemon is uitgeschakeld. Zet Ingeschakeld aan in Instellingen en sla op.",
   "err_start": "De daemon is niet gestart. Zie /data/adb/vddropbear/state/daemon.log",
   "err_port": "De poort moet tussen 1 en 65535 liggen.",
+  "err_shell": "De login-shell moet het pad van een uitvoerbaar bestand zijn. Laat leeg voor de standaard van het account.",
   "err_restored": "De daemon kon niet starten met de nieuwe poort of adressen en luistert daarom weer op de vorige. Controleer de instellingen.",
   "status_missing": "Luistert niet op",
   "err_partial": "De daemon draait, maar kon niet luisteren op ${addrs}: dat adres bestaat nu niet op het apparaat. Herstart de daemon zodra het er is.",

@@ -182,6 +182,7 @@ window.__I18N_EN = {
   "err_disabled": "The daemon is disabled. Turn on Enabled in Settings, then save.",
   "err_start": "The daemon did not start. See /data/adb/vddropbear/state/daemon.log",
   "err_port": "The port must be between 1 and 65535.",
+  "err_shell": "The login shell must be the path of an executable file. Leave it blank for the account default.",
   "err_restored": "The daemon could not start with the new port or addresses, so it is listening on the previous ones again. Review the settings.",
   "status_missing": "Not listening on",
   "err_partial": "The daemon is running, but it could not listen on ${addrs}: that address is not on the device right now. Restart the daemon once it is.",

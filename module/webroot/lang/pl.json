@@ -142,6 +142,7 @@
   "err_disabled": "Demon jest wyłączony. Włącz opcję „Włączony” na karcie Ustawienia, a potem zapisz.",
   "err_start": "Demon się nie uruchomił. Zobacz /data/adb/vddropbear/state/daemon.log",
   "err_port": "Port musi mieścić się w zakresie od 1 do 65535.",
+  "err_shell": "Powłoka logowania musi być ścieżką do pliku wykonywalnego. Pozostaw puste, aby użyć domyślnej dla konta.",
   "err_restored": "Demon nie mógł wystartować z nowym portem lub adresami, więc znów nasłuchuje na poprzednich. Sprawdź ustawienia.",
   "status_missing": "Brak nasłuchu na",
   "err_partial": "Demon działa, ale nie mógł nasłuchiwać na ${addrs}: tego adresu nie ma teraz na urządzeniu. Uruchom demona ponownie, gdy się pojawi.",

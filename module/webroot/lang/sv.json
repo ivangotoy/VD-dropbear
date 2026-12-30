@@ -142,6 +142,7 @@
   "err_disabled": "Daemonen är inaktiverad. Slå på Aktiverad i Inställningar och spara.",
   "err_start": "Daemonen startade inte. Se /data/adb/vddropbear/state/daemon.log",
   "err_port": "Porten måste vara mellan 1 och 65535.",
+  "err_shell": "Inloggningsskalet måste vara sökvägen till en körbar fil. Lämna tomt för kontots standard.",
   "err_restored": "Daemonen kunde inte starta med den nya porten eller de nya adresserna, så den lyssnar på de tidigare igen. Se över inställningarna.",
   "status_missing": "Lyssnar inte på",
   "err_partial": "Daemonen körs, men kunde inte lyssna på ${addrs}: den adressen finns inte på enheten just nu. Starta om daemonen när den finns.",

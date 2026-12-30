@@ -142,6 +142,7 @@
   "err_disabled": "Il daemon è disabilitato. Attiva Abilitato in Impostazioni, poi salva.",
   "err_start": "Il daemon non si è avviato. Vedi /data/adb/vddropbear/state/daemon.log",
   "err_port": "La porta deve essere compresa tra 1 e 65535.",
+  "err_shell": "La login shell deve essere il percorso di un file eseguibile. Lascia vuoto per usare quella predefinita dell'account.",
   "err_restored": "Il daemon non è riuscito ad avviarsi con la nuova porta o i nuovi indirizzi, quindi è di nuovo in ascolto sui precedenti. Controlla le impostazioni.",
   "status_missing": "Nessun ascolto su",
   "err_partial": "Il daemon è in esecuzione, ma non ha potuto ascoltare su ${addrs}: quell'indirizzo non è presente sul dispositivo in questo momento. Riavvia il daemon quando lo sarà.",

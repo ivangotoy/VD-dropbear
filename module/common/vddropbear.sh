@@ -83,6 +83,13 @@ vddb_log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" 2>/dev/null >> "$VDDB_LOG"; 
 # True once user 0's credential-encrypted storage is available (i.e. after unlock).
 vddb_ce_ready() { [ "$(getprop sys.user.0.ce_available 2>/dev/null)" = "true" ]; }
 
+# True when a login shell path is no executable file: every session would end at once. Not judged while
+# the storage is locked: the file may be there after the unlock (Termux). A relative path is never used.
+vddb_shell_unusable() {
+    case "$1" in /*) ;; *) return 1 ;; esac
+    vddb_ce_ready && ! { [ -f "$1" ] && [ -x "$1" ]; }
+}
+
 # --- configuration ---------------------------------------------------------
 # Defaults are defined here so a missing/partial config file can never leave a
 # value unset. The shipped common/config.default documents every key for users;
@@ -121,14 +128,20 @@ vddb_defaults() {
 # digits only, at most 9 (every shell's test compares that without overflow)
 vddb_uint() { case "$1" in ''|*[!0-9]*|??????????*) return 1 ;; esac; return 0; }
 
+# Read a config file into this shell. A CR before a line end (a file saved on Windows) would become part
+# of the value, so it is dropped here, in memory: the file stays as it is. A syntax error in evaluated
+# text ends the shell, so a hand-edited config is checked first (VDDB_CONFIG_BAD=1: nothing was read).
+vddb_read_config() { # file
+    VDDB_CONFIG_BAD=1
+    _cfg="$(sed "s/$(printf '\r')\$//" "$1" 2>/dev/null)" && printf '%s\n' "$_cfg" | sh -n 2>/dev/null || return 0
+    VDDB_CONFIG_BAD=0
+    eval "$_cfg"
+}
+
 vddb_load_config() {
     vddb_defaults
-    # shellcheck disable=SC1090
-    # A syntax error in a sourced file ends the shell, so a hand-edited config is checked first.
     VDDB_CONFIG_BAD=0
-    if [ -f "$VDDB_CONFIG" ]; then
-        if sh -n "$VDDB_CONFIG" 2>/dev/null; then . "$VDDB_CONFIG"; else VDDB_CONFIG_BAD=1; fi
-    fi
+    [ ! -f "$VDDB_CONFIG" ] || vddb_read_config "$VDDB_CONFIG"
     # Normalise the values that flow unquoted into the daemon argv. The numbers are checked by
     # their characters before any `[ -gt ]` sees them: mksh (Android's sh) evaluates a test operand
     # as arithmetic, so a value like 'a[$(cmd)]' ran cmd, and ' 22', '+22' or '1+1' passed and
@@ -341,6 +354,10 @@ vddb_export_env() {
     # Login shell: DROPBEAR_SHELL (dropbear patch 0004) overrides the account shell
     # for the SHELL env and the exec'd shell. Absolute path only; blank keeps default.
     case "$LOGIN_SHELL" in /*) export DROPBEAR_SHELL="$LOGIN_SHELL" ;; *) unset DROPBEAR_SHELL ;; esac
+    if vddb_shell_unusable "$LOGIN_SHELL"; then
+        unset DROPBEAR_SHELL
+        vddb_log "config: LOGIN_SHELL is not an executable file, using the account's own shell"
+    fi
     # extra "K=V;K2=V2" pairs. A pair export refuses (a name that is no variable name, or a
     # read-only one) is skipped and logged by its name: the failed export ended the launcher
     # (a special builtin error), or in mksh left IFS=';' and the later pairs unexported.
@@ -367,6 +384,10 @@ vddb_export_env() {
         done
         set +f; IFS="$_IFS"
     fi
+    # the server sets these for every session itself, after the environment it was started with
+    _own=""
+    for _n in PATH HOME SHELL USER LOGNAME; do case ";$_ok" in *";$_n="*) _own="$_own $_n" ;; esac; done
+    [ -z "$_own" ] || vddb_log "EXTRA_ENV: the server sets these itself, they do not reach a session:$_own"
     if [ -n "$_rec" ]; then
         { printf '%s' "$_rec" > "$VDDB_ENV_RECORD.tmp" && mv -f "$VDDB_ENV_RECORD.tmp" "$VDDB_ENV_RECORD"; } 2>/dev/null
     else
@@ -847,7 +868,7 @@ vddb_boot_start() {
 # Put a config in place, carrying the secrets along when it selects the other store.
 vddb_install_config() { # new-file
     _from="$(vddb_secret_dir)"
-    START_IN_BFU="$(vddb_defaults; . "$1" >/dev/null 2>&1; echo "$START_IN_BFU")"
+    START_IN_BFU="$(vddb_defaults; vddb_read_config "$1" >/dev/null 2>&1; echo "$START_IN_BFU")"
     _to="$(vddb_secret_dir)"
     if [ "$_from" != "$_to" ]; then
         vddb_ce_ready || return 2

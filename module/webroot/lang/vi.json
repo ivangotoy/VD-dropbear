@@ -142,6 +142,7 @@
   "err_disabled": "Daemon đang bị vô hiệu hóa. Hãy bật \"Đã bật\" trong Cài đặt, rồi lưu.",
   "err_start": "Daemon không khởi động được. Xem /data/adb/vddropbear/state/daemon.log",
   "err_port": "Cổng phải nằm trong khoảng từ 1 đến 65535.",
+  "err_shell": "Shell đăng nhập phải là đường dẫn của một tệp thực thi. Để trống để dùng mặc định của tài khoản.",
   "err_restored": "Daemon không khởi động được với cổng hoặc địa chỉ mới, nên nó đang lắng nghe lại trên các giá trị trước đó. Hãy xem lại cài đặt.",
   "status_missing": "Không lắng nghe trên",
   "err_partial": "Daemon đang chạy nhưng không thể lắng nghe trên ${addrs}: địa chỉ đó hiện không có trên thiết bị. Hãy khởi động lại daemon khi địa chỉ đã có.",

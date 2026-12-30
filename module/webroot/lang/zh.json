@@ -142,6 +142,7 @@
   "err_disabled": "守护进程已禁用。请在“设置”中打开“启用”，然后保存。",
   "err_start": "守护进程未能启动。请查看 /data/adb/vddropbear/state/daemon.log",
   "err_port": "端口必须在 1 到 65535 之间。",
+  "err_shell": "登录 shell 必须是可执行文件的路径。留空则使用账户默认值。",
   "err_restored": "守护进程无法使用新的端口或地址启动，因此已重新在之前的端口和地址上监听。请检查设置。",
   "status_missing": "未监听的地址",
   "err_partial": "守护进程正在运行，但无法在 ${addrs} 上监听：设备上目前没有这个地址。地址出现后请重启守护进程。",

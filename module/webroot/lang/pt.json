@@ -142,6 +142,7 @@
   "err_disabled": "O daemon está desativado. Ligue Ativado em Configurações e salve.",
   "err_start": "O daemon não iniciou. Veja /data/adb/vddropbear/state/daemon.log",
   "err_port": "A porta precisa estar entre 1 e 65535.",
+  "err_shell": "O shell de login precisa ser o caminho de um arquivo executável. Deixe em branco para usar o padrão da conta.",
   "err_restored": "O daemon não conseguiu iniciar com a nova porta ou os novos endereços, então voltou a escutar nos anteriores. Revise as configurações.",
   "status_missing": "Sem escuta em",
   "err_partial": "O daemon está em execução, mas não conseguiu escutar em ${addrs}: esse endereço não existe no aparelho agora. Reinicie o daemon quando ele existir.",

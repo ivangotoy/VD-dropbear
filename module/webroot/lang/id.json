@@ -142,6 +142,7 @@
   "err_disabled": "Daemon dinonaktifkan. Nyalakan \"Aktif\" di Pengaturan, lalu simpan.",
   "err_start": "Daemon tidak dapat dimulai. Lihat /data/adb/vddropbear/state/daemon.log",
   "err_port": "Port harus antara 1 dan 65535.",
+  "err_shell": "Login shell harus berupa jalur file yang dapat dieksekusi. Kosongkan untuk memakai default akun.",
   "err_restored": "Daemon tidak dapat dimulai dengan port atau alamat baru, jadi ia kembali mendengarkan di yang sebelumnya. Tinjau pengaturannya.",
   "status_missing": "Tidak mendengarkan di",
   "err_partial": "Daemon berjalan, tetapi tidak dapat mendengarkan di ${addrs}: alamat itu sedang tidak ada di perangkat. Mulai ulang daemon setelah alamatnya ada.",

@@ -154,6 +154,9 @@ case "$1" in
     _hide=1; printf '%s\n' "$_in" | grep -q '^HIDE_IDENT=' \
       && _hide="$(printf '%s\n' "$_in" | sed -n 's/^HIDE_IDENT=//p' | tr -d '\r' | tail -n 1)"
     [ "$_hide" != 1 ] || [ -z "$_id" ] || vddb_ident_ok "$_id" || die "bad IDENT_STRING"
+    # a login shell no session could run is refused here (empty = the account's own shell)
+    _shell="$(printf '%s\n' "$_in" | sed -n 's/^LOGIN_SHELL=//p' | tr -d '\r' | tail -n 1)"
+    ! vddb_shell_unusable "$_shell" || die "bad LOGIN_SHELL"
     _new="$VDDB_DATA/config.new.$$"
     mkdir -p "$VDDB_DATA" 2>/dev/null
     {

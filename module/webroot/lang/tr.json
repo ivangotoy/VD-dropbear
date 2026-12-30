@@ -142,6 +142,7 @@
   "err_disabled": "Daemon devre dışı. Ayarlar sekmesinde \"Etkin\" seçeneğini açıp kaydedin.",
   "err_start": "Daemon başlamadı. Bkz. /data/adb/vddropbear/state/daemon.log",
   "err_port": "Port 1 ile 65535 arasında olmalıdır.",
+  "err_shell": "Oturum açma shell'i çalıştırılabilir bir dosyanın yolu olmalıdır. Hesabın varsayılanı için boş bırakın.",
   "err_restored": "Daemon yeni port veya adreslerle başlayamadı, bu yüzden yeniden öncekileri dinliyor. Ayarları gözden geçirin.",
   "status_missing": "Dinlenmeyen adres",
   "err_partial": "Daemon çalışıyor, ancak ${addrs} üzerinde dinleyemedi: bu adres şu anda cihazda yok. Adres var olduğunda daemon'u yeniden başlatın.",

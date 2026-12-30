@@ -142,6 +142,7 @@
   "err_disabled": "El daemon está deshabilitado. Activa la opción Activado en Ajustes y guarda.",
   "err_start": "El daemon no se inició. Consulta /data/adb/vddropbear/state/daemon.log",
   "err_port": "El puerto debe estar entre 1 y 65535.",
+  "err_shell": "La shell de inicio de sesión debe ser la ruta de un archivo ejecutable. Déjala vacía para usar la predeterminada de la cuenta.",
   "err_restored": "El daemon no pudo iniciarse con el puerto o las direcciones nuevos, así que vuelve a escuchar en los anteriores. Revisa los ajustes.",
   "status_missing": "Sin escucha en",
   "err_partial": "El daemon está en ejecución, pero no pudo escuchar en ${addrs}: esa dirección no existe en el dispositivo ahora. Reinicia el daemon cuando exista.",

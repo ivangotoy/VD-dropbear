@@ -142,6 +142,7 @@
   "err_disabled": "Démon je vypnutý. Zapněte „Povoleno“ na kartě Nastavení a uložte.",
   "err_start": "Démon se nespustil. Viz /data/adb/vddropbear/state/daemon.log",
   "err_port": "Port musí být v rozmezí 1 až 65535.",
+  "err_shell": "Přihlašovací shell musí být cesta ke spustitelnému souboru. Pro výchozí shell účtu nechte pole prázdné.",
   "err_restored": "Démon nemohl naběhnout s novým portem nebo adresami, proto opět naslouchá na předchozích. Zkontrolujte nastavení.",
   "status_missing": "Nenaslouchá na",
   "err_partial": "Démon běží, ale nemohl naslouchat na ${addrs}: tato adresa teď v zařízení není. Až bude, restartujte démona.",

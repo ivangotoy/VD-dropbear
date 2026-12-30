@@ -75,7 +75,7 @@ async function apiIn(verb, b64, arg) {
 // mistake it for data. The reasons a user can act on are translated.
 const ERR_KEYS = { "disabled": "err_disabled", "start failed": "err_start", "bad port": "err_port",
   "previous settings restored": "err_restored", "not a public key": "keys_invalid",
-  "bad PORT": "err_port", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
+  "bad PORT": "err_port", "bad LOGIN_SHELL": "err_shell", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
   "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move" };
 function ok(out){
   const s=out.trim(); if(!s.startsWith("err")) return out;

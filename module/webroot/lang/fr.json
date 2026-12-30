@@ -142,6 +142,7 @@
   "err_disabled": "Le démon est désactivé. Activez l'option Activé dans Paramètres, puis enregistrez.",
   "err_start": "Le démon n'a pas démarré. Voir /data/adb/vddropbear/state/daemon.log",
   "err_port": "Le port doit être compris entre 1 et 65535.",
+  "err_shell": "Le shell de connexion doit être le chemin d'un fichier exécutable. Laissez vide pour la valeur par défaut du compte.",
   "err_restored": "Le démon n'a pas pu démarrer avec le nouveau port ou les nouvelles adresses, il écoute donc de nouveau sur les précédents. Vérifiez les paramètres.",
   "status_missing": "Pas d'écoute sur",
   "err_partial": "Le démon est en cours d'exécution, mais il n'a pas pu écouter sur ${addrs} : cette adresse n'existe pas sur l'appareil pour l'instant. Redémarrez le démon quand elle existera.",
