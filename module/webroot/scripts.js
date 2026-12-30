@@ -76,10 +76,11 @@ async function apiIn(verb, b64, arg) {
 const ERR_KEYS = { "disabled": "err_disabled", "start failed": "err_start", "bad port": "err_port",
   "previous settings restored": "err_restored", "not a public key": "keys_invalid",
   "bad PORT": "err_port", "bad LOGIN_SHELL": "err_shell", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
-  "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move" };
+  "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move",
+  "bad MAX_AUTH_TRIES": "err_tries", "bad IDLE_TIMEOUT": "err_number", "bad KEEPALIVE": "err_number", "bad RECEIVE_WINDOW": "err_number" };
 function ok(out){
   const s=out.trim(); if(!s.startsWith("err")) return out;
-  const k=ERR_KEYS[s.replace(/^err:\s*/,"")]; throw new Error(k?t(k):s);
+  const r=s.replace(/^err:\s*/,""), k=ERR_KEYS[r]; throw new Error(k?t(k,{name:t("set_"+r.slice(4))}):s);   // name: the setting of a "bad <KEY>"
 }
 
 /* ---- helpers ---- */
@@ -130,7 +131,7 @@ function collectForm(){
   document.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k;
     if(el.type==="checkbox") out[k]=el.checked?"1":"0";
-    else out[k]=el.value;
+    else out[k]=el.validity.badInput?"?":el.value;   // a typing error in a number field reads as "": not empty, but no number either
   });
   return out;
 }
@@ -286,6 +287,7 @@ function scorePw(p){
   if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++; if(/[0-9]/.test(p))s++; if(/[^A-Za-z0-9]/.test(p))s++;
   return Math.min(s,5);
 }
+const pwTooLong=p=>enc.encode(p).length>100;   // the server refuses more (DROPBEAR_MAX_PASSWORD_LEN, in bytes)
 function updatePwMeter(){
   const p=$("#pwPass").value, p2=$("#pwPass2").value, sc=scorePw(p);
   const pct=[0,15,35,55,80,100][sc];
@@ -294,9 +296,10 @@ function updatePwMeter(){
   $("#pwMeter").setAttribute("aria-valuenow",sc);
   let hint; if(p.length<12) hint=t("pw_hint_min");
   else if(p2&&p!==p2) hint=t("pw_hint_match");
+  else if(pwTooLong(p)) hint=t("pw_hint_max");
   else hint=t("pw_s"+sc)+t("pw_hint_root");
   $("#pwHint").textContent=hint;
-  $("#btnSetPw").disabled=!(p.length>=12 && p===p2);
+  $("#btnSetPw").disabled=!(p.length>=12 && !pwTooLong(p) && p===p2);
 }
 const PW_ITERATIONS=600000; // OWASP 2023 floor for PBKDF2-HMAC-SHA256; fixed, not user-tunable. The server reads the stored count per hash, so older hashes keep verifying.
 async function pbkdf2Spec(password, iterations){
@@ -309,7 +312,7 @@ async function setPw(){
   const user=$("#pwUser").value.trim(), p=$("#pwPass").value, p2=$("#pwPass2").value;
   const iter=PW_ITERATIONS;
   if(!/^[A-Za-z0-9_]+$/.test(user)){ toast(t("pw_invalid_user"),true); return; }
-  if(p.length<12||p!==p2){ toast(t("pw_check"),true); return; }
+  if(p.length<12||pwTooLong(p)||p!==p2){ toast(t("pw_check"),true); return; }
   if(!(window.crypto&&crypto.subtle)){ toast(t("pw_nocrypto"),true); return; }
   $("#btnSetPw").disabled=true;
   try{

@@ -145,9 +145,18 @@ case "$1" in
     # a port the daemon cannot bind is refused here (empty = the 2222 default)
     _port="$(printf '%s\n' "$_in" | sed -n 's/^PORT=//p' | tr -d '\r' | tail -n 1)"
     if [ -n "$_port" ]; then
-      case "$_port" in *[!0-9]*) die "bad PORT" ;; esac
-      { [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ]; } 2>/dev/null || die "bad PORT"
+      { vddb_uint "$_port" && [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ]; } || die "bad PORT"
     fi
+    # and so is every other number vddb_load_config would replace by its default (empty = the default)
+    for _k in MAX_AUTH_TRIES IDLE_TIMEOUT KEEPALIVE RECEIVE_WINDOW; do
+      _v="$(printf '%s\n' "$_in" | sed -n "s/^$_k=//p" | tr -d '\r' | tail -n 1)"
+      case "$_k:$_v" in
+        *:) ;;
+        RECEIVE_WINDOW:*[!0-9]*) die "bad $_k" ;;
+        RECEIVE_WINDOW:*) ;;
+        *) { vddb_uint "$_v" && { [ "$_k" != MAX_AUTH_TRIES ] || [ "$_v" -gt 0 ]; }; } || die "bad $_k" ;;
+      esac
+    done
     # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
     # refused here; empty = the neutral SSH-2.0-ssh
     _id="$(printf '%s\n' "$_in" | sed -n 's/^IDENT_STRING=//p' | tr -d '\r' | tail -n 1)"
