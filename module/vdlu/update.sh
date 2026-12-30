@@ -359,26 +359,32 @@ fetch_offline() {
 	return 1
 }
 
-# Egress network CLASS for the default route to a public address: wifi | mobile | none. Kernel routing
+# Egress network CLASS for the default route to a public address: wifi | mobile | none | unknown. Kernel routing
 # lookup only (`ip route get` respects Android policy routing, per-network default tables, which
 # `route show default` on `main` misses), NO curl, NO packet, NO radio wake. The iface name classifies:
-# cellular base ifaces (rmnet/ccmni/ccinet/pdp/wwan) = mobile; anything else with a route (wlan/eth/usb) =
-# wifi/unmetered. The 464XLAT clat iface is "v4-<base>", so the engine strips "v4-" and classifies by the BASE: this is
+# cellular base ifaces (rmnet/ccmni/ccinet/pdp/wwan, seth_ on Unisoc) = mobile; wlan/eth/usb = wifi/unmetered; any
+# other name (a tunnel) = unknown. A VPN takes root's traffic too, so the network BELOW it is asked for first: mark
+# 0x20000 is netd's protectedFromVpn bit, which its VPN rules leave out. An `ip` without `mark` (busybox) gets the
+# plain question. The 464XLAT clat iface is "v4-<base>", so the engine strips "v4-" and classifies by the BASE: this is
 # the fix for IPv6-only Wi-Fi, where IPv4 egress is "v4-wlan0" (wifi), NOT a cellular link.
 net_type() {
 	command -v ip >/dev/null 2>&1 || { echo wifi; return 0; }    # can't tell -> assume unmetered
 	local line dev
-	line=$(ip route get 1.1.1.1 2>/dev/null)
+	line=$(ip route get 1.1.1.1 mark 0x20000 2>/dev/null)
+	[ -n "$line" ] || line=$(ip route get 2606:4700:4700::1111 mark 0x20000 2>/dev/null)
+	[ -n "$line" ] || line=$(ip route get 1.1.1.1 2>/dev/null)
 	[ -n "$line" ] || line=$(ip route get 2606:4700:4700::1111 2>/dev/null)
 	[ -n "$line" ] || { echo none; return 0; }
 	dev=$(printf '%s\n' "$line" | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
 	dev=${dev#v4-}    # 464XLAT clat virtual iface "v4-<base>" -> classify by the underlying <base>
 	case "$dev" in
-		rmnet*|ccmni*|ccinet*|pdp*|wwan*) echo mobile ;;
-		*) echo wifi ;;
+		rmnet*|ccmni*|ccinet*|pdp*|wwan*|seth_*) echo mobile ;;
+		wlan*|eth*|usb*) echo wifi ;;
+		*) echo unknown ;;
 	esac
 }
-# Is the current egress allowed by net_policy (any | wifi | mobile)? `none` (no route) is never allowed.
+# Is the current egress allowed by net_policy (any | wifi | mobile)? `none` (no route) is never allowed,
+# `unknown` only by `any`.
 # Default `any` = Wi-Fi + mobile. Gates the patient boot retry (waits for an ALLOWED network) and the blob
 # download (do_fetch); the manifest check stays ungated (tiny, so the UI can report updates on any network).
 net_allowed() {
