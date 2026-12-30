@@ -362,7 +362,7 @@ fetch_offline() {
 # Egress network CLASS for the default route to a public address: wifi | mobile | none | unknown. Kernel routing
 # lookup only (`ip route get` respects Android policy routing, per-network default tables, which
 # `route show default` on `main` misses), NO curl, NO packet, NO radio wake. The iface name classifies:
-# cellular base ifaces (rmnet/ccmni/ccinet/pdp/wwan, seth_ on Unisoc) = mobile; wlan/eth/usb = wifi/unmetered; any
+# cellular base ifaces (rmnet/ccmni/ccinet/pdp/wwan, seth_ on Unisoc) = mobile; wlan/eth/usb/bt-pan = wifi/unmetered; any
 # other name (a tunnel) = unknown. A VPN takes root's traffic too, so the network BELOW it is asked for first: mark
 # 0x20000 is netd's protectedFromVpn bit, which its VPN rules leave out. An `ip` without `mark` (busybox) gets the
 # plain question. The 464XLAT clat iface is "v4-<base>", so the engine strips "v4-" and classifies by the BASE: this is
@@ -379,7 +379,7 @@ net_type() {
 	dev=${dev#v4-}    # 464XLAT clat virtual iface "v4-<base>" -> classify by the underlying <base>
 	case "$dev" in
 		rmnet*|ccmni*|ccinet*|pdp*|wwan*|seth_*) echo mobile ;;
-		wlan*|eth*|usb*) echo wifi ;;
+		wlan*|eth*|usb*|bt-pan*) echo wifi ;;
 		*) echo unknown ;;
 	esac
 }

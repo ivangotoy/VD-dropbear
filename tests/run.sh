@@ -5186,7 +5186,7 @@ any wlan0 tun0 rmnet_data1 8 loaded
 any rmnet_data1 tun0 - get loaded
 EOF
 }
-# Wi-Fi, Ethernet and USB, IPv6-only Wi-Fi (v4-wlan0) too, count as Wi-Fi, below a VPN as well and with mobile data
+# Wi-Fi, Ethernet, USB and Bluetooth tethering, IPv6-only Wi-Fi (v4-wlan0) too, count as Wi-Fi, below a VPN as well and with mobile data
 # up beside them; "mobile data only" waits there. A VPN that goes down while the network is looked at does no harm.
 t_vdlu_net_wifi_kinds() {
     vnet_rows <<'EOF' || return 1
@@ -5194,6 +5194,7 @@ wifi wlan0 - - 16 loaded
 wifi v4-wlan0 - - 16 loaded
 wifi eth0 - - 16 loaded
 wifi usb0 - - 16 loaded
+wifi bt-pan - - 16 loaded
 wifi wlan0 tun0 - 16 loaded
 wifi v4-wlan0 tun0 - 16 loaded
 wifi eth0 tun0 - 8 loaded
