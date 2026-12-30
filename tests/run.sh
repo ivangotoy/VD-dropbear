@@ -1572,6 +1572,452 @@ t_service_disabled() {
     sleep 0.3
     [ ! -s "$FAKE/started" ] || fail "started while disabled"
 }
+# --- cases: a config with Windows line ends (F4) ----------------------------------
+cfg_crlf() { mkdir -p "$DATA"; printf '%s\r\n' "$@" > "$DATA/config"; }
+val() { webui get-config | sed -n "s/^$1	//p" | base64 -d; }
+# every name, inode and content under the fake root
+snapshot() { (cd "$ROOT" && find . -exec ls -di {} \; | sort -k 2; find . -type f -exec cksum {} +); }
+# full_disk <command>: files can be created but take no byte (a size limit of 0, "File too large" for "No
+# space left"). Temp files are hit too: Android's mksh writes a here-document to one.
+full_disk() { ( trap '' XFSZ; ulimit -S -f 0; "$@" ) }
+# daemon_first <line>: the fake daemon runs that line before anything else
+daemon_first() { { printf '#!/bin/sh\n%s\n' "$1"; sed 1d "$B/vddropbear"; } > "$W/daemon.new"; cat "$W/daemon.new" > "$B/vddropbear"; }
+# next_daemon <old pid>: another daemon than that one has started and recorded its argv and env
+next_daemon() { _old=$1; wait_for '[ -n "$(listener)" ] && [ "$(listener)" != "$_old" ]'; }
+# a start in the background (service.sh) has ended too: it holds the lock until then
+settled() { wait_for '[ ! -e "$DATA/state/start.lock" ]'; }
+
+# The shipped config saved by a Windows editor: the server starts at boot with the values of the file, none
+# of which carries a CR, and the file stays as the user saved it; so does a start on a full disk
+t_config_crlf_boot() {
+    sed -e 's/^PORT=.*/PORT=2299/' -e 's/^KEEPALIVE=.*/KEEPALIVE=30/' -e "s/\$/$(printf '\r')/" "$MOD/common/config.default" > "$DATA/config"
+    cp "$DATA/config" "$W/saved"
+    daemon_first 'ulimit -S -f unlimited'
+    sh "$MOD/service.sh" 2>/dev/null
+    next_daemon "" || { fail "no server after the boot, daemon.log: [$(cat "$DATA/state/daemon.log" 2>/dev/null)]"; return 1; }
+    a="-r $CE/hostkey_ed25519 -p 127.0.0.1:2299 -p [::1]:2299 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k -K 30 "
+    expect_eq "$(last_argv | tr '\n' ' ')" "$a" || return 1
+    expect_eq "$(grep '^DROPBEAR_HOME=' "$FAKE/env.$(listener)")" "DROPBEAR_HOME=/data/adb" || return 1
+    cmp -s "$DATA/config" "$W/saved" || { fail "the user's file was rewritten"; return 1; }
+    settled; webui stop >/dev/null; p=$(listener)
+    full_disk sh "$MOD/action.sh" >/dev/null 2>&1
+    next_daemon "$p" || { fail "no server on a full disk"; return 1; }
+    expect_eq "$(last_argv | tr '\n' ' ')" "$a" || return 1
+    cmp -s "$DATA/config" "$W/saved" || fail "the user's file was rewritten on a full disk"
+}
+# A running server and a config then saved with CR LF: Restart brings up the new settings and keeps the open
+# session, and nothing says ENABLED=0; a real ENABLED=0 with CR LF still switches it off
+t_config_crlf_restart() {
+    cfg PORT=2299; echo 1 > "$FAKE/sessions"
+    webui restart >/dev/null; next_daemon "" || { fail "no first start"; return 1; }
+    wait_for '[ -s "$FAKE/session-pids" ]' || { fail "no session"; return 1; }
+    p=$(listener); s1=$(cat "$FAKE/session-pids")
+    cfg_crlf ENABLED=1 PORT=2399
+    s=$(webui restart)
+    expect_not "$(cat "$DATA/state/daemon.log")" "ENABLED=0" || return 1
+    expect_has "$s" "running=1" || return 1
+    expect_has "$s" "port=2399
+" || return 1
+    next_daemon "$p" || { fail "no new daemon"; return 1; }
+    expect_has "$(last_argv)" "127.0.0.1:2399
+" || return 1
+    alive "$s1" || { fail "the open session was closed"; return 1; }
+    p=$(listener)
+    cfg_crlf ENABLED=0 PORT=2399
+    expect_has "$(webui restart)" "running=0" || return 1
+    ! alive "$p" || fail "ENABLED=0 with CR LF does not stop the server"
+}
+# What the page and a caller read from a file with CR LF, LF and unterminated lines mixed: every value without
+# its line end, a value over two lines included; and reading it, on a full disk, changes no file
+t_config_crlf_values() {
+    printf '%s\r\n' '# edited on Windows' ENABLED=1 '' 'PORT=2299   # the port' 'LISTEN_LOOPBACK="0"' \
+        "LISTEN_ADDRESSES='192.0.2.5," "192.0.2.6'" "HOME_DIR='/data/adb/my dir'" LOGIN_SHELL= > "$DATA/config"
+    printf 'IDENT_STRING=SSH-2.0-example\nEXTRA_ENV="FOO=1;BAZ=q x"\r\nKEEPALIVE=30\r\nHOSTKEY_TYPE=ecdsa' >> "$DATA/config"
+    s=$(snapshot)
+    c=$(full_disk sh "$WEBUI" get-config 2>/dev/null); st=$(full_disk sh "$WEBUI" status 2>/dev/null)
+    expect_eq "$(snapshot)" "$s" || { fail "a read changed the files"; return 1; }
+    while IFS='|' read -r k v; do
+        g=$(printf '%s\n' "$c" | sed -n "s/^$k	//p" | base64 -d | od -An -c | tr -s ' \n' ' ')
+        expect_eq "$g" "$(printf "$v" | od -An -c | tr -s ' \n' ' ')" || { fail "$k"; return 1; }
+    done <<'EOF'
+ENABLED|1
+PORT|2299
+LISTEN_LOOPBACK|0
+LISTEN_ADDRESSES|192.0.2.5,\n192.0.2.6
+HOME_DIR|/data/adb/my dir
+LOGIN_SHELL|
+IDENT_STRING|SSH-2.0-example
+EXTRA_ENV|FOO=1;BAZ=q x
+KEEPALIVE|30
+HOSTKEY_TYPE|ecdsa
+EOF
+    expect_has "$st" "enabled=1
+port=2299
+"
+}
+# rollback_flow <cfg|cfg_crlf>: how a new config, written that way, meets the last one that worked (config.good)
+rollback_flow() {
+    # like the real server on a port in use: it ends with its own message
+    daemon_first "for p in \$(cat '$FAKE/refuse' 2>/dev/null); do case \" \$* \" in *\":\$p \"*) echo 'No listening ports available.' >&2; exit 1 ;; esac; done"
+    k="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+    cfg START_IN_BFU=1 PORT=2299 KEEPALIVE=30
+    expect_eq "$(webui_in "$k" add-key)" ok || return 1
+    expect_has "$(webui restart)" "running=1" || { fail "no first start"; return 1; }
+    p=$(listener)
+    # the new port cannot be had: the old one comes back, the other new settings stay
+    echo 2399 > "$FAKE/refuse"
+    $1 ENABLED=1 START_IN_BFU=1 PORT=2399 KEEPALIVE=45
+    expect_eq "$(webui restart)" "err: previous settings restored" || return 1
+    next_daemon "$p" || { fail "nothing serves after the roll back"; return 1; }
+    a=$(last_argv | tr '\n' ' ')
+    expect_has "$a" "-r $DE/hostkey_ed25519 -p 127.0.0.1:2299 -p [::1]:2299 -F" && expect_has "$a" " -K 45 " || return 1
+    # neither port can be had: no roll back, the user's file and the secrets stay where they are
+    echo 2399 2299 > "$FAKE/refuse"
+    $1 ENABLED=1 START_IN_BFU=1 PORT=2399 KEEPALIVE=45; cp "$DATA/config" "$W/saved"
+    expect_eq "$(webui restart)" "err: start failed" || return 1
+    cmp -s "$DATA/config" "$W/saved" || { fail "the user's config was not put back"; return 1; }
+    expect_eq "$(cat "$DE/authorized_keys" 2>/dev/null)" "$k" || { fail "the keys left their store"; return 1; }
+    # it starts later, unchanged, and from then on is the config that worked: a passing failure keeps it
+    p=$(listener); rm -f "$FAKE/refuse"
+    expect_has "$(webui restart)" "running=1" || return 1
+    next_daemon "$p" && expect_has "$(last_argv | tr '\n' ' ')" "-p 127.0.0.1:2399 " || return 1
+    echo 2399 > "$FAKE/refuse"
+    expect_eq "$(webui restart)" "err: start failed" || return 1
+    cmp -s "$DATA/config" "$W/saved" || fail "a config that had worked was rolled back"
+}
+t_config_crlf_rollback() { rollback_flow cfg_crlf; }
+t_config_rollback() { rollback_flow cfg; }
+# A hand-written config with LF line ends reads as the shell reads it: quotes, comments, blanks, a value over
+# two lines, a continued line, a variable of its own, the last of two lines, letters after a backslash, a value
+# that ends in "r", no newline at the end. An empty file means the defaults.
+t_config_lf_forms() {
+    cat > "$DATA/config" <<'EOF'
+# a comment with an apostrophe: it's fine
+_own=2299
+   PORT=$_own	# blanks before, a tab after
+
+MAX_AUTH_TRIES=5
+MAX_AUTH_TRIES=4
+LISTEN_ADDRESSES="192.0.2.5,
+2001:db8::1"
+RECEIVE_WINDOW=65\
+536
+HOME_DIR=/data/adb/usr
+LOGIN_SHELL='/data/a b/it'\''s'
+EOF
+    printf '%s\n' "EXTRA_ENV='FOO=c:\\new\\r;BAZ=a#b  \"ż\" '" >> "$DATA/config"
+    printf 'HOSTKEY_TYPE=ecdsa' >> "$DATA/config"
+    expect_eq "$(val PORT)" 2299 && expect_eq "$(val MAX_AUTH_TRIES)" 4 && expect_eq "$(val LISTEN_ADDRESSES)" "192.0.2.5,
+2001:db8::1" && expect_eq "$(val RECEIVE_WINDOW)" 65536 && expect_eq "$(val HOME_DIR)" /data/adb/usr \
+        && expect_eq "$(val LOGIN_SHELL)" "/data/a b/it's" && expect_eq "$(val EXTRA_ENV)" 'FOO=c:\new\r;BAZ=a#b  "ż" ' \
+        && expect_eq "$(val HOSTKEY_TYPE)" ecdsa || return 1
+    : > "$DATA/config"
+    expect_has "$(webui status)" "enabled=1
+port=2222
+"
+}
+# An open quote, with either line end: the restart fails, daemon.log names the config, the running server and the
+# file stay; at boot no server starts, for the same named reason
+t_config_open_quote() {
+    for w in cfg cfg_crlf; do
+        cfg PORT=2299; webui restart >/dev/null; p=$(listener)
+        alive "$p" || { fail "$w: no first start"; return 1; }
+        $w PORT=2399 "HOME_DIR='/data/adb" KEEPALIVE=30; cp "$DATA/config" "$W/saved"; : > "$DATA/state/daemon.log"
+        expect_eq "$(webui restart)" "err: start failed" || { fail "$w"; return 1; }
+        grep -qi 'config.*syntax error' "$DATA/state/daemon.log" || { fail "$w: the log does not name it"; return 1; }
+        alive "$p" && expect_eq "$(listener)" "$p" || { fail "$w: the running server did not stay"; return 1; }
+        webui stop >/dev/null; : > "$DATA/state/daemon.log"
+        sh "$MOD/service.sh" 2>/dev/null
+        wait_for 'grep -qi "config.*syntax error" "$DATA/state/daemon.log"' || { fail "$w: no reason in the log after a boot"; return 1; }
+        expect_eq "$(listener)" "$p" || { fail "$w: started with a config it cannot read"; return 1; }
+        webui stop >/dev/null
+        cmp -s "$DATA/config" "$W/saved" || { fail "$w: the file was rewritten"; return 1; }
+    done
+}
+# A full disk with an LF config: status and get-config give the values and change no file, and a start works
+t_config_full_disk() {
+    daemon_first 'ulimit -S -f unlimited'
+    cfg PORT=2299; webui start >/dev/null; next_daemon "" || { fail "no first start"; return 1; }
+    webui stop >/dev/null; p=$(listener)
+    cfg PORT=2399 "LISTEN_ADDRESSES='192.0.2.5'"
+    s=$(snapshot)
+    expect_has "$(full_disk sh "$WEBUI" status 2>/dev/null)" "port=2399
+" || return 1
+    expect_eq "$(full_disk sh "$WEBUI" get-config 2>/dev/null | sed -n 's/^LISTEN_ADDRESSES	//p' | base64 -d)" 192.0.2.5 || return 1
+    expect_eq "$(snapshot)" "$s" || { fail "a read changed the files"; return 1; }
+    full_disk sh "$MOD/action.sh" >/dev/null 2>&1
+    next_daemon "$p" || { fail "no server on a full disk"; return 1; }
+    expect_has "$(last_argv)" "192.0.2.5:2399
+"
+}
+# Each read is of the file as it is now: an edit of the same size and time stamp counts at once, and reads in the
+# same moment, one page beside another, all give the same whole answer
+t_config_read_is_current() {
+    cfg PORT=2299 KEEPALIVE=30; : > "$W/stamp"; touch -r "$W/stamp" "$DATA/config"
+    expect_eq "$(val PORT)" 2299 || return 1
+    cfg PORT=2399 KEEPALIVE=30; touch -r "$W/stamp" "$DATA/config"
+    expect_eq "$(val PORT)" 2399 || return 1
+    webui get-config > "$W/one"
+    for i in 1 2 3 4 5 6; do webui get-config > "$W/read.$i" & done; wait
+    for i in 1 2 3 4 5 6; do cmp -s "$W/one" "$W/read.$i" || { fail "read $i differs"; return 1; }; done
+}
+
+# --- cases: the login shell (F5) ---------------------------------------------------
+# The paths are the test's own: the server gets LOGIN_SHELL as it is written, without the fake root.
+mkshell() { mkdir -p "${1%/*}"; printf '#!/bin/sh\necho "this shell runs"\n' > "$1"; chmod 755 "$1"; }
+bad_shells() { mkdir -p "$W/s/dir"; printf '#!/bin/sh\n' > "$W/s/noexec"; chmod 644 "$W/s/noexec"; }   # and $W/s/missing
+unlocked() { printf 'ro.product.cpu.abi=x86_64\nsys.user.0.ce_available=%s\n' "$1" > "$W/props.new"; mv "$W/props.new" "$W/props"; }
+session_shell() { sed -n 's/^DROPBEAR_SHELL=//p' "$FAKE/env.$(listener)"; }   # what patch 0004 runs; empty = the account's own
+
+# set-config refuses a login shell that is no executable file, and writes nothing
+t_webui_login_shell_refused() {
+    bad_shells; cfg PORT=2299
+    for f in missing noexec dir; do
+        out=$(webui_in "$(printf 'PORT=2399\nLOGIN_SHELL=%s' "$W/s/$f")" set-config 2>/dev/null); rc=$?
+        case "$out" in "err: "?*) ;; *) fail "$f: answer [$out], expected an error"; return 1 ;; esac
+        [ "$rc" != 0 ] || { fail "$f: exit 0"; return 1; }
+        expect_eq "$(cat "$DATA/config")" PORT=2299 || { fail "$f"; return 1; }
+    done
+    expect_eq "$(ls "$DATA" | grep config)" config
+}
+# Save on the page with such a shell: one error in words about the login shell, not the backend's "err: ...", and the
+# config stays (page JS on the real backend, needs node)
+t_webui_page_login_shell_refused() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cfg PORT=2299 ENABLED=1
+    cat > "$W/p.js" <<'JS'
+const SH = process.argv[2]; const E = {}; const TOASTS = [];
+const EN = JSON.parse(require("fs").readFileSync(process.argv[3], "utf8"));
+const $ = q => (E[q] = E[q] || {});
+const t = k => EN[k] || k;
+const toast = (m, err) => { if (err) TOASTS.push(m); };
+const renderStatus = () => {}, renderForm = () => {}, renderKeys = () => {}, renderPw = () => {}; let LAST_KEYS, LAST_PW, LAST_STATUS;
+let FORM = {}; const collectForm = () => FORM;
+const b64enc = s => Buffer.from(s).toString("base64");
+const b64dec = s => Buffer.from(s, "base64").toString();
+function exec(c) { const r = require("child_process").spawnSync("sh", ["-c", c], { encoding: "utf8" });
+  return Promise.resolve({ errno: r.status, stdout: r.stdout, stderr: r.stderr }); }
+let CFG = null;
+JS
+    sed -n '/^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^async function apiIn(/,/^}/p; /^const ERR_KEYS = /,/};$/p; /^function ok(/,/^}/p; /^const TOGGLES = /,/\];$/p; /^const FIELDS = /,/^\];/p; /^function parseKV(/p; /^let _statusSeq=/p; /^async function refreshStatus(/,/^}/p; /^function partialErr(/p; /^async function loadConfig(/,/^}/p; /^async function saveConfig(/,/^}/p; /^async function loadKeys(/,/^}/p; /^function canLogin(/,/^}/p; /^let _armed=/,/^}/p; /^async function loadPw(/,/^}/p; /^const _busy=/,/^}/p; /^function guard(/,/^}/p; /^const daemonAction=/,/^},"daemon",queue);/p; /^\$("#btn\(Start\|Stop\|Restart\|Save\|Reload\)")\.onclick=/p' "$MOD/webroot/scripts.js" >> "$W/p.js"
+    cat >> "$W/p.js" <<'JS'
+(async () => {
+  await E["#btnReload"].onclick();
+  if (CFG === null || TOASTS.length) { console.log("not loaded: " + TOASTS.join("|")); return; }
+  FORM = Object.assign({}, CFG, { PORT: "2399", LOGIN_SHELL: process.argv[4] });
+  await E["#btnSave"].onclick();
+  console.log(TOASTS.length + " error: " + TOASTS.join("|"));
+  process.exit(0);
+})();
+JS
+    o=$(node "$W/p.js" "$WEBUI" "$MOD/webroot/lang/en.json" "$W/s/missing" 2>&1) || { fail "node run failed: $o"; return 1; }
+    expect_has "$o" "1 error: " || { fail "the page said [$o]"; return 1; }
+    expect_not "$o" "err: " || return 1
+    printf '%s\n' "$o" | grep -qi shell || { fail "the page said [$o]"; return 1; }
+    expect_eq "$(val PORT)" 2299
+}
+# A config that already holds such a path, storage unlocked, in both modes: the server starts, its sessions get the
+# account's own shell (also when the start comes from a session that carries the old one), and daemon.log names LOGIN_SHELL
+t_login_shell_unusable() {
+    bad_shells; p=""
+    for m in "0 missing" "1 missing" "0 noexec" "0 dir"; do
+        cfg PORT=2299 "START_IN_BFU=${m% *}" "LOGIN_SHELL='$W/s/${m#* }'"; cp "$DATA/config" "$W/saved"
+        rm -f "$DATA/state/daemon.log"
+        expect_has "$(DROPBEAR_SHELL=$W/s/${m#* } sh "$WEBUI" restart)" "running=1" || { fail "$m"; return 1; }
+        next_daemon "$p" || { fail "$m: no start"; return 1; }
+        p=$(listener)
+        expect_eq "$(session_shell)" "" || { fail "$m: every session is given a shell that cannot run"; return 1; }
+        wait_for 'grep -q LOGIN_SHELL "$DATA/state/daemon.log"' || { fail "$m: daemon.log does not name LOGIN_SHELL"; return 1; }
+        cmp -s "$DATA/config" "$W/saved" || { fail "$m: the config was rewritten"; return 1; }
+    done
+}
+# Such a config does not keep the server from starting: at boot, by Action and by a restart, with no roll back
+t_login_shell_unusable_starts() {
+    cfg PORT=2299 "LOGIN_SHELL='$W/s/missing'"
+    sh "$MOD/service.sh"; next_daemon "" || { fail "no start at boot"; return 1; }
+    p=$(listener); settled
+    expect_has "$(webui restart)" "running=1" || return 1
+    next_daemon "$p" || { fail "no restart"; return 1; }
+    webui stop >/dev/null; p=$(listener)
+    expect_has "$(sh "$MOD/action.sh")" "VD Dropbear is running." || return 1
+    next_daemon "$p" || { fail "no start by Action"; return 1; }
+    expect_has "$(last_argv)" "127.0.0.1:2299
+" || return 1
+    expect_eq "$(val LOGIN_SHELL)" "$W/s/missing" || { fail "the page does not show the setting as written"; return 1; }
+    expect_eq "$(cat "$DATA/config")" "PORT=2299
+LOGIN_SHELL='$W/s/missing'"
+}
+# The page saves a shell that can run (also a link to one, a path with a blank and an apostrophe, a line with a CR),
+# a blank one, and a form without the key
+t_webui_login_shell_saved() {
+    mkshell "$W/s/it's a/bash"; ln -s "$W/s/it's a/bash" "$W/s/link"
+    for v in "$W/s/it's a/bash" "$W/s/link" ""; do
+        expect_eq "$(webui_in "$(printf 'PORT=2299\nLOGIN_SHELL=%s' "$v")" set-config)" ok || { fail "[$v]"; return 1; }
+        expect_eq "$(val LOGIN_SHELL)" "$v" || return 1
+    done
+    expect_eq "$(webui_in "$(printf 'LOGIN_SHELL=%s\r\nPORT=2299' "$W/s/link")" set-config)" ok || return 1
+    expect_eq "$(val LOGIN_SHELL)" "$W/s/link" || return 1
+    expect_eq "$(webui_in PORT=2299 set-config)" ok
+}
+# A start hands on a shell that can run and nothing for a blank or a relative one, also when the start comes from a
+# session that carries another; daemon.log has no word about a shell that can run
+t_login_shell_used() {
+    mkshell "$W/s/a b/bash"; ln -s "$W/s/a b/bash" "$W/s/link"; p=""
+    while IFS='|' read -r v e; do
+        cfg PORT=2299 "LOGIN_SHELL='$v'"
+        (cd "$W/s" && DROPBEAR_SHELL=/made/up/old sh "$WEBUI" restart) </dev/null >/dev/null
+        next_daemon "$p" || { fail "[$v]: no start"; return 1; }
+        p=$(listener)
+        expect_eq "$(session_shell)" "$e" || { fail "[$v]"; return 1; }
+        [ -z "$e" ] || expect_not "$(cat "$DATA/state/daemon.log")" LOGIN_SHELL || return 1
+    done <<EOF
+$W/s/a b/bash|$W/s/a b/bash
+$W/s/link|$W/s/link
+|
+link|
+EOF
+}
+# A shell on storage that opens at the first unlock (Termux). BFU: a boot with the storage locked hands the path on, so
+# the same server uses it once the phone is unlocked, and so does a restart then. AFU: the server starts at the unlock,
+# the shell there since the same moment, and uses it.
+t_login_shell_locked_storage() {
+    t=$ROOT/data/data/com.termux/files/usr/bin/bash
+    cfg PORT=2299 START_IN_BFU=1 "LOGIN_SHELL=$t"; unlocked false
+    sh "$MOD/service.sh"; next_daemon "" || { fail "BFU: no start"; return 1; }
+    settled; p=$(listener)
+    expect_eq "$(session_shell)" "$t" || { fail "BFU: the shell is given up before the unlock"; return 1; }
+    mkshell "$t"; unlocked true
+    expect_has "$(webui status)" "pid=$p
+" || return 1
+    expect_eq "$("$(session_shell)")" "this shell runs" || return 1
+    n=$(wc -l < "$DATA/state/daemon.log")
+    webui restart >/dev/null; next_daemon "$p" || { fail "no restart"; return 1; }
+    expect_eq "$(session_shell)" "$t" || return 1
+    expect_not "$(sed "1,${n}d" "$DATA/state/daemon.log")" LOGIN_SHELL || return 1
+    webui stop >/dev/null; p=$(listener)
+    rm -f "$t"; unlocked false; cfg PORT=2299 "LOGIN_SHELL=$t"
+    sh "$MOD/service.sh"; sleep 0.5
+    mkshell "$t"; unlocked true
+    next_daemon "$p" || { fail "AFU: no start after the unlock"; return 1; }
+    settled
+    expect_eq "$(session_shell)" "$t"
+}
+
+# --- cases: the Action button as Magisk starts it (F11) -----------------------------
+# Magisk (scripts/app_functions.sh, run_action): cd /data/adb/modules/<id> && sh ./action.sh
+magisk_action() { (cd "$MOD" && sh ./action.sh); }
+# the shipped tools say their name; tools_run: each one runs from another folder through its link in the data dir
+name_tools() { for t in sftp-server scp rsync dropbearconvert; do printf '#!/bin/sh\necho "shipped %s"\n' "$t" > "$B/$t"; chmod 755 "$B/$t"; done; }
+tools_run() {
+    for t in sftp-server scp rsync dropbearconvert; do
+        o=$(cd / && "$DATA/bin/$t" 2>/dev/null)
+        [ "$o" = "shipped $t" ] || { fail "$t does not run, its link: $(readlink "$DATA/bin/$t")"; return 1; }
+    done
+}
+# After such a start scp, sftp and rsync work, on a phone that never started before and on one that had them since the boot
+t_action_magisk_tools() {
+    name_tools; cfg PORT=2299
+    expect_has "$(magisk_action)" "VD Dropbear is running." || return 1
+    tools_run || return 1
+    webui stop >/dev/null; p=$(listener)
+    sh "$MOD/service.sh"; next_daemon "$p" || { fail "no start at boot"; return 1; }
+    settled
+    tools_run || return 1
+    webui stop >/dev/null
+    expect_has "$(magisk_action)" "VD Dropbear is running." || return 1
+    tools_run
+}
+# Started by the absolute path (KernelSU and APatch, the boot, the page), from any folder: the links name the module's
+# files by their full path, and a blank HOME_DIR gives the server the module's folder as HOME
+t_action_absolute_paths() {
+    name_tools; cfg PORT=2299 HOME_DIR=; p=""
+    for c in "action.sh" "service.sh" "common/vddb-webui.sh start"; do
+        for t in sftp-server scp rsync dropbearconvert; do rm -f "$DATA/bin/$t"; done
+        (cd / && sh "$MOD/"$c) >/dev/null
+        next_daemon "$p" || { fail "$c: no start"; return 1; }
+        p=$(listener)
+        for t in sftp-server scp rsync dropbearconvert; do expect_eq "$(readlink "$DATA/bin/$t")" "$B/$t" || { fail "$c"; return 1; }; done
+        tools_run && expect_eq "$(sed -n 's/^HOME=//p' "$FAKE/env.$p")" "$MOD" || { fail "$c"; return 1; }
+        settled
+        webui stop >/dev/null
+    done
+}
+# Action in Magisk with the server already up reports it and leaves server and tools alone
+t_action_magisk_running() {
+    name_tools; cfg PORT=2299
+    sh "$MOD/service.sh"; next_daemon "" || { fail "no start at boot"; return 1; }
+    p=$(listener); settled
+    o=$(magisk_action)
+    expect_has "$o" "VD Dropbear is already running." && expect_has "$o" "pid    : $p
+" || return 1
+    expect_eq "$(listener)" "$p" && tools_run
+}
+
+# --- cases: EXTRA_ENV names the server sets itself (F13) -----------------------------
+# Dropbear sets USER, LOGNAME, HOME, SHELL and PATH of a session after the environment it was started with
+# (svr-chansession.c, execchild), so such a pair never reaches one.
+server_env() { tr '\0' '\n' < "/proc/$(listener)/environ"; }
+# naming <file> <name>...: how many lines of the file hold every one of these names as a whole word
+naming() {
+    _nf=$1; shift
+    awk -v want="$*" '{ s = $0; gsub(/[^A-Za-z0-9_]+/, " ", s); s = " " s " "; n = split(want, w, " "); f = 1
+        for (i = 1; i <= n; i++) if (!index(s, " " w[i] " ")) f = 0; c += f } END { print c + 0 }' "$_nf"
+}
+# Each start writes one line that names the ones that are set, no other pair and no value; a status read writes none
+t_extra_env_session_names_logged() {
+    g=$DATA/state/daemon.log
+    cfg PORT=2299 "EXTRA_ENV='PATH=$PATH:/madeupvalue/bin;FOO=1;HOME=/madeupvalue;SHELL=/madeupvalue/sh;USER=madeupvalue;LOGNAME=madeupvalue'"
+    webui start >/dev/null; next_daemon "" || { fail "no start"; return 1; }
+    wait_for '[ "$(naming "$g" PATH HOME SHELL USER LOGNAME)" -gt 0 ]'
+    expect_eq "$(naming "$g" PATH HOME SHELL USER LOGNAME)" 1 || { fail "lines of daemon.log that name all five"; return 1; }
+    webui status >/dev/null; webui get-config >/dev/null; sleep 0.3
+    for n in PATH HOME SHELL USER LOGNAME; do expect_eq "$(naming "$g" $n)" 1 || { fail "lines that name $n"; return 1; }; done
+    expect_eq "$(naming "$g" FOO)" 0 || { fail "FOO does reach a session"; return 1; }
+    expect_not "$(cat "$g")" madeupvalue || return 1
+    p=$(listener); webui restart >/dev/null; next_daemon "$p"
+    wait_for '[ "$(naming "$g" PATH HOME SHELL USER LOGNAME)" = 2 ]' || { fail "the second start does not say it"; return 1; }
+    : > "$g"; p=$(listener); cfg PORT=2299 "EXTRA_ENV='FOO=1;USER=madeupvalue'"
+    webui restart >/dev/null; next_daemon "$p"
+    wait_for '[ "$(naming "$g" USER)" = 1 ]' || { fail "USER alone is not named"; return 1; }
+    for n in PATH HOME SHELL LOGNAME; do expect_eq "$(naming "$g" $n)" 0 || { fail "$n is not set but named"; return 1; }; done
+}
+# docs/CONFIGURATION.md: where it speaks of EXTRA_ENV it names the five, and HOME_DIR and LOGIN_SHELL to use instead
+t_extra_env_session_names_doc() {
+    awk 'function flush() { if (b ~ /EXTRA_ENV/) printf "%s ", b; b = "" }
+        /^\|/ { flush(); b = $0; flush(); next } /^[ \t]*$/ { flush(); next } { b = b " " $0 } END { flush(); print "" }' \
+        "$REPO/docs/CONFIGURATION.md" > "$W/doc"
+    for n in PATH HOME SHELL USER LOGNAME HOME_DIR LOGIN_SHELL; do
+        expect_eq "$(naming "$W/doc" $n)" 1 || { fail "nothing about $n beside EXTRA_ENV"; return 1; }
+    done
+}
+# The five are still handed to the server as written; taken out of the config they are gone from the next start, also
+# from one made in a session that carries them, and with them any word in the log
+t_extra_env_session_names_handed() {
+    echo 1 > "$FAKE/sessions"
+    x="PATH=$PATH:/made/up/bin;HOME=/made/up;SHELL=/made/up/sh;USER=madeup;LOGNAME=madeup;FOO=1"
+    cfg PORT=2299 "EXTRA_ENV='$x'"
+    webui start >/dev/null; next_daemon "" || { fail "no start"; return 1; }
+    e=$(server_env); _IFS=$IFS; IFS=';'
+    for v in $x; do printf '%s\n' "$e" | grep -qxF "$v" || { IFS=$_IFS; fail "not handed on: $v"; return 1; }; done
+    IFS=$_IFS
+    cfg PORT=2299 "EXTRA_ENV='FOO=1'"; : > "$DATA/state/daemon.log"; p=$(listener)
+    env SHELL=/made/up/sh USER=madeup LOGNAME=madeup HOME=/made/up FOO=1 sh "$WEBUI" restart >/dev/null
+    next_daemon "$p" || { fail "no restart"; return 1; }
+    expect_not "$(server_env)" madeup && expect_not "$(server_env)" /made/up && expect_has "$(server_env)" "FOO=1" || return 1
+    sleep 0.3
+    for n in PATH HOME SHELL USER LOGNAME; do expect_eq "$(naming "$DATA/state/daemon.log" $n)" 0 || { fail "$n in the log"; return 1; }; done
+}
+# Names that only look like the five, and a value that holds one, reach the server and are not named in the log
+t_extra_env_near_names() {
+    cfg PORT=2299 "EXTRA_ENV='MYPATH=1;PATHX=2;HOMEDIR=3;USERNAME=4;LOGNAME2=5;user=6;FOO=PATH=/x HOME=/y'"
+    webui start >/dev/null; next_daemon "" || { fail "no start"; return 1; }
+    e=$(server_env)
+    for v in MYPATH=1 PATHX=2 HOMEDIR=3 USERNAME=4 LOGNAME2=5 user=6 'FOO=PATH=/x HOME=/y'; do
+        printf '%s\n' "$e" | grep -qxF "$v" || { fail "not handed on: $v"; return 1; }
+    done
+    sleep 0.3
+    for n in PATH HOME SHELL USER LOGNAME MYPATH PATHX HOMEDIR USERNAME LOGNAME2 user FOO; do expect_eq "$(naming "$DATA/state/daemon.log" $n)" 0 || { fail "$n in the log"; return 1; }; done
+}
 t_customize() {
     out=$(MODPATH=$MOD; ui_print() { echo "$1"; }; grep_prop() { sed -n "s/^$1=//p" "$2"; }
           set_perm() { :; }; set_perm_recursive() { :; }; . "$MOD/customize.sh")
@@ -4360,7 +4806,7 @@ t_vdlu_net_check_and_file_source_free() {
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
-t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
+t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
