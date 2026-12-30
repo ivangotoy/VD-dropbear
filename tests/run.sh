@@ -1,6 +1,6 @@
 #!/bin/sh
 # VD Dropbear module test suite: POSIX sh, no dependencies beyond a POSIX userland
-# (cases that run the WebUI page JS need node; cases that run the fork's build and release code,
+# (cases that run the WebUI page JS need node, those that run the whole page a Chrome or Chromium too; cases that run the fork's build and release code,
 # workflow steps or the maintainer scripts need bash, python3, git, zip or unzip, as each case
 # states; a case is reported as SKIP when a tool it needs is missing).
 #   sh tests/run.sh
@@ -137,6 +137,174 @@ fail() { echo "    $*"; return 1; }
 expect_eq() { [ "$1" = "$2" ] || fail "expected [$2] got [$1]"; }
 expect_has() { case "$1" in *"$2"*) return 0 ;; esac; fail "missing [$2]"; }
 expect_not() { case "$1" in *"$2"*) fail "unexpected [$2]"; return 1 ;; esac; return 0; }
+
+# --- the whole page in a real browser --------------------------------------------
+# page_run < JS: the page of the module copy in headless Chrome, its ksu.exec commands run by sh against the
+# real backend on the fake root, real mouse clicks and keys (only typed text makes a number field "bad
+# input": its value then reads as empty, https://html.spec.whatwg.org/multipage/input.html#number-state-(type=number)).
+# No network: Chrome is driven over a pipe, every request is answered from the copy. The JS states what is
+# expected with check(); a difference is printed and fails the case. SKIP without node or a browser.
+page_run() {
+    node -e "" >/dev/null 2>&1 || return 77
+    CHROME=
+    for _c in google-chrome-stable google-chrome chromium chromium-browser; do
+        command -v "$_c" >/dev/null 2>&1 && { CHROME=$_c; break; }
+    done
+    [ -n "$CHROME" ] || return 77
+    [ -f "$DATA/config" ] || cp "$MOD/common/config.default" "$DATA/config"
+    cat > "$W/page.js" <<'JS'
+const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const { W, MOD, DATA, CE, FAKE, CHROME } = process.env;
+const sleep = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify;
+const text = l => JSON.parse(fs.readFileSync(MOD + "/webroot/lang/" + l + ".json", "utf8"));
+const EN = text("en");
+const CMDS = [], REQS = [], CONSOLE = [];   // each command of the page {verb, cmd, done}, each request, each console line
+const FAIL = {}, HOLD = {};                 // FAIL[verb]: this answer, the command is not run; HOLD[verb]: a promise the answer waits for
+let br, sess, seq = 0, buf = "", closing = false, bad = 0, checks = 0;
+const wait = {};
+function send(method, params = {}, s = sess) {
+  return new Promise((ok, no) => { const id = ++seq; wait[id] = { ok, no, method }; br.stdio[3].write(J({ id, method, params, sessionId: s }) + "\0"); });
+}
+// the browser's own temp files: a short path, a long $TMPDIR is over the limit of its socket's name
+const TMP = fs.mkdtempSync("/tmp/vddb-page."); process.on("exit", () => fs.rmSync(TMP, { recursive: true, force: true }));
+function die(m) { console.log("    could not run the page: " + (m && m.stack || m)); try { br.kill("SIGKILL"); } catch (e) {} process.exit(1); }
+process.on("unhandledRejection", die);
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+function answer(m) {
+  const r = m.params.request, u = new URL(r.url), f = path.join(MOD, "webroot", u.pathname); let b = null;
+  REQS.push(r.url + " " + (r.postData || "") + J(r.headers));
+  try { b = fs.readFileSync(f); } catch (e) {}
+  send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: b ? 200 : 404,
+    responseHeaders: [{ name: "Content-Type", value: TYPES[path.extname(f)] || "application/octet-stream" }], body: (b || Buffer.alloc(0)).toString("base64") }).catch(() => {});
+}
+// the manager's ksu.exec(command, options, callback name): run it, then call back with (code, stdout, stderr)
+async function command(m) {
+  const [cmd, cb] = JSON.parse(m.params.payload), verb = (/vddb-webui\.sh (\S+)/.exec(cmd) || [])[1], c = { verb, cmd, done: false };
+  CMDS.push(c); let code = 0, out = "", err = "";
+  if (FAIL[verb]) [code, out] = FAIL[verb];
+  else code = await new Promise(r => {
+    const p = spawn("sh", ["-c", cmd.split("/data/adb/modules/vddropbear").join(MOD)], { stdio: ["ignore", "pipe", "pipe"] });
+    p.stdout.setEncoding("utf8").on("data", d => out += d); p.stderr.setEncoding("utf8").on("data", d => err += d); p.on("close", r);
+  });
+  if (HOLD[verb]) await HOLD[verb];
+  await ev(`window[${J(cb)}]&&window[${J(cb)}](${code},${J(out)},${J(err)})`).catch(() => {});
+  c.done = true;
+}
+async function ev(x) {
+  const r = await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function until(f, what, ms = 30000) {
+  for (let t = Date.now(); Date.now() - t < ms; await sleep(40)) { try { if (typeof f === "string" ? await ev(f) : f()) return true; } catch (e) {} }
+  if (what) throw new Error("waited in vain for " + what); return false;
+}
+// no command under way for half a second and Save free again: whatever was pressed is finished
+async function quiet() {
+  for (let t = Date.now(), n = Date.now(); Date.now() - n < 500; await sleep(40)) {
+    if (CMDS.some(c => !c.done) || await ev('document.querySelector("#btnSave").disabled')) n = Date.now();
+    if (Date.now() - t > 40000) throw new Error("the page does not come to rest");
+  }
+}
+async function load() {
+  const n = CMDS.length;
+  await send("Page.navigate", { url: "https://webui.example.com/index.html" });
+  for (const v of ["status", "list-keys", "list-pw", "get-config"]) await until(() => CMDS.slice(n).some(c => c.verb === v && c.done), v);
+  await until('!!document.querySelector("#fields input") && !!localStorage.getItem("vddropbear_i18n_last")', "the form"); await quiet();
+}
+async function open() {
+  br = spawn(CHROME, ["--headless=new", "--remote-debugging-pipe", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
+    "--disable-background-networking", "--disable-component-update", "--disable-sync", "--lang=en-US", "--user-data-dir=" + W + "/chrome", "about:blank"],
+    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], env: { ...process.env, HOME: W, LANGUAGE: "en", TMPDIR: TMP } });
+  br.on("error", die); br.on("exit", () => { if (!closing) die("the browser ended"); }); br.stdio[3].on("error", () => {});
+  br.stdio[4].setEncoding("utf8").on("data", d => {
+    buf += d;
+    for (let i; (i = buf.indexOf("\0")) >= 0;) {
+      const m = JSON.parse(buf.slice(0, i)), w = wait[m.id]; buf = buf.slice(i + 1);
+      if (w) { delete wait[m.id]; m.error ? w.no(new Error(w.method + ": " + m.error.message)) : w.ok(m.result); }
+      else if (m.method === "Fetch.requestPaused") answer(m);
+      else if (m.method === "Runtime.bindingCalled") command(m);
+      else if (m.method === "Runtime.consoleAPICalled") CONSOLE.push(J(m.params.args));
+    }
+  });
+  const t = (await send("Target.getTargets", {}, undefined)).targetInfos.find(x => x.type === "page");
+  sess = (await send("Target.attachToTarget", { targetId: t.targetId, flatten: true }, undefined)).sessionId;
+  await send("Page.enable"); await send("Runtime.enable"); await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+  await send("Emulation.setDeviceMetricsOverride", { width: 412, height: 892, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setLocaleOverride", { locale: "en-US" }).catch(() => {});
+  await send("Runtime.addBinding", { name: "__mgr" });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.ksu={exec:(c,o,cb)=>__mgr(JSON.stringify([c,cb]))}; window.__toasts=[];
+    document.addEventListener("DOMContentLoaded",()=>{const e=document.getElementById("toast"); new MutationObserver(()=>{ if(e.textContent) __toasts.push({text:e.textContent,err:/\\berr\\b/.test(e.className)}); }).observe(e,{childList:true}); });` });
+  await load();
+}
+const el = s => `document.querySelector(${J(s)})`, fld = k => `[data-k=${k}]`, tab = n => click("#tabbtn-" + n);
+async function click(s) {
+  await ev(el(s) + '.scrollIntoView({block:"center",behavior:"instant"})'); await sleep(60);
+  const [x, y] = await ev(`(()=>{const r=${el(s)}.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];})()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+}
+// tap the field, clear it, then key by key (paste: in one piece)
+async function type(s, v, paste) {
+  await click(s); await ev(el(s) + ".select()");
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  if (paste) await send("Input.insertText", { text: v });
+  else for (const c of v) { await send("Input.dispatchKeyEvent", { type: "keyDown", text: c, key: c, unmodifiedText: c }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: c }); }
+}
+const val = s => ev(el(s) + ".value"), shown = s => ev(el(s) + ".textContent");
+// what was typed is still in the field (the text of a bad input cannot be read, only that it is there)
+const holds = (k, v) => ev(`(e=>e.value===${J(v)}||e.validity.badInput)(${el(fld(k))})`);
+async function language(l) {
+  await ev(`(s=>{s.value=${J(l)}; s.dispatchEvent(new Event("change",{bubbles:true}));})(${el("#langSel")})`);
+  await until(`document.documentElement.lang===${J(l)}`, l); await quiet();
+}
+// press a button and wait until all is done: every message, and every line that is new on the open tab
+const visible = () => ev('document.querySelector(".tabpanel.active").innerText.split("\\n").map(l=>l.trim()).filter(Boolean)');
+async function press(s) {
+  const n = CMDS.length, before = await visible(); await ev("__toasts.length=0"); await click(s);
+  await until("__toasts.length>0", null, 3000); await quiet();
+  const toasts = await ev("__toasts"), fresh = (await visible()).filter(l => !before.includes(l));
+  return { toasts, said: [...toasts.map(t => t.text), ...fresh].join(" | "), verbs: CMDS.slice(n).map(c => c.verb) };
+}
+const read = f => { try { return fs.readFileSync(f, "utf8"); } catch (e) { return ""; } };
+const config = () => read(DATA + "/config");
+const conf = k => { const m = new RegExp("^" + k + "='?(.*?)'?$", "m").exec(config()); return m ? m[1] : "(none)"; };
+const starts = () => read(FAKE + "/started").trim().split("\n").filter(Boolean);
+const argv = () => " " + read(FAKE + "/argv." + starts().pop()).trim().split("\n").join(" ") + " ";
+const rawKey = s => /(^|[\s|])(pw|err|set|toast|keys)_[A-Za-z_0-9]+/.test(s);
+function check(what, got, want = true) {
+  checks++; if (J(got) === J(want)) return;
+  bad++; console.log("    " + what + ": expected " + J(want) + " got " + J(got));
+}
+async function page(run) {
+  setTimeout(() => die("time over"), 170000).unref();
+  await open(); await run(); if (!checks) throw new Error("nothing was checked");
+  closing = true; const gone = new Promise(r => br.on("exit", r)); send("Browser.close", {}, undefined).catch(() => {});
+  await Promise.race([gone, sleep(5000)]); try { br.kill("SIGKILL"); } catch (e) {}
+  fs.rmSync(W + "/chrome", { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  process.exit(bad ? 1 : 0);
+}
+// passwords: fill both fields, press the button when it can be pressed, wait for what the page says
+const PASSWD = CE + "/passwd";
+async function fillPw(p, p2 = p) { await type("#pwPass", p, true); await type("#pwPass2", p2, true); }
+async function setPw(p, p2 = p) {
+  await fillPw(p, p2); await ev("__toasts.length=0");
+  const off = await ev(el("#btnSetPw") + ".disabled"), n = CMDS.length, hint = await shown("#pwHint"); await click("#btnSetPw");
+  if (off) await sleep(300); else await until("__toasts.length>0", "an answer to Set password");
+  await quiet();
+  return { off, hint, toasts: await ev("__toasts"), sent: CMDS.slice(n).filter(c => c.verb === "set-pw").length };
+}
+// the stored line of an account is PBKDF2-HMAC-SHA256 of the password's UTF-8 bytes (node's own, not the page's)
+function storedFor(user, p) {
+  const l = read(PASSWD).split("\n").filter(x => x.startsWith(user + ":"));
+  const m = l.length === 1 && /^[^:]+:pbkdf2-sha256\$600000\$([0-9a-f]{32})\$([0-9a-f]{64})$/.exec(l[0]);
+  return !!m && crypto.pbkdf2Sync(Buffer.from(p, "utf8"), Buffer.from(m[1], "hex"), 600000, 32, "sha256").toString("hex") === m[2];
+}
+// a setting is named by its key or by its label in the page (without the unit)
+const names = (s, k, ...langs) => [k, ...langs.map(l => l["set_" + k].replace(/\s*[(（].*$/, ""))].some(n => s.toLowerCase().includes(n.toLowerCase()));
+JS
+    cat >> "$W/page.js"
+    MOD=$MOD DATA=$DATA CE=$CE FAKE=$FAKE W=$W CHROME=$CHROME node "$W/page.js" 2>&1
+}
 
 run_case() {
     _name=$1
@@ -275,6 +443,69 @@ t_webui_port_range() {
     expect_eq "$(cat "$DATA/config")" PORT=2299 || return 1
     expect_eq "$(webui_in "$(printf 'PORT=65535\nLISTEN_ALL=0')" set-config)" ok || return 1
     expect_eq "$(webui_in "$(printf 'PORT=\nLISTEN_ALL=0')" set-config)" ok
+}
+# set-config refuses a number the server would not run with (vddb_load_config takes the default instead of a
+# sign, a fraction, an exponent, a unit or more than 9 digits, and of a MAX_AUTH_TRIES of 0): the error names
+# the setting and nothing is written, not the good settings beside it either
+t_webui_number_refused() {
+    cfg PORT=2299 IDLE_TIMEOUT=600; r=0
+    s=$(cat "$DATA/config")
+    while read -r k v; do
+        for e in "" "$(printf '\r')"; do
+            out=$(webui_in "$(printf 'PORT=2300\n%s=%s%s\nHOME_DIR=/data' "$k" "$v" "$e")" set-config 2>/dev/null); rc=$?
+            w=; [ "$(cat "$DATA/config")" = "$s" ] || { w=", config written"; printf '%s\n' "$s" > "$DATA/config"; }
+            case "$rc:$out$w" in
+                0:*|*", config written") ;;
+                *":err: "*"$k"*) continue ;;
+            esac
+            fail "$k=$v${e:+ with CR}: [$out] exit $rc$w"; r=1
+        done
+    done <<'EOF'
+IDLE_TIMEOUT 1.5
+IDLE_TIMEOUT -300
+IDLE_TIMEOUT 1000000000
+KEEPALIVE 1e2
+KEEPALIVE 256k
+MAX_AUTH_TRIES 0
+MAX_AUTH_TRIES 1.5
+MAX_AUTH_TRIES 1000000000
+RECEIVE_WINDOW 256k
+RECEIVE_WINDOW -300
+EOF
+    ls "$DATA" | grep -q 'config\.new' && { fail "temp file left"; r=1; }
+    return $r
+}
+# set-config takes every number the server runs with, as it is: 0 (off), leading zeros, up to 9 digits, a CR at
+# the line end; an empty one means the default, and a payload without the numbers is a whole save as well
+t_webui_number_saved() {
+    while read -r k v o; do
+        [ "$v" != - ] || v=
+        expect_eq "$(webui_in "$(printf 'PORT=2299\n%s=%s\r\nLISTEN_IPV6=0' "$k" "$v")" set-config)" ok || { fail "$k=$v refused"; return 1; }
+        expect_eq "$(. "$DATA/config"; eval "printf '%s' \"\$$k\"")" "$v" || { fail "$k=$v: not in the config"; return 1; }
+        a=$(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_build_args | tr '\n' ' ')
+        case "$o" in
+            no:*) expect_not "$a" " ${o#no:} " ;;
+            *) expect_has "$a" " $o $v " ;;
+        esac || { fail "$k=$v: argv $a"; return 1; }
+    done <<'EOF'
+IDLE_TIMEOUT 0 no:-I
+IDLE_TIMEOUT - no:-I
+IDLE_TIMEOUT 1 -I
+IDLE_TIMEOUT 0600 -I
+IDLE_TIMEOUT 999999999 -I
+KEEPALIVE 0 no:-K
+KEEPALIVE - no:-K
+KEEPALIVE 000000030 -K
+KEEPALIVE 999999999 -K
+MAX_AUTH_TRIES 1 -T
+MAX_AUTH_TRIES 010 -T
+MAX_AUTH_TRIES 999999999 -T
+RECEIVE_WINDOW - no:-W
+RECEIVE_WINDOW 10485760 -W
+EOF
+    expect_eq "$(webui_in "MAX_AUTH_TRIES=" set-config)" ok || return 1
+    expect_has "$(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_build_args | tr '\n' ' ')" " -T 3 " || return 1
+    expect_eq "$(webui_in "HOME_DIR=/data" set-config)" ok
 }
 t_webui_keys() {
     k1="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
@@ -935,6 +1166,238 @@ t_doc_pw_recipe_matches_page() {
     expect_has "$page" 'pbkdf2-sha256$600000$000102030405060708090a0b0c0d0e0f$' || return 1
     expect_eq "$doc" "root:$page" || return 1
     expect_eq "$(webui_in "${doc#root:}" set-pw root)" ok
+}
+
+# --- cases: the page in a browser ------------------------------------------------
+# A password over 100 bytes is not taken: the server refuses it before it looks at the hash
+# (DROPBEAR_MAX_PASSWORD_LEN 100, https://github.com/mkj/dropbear/blob/DROPBEAR_2026.95/src/sysoptions.h).
+# Bytes count, not letters; the password that was there stays, and the page says that something is wrong, with
+# an advice that is not false, in a language that has no text for it too
+t_webui_page_pw_too_long() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); const good = "Aa1!" + "x".repeat(96);
+  await setPw(good); check("100 bytes: stored", storedFor("root", good)); const line = read(PASSWD);
+  async function refused(what, p, T) {
+    const r = await setPw(p);
+    check(what + ": stored password unchanged", read(PASSWD) === line);
+    if (read(PASSWD) !== line) fs.writeFileSync(PASSWD, line);
+    check(what + ": no 'Password set'", r.toasts.filter(x => !x.err).map(x => x.text), []);
+    check(what + ": the page says it is not taken (hint: " + r.hint + ")", r.toasts.some(x => x.err) || !r.hint.includes(T.pw_hint_root.trim()));
+    check(what + ": no false advice", [T.pw_hint_min, T.pw_hint_match].includes(r.hint), false);
+    check(what + ": no bare text key", rawKey(r.hint + "|" + r.toasts.map(x => x.text).join("|")), false);
+  }
+  await refused("101 letters", good + "x", EN);
+  await refused("35 letters of 101 bytes", "€".repeat(33) + "a1", EN);
+  await refused("60 Cyrillic letters, 120 bytes", "ж".repeat(60), EN);
+  await language("de"); await refused("101 letters, German page", good + "x", text("de"));
+  const next = "Bb2?" + "y".repeat(96); await setPw(next);
+  check("100 bytes after a refusal: stored", storedFor("root", next));
+});
+JS
+}
+# 12 characters up to exactly 100 bytes are taken, also in letters of two, three or four bytes, for each
+# account, and the stored hash is the one the server computes from the UTF-8 bytes
+t_webui_page_pw_lengths() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw");
+  for (const [what, p, bytes] of [["12 letters", "abcdefghijkl", 12], ["99 letters", "Aa1!" + "x".repeat(95), 99], ["100 letters", "Aa1!" + "x".repeat(96), 100],
+    ["50 letters of two bytes", "ж".repeat(50), 100], ["33 of three bytes and one", "€".repeat(33) + "a", 100], ["25 of four bytes", "😀".repeat(25), 100], ["blanks at both ends", "  twelve plus ", 14]]) {
+    if (Buffer.byteLength(p) !== bytes) throw new Error("wrong sample " + what);
+    fs.rmSync(PASSWD, { force: true }); const r = await setPw(p);
+    check(what + ": answer", r.toasts, [{ text: "Password set for root", err: false }]);
+    check(what + ": stored hash", storedFor("root", p));
+  }
+});
+JS
+}
+# an empty or short password and two that differ: the hints of before, the button is off and nothing is sent
+t_webui_page_pw_hints() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); const MIN = "Use at least 12 characters.", DIFF = "Passwords do not match.", max = "Aa1!" + "x".repeat(96);
+  check("fresh page", [await shown("#pwHint"), await ev(el("#btnSetPw") + ".disabled")], [MIN, true]);
+  for (const [what, p, p2, hint] of [["empty", "", "", MIN], ["11 letters", "abcdefghijk", "abcdefghijk", MIN], ["one short, one long", "short", max, MIN],
+    ["12 letters, last one differs", "abcdefghijkl", "abcdefghijkm", DIFF], ["100 bytes, 99 repeated", max, max.slice(1), DIFF]]) {
+    const r = await setPw(p, p2);
+    check(what, [r.hint, r.off, r.sent, read(PASSWD)], [hint, true, 0, ""]);
+  }
+  await fillPw("abcdefghijkl"); check("12 letters twice: button on", await ev(el("#btnSetPw") + ".disabled"), false);
+  await fillPw("abcdefghijkl", ""); check("not repeated yet: button off", await ev(el("#btnSetPw") + ".disabled"));
+});
+JS
+}
+# the password never leaves the page in clear text (nor merely encoded): not in a command, a request, the
+# console, the browser's storage, a message or a file; when it is taken, when the backend fails, when refused
+t_webui_page_pw_not_leaked() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); const said = [], used = ["Taken-pass-0001", "Failed-pass-0002", "Shrt-pw-003", "Long-pass-0004" + "z".repeat(90)];
+  for (const p of used) {
+    if (p.startsWith("Failed")) FAIL["set-pw"] = [1, "err: write failed\n"]; else delete FAIL["set-pw"];
+    const r = await setPw(p); said.push(r.hint, J(r.toasts));
+    if (p.startsWith("Taken")) check("taken", storedFor("root", p));
+    if (p.startsWith("Failed")) check("failure shown", r.toasts.map(x => x.err), [true]);
+  }
+  const files = []; (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = d + "/" + e.name; if (e.isDirectory()) walk(f); else if (e.isFile()) files.push(f + read(f)); } })(process.env.VDDB_ROOT);
+  const places = { commands: CMDS.map(c => c.cmd), "decoded commands": CMDS.flatMap(c => (c.cmd.match(/[A-Za-z0-9+\/]{12,}=*/g) || []).map(b => Buffer.from(b, "base64").toString())),
+    requests: REQS, console: CONSOLE, storage: [await ev("JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage),document.cookie,location.href])")], messages: said, files };
+  check("places searched hold something", CMDS.some(c => c.verb === "set-pw") && REQS.length > 3 && files.length > 1);
+  for (const [k, v] of Object.entries(places)) for (const p of used)
+    for (const [how, x] of [["clear", p], ["base64", Buffer.from(p).toString("base64").replace(/=+$/, "").slice(0, -1)], ["hex", Buffer.from(p).toString("hex")]])
+      check(k + ": " + p.slice(0, 11) + " in " + how, v.some(s => s.includes(x)), false);
+});
+JS
+}
+# Set password whose answer is an error keeps the old password and what was typed; two taps in the same moment
+# then store it once; after the page is opened again the account is listed and the fields are empty
+t_webui_page_pw_failed_then_twice() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); const old = "old password 1", next = "ж".repeat(50);
+  await setPw(old); const line = read(PASSWD);
+  FAIL["set-pw"] = [1, "err: write failed\n"]; const r = await setPw(next); delete FAIL["set-pw"];
+  check("failure shown", r.toasts, [{ text: "err: write failed", err: true }]);
+  check("old password stays", read(PASSWD) === line);
+  check("typed text stays", [await val("#pwPass"), await val("#pwPass2"), await ev(el("#btnSetPw") + ".disabled")], [next, next, false]);
+  const n = CMDS.length; await ev("__toasts.length=0; (b=>{b.click(); b.click();})(" + el("#btnSetPw") + ")");
+  await until("__toasts.length>0", "an answer"); await quiet();
+  check("two taps: one set-pw", CMDS.slice(n).filter(c => c.verb === "set-pw").length, 1);
+  check("new password stored once", storedFor("root", next));
+  await load(); await tab("pw");
+  check("after a reload", [await ev('[...document.querySelectorAll("#pwList li .mono")].map(e=>e.textContent)'), await val("#pwPass"), await val("#pwPass2")], [["root"], "", ""]);
+});
+JS
+}
+# Save refuses a number the server would not run with: the message names the setting, the config stays as it
+# was, no restart, and all that was typed stays in the form; put right, it is saved. Also in a language that
+# has no text for it
+t_webui_page_number_refused() {
+    cfg PORT=2299 IDLE_TIMEOUT=600 KEEPALIVE=30
+    page_run <<'JS'
+page(async () => {
+  await tab("settings"); await type(fld("HOME_DIR"), "/data/typed"); let was = config();
+  async function refused(k, v, ...T) {
+    await type(fld(k), v); const n = starts().length, r = await press("#btnSave"), w = k + " " + v;
+    check(w + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN, ...T) && !r.said.includes((T[0] || EN).toast_saving) && !rawKey(r.said));
+    check(w + ": nothing written", config() === was); check(w + ": no restart", starts().length, n);
+    check(w + ": typed values stay", [await holds(k, v), await val(fld("HOME_DIR"))], [true, "/data/typed"]);
+    if (config() !== was) was = config();
+  }
+  for (const [k, v, good] of [["IDLE_TIMEOUT", "1.5", "600"], ["IDLE_TIMEOUT", "1000000000", "600"], ["KEEPALIVE", "-300", "30"], ["KEEPALIVE", "1e2", "30"], ["MAX_AUTH_TRIES", "0", "3"], ["RECEIVE_WINDOW", "256k", ""]]) {
+    await refused(k, v); await type(fld(k), good);
+  }
+  await language("de"); await refused("IDLE_TIMEOUT", "1.5", text("de"));
+  await type(fld("IDLE_TIMEOUT"), "900"); await press("#btnSave");
+  check("put right: saved and used", [conf("IDLE_TIMEOUT"), conf("HOME_DIR"), argv().includes(" -I 900 ")], ["900", "/data/typed", true]);
+});
+JS
+}
+# a typing error in a number field, which the browser hands over as an empty value, is refused like any other
+# wrong number: not saved as empty (which would switch the setting off without a word)
+t_webui_page_number_typo() {
+    cfg PORT=2299 IDLE_TIMEOUT=600 KEEPALIVE=30 MAX_AUTH_TRIES=2
+    page_run <<'JS'
+page(async () => {
+  await tab("settings");
+  for (const [k, v, good] of [["IDLE_TIMEOUT", "60-0", "600"], ["KEEPALIVE", "3-", "30"], ["MAX_AUTH_TRIES", "2e", "2"]]) {
+    const was = config(), n = starts().length; await type(fld(k), v); const r = await press("#btnSave");
+    check(k + " " + v + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && !r.said.includes(EN.toast_saving));
+    check(k + " " + v + ": the setting in the config", conf(k), good); check(k + " " + v + ": nothing written", config() === was);
+    check(k + " " + v + ": no restart", starts().length, n); check(k + " " + v + ": the typed text stays", await holds(k, v));
+    await type(fld(k), good);
+  }
+});
+JS
+}
+# Save takes every number the server runs with: 0, leading zeros, 9 digits, and a field emptied on purpose
+# (the default); after the page is opened again they are there
+t_webui_page_number_saved() {
+    cfg PORT=2299 IDLE_TIMEOUT=600 KEEPALIVE=30 MAX_AUTH_TRIES=2 RECEIVE_WINDOW=65536
+    page_run <<'JS'
+page(async () => {
+  await tab("settings");
+  async function save(what, v, args, not) {
+    for (const k in v) await type(fld(k), v[k]);
+    const r = await press("#btnSave"); check(what + ": answer", r.toasts, [{ text: "Saved, restarting…", err: false }]);
+    for (const k in v) check(what + ": " + k + " in the config", conf(k), v[k]);
+    for (const a of args) check(what + ": server got" + a + "(" + argv() + ")", argv().includes(a));
+    for (const a of not) check(what + ": server got no" + a + "(" + argv() + ")", argv().includes(a), false);
+  }
+  await save("highest", { IDLE_TIMEOUT: "999999999", KEEPALIVE: "0045", MAX_AUTH_TRIES: "1", RECEIVE_WINDOW: "10485760" }, [" -I 999999999 ", " -K 0045 ", " -T 1 ", " -W 10485760 "], []);
+  await load(); await tab("settings");
+  check("after a reload", [Number(await val(fld("IDLE_TIMEOUT"))), Number(await val(fld("KEEPALIVE"))), await val(fld("MAX_AUTH_TRIES")), await val(fld("RECEIVE_WINDOW"))], [999999999, 45, "1", "10485760"]);
+  await save("zero", { IDLE_TIMEOUT: "0", KEEPALIVE: "0" }, [], [" -I ", " -K "]);
+  await save("emptied", { IDLE_TIMEOUT: "", KEEPALIVE: "", MAX_AUTH_TRIES: "", RECEIVE_WINDOW: "" }, [" -T 3 "], [" -I ", " -K ", " -W "]);
+});
+JS
+}
+# the port keeps its own check and message in the page: a typing error ("80-23", empty to the browser), 0, a
+# sign, a fraction and 65536 are refused and stay in the form, 1 and 65535 are saved. A text the page's language
+# lacks is shown in English (the German file loses this one here), one it has in that language
+t_webui_page_port_checked() {
+    cfg PORT=2299
+    sed -n 's/^  "err_port": "\(.*\)",$/\1/p' "$MOD/webroot/lang/de.json" > "$W/de_port"
+    page_run <<'JS'
+page(async () => {
+  await tab("settings"); const MSG = "The port must be between 1 and 65535."; let was = config();
+  const refused = async (v, msg) => {
+    await type(fld("PORT"), v); const r = await press("#btnSave");
+    check("PORT " + v, [r.toasts, r.verbs, config() === was, await holds("PORT", v)], [[{ text: msg, err: true }], [], true, true]);
+  };
+  for (const v of ["80-23", "0", "65536", "-22", "1.5"]) await refused(v, MSG);
+  for (const v of ["1", "65535"]) {
+    await type(fld("PORT"), v); const r = await press("#btnSave");
+    check("PORT " + v, [r.toasts.map(x => x.text), conf("PORT"), argv().includes(" -p 127.0.0.1:" + v + " ")], [["Saved, restarting…"], v, true]);
+  }
+  was = config(); const own = read(W + "/de_port").trim(), f = MOD + "/webroot/lang/de.json", de = text("de");
+  check("the German file has the text", own.length > 0 && own !== MSG);
+  await language("de"); await refused("65536", own);
+  delete de.err_port; fs.writeFileSync(f, J(de)); await load(); await tab("settings"); await refused("65536", MSG);
+});
+JS
+}
+# a config edited by hand with numbers the server cannot use: the daemon starts with the defaults, the page
+# opens with the whole form and no error, and with right numbers typed Save works
+t_webui_page_hand_edited_number() {
+    cfg PORT=2299 IDLE_TIMEOUT=1.5 KEEPALIVE=-300 MAX_AUTH_TRIES=1e2 RECEIVE_WINDOW=256k HOME_DIR=/data/mine
+    s=$(cat "$DATA/config")
+    expect_has "$(sh "$MOD/action.sh")" "VD Dropbear is running." || return 1
+    wait_for '[ -n "$(last_argv)" ]' || { fail "daemon never started"; return 1; }
+    a=" $(last_argv | tr '\n' ' ')"
+    expect_has "$a" " 127.0.0.1:2299 " && expect_has "$a" " -T 3 " || return 1
+    for o in -I -K -W; do expect_not "$a" " $o " || return 1; done
+    page_run <<'JS' || return
+page(async () => {
+  check("running", await shown("#sMain"), "Running"); await tab("settings");
+  check("settings in the form", await ev('new Set([...document.querySelectorAll("[data-k]")].map(e=>e.dataset.k)).size'), 24);
+  check("the others as written", [await val(fld("PORT")), await val(fld("HOME_DIR"))], ["2299", "/data/mine"]);
+  check("no error", (await ev("__toasts")).filter(x => x.err), []);
+  check("opening the page writes nothing", conf("IDLE_TIMEOUT"), "1.5");
+  for (const [k, v] of [["IDLE_TIMEOUT", "900"], ["KEEPALIVE", "30"], ["MAX_AUTH_TRIES", "4"], ["RECEIVE_WINDOW", "65536"]]) await type(fld(k), v);
+  await press("#btnSave"); check("right numbers reach the server: " + argv(), argv().includes(" -T 4 ") && argv().includes(" -I 900 ") && argv().includes(" -K 30 ") && argv().includes(" -W 65536 "));
+});
+JS
+}
+# Save when the backend refuses (another start is under way) keeps what was typed; then two taps in the same
+# moment save and restart once, and a number typed while the restart is still answering is kept
+t_webui_page_save_failed_then_twice() {
+    cfg PORT=2299 IDLE_TIMEOUT=600
+    page_run <<'JS'
+page(async () => {
+  await tab("settings"); const was = config(); await type(fld("IDLE_TIMEOUT"), "900");
+  FAIL["set-config"] = [1, "err: busy\n"]; const r = await press("#btnSave"); delete FAIL["set-config"];
+  check("refused by the backend", [r.toasts, r.verbs, config() === was, await val(fld("IDLE_TIMEOUT"))], [[{ text: "Another start or stop is still running. Try again in a moment.", err: true }], ["set-config"], true, "900"]);
+  let free; HOLD.restart = new Promise(x => free = x); const n = CMDS.length;
+  await ev("(b=>{b.click(); b.click();})(" + el("#btnSave") + ")");
+  await until(() => CMDS.slice(n).some(c => c.verb === "restart"), "restart"); await type(fld("KEEPALIVE"), "45"); free(); await quiet();
+  check("two taps: one save, one restart", ["set-config", "restart"].map(v => CMDS.slice(n).filter(c => c.verb === v).length), [1, 1]);
+  check("saved", [conf("IDLE_TIMEOUT"), conf("KEEPALIVE")], ["900", "0"]);
+  check("typed during the restart", await val(fld("KEEPALIVE")), "45");
+  delete HOLD.restart; await press("#btnSave"); check("saved next", [conf("KEEPALIVE"), argv().includes(" -I 900 -K 45 ")], ["45", true]);
+});
+JS
 }
 
 # --- cases: lifecycle ----------------------------------------------------------
@@ -4804,7 +5267,7 @@ t_vdlu_net_check_and_file_source_free() {
     done
 }
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
-t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page
+t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
 t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release"
 
