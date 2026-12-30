@@ -72,7 +72,7 @@ ck "the log is cut back to whole lines" "$([ "$(wc -c < $VDDB_LOG)" -le 262144 ]
 i=0; while [ $i -lt 13000 ]; do echo "line $i $(printf '%090d' 0)"; i=$((i+1)); done > $VDDB_LOG; ( sed() { :; }; vddb_trim_log ); ck "a cut that produced nothing leaves the log alone" "$([ "$(wc -c < $VDDB_LOG)" -gt 1000000 ] && echo kept)" kept
 
 # One start or stop at a time, and a holder that died does not hold for ever.
-mkdir $VDDB_LOCK; echo 999999999 > $VDDB_LOCK/pid; vddb_lock; ck "the lock of a dead holder is taken over" "$?" 0; vddb_unlock; ck "the lock is released" "$([ -e $VDDB_LOCK ] && echo held || echo free)" free
+echo "999999999 $(vddb_boot_id)" > $VDDB_LOCK; vddb_lock; ck "the lock of a dead holder is taken over" "$?" 0; vddb_unlock; ck "the lock is released" "$([ -e $VDDB_LOCK ] && echo held || echo free)" free
 
 # The retry of a start at boot. _vddb_start follows a script: 0 1 2 3 = its result, m = up without one address.
 # (a loop that would never end is cut after 40 waits and reported)
