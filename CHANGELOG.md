@@ -103,6 +103,21 @@ module (`module.prop`) and on GitHub Releases.
 - **Changing the language keeps unsaved settings**, and the Updates panel returns to English.
 - **A full disk can no longer truncate the key or password file** while an entry is being changed.
 
+### Fork build (Forgejo)
+
+- **"Wi-Fi only" and "mobile only" look below a VPN** at the real network. Before, any VPN, and any interface
+  name the updater did not know, counted as Wi-Fi, and an update could load over mobile data. When the network
+  below a VPN cannot be told, the updater waits.
+- **A zip with a damaged part is refused.** With Magisk it could install as "integrity verified" with
+  `service.sh` and other files missing.
+- **A config saved with Windows line ends works.** Before, the server stayed down with no reason in the log.
+- **A login shell that is not there no longer ends every login.** The WebUI refuses such a path; a start uses the
+  account's own shell and says so in `daemon.log`.
+- **A password of more than 100 bytes is refused** in the WebUI: the server never accepts one.
+- **A mistyped number is refused** in the WebUI, with the name of the setting, instead of being dropped.
+- **`scp`, `sftp` and `rsync` work after the Action button in Magisk.**
+- **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
+
 ## [v1.21] (2026-12-22)
 
 ### Added
