@@ -93,7 +93,7 @@ Noch bevor irgendein Code läuft, weigert sich Dropbear zu bauen:
 
 Mit nicht gesetztem `HAVE_CRYPT` (immer, auf bionic) und aktivierter Passwort-Auth ist dies ein harter
 `#error`. Da unser Verifizierer `crypt()` nie aufruft, **entfernt** der Patch `0003` diesen Guard. (Die
-Prüfung „mindestens eine Auth-Methode muss aktiviert sein" bleibt erhalten.)
+Prüfung „mindestens eine Auth-Methode muss aktiviert sein“ bleibt erhalten.)
 
 ### 3. die libtomcrypt-Falle: PBKDF2 wird *heraus*kompiliert
 
@@ -164,7 +164,7 @@ gestartet und ein Passwort-Login als erfolgreich bestätigt, ein falsches Passwo
 ## Kein `-E`-Flag
 
 Der Server wird mit `--disable-syslog` gebaut, loggt also immer nach stderr, und die Upstream-Option
-`-E` („log to stderr") **existiert nicht** in diesem Binary, sie zu übergeben gibt `Invalid option -E`
+`-E` („log to stderr“) **existiert nicht** in diesem Binary, sie zu übergeben gibt `Invalid option -E`
 aus und der Daemon startet nie. Der Argument-Builder des Moduls übergibt `-E` daher nicht.
 
 ## openpty
@@ -200,7 +200,7 @@ Protokoll sind die Teile:
 3. **Ein `explicit_bzero`-Compat, das `memset` nutzt.** bionics `bzero` ist ein funktionsartiges Makro
    (kein echtes Symbol), also kompiliert OpenSSHs Standard-Compat, das `&bzero` als Funktionszeiger
    nimmt, nicht. bionic hat kein eigenes `explicit_bzero`.
-4. **`xcrypt.o` und `getrrsetbyname.o` verwerfen** aus der Compat-Bibliothek. `xcrypt.c` ruft
+4. **`xcrypt.o` und `getrrsetbyname.o` entfernen** (aus der Compat-Bibliothek). `xcrypt.c` ruft
    `getpwent()`/`crypt()` bedingungslos auf (bionic hat keines von beidem), und `getrrsetbyname.c` nutzt
    Resolver-Interna, die bionic nicht offenlegt. Keines von beiden wird von `sftp-server` oder `scp`
    genutzt.

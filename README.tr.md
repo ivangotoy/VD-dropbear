@@ -72,7 +72,7 @@ root'suz, stok bir telefonda bile peşinizi bırakmaz: bir kabuk elde etmek içi
 
 VD Dropbear, gizliliğinizi koruyan alternatiftir. Root'lu bir cihazda size gerçek bir SSH sunucusu verir, ağ
 üzerinden root kabuğu, SFTP ve rsync, `adb_enabled` izi olmadan, USB hata ayıklama bayrağı olmadan,
-hiçbir şey ele vermeyen bir sürüm başlığıyla ve sizin denetlediğiniz kimlik bilgileriyle. Erişiminiz
+sürümü gizleyen bir başlıkla ve sizin denetlediğiniz kimlik bilgileriyle. Erişiminiz
 size ait kalır, cihazdaki herhangi bir şeyin okuyabileceği, herkese açık "hata ayıklanıyorum"
 bayrağına dönüşmez.
 
@@ -89,13 +89,13 @@ bayrağına dönüşmez.
   - yerel / uzak bağlantı noktası yönlendirme ve ağ geçidi bağlantı noktaları (tümü varsayılan olarak **kapalı**)
   - host key türü (ed25519 / ecdsa)
 - **Gizli sürüm başlığı.** SSH protokolü *bir* başlık ister, bu yüzden tümüyle kaldırılamaz, ancak
-  VD Dropbear onu bilgi vermeyen bir başlıkla değiştirir, böylece tarayıcılar sunucunun ya da sürümün
-  tam olarak ne olduğunu belirleyip ona bilinen sürüme özgü saldırılar yöneltemez.
+  VD Dropbear onu ne sunucuyu ne de sürümünü belirten bir başlıkla değiştirir. Anahtar değişiminden bunun bir
+  Dropbear olduğu yine de anlaşılabilir, yani gizlenen yazılım değil, sürümdür.
 - **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik-modeli)).
 - **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
   kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da parolayla daha düşük
   ayrıcalıklı bir Android hesabı (`shell`, `system`). Anahtarla oturum açma yalnızca root için çalışır. WebUI
-  asgari bir parola gücü dayatır ve parolayı asla düz metin olarak saklamaz.
+  en az 12 karakterlik bir parola ister ve onu asla düz metin olarak saklamaz.
 - **Dosya aktarımı ve eşitleme yerleşik olarak gelir.** Paket `sftp-server`, `scp` ve `rsync`
   içerir, böylece SFTP, sshfs, grafik arayüzlü istemciler ve yedeklemelerin hepsi aynı bağlantı
   üzerinden çalışır.
@@ -123,9 +123,9 @@ açık bir çalışma zamanı [ortam sözleşmesi](patches/README.md), öngörü
 durum bilgisi) bir ajan, tahminde bulunmadan nasıl kullanılacağını kendi keşfedebilir.
 
 > **Varsayılan olarak root'tur, o yüzden ona root gibi davranın.** Varsayılan bir oturum root olarak
-> iner, ancak daha düşük ayrıcalıklı bir hesap (`shell`, `system`) ile de oturum açabilirsiniz
+> açılır, ancak daha düşük ayrıcalıklı bir hesap (`shell`, `system`) ile de oturum açabilirsiniz
 > (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
-> anahtarınızı değil) ve bağlamaları güvendiğiniz ağlarla (açık internet yerine loopback ya da bir VPN)
+> anahtarınızı değil) ve bağlamaları güvendiğiniz ağlarla (bir VPN adresi ya da ajan cihazın kendisinde çalışıyorsa loopback, asla açık internet değil)
 > sınırlayın. Erişimini sınırlamak için onu `shell` gibi daha düşük ayrıcalıklı bir hesaba yönlendirin, bu
 > hesap parolayla oturum açmayı gerektirir, aksi hâlde parola ile kimlik doğrulamayı kapalı tutun. Bir anahtarı
 > kaldırmak yeni oturumları engeller, WebUI'deki **Durdur** ise açık olan tüm oturumları da kapatır.
@@ -134,7 +134,8 @@ durum bilgisi) bir ajan, tahminde bulunmadan nasıl kullanılacağını kendi ke
 
 Modül zip'ini KernelSU, APatch ya da Magisk yöneticisinde (ya da komut satırından
 `ksud module install` / `apd module install` ile) flash'layın ve cihazı yeniden başlatın, yönetici modülü ancak o zaman etkinleştirir. Ardından
-**WebUI**'sini açın, bağlantı noktasını ayarlayın ve anahtarlarınızı ekleyin.
+**WebUI**'sini açın, bağlantı noktasını ayarlayın ve anahtarlarınızı ekleyin. Magisk'in kendi WebUI'si yoktur: sayfayı
+KsuWebUIStandalone ya da WebUI X gibi, modül WebUI'lerini gösteren bir uygulamayla açın.
 
 ## Güvenlik modeli
 
@@ -146,7 +147,7 @@ ise **kimlik bilgisi şifrelemeli (CE)** depolamadır: Android, kullanıcı kili
 tutar (After First Unlock).
 
 - **AFU modu (varsayılan, `START_IN_BFU=0`):** daemon kilidin açılmasını bekler ve host key'ini, `authorized_keys` dosyasını ve parola özetlerini CE depolamasından okur. En
-  yüksek koruma, SSH yalnızca cihaz önyüklemeden bu yana en az bir kez kilidi açıldıktan sonra çalışır.
+  yüksek koruma, SSH yalnızca cihazın önyüklemeden bu yana en az bir kez kilidi açıldıktan sonra çalışır.
 - **BFU modu (`START_IN_BFU=1`):** daemon kilit açılmadan önce başlar, böylece erkenden
   SSH ile bağlanabilirsiniz (örneğin cihazın kilidini uzaktan açmak için). Sırları o zaman DE
   depolamasında durur ve kilit açılmadan okunabilir, bu, bilinçli ve belgelenmiş bir ödünleşmedir.
@@ -163,7 +164,7 @@ yeniden uygulamak olurdu). Bu, gerçek bir koruma değil, yanlış bir güvenlik
 ### Parolalar
 
 Parolayla oturum açma **varsayılan olarak kapalıdır**, çünkü bir oturum varsayılan olarak root'tur ve anahtarlar çok
-daha güvenlidir. Bir parola belirlediğinizde WebUI asgari bir güç dayatır ve yalnızca bir özet
+daha güvenlidir. Bir parola belirlediğinizde WebUI en az 12 karakter ister ve yalnızca bir özet
 saklar, asla düz metin değil.
 
 ## Derleme
@@ -179,11 +180,11 @@ derlenip commit edilir; sha256 değerleri `module/bin/PROVENANCE.json` içindedi
 
 ## Artımlı güncellemeler (VDLU)
 
-VD Dropbear, **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** motorunu içerir (`vdlu/` içine gömülü): modül yalnızca değişen dosyaları çekerek kendini günceller (içerik adresli bloblar + imzalı bir `manifest.json`), tüm `.zip` dosyasını yeniden indirmek yerine. **Hardened** profili: ed25519 imzası zorunludur ve sürüm düşürmeler engellenir, tam `.zip` yedek olarak geçerli kalır.
+VD Dropbear, **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** motorunu içerir (`module/vdlu/` içine gömülü): modül yalnızca değişen dosyaları çekerek kendini günceller (içerik adresli bloblar + imzalı bir `manifest.json`), tüm `.zip` dosyasını yeniden indirmek yerine. **Hardened** profili: ed25519 imzası zorunludur ve sürüm düşürmeler engellenir, tam `.zip` yedek olarak geçerli kalır.
 
 - **Varsayılan olarak açık:** önyüklemede (arka planda, önyüklemeyi asla takmadan) ve WebUI'yi açtığınızda imzalı beslemeyi denetler ve değişenleri kurar. Her iki seçenek de **Güncellemeler** sekmesindedir.
 - **LIVE** (yeniden başlatma yok): dosyalar yerinde değiştirilir. Erişilebilir bir besleme yoksa bir no-op.
-- **Durum** `/data/adb/<module>/vdlu/` içinde, modülün dışında, böylece bir reflash'ı atlatır.
+- **Durum** `/data/adb/vddropbear/vdlu/` içinde, modülün dışında, böylece bir reflash'ı atlatır.
 - **WebUI:** ilerleme toast'ı, iptali, ağ politikası ve sessiz modu olan bir **Güncellemeler** paneli.
 
 ## Belgeler

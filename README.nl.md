@@ -70,9 +70,9 @@ gelogd, en er is geen ondersteunde manier om te verbergen dat ADB aan is, of ooi
 blootstelling volgt je zelfs op een stock, niet-geroote telefoon: om een shell te krijgen moet je het aankondigen.
 
 VD Dropbear is het private alternatief. Op een geroot toestel geeft het je een echte SSH-server: root-shell,
-SFTP en rsync over het netwerk, zonder `adb_enabled`-spoor, zonder USB-debug-vlag, met een versiebanner die
-niets prijsgeeft en met inloggegevens die jij beheert. Jouw toegang blijft van jou, in plaats van een
-wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitlezen.
+SFTP en rsync over het netwerk, zonder `adb_enabled`-spoor, zonder USB-debug-vlag, met een banner die
+de versie verbergt en met inloggegevens die jij beheert. Jouw toegang blijft van jou, in plaats van een
+voor iedereen leesbare "ik word gedebugd"-vlag die door alles op het toestel kan worden uitgelezen.
 
 ## Functies
 
@@ -82,18 +82,18 @@ wereldwijd leesbare "ik word gedebugd"-vlag die alles op het toestel kan uitleze
   - poort, en bind op loopback / alle / IPv4 / IPv6 / specifieke adressen
   - **starten vóór de eerste ontgrendeling (BFU) of pas erna (AFU)**, één enkele schakelaar
   - authenticatie met publieke sleutel en/of wachtwoord, maximaal aantal auth-pogingen
-  - login-shell, `HOME`, extra environment
-  - idle timeout, keepalive, receive window
+  - login-shell, `HOME`, extra omgevingsvariabelen
+  - inactiviteitstime-out, keepalive, ontvangstvenster
   - lokale / remote port forwarding en gateway ports (allemaal standaard **uit**)
   - type hostsleutel (ed25519 / ecdsa)
 - **Verborgen versiebanner.** Het SSH-protocol vereist *een* banner, dus die kan niet worden verwijderd, maar
-  VD Dropbear vervangt hem door een nietszeggende, zodat scanners de exacte server of versie niet kunnen
-  vingerafdrukken en er geen aanvallen voor bekende versies op kunnen richten.
+  VD Dropbear vervangt hem door een die noch de server noch de versie noemt. Aan de sleuteluitwisseling is nog
+  steeds te zien dat het een Dropbear is, dus dit verbergt de versie, niet de software.
 - **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiligingsmodel)).
 - **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
   als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
-  (`shell`, `system`) met een wachtwoord. Inloggen met een sleutel werkt alleen voor root. De WebUI dwingt een
-  minimale wachtwoordsterkte af en bewaart een wachtwoord nooit in platte tekst.
+  (`shell`, `system`) met een wachtwoord. Inloggen met een sleutel werkt alleen voor root. De WebUI vraagt een
+  wachtwoord van minstens 12 tekens en bewaart het nooit in platte tekst.
 - **Bestandsoverdracht en synchronisatie ingebouwd.** De bundel bevat `sftp-server`, `scp` en `rsync`, zodat
   SFTP, sshfs, GUI-clients en back-ups allemaal over dezelfde verbinding werken.
 - **SSH via USB, zonder ADB.** Zet USB-tethering aan en bind de daemon aan het USB-adres: dezelfde sessie via de kabel, sneller en stabieler dan wifi voor grote overdrachten.
@@ -121,8 +121,8 @@ ontdekken hoe hij het gebruikt zonder te gissen.
 > **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en je kunt je ook
 > aanmelden met een account met minder rechten (`shell`, `system`), zie de
 > waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
-> persoonlijke sleutel) en beperk de binds tot de netwerken die je vertrouwt (loopback of een VPN in plaats van
-> het open internet). Wil je zijn bereik beperken, wijs hem dan naar een account met minder rechten zoals `shell`,
+> persoonlijke sleutel) en beperk de binds tot de netwerken die je vertrouwt (een VPN-adres, of loopback als de
+> agent op het toestel zelf draait, nooit het open internet). Wil je zijn bereik beperken, wijs hem dan naar een account met minder rechten zoals `shell`,
 > dat inloggen met een wachtwoord vereist. Houd wachtwoordauthenticatie anders uit. Een sleutel verwijderen
 > blokkeert nieuwe logins, en **Stoppen** in de WebUI sluit ook alle open sessies.
 
@@ -130,7 +130,8 @@ ontdekken hoe hij het gebruikt zonder te gissen.
 
 Flash de module-zip in de KernelSU-, APatch- of Magisk-manager (of vanaf de opdrachtregel met
 `ksud module install` / `apd module install`) en start het toestel opnieuw op, want pas dan activeert de manager de module. Open daarna
-de **WebUI**, stel de poort in en voeg je sleutels toe.
+de **WebUI**, stel de poort in en voeg je sleutels toe. Magisk heeft geen eigen WebUI: open de pagina met een app die
+WebUI's van modules kan tonen, zoals KsuWebUIStandalone of WebUI X.
 
 ## Beveiligingsmodel
 
@@ -159,7 +160,7 @@ geeft een vals gevoel van veiligheid, geen echte bescherming.
 ### Wachtwoorden
 
 Inloggen met wachtwoord staat **standaard uit**, omdat een login standaard root is en sleutels veel veiliger zijn. Wanneer
-je wel een wachtwoord instelt, dwingt de WebUI een minimale sterkte af en bewaart alleen een hash, nooit platte tekst.
+je wel een wachtwoord instelt, vraagt de WebUI minstens 12 tekens en bewaart alleen een hash, nooit platte tekst.
 
 ## Bouwen
 
@@ -172,11 +173,11 @@ aanhalingsteken in een `command="..."` van `authorized_keys` dat de optielijst n
 
 ## Incrementele updates (VDLU)
 
-VD Dropbear levert de **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)**-engine mee (ingebed in `vdlu/`): de module werkt zichzelf bij door alleen de gewijzigde bestanden op te halen (inhoudsgeadresseerde blobs + een ondertekende `manifest.json`), in plaats van de hele `.zip` opnieuw te downloaden. **Hardened**-profiel: de ed25519-handtekening is verplicht en downgrades worden geblokkeerd, de volledige `.zip` blijft geldig als fallback.
+VD Dropbear levert de **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)**-engine mee (ingebed in `module/vdlu/`): de module werkt zichzelf bij door alleen de gewijzigde bestanden op te halen (inhoudsgeadresseerde blobs + een ondertekende `manifest.json`), in plaats van de hele `.zip` opnieuw te downloaden. **Hardened**-profiel: de ed25519-handtekening is verplicht en downgrades worden geblokkeerd, de volledige `.zip` blijft geldig als fallback.
 
 - **Standaard aan:** de engine controleert de ondertekende feed en installeert wat er is gewijzigd bij het opstarten (op de achtergrond, zonder de boot ooit te blokkeren) en wanneer je de WebUI opent. Beide schakelaars staan in het tabblad **Updates**.
 - **LIVE** (geen reboot): bestanden worden ter plekke vervangen. Een no-op wanneer geen enkele feed bereikbaar is.
-- **Status** in `/data/adb/<module>/vdlu/`, buiten de module, zodat die een reflash overleeft.
+- **Status** in `/data/adb/vddropbear/vdlu/`, buiten de module, zodat die een reflash overleeft.
 - **WebUI:** een **Updates**-paneel met een voortgangstoast en annuleren, een netwerkbeleid en een stille modus.
 
 ## Documentatie

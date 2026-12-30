@@ -33,34 +33,47 @@
 ## No repositório
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # o módulo instalável
+│   ├── module.prop        # id, nome, versão
+│   ├── service.sh         # entrada de boot (política de início BFU/AFU)
+│   ├── action.sh          # Action do manager: inicia o daemon ou informa o status
+│   ├── customize.sh       # configuração no momento da instalação
+│   ├── uninstall.sh       # encerra o daemon na remoção
+│   ├── sepolicy.rule      # regras SELinux (nenhuma necessária, documentado)
+│   ├── update.json        # informações de versão para a verificação de atualização do gerenciador
+│   ├── common/
+│   │   ├── vddropbear.sh  # biblioteca principal (config, cofre de segredos, daemon, argv)
+│   │   ├── vddb-webui.sh  # backend da WebUI (os verbos que a página aciona)
+│   │   └── config.default # configuração padrão incluída (documentada)
+│   ├── webroot/
+│   │   ├── index.html     # a WebUI
+│   │   ├── scripts.js     # lógica da página
+│   │   ├── styles.css     # estilos da página
+│   │   ├── lang/          # textos da interface, um arquivo por idioma
+│   │   ├── vdlu-i18n/     # textos do painel Atualizações, um arquivo por idioma
+│   │   └── assets/        # logos
+│   ├── bin/<abi>/         # binários SSH commitados (a CI recompila para provar que são reproduzíveis)
+│   ├── vdlu/              # o motor do atualizador, seu verificador e a chave confiável
+│   ├── licenses/          # licenças dos binários incluídos
+│   ├── .vd/               # verificação de integridade executada quando o zip é instalado
+│   └── META-INF/          # stub instalador Magisk/KSU
+├── patches/               # patches auditáveis em relação ao Dropbear upstream + localoptions.h
+├── scripts/
+│   ├── build.sh           # compila o daemon para todas as ABIs
+│   ├── build-bundles.sh   # compila sftp-server, scp, rsync para todas as ABIs
+│   ├── preflight.sh       # verificações a passar antes de uma release
+│   └── repack-baseline.sh # empacota e assina o manifesto do atualizador
+├── tools/
+│   ├── webui-test.py      # testes da WebUI no navegador
+│   ├── rollback-test.sh   # testes da restauração das configurações e da nova tentativa no boot
+│   └── screenshots/       # gerador de capturas de tela da WebUI
+├── docs/                  # documentação (esta pasta) + subpastas por idioma
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # verificações e geradores usados pela CI
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # a tag fixada do Dropbear upstream
 ```
 
 ## Em tempo de execução (no dispositivo, não no repositório)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # a configuração ativa que você (ou a WebUI) edita
 ├── config.good         # a última configuração que iniciou
+├── config.failed       # a última que foi recusada, posta de lado
 ├── bin/                # links para as ferramentas incluídas desta ABI
 ├── state/daemon.log    # o log do daemon
 ├── vdlu/               # configurações e estado do atualizador

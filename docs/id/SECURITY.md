@@ -36,9 +36,9 @@ VD Dropbear menjalankan server SSH, dan **sebuah login secara default mendapat s
 keamanan perangkat Anda setara dengan keamanan konfigurasi dan kredensial server ini. Mohon:
 
 - **Utamakan kunci publik daripada kata sandi.** Login kata sandi mati secara default.
-- Jika Anda harus memakai kata sandi, gunakan yang kuat. WebUI menetapkan batas minimum dan hanya menyimpan hash.
-- **Jangan paparkan port ke Internet publik.** Lakukan bind ke loopback atau LAN tepercaya, atau
-  jangkau lewat VPN / tunnel.
+- Jika Anda harus memakai kata sandi, gunakan yang kuat. WebUI meminta minimal 12 karakter dan hanya menyimpan hash.
+- **Jangan paparkan port ke Internet publik.** Lakukan bind ke alamat LAN atau VPN tepercaya. Loopback hanya
+  dapat dijangkau dari perangkat itu sendiri, dan di sana oleh setiap aplikasi.
 - Pahami **kompromi BFU**: mengaktifkan mulai sebelum buka kunci menempatkan host key dan kredensial di
   penyimpanan terenkripsi perangkat, yang dapat dibaca sebelum perangkat dibuka kuncinya. Biarkan mati
   kecuali Anda memang perlu SSH sebelum buka kunci.
@@ -46,8 +46,8 @@ keamanan perangkat Anda setara dengan keamanan konfigurasi dan kredensial server
 
 ## Apa yang dilakukan VD Dropbear untuk membantu
 
-- Banner versi yang netral dan tak informatif agar pemindai jaringan tidak bisa mengenali server dan
-  versi persisnya.
+- Banner netral yang tidak menyebut nama server maupun versinya. Pertukaran kunci tetap dapat mengungkap bahwa
+  ini Dropbear, jadi yang disembunyikan adalah versinya, bukan perangkat lunaknya.
 - Kredensial di penyimpanan terenkripsi kredensial secara default (didekripsi hanya setelah Anda membuka kunci).
 - Daemon SSH tidak melakukan panggilan jaringannya sendiri, tanpa telemetri, tanpa analitik. Pembaru
   inkremental (VDLU) **aktif secara default**: saat boot dan saat WebUI dibuka, ia mengunduh feed-nya yang

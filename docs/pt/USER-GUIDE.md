@@ -41,7 +41,8 @@ até uma conexão funcionando, incluindo transferência de arquivos e o modo ant
 
 Instale o zip do módulo no gerenciador **KernelSU**, **APatch** ou **Magisk** (ou por um shell com
 `ksud module install` / `apd module install`) e reinicie o aparelho, que é quando o gerenciador ativa o módulo. Depois
-abra a **WebUI** do módulo.
+abra a **WebUI** do módulo. O Magisk não tem WebUI própria: abra a página com um app que hospede WebUIs de
+módulos, como o KsuWebUIStandalone ou o WebUI X.
 
 ## 2. Adicionar uma chave (recomendado)
 
@@ -52,7 +53,7 @@ Para gerar uma chave no seu computador, caso não tenha uma:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # cole isto na WebUI
 ```
 
 ## 3. Ou definir uma senha
@@ -64,12 +65,12 @@ o usuário de login. O hash é calculado no seu navegador com PBKDF2, a senha em
 ## 4. Escolher uma porta e onde escutar
 
 Em **Configurações**, defina a **Porta** e escolha os binds. Por padrão o VD Dropbear escuta apenas no
-**loopback**, para alcançá-lo a partir da sua LAN ou de uma VPN, habilite as interfaces que quiser.
+**loopback**, que nenhuma outra máquina alcança. Para a sua LAN ou uma VPN, adicione o endereço do dispositivo nela em **Vínculos extras**.
 Evite **Escutar em todas as interfaces**, a menos que compreenda a exposição.
 
 Pressione **Salvar e reiniciar** para aplicar. As sessões SSH abertas sobrevivem a um reinício. Se o daemon não conseguir iniciar com
-a nova porta ou os novos endereços, ele volta a escutar nos últimos que funcionaram, com as opções de login mais
-restritivas entre as antigas e as novas, e a WebUI avisa.
+a nova porta ou os novos endereços, ele volta a escutar nos últimos que funcionaram, com as opções de senha e de
+encaminhamento mais restritivas entre as antigas e as novas, e a WebUI avisa.
 
 ## 5. Conectar
 
@@ -88,7 +89,7 @@ funcionam todos pela mesma conexão.
 Para transferências mais rápidas e estáveis, sem rede nenhuma no caminho, alcance o daemon pelo cabo USB usando **tethering USB**, sem ADB nem depuração USB:
 
 1. Conecte o cabo e, no telefone, ative o **tethering USB** (Configurações -> Rede -> Ponto de acesso e tethering).
-2. O telefone entra numa pequena rede só de USB, geralmente em `192.168.42.129`.
+2. O telefone entra numa pequena rede só de USB. Descubra o endereço dele com `ip addr`: versões mais antigas do Android sempre usam `192.168.42.129`, as mais novas escolhem outro a cada vez.
 3. Com o tethering ainda ativo, volte ao passo 4 acima e adicione esse endereço ao campo **Vínculos extras** (`LISTEN_ADDRESSES`) e deixe **todas as interfaces** desligado, para o daemon responder só pelo cabo.
 
 Então conecte no endereço USB em vez do sem fio:
@@ -98,14 +99,14 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Se `192.168.42.129` não for o endereço no seu aparelho, veja a interface USB do telefone com `ip addr`.
+Troque `192.168.42.129` pelo endereço que o seu aparelho mostra.
 
 
 ## 6. Antes do primeiro desbloqueio (BFU)
 
 Por padrão, o daemon inicia apenas **depois** que você desbloqueia o dispositivo uma vez (AFU), porque
-seus segredos ficam no armazenamento criptografado por credencial. Se você precisar de SSH **antes** do
-primeiro desbloqueio (por exemplo, para desbloquear um dispositivo remotamente após um reboot) ligue
+seus segredos ficam no armazenamento criptografado por credencial. Essa proteção exige um PIN, padrão ou senha na tela de bloqueio. Se você precisar de SSH **antes** do
+primeiro desbloqueio (por exemplo, para desbloquear um dispositivo remotamente após um reboot), ligue
 **Iniciar antes do primeiro desbloqueio (BFU)**. A WebUI então move as chaves, as senhas e a chave de host para o
 armazenamento criptografado por dispositivo, que é legível antes do desbloqueio: um trade-off deliberado e
 documentado. Ao desligar, ela os move de volta. Veja [Modelo de segurança](../../README.pt.md#modelo-de-segurança) no README.
@@ -143,7 +144,7 @@ manual, uma política de rede (qualquer, só Wi-Fi, só móvel) e um modo silenc
 - **Chave rejeitada.** Confirme que a linha da chave pública está exatamente como o seu cliente a
   oferece e que o nome de usuário é `root`: o login por chave funciona somente para root.
 - **Não consigo conectar de outra máquina.** Você provavelmente ainda está vinculado apenas ao loopback.
-  Habilite a interface de que precisa e reinicie.
+  Adicione o endereço do dispositivo em **Vínculos extras** e pressione **Salvar e reiniciar**.
 - **SFTP/scp falha, mas o shell funciona.** As ferramentas de transferência de arquivos são compiladas para Android 9 e mais
   novos, e estão disponíveis somente para `root`. O status da WebUI mostra a ABI detectada.
 

@@ -175,7 +175,7 @@ Dropbear виявляє його за допомогою NDK (`HAVE_OPENPTY` в�
 
 - **rsync** (із вбудованими popt + zlib) компілюється чисто, щойно ви скажете його configure, що bionic
   не має `lutimes` (`ac_cv_func_lutimes=no`).
-- **sftp-server** і **scp** походять з **OpenSSH portable**, зібраних з `--without-openssl` (вбудованої
+- **sftp-server** і **scp** походять з **OpenSSH portable**, зібраного з `--without-openssl` (вбудованої
   криптографії OpenSSH достатньо для цих двох), з малим статичним **zlib**, який цей скрипт збирає
   першим.
 

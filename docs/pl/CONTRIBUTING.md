@@ -36,13 +36,13 @@ więc zmiany są przeglądane z tym na uwadze.
 ## Układ repozytorium
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     instalowalny moduł KernelSU / APatch / Magisk (skrypty, WebUI, konfiguracja, instalator)
+patches/    zestaw łatek nakładanych na upstream Dropbear (jedyne zmiany w serwerze SSH)
+build/      tu skrypty rozpakowują źródła upstream do budowania (poza repozytorium)
+scripts/    skrypty pomocnicze do budowania i utrzymania
+tools/      testy i narzędzia deweloperskie
+.github/    workflow CI i szablony issue/PR
+docs/       dokumentacja (kopiowana do wiki)
 ```
 
 ## Budowanie
@@ -51,7 +51,7 @@ Plik binarny jest budowany z **oryginalnego [mkj/dropbear](https://github.com/mk
 plus łatki w `patches/`, commitowany w `module/bin/` i tylko sprawdzany przez CI względem `module/bin/PROVENANCE.json`. Do lokalnego budowania potrzebujesz Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # pobiera śledzony upstream, nakłada łatki, buduje wszystkie cztery ABI
 ```
 
 Zestaw łatek jest celowo minimalny i audytowalny: neutralny/konfigurowalny ciąg tożsamości, oparte na
@@ -63,8 +63,9 @@ na liście opcji `authorized_keys`. Prosimy, aby nowe łatki były małe, udokum
 
 - Jedna logiczna zmiana na PR, opisz motywację i wpływ na bezpieczeństwo.
 - Trzymaj się istniejącego stylu powłoki (POSIX `sh` / Android `mksh`, bez bashizmów).
-- Każdy plik ma krótki nagłówek SPDX. Zachowaj go.
-- Zaktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) przy każdej realnej, widocznej dla użytkownika zmianie.
+- Każdy plik ma baner projektu z wierszem SPDX. Zachowaj go i kopiuj do nowych plików.
+- Jeśli zmieniasz WebUI lub logikę startu, uruchom `python3 tools/webui-test.py` i `sh tools/rollback-test.sh` oraz dodaj przypadek dla tego, co poprawiasz.
+- Zaktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) w sekcji `[Unreleased]` przy każdej realnej, widocznej dla użytkownika zmianie.
 - Przesyłając PR, zgadzasz się na licencjonowanie swojego wkładu na licencji projektu [Apache-2.0](../../LICENSE).
 
 ## Tłumaczenia

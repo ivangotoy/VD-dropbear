@@ -57,7 +57,7 @@ Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 
 | Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Nasłuchuj tylko na `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Nasłuchuj na `127.0.0.1` / `::1`. Gdy włączone jest tylko to, żadna inna maszyna nie może się połączyć, ale każda aplikacja na urządzeniu nadal może. |
 | `LISTEN_ALL` | `0` | Nasłuchuj na każdym interfejsie (`0.0.0.0` / `::`), naraża urządzenie. |
 | `LISTEN_IPV4` | `1` | Uwzględnij powiązania IPv4. |
 | `LISTEN_IPV6` | `1` | Uwzględnij powiązania IPv6. |
@@ -65,7 +65,7 @@ Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 
 Przy rozruchu adres, który jeszcze nie istnieje (na przykład Wi-Fi dopiero się łączy), demon sam wiąże, gdy tylko się pojawi, niezależnie od tego, czy czekał na niego, żeby wystartować, czy już działał na pozostałych adresach. Po ręcznym uruchomieniu status pokazuje adresy, na których nie mógł nasłuchiwać: uruchom demona ponownie, gdy będą dostępne.
 
-> **SSH przez USB (bez wifi, bez ADB).** Włącz w telefonie **tethering USB** i dodaj jego adres USB (zwykle `192.168.42.129`) do `LISTEN_ADDRESSES`, z wyłączonym `LISTEN_ALL`. Demon jest wtedy osiągalny tylko przez kabel, co przy dużych transferach jest zwykle szybsze i stabilniejsze niż bezprzewodowo. Adres jest wiązany przy starcie demona, więc najpierw włącz tethering, a potem użyj **Zapisz i uruchom ponownie**.
+> **SSH przez USB (bez wifi, bez ADB).** Włącz w telefonie **tethering USB** i dodaj jego adres USB (pokaże go `ip addr`, nowsze wersje Androida go zmieniają) do `LISTEN_ADDRESSES`, z wyłączonym `LISTEN_ALL`. Demon jest wtedy osiągalny tylko przez kabel, co przy dużych transferach jest zwykle szybsze i stabilniejsze niż bezprzewodowo. Adres jest wiązany przy starcie demona, więc najpierw włącz tethering, a potem użyj **Zapisz i uruchom ponownie**.
 
 ## Tożsamość
 
@@ -89,7 +89,7 @@ Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** l
 | Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Powłoka logowania (ścieżka bezwzględna). Pusta wartość używa domyślnej dla konta. |
-| `HOME_DIR` | `/data/adb` | `HOME` i katalog startowy sesji (ścieżka bezwzględna). Pusta wartość używa katalogu domowego roota (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` i katalog startowy sesji (ścieżka bezwzględna). Pusta wartość używa katalogu domowego roota (`/`). Do domyślnego może wejść tylko root. |
 | `PASS_ENV` | `1` | Sesja dziedziczy platformowe środowisko demona (`BOOTCLASSPATH` itp.). Wymagane przez narzędzia root-ops uruchamiane przez SSH, które odwołują się do frameworka Androida (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Dodatkowe środowisko, `'K=V;K2=V2'` (wymaga włączonego `PASS_ENV`). Wpis, który nie ma postaci `NAME=value`, jest pomijany. Nazwy zaczynające się od `DROPBEAR_` są pomijane. |
 | `IDLE_TIMEOUT` | `0` | Rozłącz po N sekundach bezczynności. `0` wyłącza. |
@@ -112,6 +112,9 @@ Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** l
 
 > **RSA został usunięty jako typ klucza hosta**: jego przestarzałe podpisy `ssh-rsa` (SHA-1) są niebezpieczne, a `ed25519` i `ECDSA` są nowoczesne, znacznie silniejsze i szybsze.
 
+> **Klucz hosta `ecdsa` utworzony przez wersję starszą niż v1.17** pochodzi z Dropbeara z błędem w generowaniu takich kluczy
+> (CVE-2026-146431). Usuń `hostkey_ecdsa` z magazynu sekretów i uruchom demona ponownie, aby uzyskać nowy.
+
 ## Magazyn sekretów
 
 Nie konfigurowany tutaj, ustalany na podstawie `START_IN_BFU`:
@@ -130,12 +133,17 @@ Karta **Aktualizacje** trzyma własne ustawienia w `/data/adb/vddropbear/vdlu/co
 | Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Sprawdzaj aktualizacje i instaluj je przy otwarciu WebUI. |
-| `auto_on_reboot` | `1` | To samo przy każdym rozruchu, nawet gdy demon jest wyłączony. Przy `0` aktualizacja, która już czeka na ponowne uruchomienie, i tak zostaje dokończona. |
+| `auto_on_reboot` | `1` | To samo przy każdym rozruchu, nawet gdy demon jest wyłączony. Przy `0` aktualizacja, która już czeka na ponowne uruchomienie lub została przerwana, i tak zostaje dokończona. |
 | `silent_update` | `0` | Nie pokazuj paska ponownego uruchomienia. |
 | `boot_retry_interval` | `30` | Liczba sekund między próbami, gdy urządzenie uruchamia się offline. |
 | `boot_retry_minutes` | `1440` | Jak długo ponawiać próby. `0` wyłącza ponawianie. |
-| `net_policy` | `any` | Sieć dozwolona do pobierania: `any`, `wifi` lub `mobile`. |
+| `net_policy` | `any` | Sieć dozwolona do pobierania: `any`, `wifi` lub `mobile`. Drobne sprawdzenie, czy jest nowa wersja, działa w każdej sieci. |
 | `source` | publiczny kanał | Skąd odczytywany jest podpisany kanał. |
+| `channel` | `stable` | Kanał wydań, z którego pochodzą aktualizacje. Istnieje tylko `stable`. |
+| `profile` | `hardened` | Podpis wymagany, downgrade'y zablokowane. Zostaw bez zmian. |
+
+Mechanizm aktualizacji nigdy nie zmienia własnych plików (folder `vdlu/` modułu): nowy silnik lub klucz podpisu trafia na urządzenie tylko przez instalację `.zip`.
+Nowa binarka demona zaczyna działać przy następnym restarcie demona.
 
 Ustaw oba klucze `auto_` na `0`, a moduł nie wykona żadnego żądania sieciowego, dopóki nie naciśniesz przycisku.
 

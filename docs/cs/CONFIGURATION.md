@@ -56,7 +56,7 @@ Povolena je libovolná kombinace, vybrané vazby se sloučí. Pokud vše vymaže
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Naslouchat jen na `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Naslouchat na `127.0.0.1` / `::1`. Je-li zapnuté jen toto, žádný jiný počítač se nepřipojí, ale každá aplikace v zařízení ano. |
 | `LISTEN_ALL` | `0` | Naslouchat na každém rozhraní (`0.0.0.0` / `::`), vystaví zařízení. |
 | `LISTEN_IPV4` | `1` | Zahrnout vazby IPv4. |
 | `LISTEN_IPV6` | `1` | Zahrnout vazby IPv6. |
@@ -64,7 +64,7 @@ Povolena je libovolná kombinace, vybrané vazby se sloučí. Pokud vše vymaže
 
 Při startu systému naváže démon adresu, která ještě neexistuje (například se Wi-Fi teprve připojuje), sám, jakmile se objeví, ať už na ni čekal se spuštěním, nebo už běžel na ostatních adresách. Po ručním spuštění ukazuje stav adresy, na kterých nemohl naslouchat: až budou existovat, restartujte démona.
 
-> **SSH přes USB (bez wifi, bez ADB).** Zapněte v telefonu **USB tethering** a přidejte jeho USB adresu (obvykle `192.168.42.129`) do `LISTEN_ADDRESSES` s vypnutým `LISTEN_ALL`. Démon je pak dostupný jen přes kabel, což bývá u velkých přenosů rychlejší a stabilnější než bezdrátově. Adresa se naváže při startu démona, takže nejdřív zapněte tethering a potom použijte **Uložit a restartovat**.
+> **SSH přes USB (bez wifi, bez ADB).** Zapněte v telefonu **USB tethering** a přidejte jeho USB adresu (zjistíte ji pomocí `ip addr`, novější verze Androidu ji mění) do `LISTEN_ADDRESSES` s vypnutým `LISTEN_ALL`. Démon je pak dostupný jen přes kabel, což bývá u velkých přenosů rychlejší a stabilnější než bezdrátově. Adresa se naváže při startu démona, takže nejdřív zapněte tethering a potom použijte **Uložit a restartovat**.
 
 ## Identita
 
@@ -88,7 +88,7 @@ Přihlášení běží pod účtem, kterým se ověříte: ve výchozím nastave
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Přihlašovací shell (absolutní cesta). Prázdná hodnota použije výchozí účtu. |
-| `HOME_DIR` | `/data/adb` | `HOME` a počáteční adresář relace (absolutní cesta). Prázdná hodnota použije domovský adresář roota (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` a počáteční adresář relace (absolutní cesta). Prázdná hodnota použije domovský adresář roota (`/`). Do výchozího adresáře má přístup jen root. |
 | `PASS_ENV` | `1` | Relace zdědí platformové prostředí démona (`BOOTCLASSPATH` atd.). Nutné pro root-ops nástroje spouštěné přes SSH, které volají Android framework (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Další prostředí, `'K=V;K2=V2'` (vyžaduje zapnuté `PASS_ENV`). Položka, která nemá tvar `NAME=value`, se přeskočí. Názvy začínající na `DROPBEAR_` se ignorují. |
 | `IDLE_TIMEOUT` | `0` | Odpojit po N sekundách nečinnosti. `0` vypíná. |
@@ -111,6 +111,9 @@ Přihlášení běží pod účtem, kterým se ověříte: ve výchozím nastave
 
 > **RSA byl vyřazen jako typ hostitelského klíče**: jeho zastaralé podpisy `ssh-rsa` (SHA-1) jsou nebezpečné, zatímco `ed25519` a `ECDSA` jsou moderní, mnohem silnější a rychlejší.
 
+> **Hostitelský klíč `ecdsa` vytvořený verzí starší než v1.17** pochází z Dropbearu s chybou v generování těchto klíčů
+> (CVE-2026-146431). Smažte `hostkey_ecdsa` z úložiště tajemství a restartujte démona, tím získáte nový.
+
 ## Úložiště tajemství
 
 Nekonfiguruje se zde, určuje se z `START_IN_BFU`:
@@ -129,12 +132,17 @@ Karta **Aktualizace** má vlastní nastavení v `/data/adb/vddropbear/vdlu/confi
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Zkontrolovat aktualizace a nainstalovat je při otevření WebUI. |
-| `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart, přesto dokončí. |
+| `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart nebo byla přerušena, přesto dokončí. |
 | `silent_update` | `0` | Nezobrazovat lištu restartu. |
 | `boot_retry_interval` | `30` | Počet sekund mezi pokusy, když zařízení nastartuje offline. |
 | `boot_retry_minutes` | `1440` | Jak dlouho to zkoušet. `0` opakování vypne. |
-| `net_policy` | `any` | Síť povolená pro stahování: `any`, `wifi` nebo `mobile`. |
+| `net_policy` | `any` | Síť povolená pro stahování: `any`, `wifi` nebo `mobile`. Drobná kontrola nové verze probíhá na jakékoli síti. |
 | `source` | veřejný kanál | Odkud se čte podepsaný kanál. |
+| `channel` | `stable` | Kanál vydání, ze kterého aktualizace pocházejí. Existuje jen `stable`. |
+| `profile` | `hardened` | Podpis je povinný a downgrady jsou blokovány. Ponechte, jak je. |
+
+Aktualizátor nikdy nemění vlastní soubory (složka `vdlu/` modulu): nový engine nebo podpisový klíč přijde jen instalací `.zip`.
+Nová binárka démona se projeví při příštím restartu démona.
 
 Nastavte oba klíče `auto_` na `0` a modul neprovede žádný síťový požadavek, dokud nestisknete tlačítko.
 

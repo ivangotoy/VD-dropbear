@@ -1,0 +1,22 @@
+ar	خادم SSH مستقل يعمل بصلاحية root (Dropbear).
+cs	Samostatný rootovaný SSH démon (Dropbear).
+de	Ein eigenständiger SSH-Daemon mit Root-Rechten (Dropbear).
+en	A standalone rooted SSH daemon (Dropbear).
+es	Un demonio SSH con root independiente (Dropbear).
+fa	یک دیمون SSH مستقل با root (Dropbear).
+fr	Un démon SSH autonome en root (Dropbear).
+hi	एक स्वतंत्र, root युक्त SSH डीमन (Dropbear)।
+id	Sebuah daemon SSH ber-root mandiri (Dropbear).
+it	Un demone SSH autonomo con root (Dropbear).
+ja	単体で動作する root 権限の SSH デーモン (Dropbear)。
+ko	독립 실행형 root SSH 데몬(Dropbear).
+nl	Een zelfstandige SSH-daemon met root (Dropbear).
+pl	Samodzielny demon SSH z uprawnieniami root (Dropbear).
+pt	Um daemon SSH independente com root (Dropbear).
+ru	Автономный SSH-демон с root (Dropbear).
+sv	En fristående SSH-daemon med root (Dropbear).
+th	เดมอน SSH แบบสแตนด์อโลนที่ทำงานด้วย root (Dropbear)
+tr	Bağımsız, root ile çalışan bir SSH arka plan hizmeti (Dropbear).
+uk	Автономний демон SSH з root-правами (Dropbear).
+vi	Một daemon SSH chạy bằng quyền root độc lập (Dropbear).
+zh	一个独立的 root SSH 守护进程（Dropbear）。

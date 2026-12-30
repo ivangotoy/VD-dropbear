@@ -35,14 +35,14 @@
 VD Dropbear start een SSH-server, en **een login opent standaard een root-shell**. De beveiliging van je toestel is daarom gelijk aan de beveiliging van de configuratie en inloggegevens van deze server. Daarom:
 
 - **Geef de voorkeur aan publieke sleutels boven wachtwoorden.** Wachtwoordlogin staat standaard uit.
-- Als je toch een wachtwoord moet gebruiken, kies dan een sterk wachtwoord. De WebUI dwingt een minimum af en slaat alleen een hash op.
-- **Stel de poort niet bloot aan het openbare internet.** Bind aan loopback of een vertrouwd LAN, of bereik die via een VPN / tunnel.
+- Als je toch een wachtwoord moet gebruiken, kies dan een sterk wachtwoord. De WebUI vraagt minstens 12 tekens en slaat alleen een hash op.
+- **Stel de poort niet bloot aan het openbare internet.** Bind aan een adres in een vertrouwd LAN of VPN. Loopback is alleen vanaf het toestel zelf bereikbaar, en daar voor elke app.
 - Begrijp de **BFU-afweging**: starten-voor-ontgrendeling inschakelen plaatst de hostsleutel en inloggegevens op device-encrypted opslag, leesbaar voordat het toestel ontgrendeld is. Laat het uit tenzij je SSH vóór ontgrendeling nodig hebt.
 - Houd forwarding uit tenzij je het nodig hebt (het staat standaard uit).
 
 ## Wat VD Dropbear doet om te helpen
 
-- Een neutrale, nietszeggende versiebanner zodat netwerkscanners de exacte server en versie niet kunnen fingerprinten.
+- Een neutrale banner die noch de server noch de versie noemt. Aan de sleuteluitwisseling is nog steeds te zien dat het een Dropbear is, dus dit verbergt de versie, niet de software.
 - Inloggegevens standaard op credential-encrypted opslag (pas ontsleuteld nadat je ontgrendelt).
 - De SSH-daemon doet geen eigen netwerkverkeer, geen telemetrie, geen analytics. De incrementele updater (VDLU) staat **standaard aan**: bij het opstarten en wanneer de WebUI wordt geopend, downloadt hij zijn ondertekende feed van git.digtvbg.com en installeert wat er is gewijzigd. Zet beide schakelaars in het tabblad **Updates** uit om dat te voorkomen.
 

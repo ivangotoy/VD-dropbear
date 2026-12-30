@@ -36,13 +36,13 @@
 ## रिपॉज़िटरी का ढाँचा
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     इंस्टॉल करने योग्य KernelSU / APatch / Magisk मॉड्यूल (स्क्रिप्ट, WebUI, कॉन्फ़िग, इंस्टॉलर)
+patches/    अपस्ट्रीम Dropbear के ऊपर लगाया जाने वाला पैच सेट (SSH सर्वर में किए गए एकमात्र बदलाव)
+build/      जहाँ स्क्रिप्ट बिल्ड के लिए अपस्ट्रीम स्रोत खोलती हैं (कमिट नहीं किया जाता)
+scripts/    बिल्ड और रखरखाव के सहायक टूल
+tools/      टेस्ट और डेवलपर टूल
+.github/    CI वर्कफ़्लो और issue/PR टेम्पलेट
+docs/       दस्तावेज़ीकरण (विकी पर भी मिरर किया जाता है)
 ```
 
 ## बिल्डिंग
@@ -51,7 +51,7 @@ docs/       documentation (mirrored to the wiki)
 है, `module/bin/` के अंतर्गत कमिट की जाती है और CI उसे केवल `module/bin/PROVENANCE.json` से जाँचता है। स्थानीय रूप से बिल्ड करने के लिए आपको Android NDK चाहिए:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # ट्रैक किया गया अपस्ट्रीम लाता है, पैच लगाता है, चारों ABI बिल्ड करता है
 ```
 
 पैच सेट जानबूझकर न्यूनतम और ऑडिट-योग्य है: एक तटस्थ/कॉन्फ़िगर करने योग्य पहचान स्ट्रिंग,
@@ -63,8 +63,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - प्रति PR एक तार्किक बदलाव, प्रेरणा और सुरक्षा प्रभाव का वर्णन करें।
 - मौजूदा शेल शैली से मेल खाएँ (POSIX `sh` / Android `mksh`, कोई bashism नहीं)।
-- हर फ़ाइल में एक छोटा SPDX हेडर होता है। उसे बनाए रखें।
-- किसी भी असली, उपयोगकर्ता-दृश्य बदलाव के लिए [`CHANGELOG.md`](../../CHANGELOG.md) को अद्यतन करें।
+- हर फ़ाइल में परियोजना का बैनर और उसकी SPDX पंक्ति होती है। उसे बनाए रखें और नई फ़ाइलों में कॉपी करें।
+- यदि आप WebUI या शुरू करने का लॉजिक बदलते हैं, तो `python3 tools/webui-test.py` और `sh tools/rollback-test.sh` चलाएँ, और जो ठीक किया उसके लिए एक केस जोड़ें।
+- किसी भी असली, उपयोगकर्ता-दृश्य बदलाव के लिए [`CHANGELOG.md`](../../CHANGELOG.md) को `[Unreleased]` के अंतर्गत अद्यतन करें।
 - PR जमा करके आप अपने योगदान को परियोजना के [Apache-2.0](../../LICENSE) लाइसेंस के तहत लाइसेंस देने पर सहमत होते हैं।
 
 ## अनुवाद

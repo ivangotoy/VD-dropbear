@@ -36,10 +36,10 @@ VD Dropbear startet einen SSH-Server, und **eine Anmeldung öffnet standardmäß
 Konfiguration und der Zugangsdaten dieses Servers. Bitte:
 
 - **Bevorzuge öffentliche Schlüssel gegenüber Passwörtern.** Die Passwortanmeldung ist standardmäßig aus.
-- Wenn du ein Passwort verwenden musst, nimm ein starkes. Die WebUI erzwingt ein Minimum und
-  speichert nur einen Hash.
-- **Gib den Port nicht ins öffentliche Internet frei.** Binde an Loopback oder ein vertrauenswürdiges
-  LAN, oder erreiche ihn über ein VPN / einen Tunnel.
+- Wenn du ein Passwort verwenden musst, nimm ein starkes. Die WebUI verlangt mindestens 12 Zeichen
+  und speichert nur einen Hash.
+- **Gib den Port nicht ins öffentliche Internet frei.** Binde an eine Adresse in einem
+  vertrauenswürdigen LAN oder VPN. Loopback ist nur vom Gerät selbst aus erreichbar, und dort für jede App.
 - Verstehe den **BFU-Kompromiss**: Das Aktivieren von Start-vor-Entsperrung legt den Host-Schlüssel
   und die Zugangsdaten auf geräteverschlüsselten Speicher, lesbar bevor das Gerät entsperrt ist. Lass
   es aus, es sei denn, du brauchst SSH vor der Entsperrung.
@@ -47,8 +47,8 @@ Konfiguration und der Zugangsdaten dieses Servers. Bitte:
 
 ## Was VD Dropbear zur Hilfe tut
 
-- Ein neutrales, nichtssagendes Versions-Banner, damit Netzwerkscanner den genauen Server und die
-  Version nicht per Fingerprint erkennen können.
+- Ein neutrales Banner, das weder den Server noch seine Version nennt. Am Schlüsselaustausch lässt sich
+  weiterhin erkennen, dass es ein Dropbear ist, verborgen wird also die Version, nicht die Software.
 - Zugangsdaten standardmäßig auf mit Zugangsdaten verschlüsseltem Speicher (erst nach der
   Entsperrung entschlüsselt).
 - Der SSH-Daemon macht keine eigenen Netzwerkaufrufe, keine Telemetrie, keine Analytik. Der inkrementelle

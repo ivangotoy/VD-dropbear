@@ -42,8 +42,8 @@ This page expands on the idea introduced in the README.
 ADB announces itself: `adb_enabled` and `development_settings_enabled` are world-readable, the
 connection is logged, and there is no supported way to hide that debugging is (or was) on. An agent
 working over ADB leaves that trail on the device for any app or anti-fraud SDK to read. VD Dropbear is
-the private alternative: a normal SSH login, with credentials you control and a banner that reveals
-nothing.
+the private alternative: a normal SSH login, with credentials you control and a banner that hides
+the version.
 
 ## What an agent can do
 
@@ -64,7 +64,7 @@ This is root, so treat it like root:
 
 - give the agent its **own credential**, not your personal one. A key logs in as root only (the key file sits in root-only storage, and Dropbear opens it as the account logging in); to limit the agent to a lower-privilege account (`shell`), give it a password account for `shell` instead;
 - a key for one fixed job can be pinned to it with restrictions (`restrict,command="..."`, see the user guide): it still runs as root, but only that command;
-- scope the binds to networks you trust: loopback or a VPN rather than the open Internet
+- scope the binds to networks you trust: a VPN address, or loopback when the agent runs on the device itself, never the open Internet
   (see [Configuration](CONFIGURATION.md));
 - otherwise keep password auth off, a key is revocable and never typed;
 - removing a key blocks new logins, **Stop** in the WebUI also closes every open session;
@@ -74,7 +74,7 @@ This is root, so treat it like root:
 
 1. Generate a key pair just for the agent.
 2. Add its public key in the WebUI (**Authorized keys**).
-3. Bind to loopback or your VPN only, on a non-default port.
+3. Bind to the device's VPN address only (loopback if the agent runs on the device), on a non-default port.
 4. Point the agent's SSH config at the device and let it work.
 
 Over USB, with no ADB: turn on USB tethering and bind to its USB address for a cable-only link, handy for an agent on a tethered laptop. See the user guide.

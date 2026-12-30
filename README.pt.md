@@ -70,8 +70,8 @@ não existe forma suportada de esconder que o ADB está, ou já esteve, ativado.
 mesmo num celular de fábrica, sem root: para conseguir um shell, você precisa anunciá-lo.
 
 O VD Dropbear é a alternativa privada. Num aparelho com root, ele te dá um servidor SSH de verdade: shell
-root, SFTP e rsync pela rede, sem o tell do `adb_enabled`, sem flag de depuração USB, com um banner de
-versão que não revela nada e credenciais sob o seu controle. Seu acesso continua sendo seu, em vez de uma
+root, SFTP e rsync pela rede, sem o tell do `adb_enabled`, sem flag de depuração USB, com um banner
+que oculta a versão e credenciais sob o seu controle. Seu acesso continua sendo seu, em vez de uma
 flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelho pode ler.
 
 ## Recursos
@@ -83,16 +83,16 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
   - **iniciar antes do primeiro desbloqueio (BFU) ou só depois dele (AFU)**, um único interruptor
   - autenticação por chave pública e/ou senha, número máximo de tentativas de autenticação
   - shell de login, `HOME`, ambiente extra
-  - idle timeout, keepalive, receive window
+  - tempo limite de inatividade, keepalive, janela de recepção
   - encaminhamento de portas local / remoto e gateway ports (tudo **desligado** por padrão)
   - tipo de chave de host (ed25519 / ecdsa)
 - **Banner de versão oculto.** O protocolo SSH exige *um* banner, então ele não pode ser removido, mas o VD
-  Dropbear o substitui por um banner sem informação, de modo que scanners não conseguem identificar o servidor
-  ou a versão exatos e mirar nele ataques voltados a versões conhecidas.
+  Dropbear o substitui por um que não revela nem o servidor nem a versão. A troca de chaves ainda permite
+  perceber que é um Dropbear, então isso oculta a versão, não o software.
 - **Segredos armazenados com bom senso** (veja [Modelo de segurança](#modelo-de-segurança)).
 - **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Um login roda como a
   conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`,
-  `system`) com senha. O login por chave funciona somente para root. A WebUI impõe uma força mínima de senha e nunca armazena a senha em texto puro.
+  `system`) com senha. O login por chave funciona somente para root. A WebUI pede uma senha de pelo menos 12 caracteres e nunca a armazena em texto puro.
 - **Transferência e sincronização de arquivos embutidas.** O pacote inclui `sftp-server`, `scp` e `rsync`,
   então SFTP, sshfs, clientes gráficos e backups funcionam todos pela mesma conexão.
 - **SSH por USB, sem ADB.** Ative o tethering USB e faça o bind do daemon no endereço USB: a mesma sessão pelo cabo, mais rápida e estável que o wifi para transferências grandes.
@@ -121,7 +121,7 @@ agente consegue descobrir como usá-lo sem ter que adivinhar.
 > **Root por padrão, então trate como root.** Um login padrão entra como root, e você também pode entrar como
 > uma conta de menor privilégio (`shell`, `system`), veja o aviso abaixo. Quando entregar o acesso a um agente,
 > dê a ele uma credencial própria (não a sua chave pessoal) e restrinja os binds às redes em que você confia
-> (loopback ou uma VPN, em vez da internet aberta). Para limitar o alcance dele, aponte-o para uma conta de menor
+> (um endereço de VPN, ou o loopback quando o agente roda no próprio aparelho, nunca a internet aberta). Para limitar o alcance dele, aponte-o para uma conta de menor
 > privilégio como `shell`, que precisa do login por senha. Caso contrário, mantenha a autenticação por senha
 > desligada. Remover uma chave bloqueia novos logins, e **Parar** na WebUI também encerra todas as sessões abertas.
 
@@ -129,7 +129,8 @@ agente consegue descobrir como usá-lo sem ter que adivinhar.
 
 Instale o zip do módulo no gerenciador do KernelSU, APatch ou Magisk (ou pela linha de comando com
 `ksud module install` / `apd module install`) e reinicie o aparelho, que é quando o gerenciador ativa o módulo. Depois abra a
-**WebUI** dele, defina a porta e adicione suas chaves.
+**WebUI** dele, defina a porta e adicione suas chaves. O Magisk não tem WebUI própria: abra a página com um app que
+hospede WebUIs de módulos, como o KsuWebUIStandalone ou o WebUI X.
 
 ## Modelo de segurança
 
@@ -158,7 +159,7 @@ de segurança, não proteção de verdade.
 ### Senhas
 
 O login por senha vem **desligado por padrão**, porque um login, por padrão, é root e as chaves são muito mais seguras.
-Quando você define uma senha, a WebUI impõe uma força mínima e armazena apenas um hash, nunca texto puro.
+Quando você define uma senha, a WebUI pede pelo menos 12 caracteres e armazena apenas um hash, nunca texto puro.
 
 ## Compilação
 
@@ -172,11 +173,11 @@ com seu sha256 em `module/bin/PROVENANCE.json`, que o CI verifica antes de monta
 
 ## Atualizações incrementais (VDLU)
 
-O VD Dropbear embarca o motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (vendorado em `vdlu/`): o módulo se atualiza sozinho baixando apenas os arquivos que mudaram (blobs endereçados por conteúdo + um `manifest.json` assinado), em vez de baixar de novo o `.zip` inteiro. Perfil **Hardened**: a assinatura ed25519 é obrigatória e os downgrades são bloqueados, o `.zip` completo continua válido como fallback.
+O VD Dropbear embarca o motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (vendorado em `module/vdlu/`): o módulo se atualiza sozinho baixando apenas os arquivos que mudaram (blobs endereçados por conteúdo + um `manifest.json` assinado), em vez de baixar de novo o `.zip` inteiro. Perfil **Hardened**: a assinatura ed25519 é obrigatória e os downgrades são bloqueados, o `.zip` completo continua válido como fallback.
 
 - **Ligado por padrão:** ele verifica o feed assinado e instala o que mudou no boot (em segundo plano, sem nunca travá-lo) e quando você abre a WebUI. Os dois interruptores ficam na aba **Atualizações**.
 - **LIVE** (sem reboot): os arquivos são substituídos no lugar. Um no-op quando nenhum feed está acessível.
-- **Estado** em `/data/adb/<module>/vdlu/`, fora do módulo, para que sobreviva a um reflash.
+- **Estado** em `/data/adb/vddropbear/vdlu/`, fora do módulo, para que sobreviva a um reflash.
 - **WebUI:** um painel **Atualizações** com um toast de progresso e cancelar, uma política de rede e um modo silencioso.
 
 ## Documentação
@@ -200,8 +201,8 @@ Cada página da wiki também é traduzida para todos os idiomas do seletor acima
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: backup e restauração completos de apps e dados como root, tudo por uma WebUI.
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: seus serviços Google (RCS, Wallet, atestações do Play Integrity), lidos no seu aparelho via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: um instalador root de sideload sem fricção para APKs únicos, em lote e split, com interruptor do verificador do Play Protect e spoofing da fonte de instalação.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: um depurador de métodos do aparelho que lê cada item por todos os métodos que conseguem lê-lo e compara lado a lado.
-- **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: um motor de autoatualização sem flash e incremental embarcado em módulos KernelSU, APatch e Magisk.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: um depurador de métodos do aparelho que lê cada item por todos os métodos que conseguem lê-lo e os compara lado a lado.
+- **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: um motor de autoatualização sem flash e incremental, embarcado em módulos KernelSU, APatch e Magisk.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: o lar e catálogo do ecossistema Android do VD171.
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: um conjunto de dados de fingerprints de `build.prop` de Pixel (fork de [@T3SL4](https://github.com/0x11DFE)).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: use o Telegram como object store a partir de um CLI Go pequeno.

@@ -36,13 +36,13 @@
 ## بنية المستودع
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     وحدة KernelSU / APatch / Magisk القابلة للتثبيت (السكربتات، WebUI، الإعدادات، المُثبِّت)
+patches/    مجموعة التصحيحات المطبَّقة فوق Dropbear الأصلي (التغييرات الوحيدة على خادم SSH)
+build/      حيث تفكّ السكربتات المصادر الأصلية للبناء (غير مُودَع في المستودع)
+scripts/    أدوات مساعدة للبناء والصيانة
+tools/      الاختبارات وأدوات المطوّرين
+.github/    مسارات عمل CI وقوالب المشكلات وطلبات الدمج
+docs/       الوثائق (تُنسَخ إلى الويكي)
 ```
 
 ## البناء
@@ -51,7 +51,7 @@ docs/       documentation (mirrored to the wiki)
 التصحيحات الموجودة في `patches/`، ويُودَع تحت `module/bin/`، ويتحقق الـ CI منه فقط مقابل `module/bin/PROVENANCE.json`. وللبناء محلياً تحتاج إلى Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # يجلب الإصدار الأصلي المتتبَّع، ويطبّق التصحيحات، ويبني معماريات ABI الأربع
 ```
 
 مجموعة التصحيحات مُصمَّمة عمداً لتكون بالحد الأدنى وقابلة للتدقيق: سلسلة هوية محايدة/قابلة للضبط،
@@ -62,8 +62,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - تغيير منطقي واحد لكل PR، وصِف الدافع والأثر الأمني.
 - التزم بأسلوب الصدفة القائم (POSIX `sh` / Android `mksh`؛ دون bashisms).
-- كل ملف يحمل ترويسة SPDX قصيرة. أبقِها.
-- حدّث [`CHANGELOG.md`](../../CHANGELOG.md) عند أي تغيير حقيقي يراه المستخدم.
+- كل ملف يحمل لافتة المشروع وفيها سطر SPDX. أبقِها وانسخها إلى الملفات الجديدة.
+- إذا غيّرت WebUI أو منطق البدء، فشغّل `python3 tools/webui-test.py` و`sh tools/rollback-test.sh`، وأضف حالة لما أصلحته.
+- حدّث [`CHANGELOG.md`](../../CHANGELOG.md) تحت `[Unreleased]` عند أي تغيير حقيقي يراه المستخدم.
 - بتقديمك PR فإنك توافق على ترخيص مساهمتك بموجب رخصة [Apache-2.0](../../LICENSE) الخاصة بالمشروع.
 
 ## الترجمات

@@ -122,41 +122,9 @@ jobs:
         run: sh .github/scripts/zip-orphan-check.sh "VD-dropbear-${{ steps.pack.outputs.ver }}.zip"
 
       - name: Write release notes
-        # The body ends with the canonical
-        # @Priv8_VD banner VERBATIM, carries a sha256 block for the zip and the binaries, and
-        # NEVER includes a "Generated with Claude" footer (that is for docs/wiki only).
         env:
           EXTRA_NOTES: ${{ github.event.inputs.notes }}
-        run: |
-          ver="${{ steps.pack.outputs.ver }}"
-          zip="VD-dropbear-${ver}.zip"
-          tmp="$(mktemp -d)"; unzip -q "$zip" -d "$tmp"
-          # sha256 of the zip, then of each shipped SSH binary (bin/<abi>/*). The full per-file
-          # set is noise here; it lives in bin/PROVENANCE.json. Owner: the zip + binaries is enough.
-          sums="$( sha256sum "$zip"; ( cd "$tmp" && find bin -type f ! -name '*.json' ! -name '*.sha256' | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done ) )"
-          rm -rf "$tmp"
-          {
-            echo "Standalone, fully configurable rooted SSH server for KernelSU, APatch and Magisk, with a WebUI."
-            echo
-            if [ -n "$EXTRA_NOTES" ]; then echo "$EXTRA_NOTES"; echo; fi
-            echo "> **An authenticated login defaults to a root shell.** Prefer keys over passwords, bind only to networks you trust, and keep the port off the open Internet."
-            echo
-            echo "### Install"
-            echo "Flash \`${zip}\` in the KernelSU / APatch / Magisk manager (or \`ksud module install\` / \`apd module install\`), open its **WebUI** to set the port and add your keys, then reboot."
-            echo
-            echo "### Documentation"
-            echo "Full guide and reference: https://github.com/VD171/VD-dropbear/wiki"
-            echo
-            echo "### Checksums (sha256)"
-            echo "The module zip and the shipped per-ABI SSH binaries."
-            echo
-            echo '```'
-            echo "$sums"
-            echo '```'
-            echo
-            echo "---"
-            echo "📣 **Join the channel for updates:** @Priv8_VD https://t.me/Priv8_VD"
-          } > RELEASE-BODY.md
+        run: sh .github/scripts/release-notes-body.sh "VD-dropbear-${{ steps.pack.outputs.ver }}.zip" > RELEASE-BODY.md
 
       - name: Create the tag and publish the release (github-actions[bot])
         # gh release create makes BOTH the tag and the release server-side as the bot

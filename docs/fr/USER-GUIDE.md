@@ -42,7 +42,8 @@ connexion fonctionnelle, y compris le transfert de fichiers et le mode avant le 
 
 Flashez le zip du module dans le gestionnaire **KernelSU**, **APatch** ou **Magisk** (ou depuis un shell
 avec `ksud module install` / `apd module install`) et redémarrez, car c'est à ce moment que le gestionnaire l'active.
-Ouvrez ensuite la **WebUI** du module.
+Ouvrez ensuite la **WebUI** du module. Magisk n'a pas de WebUI propre : ouvrez la page avec une application qui héberge les
+WebUI des modules, comme KsuWebUIStandalone ou WebUI X.
 
 ## 2. Ajouter une clé (recommandé)
 
@@ -53,7 +54,7 @@ Pour générer une clé sur votre ordinateur, si vous n'en avez pas :
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # collez ceci dans la WebUI
 ```
 
 ## 3. Ou définir un mot de passe
@@ -66,12 +67,12 @@ avec PBKDF2, le mot de passe lui-même ne quitte jamais la page.
 ## 4. Choisir un port et où écouter
 
 Sous **Paramètres**, définissez le **Port** et choisissez les binds. Par défaut, VD Dropbear écoute
-uniquement sur **loopback**, pour l'atteindre depuis votre LAN ou un VPN, activez les interfaces
-voulues. Évitez **Écouter sur toutes les interfaces** sauf si vous comprenez l'exposition que cela implique.
+uniquement sur **loopback**, qu'aucune autre machine ne peut atteindre. Pour votre LAN ou un VPN, ajoutez l'adresse qu'y a l'appareil
+à **Binds supplémentaires**. Évitez **Écouter sur toutes les interfaces** sauf si vous comprenez l'exposition que cela implique.
 
 Appuyez sur **Enregistrer et redémarrer** pour appliquer. Les sessions SSH ouvertes survivent à un redémarrage du démon. Si
 le démon ne peut pas démarrer avec le nouveau port ou les nouvelles adresses, il écoute de nouveau sur les derniers qui
-fonctionnaient, avec les options de connexion les plus strictes entre les anciennes et les nouvelles, et la WebUI le
+fonctionnaient, avec les options de mot de passe et de redirection les plus strictes entre les anciennes et les nouvelles, et la WebUI le
 signale.
 
 ## 5. Se connecter
@@ -91,7 +92,7 @@ sauvegardes fonctionnent tous sur la même connexion.
 Pour des transferts plus rapides et plus stables, sans aucun réseau, atteignez le démon par le câble USB avec le **partage de connexion USB**, sans ADB ni débogage USB :
 
 1. Branchez le câble, puis sur le téléphone activez le **partage de connexion USB** (Paramètres -> Réseau -> Point d'accès et partage de connexion).
-2. Le téléphone rejoint un petit réseau USB uniquement, en général à `192.168.42.129`.
+2. Le téléphone rejoint un petit réseau USB uniquement. Trouvez son adresse avec `ip addr` : les anciennes versions d'Android utilisent toujours `192.168.42.129`, les plus récentes en choisissent une autre à chaque fois.
 3. Le partage de connexion toujours actif, revenez à l'étape 4 ci-dessus, ajoutez cette adresse au champ **Binds supplémentaires** (`LISTEN_ADDRESSES`) et laissez **toutes les interfaces** désactivé, pour que le démon ne réponde que par le câble.
 
 Connectez-vous ensuite à l'adresse USB plutôt qu'à l'adresse sans fil :
@@ -101,13 +102,13 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Si `192.168.42.129` n'est pas l'adresse sur votre appareil, vérifiez l'interface USB du téléphone avec `ip addr`.
+Remplacez `192.168.42.129` par l'adresse qu'affiche votre appareil.
 
 
 ## 6. Avant le premier déverrouillage (BFU)
 
 Par défaut, le démon démarre uniquement **après** que vous avez déverrouillé l'appareil une fois (AFU),
-car ses secrets résident sur un stockage chiffré par identifiants. Si vous avez besoin de SSH **avant**
+car ses secrets résident sur un stockage chiffré par identifiants. Cette protection nécessite un code PIN, un schéma ou un mot de passe sur l'écran de verrouillage. Si vous avez besoin de SSH **avant**
 le premier déverrouillage (par exemple pour déverrouiller un appareil à distance après un redémarrage),
 activez **Démarrer avant le premier déverrouillage (BFU)**. La WebUI déplace alors les clés, les mots de
 passe et la clé d'hôte vers le stockage chiffré par appareil, lisible avant le déverrouillage : un compromis
@@ -146,7 +147,8 @@ Voir la [Configuration](CONFIGURATION.md) pour toutes les clés.
 - **Clé rejetée.** Confirmez que la ligne de la clé publique est exactement celle que propose votre
   client, et que le nom d'utilisateur est `root` : la connexion par clé ne fonctionne que pour root.
 - **Impossible de se connecter depuis une autre machine.** Vous êtes probablement encore en bind
-  uniquement sur loopback : activez l'interface voulue et redémarrez.
+  uniquement sur loopback : ajoutez l'adresse de l'appareil à **Binds supplémentaires** et appuyez sur
+  **Enregistrer et redémarrer**.
 - **SFTP/scp échoue mais le shell fonctionne.** Les outils de transfert de fichiers sont compilés pour Android 9 et
   versions ultérieures, et ne sont disponibles que pour `root`. L'état de la WebUI montre l'ABI détectée.
 

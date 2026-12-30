@@ -35,13 +35,13 @@ Bedankt voor je interesse. Dit is een klein, beveiligingsgevoelig project (het d
 ## Indeling van de repository
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     de installeerbare module voor KernelSU / APatch / Magisk (scripts, WebUI, configuratie, installer)
+patches/    de patchset die boven op upstream Dropbear wordt toegepast (de enige wijzigingen aan de SSH-server)
+build/      waar de scripts de upstream-broncode uitpakken om te bouwen (niet gecommit)
+scripts/    hulpscripts voor bouwen en onderhoud
+tools/      tests en ontwikkelaarstools
+.github/    CI-workflows en issue-/PR-sjablonen
+docs/       documentatie (gespiegeld naar de wiki)
 ```
 
 ## Bouwen
@@ -49,7 +49,7 @@ docs/       documentation (mirrored to the wiki)
 De binary wordt gebouwd vanuit **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** plus de patches in `patches/`, gecommit onder `module/bin/` en door de CI alleen gecontroleerd aan de hand van `module/bin/PROVENANCE.json`. Om lokaal te bouwen heb je de Android NDK nodig:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # haalt de gevolgde upstream op, past de patches toe, bouwt alle vier de ABI's
 ```
 
 De patchset is bewust minimaal en controleerbaar: een neutrale/configureerbare identiteitsstring, configuratiegestuurde paden voor `authorized_keys` en het wachtwoordbestand, een patch voor de sessie-home en login-shell, `/system/bin/sh` als geaccepteerde login-shell, en een ge-escapet aanhalingsteken in de optielijst van `authorized_keys`. Houd nieuwe patches klein, gedocumenteerd, en in de PR onderbouwd.
@@ -58,8 +58,9 @@ De patchset is bewust minimaal en controleerbaar: een neutrale/configureerbare i
 
 - Eén logische wijziging per PR, beschrijf de motivatie en de beveiligingsimpact.
 - Sluit aan bij de bestaande shellstijl (POSIX `sh` / Android `mksh`, geen bashisms).
-- Elk bestand draagt een korte SPDX-header. Houd die.
-- Werk [`CHANGELOG.md`](../../CHANGELOG.md) bij voor elke echte, voor gebruikers zichtbare wijziging.
+- Elk bestand draagt de projectbanner met de SPDX-regel. Behoud die en kopieer die naar nieuwe bestanden.
+- Wijzig je de WebUI of de startlogica, voer dan `python3 tools/webui-test.py` en `sh tools/rollback-test.sh` uit en voeg een geval toe voor wat je hebt opgelost.
+- Werk [`CHANGELOG.md`](../../CHANGELOG.md) bij onder `[Unreleased]` voor elke echte, voor gebruikers zichtbare wijziging.
 - Door een PR in te dienen ga je ermee akkoord je bijdrage te licentiëren onder de [Apache-2.0](../../LICENSE)-licentie van het project.
 
 ## Vertalingen

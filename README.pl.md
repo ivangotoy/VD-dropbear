@@ -71,9 +71,8 @@ włączone. To ujawnienie towarzyszy ci nawet na fabrycznym, nierootowanym telef
 musisz to ogłosić.
 
 VD Dropbear to prywatna alternatywa. Na zrootowanym urządzeniu daje prawdziwy serwer SSH: powłokę root,
-SFTP i rsync przez sieć, bez śladu `adb_enabled`, bez flagi debugowania USB, z banerem wersji, który niczego
-nie ujawnia, i z poświadczeniami, które kontrolujesz. Twój dostęp pozostaje twój, zamiast globalnie
-odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek na urządzeniu.
+SFTP i rsync przez sieć, bez śladu `adb_enabled`, bez flagi debugowania USB, z banerem, który ukrywa wersję, i z poświadczeniami, które kontrolujesz. Twój dostęp pozostaje twój, zamiast globalnie
+odczytywalnej flagi „jestem debugowany”, którą może przeczytać cokolwiek na urządzeniu.
 
 ## Funkcje
 
@@ -88,13 +87,13 @@ odczytywalnej flagi „jestem debugowany", którą może przeczytać cokolwiek n
   - lokalne / zdalne przekierowanie portów oraz porty bramy (wszystko domyślnie **wyłączone**)
   - typ klucza hosta (ed25519 / ecdsa)
 - **Ukryty baner wersji.** Protokół SSH wymaga *jakiegoś* banera, więc nie można go usunąć, ale VD Dropbear
-  zastępuje go nieinformatywnym, dzięki czemu skanery nie mogą zidentyfikować dokładnego serwera ani wersji
-  i wycelować w niego ataków na znane wersje.
+  zastępuje go takim, który nie podaje ani nazwy serwera, ani jego wersji. Po wymianie kluczy nadal można poznać,
+  że to Dropbear, więc ukrywana jest wersja, a nie samo oprogramowanie.
 - **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#model-bezpieczeństwa)).
 - **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Logowanie działa jako konto,
   którym się uwierzytelniasz: domyślnie **root** albo, z hasłem, konto Androida o niższych uprawnieniach (`shell`,
-  `system`). Logowanie kluczem działa tylko dla roota. WebUI wymusza
-  minimalną siłę hasła i nigdy nie przechowuje hasła jako zwykłego tekstu.
+  `system`). Logowanie kluczem działa tylko dla roota. WebUI wymaga
+  hasła o długości co najmniej 12 znaków i nigdy nie przechowuje go jako zwykłego tekstu.
 - **Wbudowany transfer i synchronizacja plików.** Pakiet zawiera `sftp-server`, `scp` i `rsync`, więc SFTP,
   sshfs, klienci graficzni oraz kopie zapasowe, wszystko działa przez to samo połączenie.
 - **SSH przez USB, bez ADB.** Włącz tethering USB i przypnij demona do adresu USB: ta sama sesja przez kabel, szybsza i stabilniejsza niż wifi przy dużych transferach.
@@ -122,7 +121,7 @@ agent może odkryć sposób jego użycia bez zgadywania.
 > **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a możesz też zalogować się
 > na konto o niższych uprawnieniach (`shell`, `system`), zobacz
 > ostrzeżenie poniżej. Przekazując dostęp agentowi, daj mu własne poświadczenia (nie swój osobisty klucz) i ogranicz
-> powiązania do zaufanych sieci (loopback lub VPN zamiast otwartego internetu). Aby ograniczyć jego zasięg, skieruj go na
+> powiązania do zaufanych sieci (adres VPN albo loopback, gdy agent działa na samym urządzeniu, nigdy otwarty internet). Aby ograniczyć jego zasięg, skieruj go na
 > konto o niższych uprawnieniach, takie jak `shell`, które wymaga logowania hasłem, w przeciwnym razie pozostaw
 > uwierzytelnianie hasłem wyłączone. Usunięcie klucza blokuje nowe logowania, a **Zatrzymaj** w WebUI zamyka też
 > wszystkie otwarte sesje.
@@ -131,7 +130,8 @@ agent może odkryć sposób jego użycia bez zgadywania.
 
 Wgraj zip modułu w menedżerze KernelSU, APatch lub Magisk (albo z wiersza poleceń za pomocą
 `ksud module install` / `apd module install`) i uruchom urządzenie ponownie, bo dopiero wtedy menedżer aktywuje moduł. Potem otwórz jego **WebUI**,
-ustaw port i dodaj swoje klucze.
+ustaw port i dodaj swoje klucze. Magisk nie ma własnego WebUI: otwórz stronę w aplikacji, która
+wyświetla WebUI modułów, takiej jak KsuWebUIStandalone lub WebUI X.
 
 ## Model bezpieczeństwa
 
@@ -159,7 +159,7 @@ bezpieczeństwa, a nie prawdziwą ochronę.
 ### Hasła
 
 Logowanie hasłem jest **domyślnie wyłączone**, ponieważ logowanie domyślnie to root, a klucze są o wiele bezpieczniejsze.
-Gdy jednak ustawisz hasło, WebUI wymusza minimalną siłę i przechowuje wyłącznie hash, nigdy zwykły tekst.
+Gdy jednak ustawisz hasło, WebUI wymaga co najmniej 12 znaków i przechowuje wyłącznie hash, nigdy zwykły tekst.
 
 ## Kompilacja
 
@@ -173,11 +173,11 @@ Binarki są przebudowywane lokalnie za pomocą `scripts/build.sh` i commitowane 
 
 ## Aktualizacje przyrostowe (VDLU)
 
-VD Dropbear dostarcza silnik **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (wbudowany w `vdlu/`): moduł aktualizuje się sam, pobierając tylko zmienione pliki (bloby adresowane treścią + podpisany `manifest.json`), zamiast pobierać ponownie cały `.zip`. Profil **Hardened**: podpis ed25519 jest obowiązkowy, a downgrade'y są blokowane, pełny `.zip` pozostaje ważny jako rozwiązanie zapasowe.
+VD Dropbear dostarcza silnik **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (wbudowany w `module/vdlu/`): moduł aktualizuje się sam, pobierając tylko zmienione pliki (bloby adresowane treścią + podpisany `manifest.json`), zamiast pobierać ponownie cały `.zip`. Profil **Hardened**: podpis ed25519 jest obowiązkowy, a downgrade'y są blokowane, pełny `.zip` pozostaje ważny jako rozwiązanie zapasowe.
 
 - **Domyślnie włączone:** silnik sprawdza podpisany kanał i instaluje to, co się zmieniło, przy rozruchu (w tle, nigdy go nie blokując) oraz przy otwarciu WebUI. Oba przełączniki są na karcie **Aktualizacje**.
 - **LIVE** (bez restartu): pliki są podmieniane na miejscu. No-op, gdy żaden kanał nie jest osiągalny.
-- **Stan** w `/data/adb/<module>/vdlu/`, poza modułem, więc przetrwa reflash.
+- **Stan** w `/data/adb/vddropbear/vdlu/`, poza modułem, więc przetrwa reflash.
 - **WebUI:** panel **Aktualizacje** z powiadomieniem o postępie i anulowaniem, polityką sieci i trybem cichym.
 
 ## Dokumentacja
@@ -230,8 +230,8 @@ nie linkowana).
 
 ## Znaki towarowe
 
-VD Dropbear to niezależny, nieoficjalny projekt, niezwiązany z żadną stroną trzecią ani przez nią nieaprobowany.
-„Android" jest znakiem towarowym Google LLC. „SSH" jest zarejestrowanym znakiem towarowym SSH Communications
+VD Dropbear to niezależny, nieoficjalny projekt, niezwiązany z żadną stroną trzecią ani przez nią popierany.
+„Android” jest znakiem towarowym Google LLC. „SSH” jest zarejestrowanym znakiem towarowym SSH Communications
 Security. VD Dropbear działa w całości na twoim urządzeniu.
 
 ## Etykiety

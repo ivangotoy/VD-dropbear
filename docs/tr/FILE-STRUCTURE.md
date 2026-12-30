@@ -33,34 +33,47 @@
 ## Depoda
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # kurulabilir modül
+│   ├── module.prop        # id, ad, sürüm
+│   ├── service.sh         # önyükleme giriş noktası (BFU/AFU başlatma politikası)
+│   ├── action.sh          # yönetici Action: daemon'u başlat ya da durumunu bildir
+│   ├── customize.sh       # kurulum anı ayarı
+│   ├── uninstall.sh       # kaldırma sırasında daemon'u durdur
+│   ├── sepolicy.rule      # SELinux kuralları (hiçbiri gerekmez, belgelenmiş)
+│   ├── update.json        # yöneticinin güncelleme denetimi için sürüm bilgisi
+│   ├── common/
+│   │   ├── vddropbear.sh  # çekirdek kütüphane (config, sır deposu, daemon, argv)
+│   │   ├── vddb-webui.sh  # WebUI arka ucu (sayfanın yürüttüğü komutlar)
+│   │   └── config.default # pakette gelen varsayılan yapılandırma (belgelenmiş)
+│   ├── webroot/
+│   │   ├── index.html     # WebUI
+│   │   ├── scripts.js     # sayfa mantığı
+│   │   ├── styles.css     # sayfa stilleri
+│   │   ├── lang/          # arayüz metinleri, dil başına bir dosya
+│   │   ├── vdlu-i18n/     # Güncellemeler panelinin metinleri, dil başına bir dosya
+│   │   └── assets/        # logolar
+│   ├── bin/<abi>/         # commit edilmiş SSH ikilileri (CI, yeniden üretilebilirliği kanıtlamak için yeniden derler)
+│   ├── vdlu/              # güncelleyici motoru, doğrulayıcısı ve güvenilen anahtarı
+│   ├── licenses/          # paketlenen ikili dosyaların lisansları
+│   ├── .vd/               # zip flash'lanırken çalışan bütünlük denetimi
+│   └── META-INF/          # Magisk/KSU yükleyici stub'ı
+├── patches/               # upstream Dropbear'a karşı denetlenebilir yamalar + localoptions.h
+├── scripts/
+│   ├── build.sh           # daemon'u tüm ABI'ler için derle
+│   ├── build-bundles.sh   # sftp-server, scp, rsync'i tüm ABI'ler için derle
+│   ├── preflight.sh       # sürümden önce geçilmesi gereken denetimler
+│   └── repack-baseline.sh # güncelleyici manifestini paketler ve imzalar
+├── tools/
+│   ├── webui-test.py      # WebUI'nin tarayıcı testleri
+│   ├── rollback-test.sh   # ayarların geri alınması ve önyüklemede yeniden deneme testleri
+│   └── screenshots/       # WebUI ekran görüntüsü üreticisi
+├── docs/                  # belgeler (bu klasör) + dile göre alt dizinler
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # CI'nin kullandığı denetimler ve üreticiler
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # sabitlenmiş upstream Dropbear etiketi
 ```
 
 ## Çalışma zamanında (cihazda, depoda değil)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # sizin (ya da WebUI'nin) düzenlediği canlı yapılandırma
 ├── config.good         # başlayan son yapılandırma
+├── config.failed       # reddedilen son yapılandırma, kenara ayrılmış
 ├── bin/                # bu ABI için paketlenen araçlara bağlantılar
 ├── state/daemon.log    # daemon günlüğü
 ├── vdlu/               # güncelleyicinin ayarları ve durumu

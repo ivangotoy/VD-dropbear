@@ -71,9 +71,8 @@ zapnuté. Toto odhalení vás pronásleduje i na továrním, nerootnutém telefo
 to oznámit.
 
 VD Dropbear je soukromá alternativa. Na rootnutém zařízení vám dá skutečný SSH server: root shell,
-SFTP a rsync přes síť, bez prozrazujícího `adb_enabled`, bez příznaku ladění přes USB, s verzovým
-bannerem, který nic neprozradí, a s přihlašovacími údaji, které máte pod kontrolou. Váš přístup
-zůstává váš, místo globálně čitelného příznaku „jsem laděn", který může přečíst cokoli na zařízení.
+SFTP a rsync přes síť, bez prozrazujícího `adb_enabled`, bez příznaku ladění přes USB, s bannerem, který skrývá verzi, a s přihlašovacími údaji, které máte pod kontrolou. Váš přístup
+zůstává váš, místo globálně čitelného příznaku „jsem laděn“, který může přečíst cokoli na zařízení.
 
 ## Funkce
 
@@ -88,13 +87,13 @@ zůstává váš, místo globálně čitelného příznaku „jsem laděn", kter
   - místní / vzdálené přesměrování portů a porty brány (vše ve výchozím stavu **vypnuto**)
   - typ hostitelského klíče (ed25519 / ecdsa)
 - **Skrytý verzový banner.** Protokol SSH vyžaduje *nějaký* banner, takže jej nelze odstranit, ale VD
-  Dropbear jej nahradí ničím neříkajícím, aby skenery nemohly přesně identifikovat server či verzi a
-  zacílit na něj útoky na známou verzi.
+  Dropbear jej nahradí takovým, který neuvádí ani server, ani jeho verzi. Z výměny klíčů se stále dá poznat,
+  že jde o Dropbear, takže se skrývá verze, ne samotný software.
 - **Tajemství uložená rozumně** (viz [Bezpečnostní model](#bezpečnostní-model)).
 - **Přineste si vlastní přihlašovací údaje.** Přidejte autorizované klíče a účty s heslem. Přihlášení běží
   jako účet, pod kterým se ověříte: ve výchozím nastavení **root**, nebo s heslem účet Androidu s nižšími
   oprávněními (`shell`, `system`). Přihlášení klíčem funguje jen pro roota. WebUI
-  vynucuje minimální sílu hesla a nikdy neukládá heslo v otevřené podobě.
+  vyžaduje heslo o délce alespoň 12 znaků a nikdy ho neukládá v otevřené podobě.
 - **Přenos souborů a synchronizace vestavěné.** Balíček obsahuje `sftp-server`, `scp` a `rsync`,
   takže SFTP, sshfs, grafičtí klienti i zálohy fungují přes totéž připojení.
 - **SSH přes USB, bez ADB.** Zapněte USB tethering a navažte démona na USB adresu: stejná relace přes kabel, rychlejší a stabilnější než wifi u velkých přenosů.
@@ -122,7 +121,7 @@ textu), agent dokáže zjistit, jak jej používat, bez dohadů.
 > **Ve výchozím nastavení root, tak s tím zacházejte jako s rootem.** Výchozí přihlášení přistane jako
 > root, ale přihlásit se můžete i pod účtem s nižšími oprávněními (`shell`, `system`), viz varování
 > níže. Když předáváte přístup agentovi, dejte mu vlastní přihlašovací údaje (ne svůj osobní klíč) a omezte
-> vazby na sítě, kterým důvěřujete (loopback nebo VPN místo otevřeného internetu). Chcete-li omezit jeho
+> vazby na sítě, kterým důvěřujete (adresa VPN, nebo loopback, když agent běží přímo na zařízení, nikdy otevřený internet). Chcete-li omezit jeho
 > dosah, nasměrujte ho na účet s nižšími oprávněními, například `shell`, který vyžaduje přihlášení heslem,
 > jinak nechte ověřování heslem vypnuté. Odebrání klíče zablokuje nová přihlášení a **Zastavit** ve WebUI
 > navíc ukončí všechny otevřené relace.
@@ -131,7 +130,8 @@ textu), agent dokáže zjistit, jak jej používat, bez dohadů.
 
 Nahrajte zip modulu ve správci KernelSU, APatch nebo Magisk (nebo z příkazové řádky pomocí
 `ksud module install` / `apd module install`) a restartujte zařízení, teprve tehdy správce modul aktivuje. Pak otevřete jeho **WebUI**,
-nastavte port a přidejte své klíče.
+nastavte port a přidejte své klíče. Magisk vlastní WebUI nemá: otevřete stránku v aplikaci, která
+zobrazuje WebUI modulů, například KsuWebUIStandalone nebo WebUI X.
 
 ## Bezpečnostní model
 
@@ -139,7 +139,7 @@ nastavte port a přidejte své klíče.
 
 `/data/adb` je úložiště **šifrované zařízením (DE)**: dešifruje se *dříve*, než uživatel
 telefon odemkne (Before First Unlock), takže cokoli tam je čitelné před odemčením. `/data/misc_ce`
-je **šifrované přihlašovacími údaji (CE)**: Android jej drží zašifrovaný, dokud uživatel neodemkne
+je **šifrované přihlašovacími údaji (CE)**: Android jej drží zašifrované, dokud uživatel neodemkne
 (After First Unlock).
 
 - **Režim AFU (výchozí, `START_IN_BFU=0`):** démon počká na odemčení a svůj hostitelský klíč,
@@ -160,7 +160,7 @@ pocit bezpečí, ne skutečnou ochranu.
 ### Hesla
 
 Přihlášení heslem je **ve výchozím stavu vypnuté**, protože přihlášení je ve výchozím nastavení root a klíče jsou
-mnohem bezpečnější. Když už heslo nastavíte, WebUI vynutí minimální sílu a uloží jen hash, nikdy
+mnohem bezpečnější. Když už heslo nastavíte, WebUI vyžaduje alespoň 12 znaků a uloží jen hash, nikdy
 otevřený text.
 
 ## Sestavení
@@ -174,11 +174,11 @@ uvozovka v `command="..."` v `authorized_keys`, která už neukončí seznam vol
 
 ## Přírůstkové aktualizace (VDLU)
 
-VD Dropbear dodává engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (vestavěný v `vdlu/`): modul se aktualizuje sám tím, že stahuje jen změněné soubory (obsahově adresované bloby + podepsaný `manifest.json`), místo opětovného stažení celého `.zip`. Profil **Hardened**: podpis ed25519 je povinný a downgrady jsou blokovány, úplný `.zip` zůstává platný jako záloha.
+VD Dropbear dodává engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (vestavěný v `module/vdlu/`): modul se aktualizuje sám tím, že stahuje jen změněné soubory (obsahově adresované bloby + podepsaný `manifest.json`), místo opětovného stažení celého `.zip`. Profil **Hardened**: podpis ed25519 je povinný a downgrady jsou blokovány, úplný `.zip` zůstává platný jako záloha.
 
 - **Ve výchozím stavu zapnuto:** engine kontroluje podepsaný kanál a instaluje to, co se změnilo, při startu (na pozadí, nikdy jej neblokuje) a při otevření WebUI. Oba přepínače jsou na kartě **Aktualizace**.
 - **LIVE** (bez restartu): soubory se nahrazují na místě. No-op, když není dostupný žádný kanál.
-- **Stav** v `/data/adb/<module>/vdlu/`, mimo modul, takže přežije reflash.
+- **Stav** v `/data/adb/vddropbear/vdlu/`, mimo modul, takže přežije reflash.
 - **WebUI:** panel **Aktualizace** s toastem průběhu a zrušením, síťovou politikou a tichým režimem.
 
 ## Dokumentace
@@ -232,7 +232,7 @@ Apache-2.0 tím není dotčen (binárka pod GPL je jen agregovaná, nikoli linko
 ## Ochranné známky
 
 VD Dropbear je nezávislý, neoficiální projekt, nijak nespojený s žádnou třetí stranou ani jí
-podporovaný. „Android" je ochranná známka společnosti Google LLC. „SSH" je registrovaná ochranná
+podporovaný. „Android“ je ochranná známka společnosti Google LLC. „SSH“ je registrovaná ochranná
 známka společnosti SSH Communications Security. VD Dropbear běží zcela na vašem zařízení.
 
 ## Štítky

@@ -36,10 +36,10 @@ VD Dropbear khởi động một máy chủ SSH, và **theo mặc định một 
 an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu hình và thông tin xác thực của máy chủ này. Vui lòng:
 
 - **Ưu tiên khóa công khai hơn mật khẩu.** Đăng nhập bằng mật khẩu tắt theo mặc định.
-- Nếu bạn buộc phải dùng mật khẩu, hãy dùng một mật khẩu mạnh. WebUI áp mức tối thiểu và chỉ lưu một
-  hash.
-- **Đừng phơi bày cổng ra Internet công cộng.** Bind vào loopback hoặc một LAN tin cậy, hoặc truy cập
-  nó qua một VPN / đường hầm.
+- Nếu bạn buộc phải dùng mật khẩu, hãy dùng một mật khẩu mạnh. WebUI yêu cầu ít nhất 12 ký tự
+  và chỉ lưu một hash.
+- **Đừng phơi bày cổng ra Internet công cộng.** Bind vào một địa chỉ LAN hoặc VPN tin cậy. Loopback chỉ
+  truy cập được từ chính thiết bị, và ở đó thì mọi ứng dụng đều truy cập được.
 - Hiểu **sự đánh đổi BFU**: bật khởi động trước khi mở khóa đặt host key và thông tin xác thực lên kho
   mã hóa theo thiết bị, đọc được trước khi thiết bị được mở khóa. Hãy để nó tắt trừ khi bạn cần SSH trước
   khi mở khóa.
@@ -47,8 +47,8 @@ an toàn của thiết bị bạn ngang bằng với sự an toàn của cấu h
 
 ## VD Dropbear làm gì để hỗ trợ
 
-- Một banner phiên bản trung tính, không cung cấp thông tin, để các trình quét mạng không thể lập dấu
-  vân tay chính xác máy chủ và phiên bản.
+- Một banner trung tính, không nêu tên máy chủ lẫn phiên bản. Quá trình trao đổi khóa vẫn có thể cho biết
+  đó là Dropbear, nên thứ được ẩn là phiên bản, không phải phần mềm.
 - Thông tin xác thực nằm trên kho mã hóa theo thông tin đăng nhập theo mặc định (chỉ được giải mã sau khi bạn mở
   khóa).
 - Daemon SSH không thực hiện lời gọi mạng nào của riêng nó, không telemetry, không phân tích. Trình cập

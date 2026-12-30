@@ -41,7 +41,8 @@ od instalacji do działającego połączenia, w tym transferu plików i trybu pr
 
 Wgraj zip modułu w menedżerze **KernelSU**, **APatch** lub **Magisk** (albo z powłoki poleceniem
 `ksud module install` / `apd module install`) i uruchom urządzenie ponownie, bo dopiero wtedy menedżer aktywuje moduł. Potem
-otwórz **WebUI** modułu.
+otwórz **WebUI** modułu. Magisk nie ma własnego WebUI: otwórz stronę w aplikacji, która wyświetla WebUI
+modułów, takiej jak KsuWebUIStandalone lub WebUI X.
 
 ## 2. Dodaj klucz (zalecane)
 
@@ -52,7 +53,7 @@ Aby wygenerować klucz na swoim komputerze, jeśli go nie masz:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # wklej to w WebUI
 ```
 
 ## 3. Albo ustaw hasło
@@ -65,12 +66,13 @@ nie opuszcza strony.
 ## 4. Wybierz port i gdzie nasłuchiwać
 
 Na karcie **Ustawienia** ustaw **Port** i wybierz powiązania. Domyślnie VD Dropbear nasłuchuje tylko na
-**loopbacku**, aby dotrzeć do niego z sieci LAN lub VPN, włącz interfejsy, których potrzebujesz. Unikaj
+**loopbacku**, do którego nie dotrze żadna inna maszyna. Dla sieci LAN lub VPN dodaj adres urządzenia w tej sieci
+w polu **Dodatkowe adresy nasłuchu**. Unikaj
 opcji **Nasłuchuj na wszystkich interfejsach**, chyba że rozumiesz związane z tym narażenie.
 
 Naciśnij **Zapisz i uruchom ponownie**, aby zastosować zmiany. Otwarte sesje SSH przetrwają restart. Jeśli demon nie może wystartować z nowym
 portem lub adresami, wraca do nasłuchiwania na ostatnich działających, z bardziej restrykcyjnymi spośród starych i nowych
-opcji logowania, a WebUI o tym informuje.
+opcji hasła i przekierowywania, a WebUI o tym informuje.
 
 ## 5. Połącz się
 
@@ -89,7 +91,8 @@ działają przez to samo połączenie.
 Aby przesyłać szybciej i stabilniej, zupełnie bez sieci, połącz się z demonem przez kabel USB za pomocą **tetheringu USB**, bez ADB ani debugowania USB:
 
 1. Podłącz kabel, a w telefonie włącz **tethering USB** (Ustawienia -> Sieć -> Hotspot i tethering).
-2. Telefon dołącza do małej sieci tylko-USB, zwykle pod `192.168.42.129`.
+2. Telefon dołącza do małej sieci tylko-USB. Znajdź jego adres poleceniem `ip addr`: starsze wersje Androida zawsze używają
+   `192.168.42.129`, nowsze za każdym razem wybierają inny.
 3. Przy wciąż włączonym tetheringu w kroku 4 powyżej dodaj ten adres do pola **Dodatkowe adresy nasłuchu** (`LISTEN_ADDRESSES`) i zostaw **wszystkie interfejsy** wyłączone, aby demon odpowiadał tylko przez kabel.
 
 Następnie połącz się z adresem USB zamiast bezprzewodowego:
@@ -99,13 +102,14 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Jeśli `192.168.42.129` to nie jest adres na Twoim urządzeniu, sprawdź interfejs USB telefonu poleceniem `ip addr`.
+Zastąp `192.168.42.129` adresem, który pokazuje Twoje urządzenie.
 
 
 ## 6. Przed pierwszym odblokowaniem (BFU)
 
 Domyślnie demon uruchamia się dopiero **po** jednokrotnym odblokowaniu urządzenia (AFU), ponieważ jego
-sekrety znajdują się w magazynie szyfrowanym poświadczeniami. Jeśli potrzebujesz SSH **przed** pierwszym
+sekrety znajdują się w magazynie szyfrowanym poświadczeniami. Ta ochrona wymaga kodu PIN, wzoru lub hasła
+na ekranie blokady. Jeśli potrzebujesz SSH **przed** pierwszym
 odblokowaniem (na przykład po to, by zdalnie odblokować urządzenie po restarcie), włącz **Uruchom przed pierwszym odblokowaniem (BFU)**. WebUI przenosi wtedy klucze, hasła i klucz hosta do magazynu szyfrowanego na poziomie urządzenia,
 który jest czytelny przed odblokowaniem: to celowy, udokumentowany kompromis. Wyłączenie tej opcji przenosi je z powrotem. Zobacz
 [Model bezpieczeństwa](../../README.pl.md#model-bezpieczeństwa) w README.
@@ -143,7 +147,7 @@ sieci (dowolna, tylko Wi-Fi, tylko komórkowa) i tryb cichy. Wszystkie klucze op
 - **Klucz odrzucony.** Potwierdź, że linia klucza publicznego jest dokładnie taka, jaką oferuje Twój
   klient, oraz że nazwa użytkownika, pod którą się logujesz, to `root`: logowanie kluczem działa tylko dla roota.
 - **Nie można połączyć się z innego komputera.** Prawdopodobnie wciąż jesteś powiązany tylko z
-  loopbackiem. Włącz potrzebny interfejs i uruchom ponownie.
+  loopbackiem. Dodaj adres urządzenia w polu **Dodatkowe adresy nasłuchu** i naciśnij **Zapisz i uruchom ponownie**.
 - **SFTP/scp zawodzi, ale powłoka działa.** Narzędzia do transferu plików są zbudowane dla Androida 9 i nowszych
   i dostępne tylko dla użytkownika `root`. Status w WebUI pokazuje wykryte ABI.
 

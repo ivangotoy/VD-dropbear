@@ -36,9 +36,9 @@ VD Dropbear uruchamia serwer SSH, a **logowanie domyślnie daje powłokę roota*
 urządzenia jest więc równe bezpieczeństwu konfiguracji i poświadczeń tego serwera. Prosimy:
 
 - **Preferuj klucze publiczne zamiast haseł.** Logowanie hasłem jest domyślnie wyłączone.
-- Jeśli musisz użyć hasła, użyj silnego. WebUI wymusza minimum i przechowuje wyłącznie hash.
-- **Nie wystawiaj portu do publicznego Internetu.** Powiąż się z loopbackiem lub zaufaną siecią LAN,
-  albo docieraj do niego przez VPN / tunel.
+- Jeśli musisz użyć hasła, użyj silnego. WebUI wymaga co najmniej 12 znaków i przechowuje wyłącznie hash.
+- **Nie wystawiaj portu do publicznego Internetu.** Powiąż go z adresem w zaufanej sieci LAN lub VPN.
+  Loopback jest osiągalny tylko z samego urządzenia, ale tam dla każdej aplikacji.
 - Zrozum **kompromis BFU**: włączenie uruchamiania przed odblokowaniem umieszcza klucz hosta i
   poświadczenia w magazynie szyfrowanym na poziomie urządzenia, czytelnym, zanim urządzenie zostanie
   odblokowane. Pozostaw to wyłączone, chyba że potrzebujesz SSH przed odblokowaniem.
@@ -46,8 +46,8 @@ urządzenia jest więc równe bezpieczeństwu konfiguracji i poświadczeń tego 
 
 ## Co VD Dropbear robi, aby pomóc
 
-- Neutralny, nic nie mówiący baner wersji, aby skanery sieciowe nie mogły rozpoznać dokładnego serwera
-  i wersji.
+- Neutralny baner, który nie podaje ani nazwy serwera, ani jego wersji. Po wymianie kluczy nadal można poznać,
+  że to Dropbear, więc ukrywana jest wersja, a nie samo oprogramowanie.
 - Poświadczenia domyślnie w magazynie szyfrowanym poświadczeniami (odszyfrowywane dopiero po odblokowaniu).
 - Demon SSH nie wykonuje żadnych własnych połączeń sieciowych, bez telemetrii, bez analityki. Przyrostowy mechanizm aktualizacji (VDLU) jest **domyślnie włączony**: przy rozruchu i przy otwarciu WebUI pobiera swój podpisany kanał z git.digtvbg.com i instaluje to, co się zmieniło. Aby to wyłączyć, wyłącz oba przełączniki na karcie **Aktualizacje**.
 

@@ -42,7 +42,8 @@ Modus vor der ersten Entsperrung (BFU).
 
 Flashe das Modul-Zip im **KernelSU**-, **APatch**- oder **Magisk**-Manager (oder aus einer Shell mit
 `ksud module install` / `apd module install`) und starte das Gerät neu, denn erst dann aktiviert der Manager das Modul. Öffne danach
-die **WebUI** des Moduls.
+die **WebUI** des Moduls. Magisk hat keine eigene WebUI: Öffne die Seite mit einer App, die Modul-WebUIs anzeigt, etwa
+KsuWebUIStandalone oder WebUI X.
 
 ## 2. Einen Schlüssel hinzufügen (empfohlen)
 
@@ -54,7 +55,7 @@ So erzeugst du auf deinem Computer einen Schlüssel, falls du keinen hast:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # dies in die WebUI einfügen
 ```
 
 ## 3. Oder ein Passwort setzen
@@ -67,13 +68,13 @@ PBKDF2 berechnet, das Passwort selbst verlässt die Seite nie.
 ## 4. Einen Port und das Lauschziel wählen
 
 Setze unter **Einstellungen** den **Port** und wähle die Bindungen. Standardmäßig lauscht VD Dropbear nur
-auf **Loopback**, um es aus deinem LAN oder einem VPN zu erreichen, aktiviere die gewünschten
-Schnittstellen. Vermeide **Auf allen Schnittstellen lauschen**, es sei denn, du verstehst die damit
+auf **Loopback**, das kein anderer Rechner erreichen kann. Für dein LAN oder ein VPN füge die dortige Adresse des Geräts
+unter **Zusätzliche Bindungen** hinzu. Vermeide **Auf allen Schnittstellen lauschen**, es sei denn, du verstehst die damit
 verbundene Exponierung.
 
 Drücke **Speichern & neu starten** zum Anwenden. Offene SSH-Sitzungen überstehen einen Neustart des Daemons. Kann der
 Daemon mit dem neuen Port oder den neuen Adressen nicht starten, lauscht er wieder auf den letzten funktionierenden, mit
-den jeweils strengeren Anmeldeoptionen aus alter und neuer Konfiguration, und die WebUI weist darauf hin.
+den jeweils strengeren Passwort- und Weiterleitungsoptionen aus alter und neuer Konfiguration, und die WebUI weist darauf hin.
 
 ## 5. Verbinden
 
@@ -92,7 +93,7 @@ alle über dieselbe Verbindung funktionieren.
 Für schnellere, stabilere Übertragungen ganz ohne Netzwerk erreichst du den Daemon über das USB-Kabel per **USB-Tethering**, ohne ADB oder USB-Debugging:
 
 1. Kabel einstecken, dann am Telefon **USB-Tethering** einschalten (Einstellungen -> Netzwerk -> Hotspot und Tethering).
-2. Das Telefon ist dann in einem kleinen reinen USB-Netzwerk, meist unter `192.168.42.129`.
+2. Das Telefon ist dann in einem kleinen reinen USB-Netzwerk. Seine Adresse findest du mit `ip addr`: Ältere Android-Versionen verwenden immer `192.168.42.129`, neuere wählen jedes Mal eine andere.
 3. Füge diese Adresse bei weiterhin aktivem Tethering in Schritt 4 oben im Feld **Zusätzliche Bindungen** (`LISTEN_ADDRESSES`) hinzu und lass **alle Schnittstellen** aus, damit der Daemon nur über das Kabel antwortet.
 
 Verbinde dich dann mit der USB-Adresse statt der drahtlosen:
@@ -102,13 +103,13 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Falls `192.168.42.129` bei deinem Gerät nicht stimmt, prüfe die USB-Schnittstelle des Telefons mit `ip addr`.
+Ersetze `192.168.42.129` durch die Adresse, die dein Gerät anzeigt.
 
 
 ## 6. Vor der ersten Entsperrung (BFU)
 
 Standardmäßig startet der Daemon erst, **nachdem** du das Gerät einmal entsperrt hast (AFU), weil
-seine Geheimnisse auf mit Zugangsdaten verschlüsseltem Speicher liegen. Wenn du SSH **vor** der ersten
+seine Geheimnisse auf mit Zugangsdaten verschlüsseltem Speicher liegen. Dieser Schutz setzt eine PIN, ein Muster oder ein Passwort auf dem Sperrbildschirm voraus. Wenn du SSH **vor** der ersten
 Entsperrung brauchst (zum Beispiel, um ein Gerät nach einem Neustart aus der Ferne zu entsperren),
 schalte **Vor dem ersten Entsperren starten (BFU)** ein. Die WebUI verschiebt dann die Schlüssel, die
 Passwörter und den Host-Schlüssel auf geräteverschlüsselten Speicher, der vor der Entsperrung lesbar ist: ein
@@ -147,7 +148,7 @@ Schlüssel stehen in der [Konfiguration](CONFIGURATION.md).
 - **Schlüssel abgelehnt.** Vergewissere dich, dass die Zeile des öffentlichen Schlüssels genau so
   ist, wie dein Client sie anbietet, und dass der Benutzername `root` ist: Die Anmeldung per Schlüssel funktioniert nur für root.
 - **Keine Verbindung von einem anderen Rechner.** Wahrscheinlich bist du noch nur an Loopback
-  gebunden: aktiviere die benötigte Schnittstelle und starte neu.
+  gebunden: Füge die Adresse des Geräts unter **Zusätzliche Bindungen** hinzu und drücke **Speichern & neu starten**.
 - **SFTP/scp schlägt fehl, aber die Shell funktioniert.** Die Dateiübertragungs-Tools sind für Android 9 und
   neuer gebaut und stehen nur `root` zur Verfügung. Der WebUI-Status zeigt die erkannte ABI.
 

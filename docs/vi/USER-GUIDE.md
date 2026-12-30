@@ -40,7 +40,8 @@ VD Dropbear mang lại cho thiết bị đã root của bạn một máy chủ S
 
 Flash tệp zip của mô-đun trong trình quản lý **KernelSU**, **APatch** hoặc **Magisk** (hoặc từ một shell
 bằng `ksud module install` / `apd module install`) rồi khởi động lại thiết bị, chỉ khi đó trình quản lý mới kích hoạt mô-đun. Sau đó
-mở **WebUI** của mô-đun.
+mở **WebUI** của mô-đun. Magisk không có WebUI riêng: hãy mở trang bằng một ứng dụng hiển thị được WebUI của
+mô-đun, chẳng hạn KsuWebUIStandalone hoặc WebUI X.
 
 ## 2. Thêm một khóa (khuyến nghị)
 
@@ -51,7 +52,7 @@ và nhấn **Thêm khóa**. Khóa là mặc định và là cách vào an toàn 
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # dán dòng này vào WebUI
 ```
 
 ## 3. Hoặc đặt một mật khẩu
@@ -64,11 +65,12 @@ bao giờ rời khỏi trang.
 ## 4. Chọn một cổng và nơi lắng nghe
 
 Trong thẻ **Cài đặt**, đặt **Cổng** và chọn các bind. Theo mặc định VD Dropbear chỉ lắng nghe trên
-**loopback**, để truy cập nó từ LAN hoặc một VPN của bạn, hãy bật các giao diện bạn muốn. Tránh
+**loopback**, nơi không máy nào khác truy cập được. Với LAN hoặc VPN, hãy thêm địa chỉ của thiết bị trong mạng đó
+vào **Bind bổ sung**. Tránh
 **Lắng nghe trên mọi giao diện mạng** trừ khi bạn hiểu mức độ phơi bày.
 
 Nhấn **Lưu và khởi động lại** để áp dụng. Các phiên SSH đang mở vẫn tồn tại qua lần khởi động lại. Nếu daemon không khởi động
-được với cổng hoặc địa chỉ mới, nó quay lại lắng nghe trên những cái cuối cùng đã hoạt động, với tùy chọn đăng nhập chặt chẽ hơn
+được với cổng hoặc địa chỉ mới, nó quay lại lắng nghe trên những cái cuối cùng đã hoạt động, với các tùy chọn mật khẩu và chuyển tiếp chặt chẽ hơn
 trong số cũ và mới, và WebUI sẽ báo điều đó.
 
 ## 5. Kết nối
@@ -88,7 +90,8 @@ rsync -e 'ssh -p 2222' -av ./dir/ root@<device-ip>:/sdcard/dir/
 Để truyền nhanh và ổn định hơn mà không cần mạng nào, hãy truy cập daemon qua cáp USB bằng **chia sẻ kết nối USB (tethering)**, không cần ADB hay gỡ lỗi USB:
 
 1. Cắm cáp, rồi trên điện thoại bật **chia sẻ kết nối USB** (Cài đặt -> Mạng -> Điểm phát sóng và chia sẻ kết nối).
-2. Điện thoại vào một mạng nhỏ chỉ qua USB, thường ở `192.168.42.129`.
+2. Điện thoại vào một mạng nhỏ chỉ qua USB. Tìm địa chỉ của nó bằng `ip addr`: các phiên bản Android cũ luôn dùng
+   `192.168.42.129`, các phiên bản mới mỗi lần chọn một địa chỉ khác.
 3. Khi chia sẻ kết nối vẫn đang bật, ở bước 4 phía trên, thêm địa chỉ đó vào mục **Bind bổ sung** (`LISTEN_ADDRESSES`) và để **tất cả giao diện** tắt, để daemon chỉ trả lời qua cáp.
 
 Sau đó kết nối tới địa chỉ USB thay vì địa chỉ không dây:
@@ -98,13 +101,14 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Nếu `192.168.42.129` không phải địa chỉ trên thiết bị của bạn, hãy xem giao diện USB của điện thoại bằng `ip addr`.
+Thay `192.168.42.129` bằng địa chỉ mà thiết bị của bạn hiển thị.
 
 
 ## 6. Trước lần mở khóa đầu tiên (BFU)
 
 Theo mặc định, daemon chỉ khởi động **sau** khi bạn mở khóa thiết bị một lần (AFU), vì các bí mật của
-nó nằm trên kho mã hóa theo thông tin đăng nhập. Nếu bạn cần SSH **trước** lần mở khóa đầu tiên (ví dụ để mở khóa
+nó nằm trên kho mã hóa theo thông tin đăng nhập. Lớp bảo vệ đó cần có mã PIN, hình mở khóa hoặc mật khẩu
+trên màn hình khóa. Nếu bạn cần SSH **trước** lần mở khóa đầu tiên (ví dụ để mở khóa
 một thiết bị từ xa sau khi khởi động lại), hãy bật **Khởi động trước lần mở khóa đầu tiên (BFU)**. WebUI khi
 đó chuyển các khóa, mật khẩu và host key sang kho mã hóa theo thiết bị, vốn đọc được trước khi mở khóa: một sự đánh
 đổi có chủ đích, có tài liệu. Tắt đi thì chúng được chuyển trở lại. Xem [Mô hình bảo mật](../../README.vi.md#mô-hình-bảo-mật) trong README.
@@ -140,8 +144,8 @@ Wi-Fi, chỉ di động) và chế độ im lặng. Xem [Cấu hình](CONFIGURAT
   đang bật và một host key có thể được tạo. Nếu các địa chỉ mà nó lắng nghe chưa tồn tại khi khởi động, nó sẽ tự khởi chạy ngay khi một địa chỉ xuất hiện.
 - **Khóa bị từ chối.** Xác nhận dòng khóa công khai đúng y như client của bạn cung cấp, và rằng tên người dùng
   là `root`: đăng nhập bằng khóa chỉ hoạt động với root.
-- **Không thể kết nối từ máy khác.** Có lẽ bạn vẫn chỉ đang bind vào loopback. Hãy bật giao diện bạn
-  cần và khởi động lại.
+- **Không thể kết nối từ máy khác.** Có lẽ bạn vẫn chỉ đang bind vào loopback. Hãy thêm địa chỉ
+  của thiết bị vào **Bind bổ sung** rồi nhấn **Lưu và khởi động lại**.
 - **SFTP/scp thất bại nhưng shell hoạt động.** Các công cụ truyền tệp được build cho Android 9 trở lên và chỉ
   dùng được với `root`. Trạng thái WebUI hiển thị ABI được phát hiện.
 

@@ -36,13 +36,13 @@ que los cambios se revisan con eso presente.
 ## Estructura del repositorio
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     el módulo instalable para KernelSU / APatch / Magisk (scripts, WebUI, configuración, instalador)
+patches/    el conjunto de parches aplicado sobre Dropbear upstream (los únicos cambios en el servidor SSH)
+build/      donde los scripts extraen las fuentes del upstream para compilar (no se commitea)
+scripts/    utilidades de compilación y mantenimiento
+tools/      pruebas y herramientas de desarrollo
+.github/    workflows de la CI y plantillas de issue/PR
+docs/       documentación (replicada en la wiki)
 ```
 
 ## Compilación
@@ -51,7 +51,7 @@ El binario se compila a partir del **[mkj/dropbear](https://github.com/mkj/dropb
 parches de `patches/`, commiteado bajo `module/bin/` y la CI solo lo comprueba con `module/bin/PROVENANCE.json`. Para compilar en local necesitas el NDK de Android:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # descarga el upstream seguido, aplica los parches, compila las cuatro ABIs
 ```
 
 El conjunto de parches es deliberadamente mínimo y auditable: una cadena de identidad neutra/configurable,
@@ -64,8 +64,9 @@ justificados en la PR.
 
 - Un cambio lógico por PR, describe la motivación y el impacto en seguridad.
 - Respeta el estilo de shell existente (POSIX `sh` / `mksh` de Android, sin bashismos).
-- Cada archivo lleva una breve cabecera SPDX. Consérvala.
-- Actualiza [`CHANGELOG.md`](../../CHANGELOG.md) para cualquier cambio real y visible para el usuario.
+- Cada archivo lleva el banner del proyecto con su línea SPDX. Consérvalo y cópialo en los archivos nuevos.
+- Si cambias la WebUI o la lógica de inicio, ejecuta `python3 tools/webui-test.py` y `sh tools/rollback-test.sh`, y añade un caso para lo que corregiste.
+- Actualiza [`CHANGELOG.md`](../../CHANGELOG.md) bajo `[Unreleased]` para cualquier cambio real y visible para el usuario.
 - Al enviar una PR aceptas licenciar tu contribución bajo la licencia [Apache-2.0](../../LICENSE) del proyecto.
 
 ## Traducciones

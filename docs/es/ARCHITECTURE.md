@@ -70,7 +70,7 @@ de escucha. Las conexiones TCP siguen completándose porque el backlog vive en e
 llama a `accept()`, de modo que los clientes se quedan colgados en
 "Connection established ... Local version string" sin error en ninguno de los dos lados, y
 `/proc/<pid>/wchan` muestra `do_freezer_trap` en lugar de `do_select`. Ahora `vddb_escape_freezer`
-mueve el shell que hace el spawn al cgroup raíz (que el freezer nunca toca) antes del fork, de forma
+mueve la shell que hace el spawn al cgroup raíz (que el freezer nunca toca) antes del fork, de forma
 que el daemon hereda esa salida. Es un no-op en el arranque (ya está en `/`) y en plataformas sin
 freezer, no "simplifiques" el spawn de vuelta a un `setsid` pelado.
 
@@ -97,9 +97,7 @@ El servidor SSH se mantiene como Dropbear upstream, nuestros cambios son unos po
 - autenticación por contraseña contra un archivo de hash PBKDF2 en lugar de la función `crypt()`/shadow
   del sistema, de la que Android carece (consulta [BUILDING.md](BUILDING.md));
 - un parche de home de sesión y shell de inicio de sesión para que `HOME_DIR` y `LOGIN_SHELL` surtan
-  efecto (bionic no tiene `/etc/passwd`, así que sin él el home y el shell de root quedaban fijos);
-- `/system/bin/sh` aceptada como shell de inicio de sesión en Android, que no tiene `/etc/shells`;
-- una `\"` escapada dentro de `command="..."` en `authorized_keys` ya no termina la lista de opciones.
+  efecto (bionic no tiene `/etc/passwd`, así que sin él el home y la shell de root quedaban fijos).
 
 ## La WebUI
 

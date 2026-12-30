@@ -72,7 +72,7 @@ att få ett skal måste du tillkännage det.
 
 VD Dropbear är det privata alternativet. På en enhet med root ger den dig en riktig SSH-server:
 root-skal, SFTP och rsync över nätverket, utan att `adb_enabled` avslöjar något, utan flagga för
-USB-felsökning, med en versionsbanner som inte röjer något, och med inloggningsuppgifter som du
+USB-felsökning, med en banner som döljer versionen, och med inloggningsuppgifter som du
 styr över. Din åtkomst förblir din, i stället för en globalt läsbar flagga av typen "jag felsöks"
 som vad som helst på enheten kan läsa.
 
@@ -89,19 +89,19 @@ som vad som helst på enheten kan läsa.
   - lokal / fjärr-portvidarebefordran och gateway-portar (allt **avstängt** som standard)
   - typ av värdnyckel (ed25519 / ecdsa)
 - **Dold versionsbanner.** SSH-protokollet kräver *en* banner, så den kan inte tas bort, men VD
-  Dropbear byter ut den mot en intetsägande, så att skannrar inte kan fingeravtrycka exakt vilken
-  server eller version det är och rikta kända versionsangrepp mot den.
+  Dropbear byter ut den mot en som varken anger servern eller dess version. Nyckelutbytet avslöjar
+  fortfarande att det är en Dropbear, så detta döljer versionen, inte programvaran.
 - **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhetsmodell)).
 - **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
   inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
-  med lägre behörighet (`shell`, `system`) med lösenord. Nyckelinloggning fungerar bara för root. WebUI:et kräver en lägsta lösenordsstyrka och lagrar aldrig ett lösenord i klartext.
+  med lägre behörighet (`shell`, `system`) med lösenord. Nyckelinloggning fungerar bara för root. WebUI:et kräver ett lösenord på minst 12 tecken och lagrar det aldrig i klartext.
 - **Filöverföring och synkning inbyggt.** Paketet innehåller `sftp-server`, `scp` och `rsync`, så
   SFTP, sshfs, grafiska klienter och säkerhetskopior fungerar alla över samma anslutning.
 - **SSH över USB, utan ADB.** Slå på USB-delning och bind daemonen till USB-adressen: samma session via kabeln, snabbare och stabilare än trådlöst för stora överföringar.
 - **Varje enhet och emulator.** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Daemonen är byggd för Android 7.0 och senare, filöverföringsverktygen för Android 9.
 - **Lokaliserat WebUI med teman.** Gränssnittet talar 22 språk (medvetet om höger-till-vänster för
   arabiska och persiska), med teman **System / Mörkt / Ljust** och en justerbar gränssnittsskala. Varje
-  val kommer ihåg på enheten, allt under **Gränssnitt** på fliken **Inställningar**.
+  val sparas på enheten, allt under **Gränssnitt** på fliken **Inställningar**.
 
 ## AI-agenter
 
@@ -123,8 +123,8 @@ klartext), kan en agent själv komma underfund med hur den används, utan gissni
 > **Root som standard, så behandla det som root.** En standardinloggning landar som root, och du kan
 > även logga in med ett konto med lägre behörighet (`shell`, `system`), se
 > varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
-> personliga nyckel) och begränsa bindningarna till de nätverk du litar på (loopback eller ett VPN snarare än det
-> öppna internet). Om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet som `shell`, som
+> personliga nyckel) och begränsa bindningarna till de nätverk du litar på (en VPN-adress, eller loopback när agenten körs på
+> själva enheten, aldrig det öppna internet). Om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet som `shell`, som
 > kräver lösenordsinloggning. Håll annars lösenordsautentisering avstängd. Att ta bort en nyckel blockerar nya
 > inloggningar, och **Stoppa** i WebUI:et stänger också alla öppna sessioner.
 
@@ -132,7 +132,8 @@ klartext), kan en agent själv komma underfund med hur den används, utan gissni
 
 Flasha modulens zip i KernelSU-, APatch- eller Magisk-hanteraren (eller från kommandoraden med
 `ksud module install` / `apd module install`) och starta om enheten, för det är då hanteraren aktiverar modulen. Öppna sedan dess
-**WebUI**, ställ in porten och lägg till dina nycklar.
+**WebUI**, ställ in porten och lägg till dina nycklar. Magisk har inget eget WebUI: öppna sidan med en app som kan visa
+modulers WebUI, till exempel KsuWebUIStandalone eller WebUI X.
 
 ## Säkerhetsmodell
 
@@ -162,7 +163,7 @@ bara att återimplementera CE). Det skulle ge en falsk känsla av säkerhet, int
 ### Lösenord
 
 Lösenordsinloggning är **avstängd som standard**, eftersom en inloggning som standard är root och nycklar är
-långt mycket säkrare. När du väl sätter ett lösenord kräver WebUI:et en lägsta styrka och lagrar bara
+långt mycket säkrare. När du väl sätter ett lösenord kräver WebUI:et minst 12 tecken och lagrar bara
 en hash, aldrig klartext.
 
 ## Bygge
@@ -177,11 +178,11 @@ committas, med sin sha256 i `module/bin/PROVENANCE.json`, som CI kontrollerar in
 
 ## Inkrementella uppdateringar (VDLU)
 
-VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (inbäddad i `vdlu/`): modulen uppdaterar sig själv genom att bara hämta de ändrade filerna (innehållsadresserade blobbar + en signerad `manifest.json`), i stället för att ladda ner hela `.zip` på nytt. **Hardened**-profil: ed25519-signaturen är obligatorisk och nedgraderingar blockeras, den fullständiga `.zip` förblir giltig som reserv.
+VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (inbäddad i `module/vdlu/`): modulen uppdaterar sig själv genom att bara hämta de ändrade filerna (innehållsadresserade blobbar + en signerad `manifest.json`), i stället för att ladda ner hela `.zip` på nytt. **Hardened**-profil: ed25519-signaturen är obligatorisk och nedgraderingar blockeras, den fullständiga `.zip` förblir giltig som reserv.
 
 - **På som standard:** motorn kontrollerar den signerade feeden och installerar det som ändrats vid uppstart (i bakgrunden, utan att någonsin blockera den) och när du öppnar WebUI:et. Båda reglagen finns på fliken **Uppdateringar**.
 - **LIVE** (ingen omstart): filerna ersätts på plats. En no-op när ingen feed går att nå.
-- **Tillstånd** i `/data/adb/<module>/vdlu/`, utanför modulen, så att det överlever en omflashning.
+- **Tillstånd** i `/data/adb/vddropbear/vdlu/`, utanför modulen, så att det överlever en omflashning.
 - **WebUI:** en panel **Uppdateringar** med en förloppstoast och en avbrytknapp, en nätverkspolicy och ett tyst läge.
 
 ## Dokumentation

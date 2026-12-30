@@ -66,7 +66,7 @@ do mezipaměti, a démon je zmražen s ní, přestože stále drží svůj naslo
 "Connection established ... Local version string" bez chyby na kterékoli straně a `/proc/<pid>/wchan`
 ukazuje `do_freezer_trap` místo `do_select`. `vddb_escape_freezer` nyní před forkem přesune spouštěcí
 shell do kořenové cgroup (které se freezer nikdy nedotkne), takže démon zdědí tento odchod. Při startu
-jde o no-op (už je na `/`) i na platformách bez freezeru, nezjednodušuj spouštění zpět na holý
+jde o no-op (už je na `/`) i na platformách bez freezeru, nezjednodušujte spouštění zpět na holý
 `setsid`.
 
 Spuštění při startu systému, které selže nebo nechá některou adresu z `LISTEN_ADDRESSES` nenavázanou, se na pozadí opakuje stále méně často, dokud nejsou navázané všechny adresy nebo dokud někdo démona nezastaví. Spuštění a zastavení se nikdy nepřekrývají: jediný zámek řadí za sebe opakování při startu systému, tlačítko Action a WebUI. Log démona se zkrátí na nejnovější část, jakmile překročí 1 MiB.

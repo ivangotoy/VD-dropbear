@@ -1,0 +1,68 @@
+# ======================================================================
+#  VD Dropbear  ::  standalone, configurable rooted SSH daemon
+#  A private SSH server for KernelSU/APatch/Magisk. No invasive ADB exposure.
+#  Correct the text of a published release, keeping its tag, files and author.
+#
+#  Copyright (C) 2026  VD171
+#  SPDX-License-Identifier: Apache-2.0
+#
+#  Licensed under the Apache License, Version 2.0; you may obtain a copy at
+#  http://www.apache.org/licenses/LICENSE-2.0
+#
+#  Site           : https://vd171.ru
+#  Site           : https://vd.priv8.ru
+#  Site           : https://vd171.github.io/VD-Modules/
+#  Source         : https://github.com/VD171/VD-dropbear
+#  GitHub         : @VD171 https://github.com/VD171
+#  XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+#  XDA thread     : https://xdaforums.com/t/VD-Dropbear.4808524/
+#  Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+#  Channel        : @Priv8_VD https://t.me/Priv8_VD
+#  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+#  E-mail         : vd.priv8@pm.me
+# ======================================================================
+#
+#  Rebuilds the notes from the published zip and applies them as github-actions[bot]. Editing them
+#  by hand would put a person behind the release. No tag, no build and no file is touched, and the
+#  last step fails if the author, the tag or any file changed.
+
+name: Refresh release notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published release to correct, e.g. v1.22"
+        required: true
+      notes:
+        description: "The full highlights text, it replaces the current one"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VER: ${{ inputs.version }}
+      STATE: '[.author.login, .tagName, .publishedAt, .isDraft, (.assets[] | .name, .size, .digest)]'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rebuild the notes from the published zip
+        env:
+          EXTRA_NOTES: ${{ inputs.notes }}
+        run: |
+          gh release view "$VER" --json author,tagName,publishedAt,isDraft,assets --jq "$STATE" > before.json
+          gh release download "$VER" --pattern "VD-dropbear-$VER.zip"
+          sh .github/scripts/release-notes-body.sh "VD-dropbear-$VER.zip" > RELEASE-BODY.md
+          gh release edit "$VER" --notes-file RELEASE-BODY.md
+
+      - name: Assert only the text changed and the author is github-actions[bot]
+        run: |
+          gh release view "$VER" --json author,tagName,publishedAt,isDraft,assets --jq "$STATE" > after.json
+          cmp before.json after.json || { echo "::error::release $VER changed beyond its text"; exit 1; }
+          [ "$(gh release view "$VER" --json author -q '.author.login')" = "github-actions[bot]" ] \
+            || { echo "::error::release $VER is not authored by github-actions[bot]"; exit 1; }

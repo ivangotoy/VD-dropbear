@@ -43,7 +43,7 @@ O ADB se denuncia: `adb_enabled` e `development_settings_enabled` são legíveis
 conexão é registrada e não há maneira suportada de esconder que a depuração está (ou esteve) ativa. Um
 agente trabalhando por ADB deixa esse rastro no dispositivo para qualquer app ou SDK antifraude ler. O
 VD Dropbear é a alternativa privada: um login SSH comum, com credenciais que você controla e um banner
-que não revela nada.
+que oculta a versão.
 
 ## O que um agente pode fazer
 
@@ -56,7 +56,7 @@ Por uma única conexão, um agente vê um shell comum no estilo Linux e pode:
 
 Como o projeto foi construído para ser **amigável à IA** (um arquivo de configuração documentado, um
 [contrato de ambiente](../../patches/README.md) de execução explícito, caminhos previsíveis e status
-em texto puro) um agente consegue descobrir como usá-lo sem adivinhação.
+em texto puro), um agente consegue descobrir como usá-lo sem adivinhação.
 
 ## Fazendo isso com segurança
 
@@ -64,7 +64,7 @@ Isto é root, então trate como root:
 
 - dê ao agente uma **credencial própria**, não a sua pessoal;
 - para limitar o alcance dele, aponte-o para uma conta de menor privilégio (`shell`): isso exige uma conta com senha, o login por chave funciona somente para root;
-- restrinja os binds a redes em que você confia: loopback ou uma VPN em vez da Internet aberta
+- restrinja os binds a redes em que você confia: um endereço de VPN, ou o loopback quando o agente roda no próprio dispositivo, nunca a Internet aberta
   (veja [Configuração](CONFIGURATION.md));
 - caso contrário, mantenha a autenticação por senha desativada, uma chave é revogável e nunca é digitada;
 - remover uma chave bloqueia novos logins, **Parar** na WebUI também encerra todas as sessões abertas;
@@ -74,7 +74,7 @@ Isto é root, então trate como root:
 
 1. Gere um par de chaves apenas para o agente.
 2. Adicione a chave pública dele na WebUI (**Chaves autorizadas**).
-3. Faça o bind apenas no loopback ou na sua VPN, em uma porta não padrão.
+3. Faça o bind apenas no endereço de VPN do dispositivo (no loopback, se o agente roda no dispositivo), em uma porta não padrão.
 4. Aponte a configuração SSH do agente para o dispositivo e deixe-o trabalhar.
 
 Por USB, sem ADB: ative o tethering USB e faça o bind no endereço USB para um link só pelo cabo, útil para um agente num laptop conectado. Veja o guia do usuário.

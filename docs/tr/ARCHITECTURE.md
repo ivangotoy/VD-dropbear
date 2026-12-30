@@ -40,7 +40,7 @@ kodlanmamıştır, özgül olan her şey çalışma zamanı yapılandırması ve
   varsayılanlarla), sır deposunu çözümler, bir host key'in var olmasını sağlar, Dropbear argüman
   vektörünü oluşturur ve tek bir daemon örneğini yönetir (başlat / durdur / durum / yeniden başlat).
 - `module/service.sh`: önyükleme giriş noktası. BFU/AFU başlatma politikasına uyar, AFU modunda, önyüklemeyi
-  tıkamadan kimlik bilgisi şifrelemeli deposunun kilidinin açılmasını bekler.
+  tıkamadan kimlik bilgisi şifrelemeli deponun kilidinin açılmasını bekler.
 - `module/action.sh`: yöneticinin **Action** düğmesi: daemon'u başlatır ya da zaten çalışıyorsa durumunu bildirir. Asla stdin okumaz
   ve daemon'u kendi oturumuna ayırır, böylece yönetici takılmaz.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI arka ucu ve sayfası.

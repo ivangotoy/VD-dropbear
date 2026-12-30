@@ -57,7 +57,7 @@ Dropbear melakukan bind ke loopback alih-alih setiap antarmuka.
 
 | Kunci | Default | Makna |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Dengarkan hanya di `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Dengarkan di `127.0.0.1` / `::1`. Jika hanya ini yang aktif, tidak ada mesin lain yang dapat terhubung, tetapi setiap aplikasi di perangkat tetap bisa. |
 | `LISTEN_ALL` | `0` | Dengarkan di setiap antarmuka (`0.0.0.0` / `::`), memaparkan perangkat. |
 | `LISTEN_IPV4` | `1` | Sertakan bind IPv4. |
 | `LISTEN_IPV6` | `1` | Sertakan bind IPv6. |
@@ -65,7 +65,7 @@ Dropbear melakukan bind ke loopback alih-alih setiap antarmuka.
 
 Saat boot, alamat yang belum ada (misalnya Wi-Fi masih menyambung) diikat oleh daemon sendiri begitu alamat itu muncul, baik daemon sedang menunggunya untuk mulai maupun sudah berjalan di alamat lainnya. Setelah dimulai secara manual, status menampilkan alamat yang tidak bisa didengarkannya: mulai ulang daemon setelah alamat itu ada.
 
-> **SSH lewat USB (tanpa wifi, tanpa ADB).** Nyalakan **tethering USB** ponsel dan tambahkan alamat USB-nya (biasanya `192.168.42.129`) ke `LISTEN_ADDRESSES`, dengan `LISTEN_ALL` mati. Daemon lalu hanya bisa dijangkau lewat kabel, yang biasanya lebih cepat dan stabil daripada nirkabel untuk transfer besar. Alamat itu di-bind saat daemon mulai, jadi nyalakan tethering lebih dulu, lalu tekan **Simpan & mulai ulang**.
+> **SSH lewat USB (tanpa wifi, tanpa ADB).** Nyalakan **tethering USB** ponsel dan tambahkan alamat USB-nya (lihat dengan `ip addr`, versi Android yang lebih baru mengubahnya) ke `LISTEN_ADDRESSES`, dengan `LISTEN_ALL` mati. Daemon lalu hanya bisa dijangkau lewat kabel, yang biasanya lebih cepat dan stabil daripada nirkabel untuk transfer besar. Alamat itu di-bind saat daemon mulai, jadi nyalakan tethering lebih dulu, lalu tekan **Simpan & mulai ulang**.
 
 ## Identitas
 
@@ -89,7 +89,7 @@ Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root**
 | Kunci | Default | Makna |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell login (jalur absolut). Kosong berarti memakai default akun. |
-| `HOME_DIR` | `/data/adb` | `HOME` dan direktori awal sesi (jalur absolut). Kosong berarti memakai home root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` dan direktori awal sesi (jalur absolut). Kosong berarti memakai home root (`/`). Hanya root yang dapat masuk ke direktori default. |
 | `PASS_ENV` | `1` | Teruskan environment platform milik daemon (`BOOTCLASSPATH` dll.) ke sesi login, diperlukan oleh alat root-ops yang dijalankan lewat SSH yang memanggil kerangka kerja Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Environment tambahan, `'K=V;K2=V2'` (perlu `PASS_ENV` aktif). Entri yang bukan `NAME=value` dilewati. Nama yang diawali `DROPBEAR_` diabaikan. |
 | `IDLE_TIMEOUT` | `0` | Putuskan setelah N detik tidak aktif. `0` menonaktifkan. |
@@ -112,6 +112,9 @@ Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root**
 
 > **RSA dihapus sebagai tipe host key**: tanda tangan `ssh-rsa` (SHA-1) lama tidak aman, dan `ed25519` serta `ECDSA` modern, jauh lebih kuat dan cepat.
 
+> **Host key `ecdsa` yang dibuat oleh versi sebelum v1.17** berasal dari Dropbear yang cacat dalam cara membuat kunci itu
+> (CVE-2026-146431). Hapus `hostkey_ecdsa` dari penyimpanan rahasia dan mulai ulang daemon untuk mendapatkan yang baru.
+
 ## Penyimpanan rahasia
 
 Tidak dikonfigurasi di sini, ditentukan dari `START_IN_BFU`:
@@ -130,12 +133,17 @@ Tab **Pembaruan** menyimpan pengaturannya sendiri di `/data/adb/vddropbear/vdlu/
 | Kunci | Default | Makna |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Periksa pembaruan, dan pasang, saat WebUI dibuka. |
-| `auto_on_reboot` | `1` | Sama, pada setiap boot, bahkan ketika daemon dinonaktifkan. Dengan `0`, pembaruan yang sudah menunggu reboot tetap diselesaikan. |
+| `auto_on_reboot` | `1` | Sama, pada setiap boot, bahkan ketika daemon dinonaktifkan. Dengan `0`, pembaruan yang sudah menunggu reboot atau sempat terputus tetap diselesaikan. |
 | `silent_update` | `0` | Jangan tampilkan bilah mulai ulang. |
 | `boot_retry_interval` | `30` | Jeda detik antarpercobaan saat perangkat boot tanpa koneksi. |
 | `boot_retry_minutes` | `1440` | Berapa lama terus mencoba. `0` menonaktifkan percobaan ulang. |
-| `net_policy` | `any` | Jaringan yang diizinkan untuk unduhan: `any`, `wifi`, atau `mobile`. |
+| `net_policy` | `any` | Jaringan yang diizinkan untuk unduhan: `any`, `wifi`, atau `mobile`. Pemeriksaan kecil untuk versi baru berjalan di jaringan apa pun. |
 | `source` | feed publik | Tempat feed yang ditandatangani dibaca. |
+| `channel` | `stable` | Kanal rilis feed. Hanya ada `stable`. |
+| `profile` | `hardened` | Tanda tangan wajib dan downgrade diblokir. Biarkan apa adanya. |
+
+Pembaru tidak pernah mengubah berkasnya sendiri (folder `vdlu/` milik modul): mesin atau kunci penandatanganan baru hanya datang lewat pemasangan `.zip`.
+Biner daemon yang baru berlaku saat daemon dimulai ulang berikutnya.
 
 Setel kedua kunci `auto_` ke `0` dan modul tidak melakukan permintaan jaringan apa pun kecuali Anda menekan tombol.
 

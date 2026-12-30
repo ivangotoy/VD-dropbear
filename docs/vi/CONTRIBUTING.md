@@ -36,13 +36,13 @@ Cảm ơn bạn đã quan tâm. Đây là một dự án nhỏ, nhạy cảm v�
 ## Bố cục kho mã
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     mô-đun KernelSU / APatch / Magisk cài đặt được (script, WebUI, cấu hình, trình cài đặt)
+patches/    bộ bản vá áp lên trên upstream Dropbear (những thay đổi duy nhất đối với máy chủ SSH)
+build/      nơi các script giải nén mã nguồn upstream để build (không commit)
+scripts/    các script hỗ trợ build và bảo trì
+tools/      kiểm thử và công cụ cho nhà phát triển
+.github/    workflow CI và mẫu issue/PR
+docs/       tài liệu (được đồng bộ sang wiki)
 ```
 
 ## Build
@@ -51,7 +51,7 @@ Tệp nhị phân được build từ **upstream [mkj/dropbear](https://github.c
 bản vá trong `patches/`, được commit trong `module/bin/` và chỉ được CI kiểm tra theo `module/bin/PROVENANCE.json`. Để build cục bộ bạn cần Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # tải upstream đang theo dõi, áp dụng các bản vá, build cả bốn ABI
 ```
 
 Bộ bản vá được giữ tối thiểu và có thể kiểm tra một cách có chủ đích: một chuỗi nhận dạng trung tính/cấu
@@ -63,8 +63,9 @@ danh sách tùy chọn của `authorized_keys`. Vui lòng giữ các bản vá m
 
 - Mỗi PR một thay đổi logic, mô tả động cơ và tác động bảo mật.
 - Khớp với phong cách shell hiện có (POSIX `sh` / Android `mksh`, không dùng bashisms).
-- Mỗi tệp mang một header SPDX ngắn. Hãy giữ nó.
-- Cập nhật [`CHANGELOG.md`](../../CHANGELOG.md) cho bất kỳ thay đổi thực sự, hữu
+- Mỗi tệp mang banner của dự án kèm dòng SPDX. Hãy giữ nó và sao chép nó vào các tệp mới.
+- Nếu bạn thay đổi WebUI hoặc logic khởi chạy, hãy chạy `python3 tools/webui-test.py` và `sh tools/rollback-test.sh`, rồi thêm một trường hợp cho điều bạn đã sửa.
+- Cập nhật [`CHANGELOG.md`](../../CHANGELOG.md) dưới mục `[Unreleased]` cho bất kỳ thay đổi thực sự, hữu
   hình với người dùng nào.
 - Khi gửi một PR, bạn đồng ý cấp phép đóng góp của mình theo giấy phép [Apache-2.0](../../LICENSE) của
   dự án.

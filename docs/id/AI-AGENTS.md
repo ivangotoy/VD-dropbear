@@ -44,7 +44,7 @@ ADB mengumumkan dirinya sendiri: `adb_enabled` dan `development_settings_enabled
 siapa saja, koneksinya tercatat, dan tidak ada cara yang didukung untuk menyembunyikan bahwa debugging
 sedang (atau pernah) aktif. Agen yang bekerja melalui ADB meninggalkan jejak itu di perangkat untuk
 dibaca oleh aplikasi atau SDK anti-penipuan mana pun. VD Dropbear adalah alternatif privat: login SSH
-biasa, dengan kredensial yang Anda kendalikan dan banner yang tidak mengungkap apa pun.
+biasa, dengan kredensial yang Anda kendalikan dan banner yang menyembunyikan versi.
 
 ## Apa yang bisa dilakukan agen
 
@@ -65,7 +65,8 @@ Ini adalah root, jadi perlakukan seperti root:
 
 - berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda;
 - untuk membatasi jangkauannya, arahkan ke akun dengan privilese lebih rendah (`shell`): itu memerlukan akun kata sandi, login dengan kunci hanya berlaku untuk root;
-- batasi bind hanya ke jaringan yang Anda percayai: loopback atau VPN alih-alih Internet terbuka
+- batasi bind hanya ke jaringan yang Anda percayai: alamat VPN, atau loopback jika agen berjalan di
+  perangkat itu sendiri, jangan pernah Internet terbuka
   (lihat [Konfigurasi](CONFIGURATION.md));
 - jika tidak, biarkan autentikasi kata sandi tetap mati, sebuah kunci dapat dicabut dan tidak pernah diketik;
 - menghapus kunci memblokir login baru, **Hentikan** di WebUI juga menutup semua sesi yang terbuka;
@@ -75,7 +76,7 @@ Ini adalah root, jadi perlakukan seperti root:
 
 1. Buat sepasang kunci khusus untuk agen.
 2. Tambahkan kunci publiknya di WebUI (**Kunci yang diizinkan**).
-3. Bind hanya ke loopback atau VPN Anda, pada port non-default.
+3. Bind hanya ke alamat VPN perangkat (loopback jika agen berjalan di perangkat), pada port non-default.
 4. Arahkan konfigurasi SSH agen ke perangkat dan biarkan ia bekerja.
 
 Lewat USB, tanpa ADB: nyalakan tethering USB dan ikat ke alamat USB untuk tautan khusus kabel, berguna untuk agen di laptop yang terhubung. Lihat panduan pengguna.

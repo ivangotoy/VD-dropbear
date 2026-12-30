@@ -72,7 +72,7 @@ untuk mendapatkan shell, Anda harus mengumumkannya.
 
 VD Dropbear adalah alternatif yang privat. Pada perangkat yang di-root, ia memberi Anda server SSH yang
 sesungguhnya: shell root, SFTP, dan rsync melalui jaringan, tanpa jejak `adb_enabled`, tanpa flag
-USB-debugging, banner versi yang tidak mengungkap apa pun, dan kredensial yang Anda kendalikan. Akses Anda
+USB-debugging, banner yang menyembunyikan versi, dan kredensial yang Anda kendalikan. Akses Anda
 tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca secara global oleh apa pun di perangkat.
 
 ## Fitur
@@ -88,13 +88,13 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
   - penerusan port lokal / jarak jauh dan port gateway (semua **nonaktif** secara default)
   - tipe host key (ed25519 / ecdsa)
 - **Banner versi tersembunyi.** Protokol SSH mewajibkan adanya *sebuah* banner, jadi ia tidak bisa
-  dihapus, tetapi VD Dropbear menggantinya dengan yang tidak informatif sehingga pemindai tidak dapat
-  mengenali server atau versi persisnya dan mengarahkan serangan berbasis versi yang diketahui padanya.
+  dihapus, tetapi VD Dropbear menggantinya dengan yang tidak menyebut nama server maupun versinya. Pertukaran
+  kunci tetap dapat mengungkap bahwa ini Dropbear, jadi yang disembunyikan adalah versinya, bukan perangkat lunaknya.
 - **Rahasia disimpan secara bijak** (lihat [Model keamanan](#model-keamanan)).
 - **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diizinkan dan akun berkata sandi. Sebuah
   login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau, dengan kata sandi,
   akun Android dengan hak lebih rendah (`shell`, `system`). Login dengan kunci hanya berlaku untuk root. WebUI
-  menerapkan kekuatan kata sandi minimum dan tidak pernah menyimpan kata sandi dalam teks biasa.
+  meminta kata sandi minimal 12 karakter dan tidak pernah menyimpannya dalam teks biasa.
 - **Transfer dan sinkronisasi berkas bawaan.** Paket ini menyertakan `sftp-server`, `scp`, dan `rsync`,
   sehingga SFTP, sshfs, klien GUI, dan pencadangan semuanya bekerja melalui koneksi yang sama.
 - **SSH lewat USB, tanpa ADB.** Nyalakan tethering USB dan ikat daemon ke alamat USB: sesi yang sama lewat kabel, lebih cepat dan stabil daripada wifi untuk transfer besar.
@@ -123,7 +123,8 @@ teks-biasa), sebuah agen dapat menemukan cara memakainya tanpa menebak-nebak.
 > **Root secara default, jadi perlakukan seperti root.** Sebuah login default masuk sebagai root, dan Anda
 > juga bisa masuk sebagai akun dengan hak lebih rendah (`shell`, `system`), lihat peringatan di bawah.
 > Ketika Anda menyerahkan akses kepada sebuah agen, berikan kredensialnya sendiri (bukan kunci pribadi
-> Anda) dan batasi bind ke jaringan yang Anda percayai (loopback atau VPN alih-alih internet terbuka).
+> Anda) dan batasi bind ke jaringan yang Anda percayai (alamat VPN, atau loopback jika
+> agen berjalan di perangkat itu sendiri, jangan pernah internet terbuka).
 > Untuk membatasi jangkauannya, arahkan ke akun dengan hak lebih rendah seperti `shell`, yang memerlukan
 > login kata sandi, jika tidak, biarkan autentikasi kata sandi tetap nonaktif. Menghapus kunci memblokir
 > login baru, dan **Hentikan** di WebUI juga menutup semua sesi yang terbuka.
@@ -132,7 +133,8 @@ teks-biasa), sebuah agen dapat menemukan cara memakainya tanpa menebak-nebak.
 
 Flash zip modul di manajer KernelSU, APatch, atau Magisk (atau dari baris perintah dengan
 `ksud module install` / `apd module install`) lalu reboot, karena saat itulah manajer mengaktifkan modul. Kemudian buka **WebUI**-nya,
-atur port dan tambahkan kunci Anda.
+atur port dan tambahkan kunci Anda. Magisk tidak punya WebUI sendiri: buka halamannya dengan aplikasi yang
+menampilkan WebUI modul, seperti KsuWebUIStandalone atau WebUI X.
 
 ## Model keamanan
 
@@ -160,7 +162,7 @@ hanya akan memberi rasa aman yang palsu, bukan perlindungan yang sebenarnya.
 ### Kata sandi
 
 Login dengan kata sandi **nonaktif secara default**, karena sebuah login secara default adalah root dan kunci jauh lebih
-aman. Ketika Anda memang mengatur kata sandi, WebUI menerapkan kekuatan minimum dan hanya menyimpan hash,
+aman. Ketika Anda memang mengatur kata sandi, WebUI meminta minimal 12 karakter dan hanya menyimpan hash,
 tidak pernah teks biasa.
 
 ## Build
@@ -176,11 +178,11 @@ dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa
 
 ## Pembaruan inkremental (VDLU)
 
-VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (tertanam di `vdlu/`): modul memperbarui dirinya sendiri dengan hanya mengambil berkas yang berubah (blob beralamat konten + `manifest.json` bertanda tangan), alih-alih mengunduh ulang seluruh `.zip`. Profil **Hardened**: tanda tangan ed25519 wajib dan downgrade diblokir, `.zip` penuh tetap valid sebagai cadangan.
+VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (tertanam di `module/vdlu/`): modul memperbarui dirinya sendiri dengan hanya mengambil berkas yang berubah (blob beralamat konten + `manifest.json` bertanda tangan), alih-alih mengunduh ulang seluruh `.zip`. Profil **Hardened**: tanda tangan ed25519 wajib dan downgrade diblokir, `.zip` penuh tetap valid sebagai cadangan.
 
 - **Aktif secara default:** mesin ini memeriksa feed yang ditandatangani dan memasang yang berubah, saat boot (di latar, tidak pernah menghambatnya) dan saat Anda membuka WebUI. Kedua sakelarnya ada di tab **Pembaruan**.
 - **LIVE** (tanpa reboot): berkas diganti di tempat. No-op bila tidak ada feed yang terjangkau.
-- **Status** di `/data/adb/<module>/vdlu/`, di luar modul, sehingga bertahan dari reflash.
+- **Status** di `/data/adb/vddropbear/vdlu/`, di luar modul, sehingga bertahan dari reflash.
 - **WebUI:** panel **Pembaruan** dengan toast kemajuan dan batal, kebijakan jaringan, dan mode senyap.
 
 ## Dokumentasi

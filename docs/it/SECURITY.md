@@ -36,9 +36,9 @@ VD Dropbear avvia un server SSH, e **un accesso apre per impostazione predefinit
 credenziali di questo server. Per favore:
 
 - **Preferisci le chiavi pubbliche alle password.** L'accesso con password è disattivato per impostazione predefinita.
-- Se devi usare una password, usane una forte. La WebUI impone un minimo e memorizza solo un hash.
-- **Non esporre la porta all'Internet pubblica.** Fai il bind su loopback o su una LAN fidata, oppure
-  raggiungila tramite VPN / tunnel.
+- Se devi usare una password, usane una forte. La WebUI chiede almeno 12 caratteri e memorizza solo un hash.
+- **Non esporre la porta all'Internet pubblica.** Fai il bind su un indirizzo di una LAN fidata o di una
+  VPN. Loopback è raggiungibile solo dal dispositivo stesso, e lì da qualsiasi app.
 - Comprendi il **compromesso BFU**: abilitare l'avvio prima dello sblocco colloca la host key e le
   credenziali sullo storage device-encrypted, leggibili prima che il dispositivo venga sbloccato.
   Lascialo disattivato a meno che tu non abbia bisogno di SSH prima dello sblocco.
@@ -46,8 +46,8 @@ credenziali di questo server. Per favore:
 
 ## Cosa fa VD Dropbear per aiutare
 
-- Un banner di versione neutro e privo di informazioni, così che gli scanner di rete non possano
-  riconoscere server e versione esatti.
+- Un banner neutro che non rivela né il server né la sua versione. Lo scambio di chiavi permette comunque di
+  capire che è un Dropbear, quindi questo nasconde la versione, non il software.
 - Credenziali sullo storage credential-encrypted per impostazione predefinita (decrittate solo dopo lo sblocco).
 - Il daemon SSH non effettua chiamate di rete proprie, nessuna telemetria, nessuna analisi. L'aggiornatore incrementale (VDLU) è **attivo per impostazione predefinita**: al boot e all'apertura della WebUI scarica il suo feed firmato da git.digtvbg.com e installa ciò che è cambiato. Disattiva entrambi gli interruttori nella scheda **Aggiornamenti** per impedirlo.
 

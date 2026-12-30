@@ -56,7 +56,7 @@ Dropbear faz bind no loopback em vez de em todas as interfaces.
 
 | Chave | Padrão | Significado |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Escuta apenas em `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Escuta em `127.0.0.1` / `::1`. Só com isso ligado, nenhuma outra máquina consegue conectar, mas todo app no dispositivo ainda consegue. |
 | `LISTEN_ALL` | `0` | Escuta em todas as interfaces (`0.0.0.0` / `::`), expõe o dispositivo. |
 | `LISTEN_IPV4` | `1` | Inclui binds IPv4. |
 | `LISTEN_IPV6` | `1` | Inclui binds IPv6. |
@@ -64,7 +64,7 @@ Dropbear faz bind no loopback em vez de em todas as interfaces.
 
 No boot, um endereço que ainda não existe (o Wi-Fi ainda conectando, por exemplo) é vinculado pelo próprio daemon assim que aparece, esteja o daemon esperando por ele para iniciar ou já em execução nos outros endereços. Depois de um início manual, o status mostra os endereços em que ele não conseguiu escutar: reinicie o daemon quando eles existirem.
 
-> **SSH por USB (sem wifi, sem ADB).** Ative o **tethering USB** no telefone e adicione o endereço USB dele (geralmente `192.168.42.129`) em `LISTEN_ADDRESSES`, com `LISTEN_ALL` desligado. O daemon fica acessível só pelo cabo, o que costuma ser mais rápido e estável que sem fio para transferências grandes. O bind no endereço é feito quando o daemon inicia, então ative o tethering primeiro e depois use **Salvar e reiniciar**.
+> **SSH por USB (sem wifi, sem ADB).** Ative o **tethering USB** no telefone e adicione o endereço USB dele (veja-o com `ip addr`, versões mais novas do Android o mudam) em `LISTEN_ADDRESSES`, com `LISTEN_ALL` desligado. O daemon fica acessível só pelo cabo, o que costuma ser mais rápido e estável que sem fio para transferências grandes. O bind no endereço é feito quando o daemon inicia, então ative o tethering primeiro e depois use **Salvar e reiniciar**.
 
 ## Identidade
 
@@ -88,7 +88,7 @@ Um login é executado como a conta com a qual você se autentica: **root** por p
 | Chave | Padrão | Significado |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de login (caminho absoluto). Vazio usa o padrão da conta. |
-| `HOME_DIR` | `/data/adb` | `HOME` e diretório inicial da sessão (caminho absoluto). Vazio usa o home do root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` e diretório inicial da sessão (caminho absoluto). Vazio usa o home do root (`/`). Só o root consegue entrar no diretório padrão. |
 | `PASS_ENV` | `1` | Passa o ambiente de plataforma do daemon (`BOOTCLASSPATH` etc.) às sessões de login, necessário para ferramentas de root-ops executadas via SSH que recorrem ao framework do Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Ambiente extra, `'K=V;K2=V2'` (requer `PASS_ENV` ligado). Uma entrada que não seja `NAME=value` é ignorada. Nomes que começam com `DROPBEAR_` são ignorados. |
 | `IDLE_TIMEOUT` | `0` | Desconecta após N segundos ociosos. `0` desativa. |
@@ -111,6 +111,9 @@ Um login é executado como a conta com a qual você se autentica: **root** por p
 
 > **RSA foi removido como tipo de chave de host**: suas assinaturas `ssh-rsa` (SHA-1) legadas são inseguras, e `ed25519` e `ECDSA` são modernas, muito mais fortes e rápidas.
 
+> **Uma chave de host `ecdsa` criada por uma versão anterior à v1.17** veio de um Dropbear com uma falha na forma de gerá-la
+> (CVE-2026-146431). Apague `hostkey_ecdsa` do cofre de segredos e reinicie para obter uma nova.
+
 ## O cofre de segredos
 
 Não é configurado aqui. É resolvido a partir de `START_IN_BFU`:
@@ -129,12 +132,17 @@ A aba **Atualizações** guarda suas próprias configurações em `/data/adb/vdd
 | Chave | Padrão | Significado |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Procura atualizações, e as instala, quando a WebUI é aberta. |
-| `auto_on_reboot` | `1` | O mesmo a cada boot, mesmo com o daemon desativado. Com `0`, uma atualização que já espera um reboot ainda é concluída. |
+| `auto_on_reboot` | `1` | O mesmo a cada boot, mesmo com o daemon desativado. Com `0`, uma atualização que já espera um reboot, ou que foi interrompida, ainda é concluída. |
 | `silent_update` | `0` | Não mostra a barra de reboot. |
 | `boot_retry_interval` | `30` | Segundos entre as tentativas quando o dispositivo inicia offline. |
 | `boot_retry_minutes` | `1440` | Por quanto tempo continuar tentando. `0` desativa as novas tentativas. |
-| `net_policy` | `any` | Rede permitida para downloads: `any`, `wifi` ou `mobile`. |
+| `net_policy` | `any` | Rede permitida para downloads: `any`, `wifi` ou `mobile`. A pequena verificação de nova versão roda em qualquer rede. |
 | `source` | o feed público | De onde o feed assinado é lido. |
+| `channel` | `stable` | Canal de lançamento do feed. Só existe o `stable`. |
+| `profile` | `hardened` | Assinatura obrigatória e downgrades bloqueados. Deixe como está. |
+
+O atualizador nunca altera os próprios arquivos (a pasta `vdlu/` do módulo): um novo motor ou uma nova chave de assinatura só chega com a instalação do `.zip`.
+Um novo binário do daemon passa a valer no próximo reinício do daemon.
 
 Defina as duas chaves `auto_` como `0` e o módulo não faz nenhuma requisição de rede, a menos que você aperte um botão.
 

@@ -57,7 +57,7 @@ leerst, bindet VD Dropbear an Loopback statt an jede Schnittstelle.
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Nur auf `127.0.0.1` / `::1` lauschen. |
+| `LISTEN_LOOPBACK` | `1` | Auf `127.0.0.1` / `::1` lauschen. Ist nur das aktiv, kann sich kein anderer Rechner verbinden, jede App auf dem Gerät aber weiterhin. |
 | `LISTEN_ALL` | `0` | Auf jeder Schnittstelle lauschen (`0.0.0.0` / `::`), macht das Gerät in jedem Netzwerk erreichbar. |
 | `LISTEN_IPV4` | `1` | IPv4-Bindungen einbeziehen. |
 | `LISTEN_IPV6` | `1` | IPv6-Bindungen einbeziehen. |
@@ -65,7 +65,7 @@ leerst, bindet VD Dropbear an Loopback statt an jede Schnittstelle.
 
 Beim Booten bindet der Daemon eine Adresse, die es noch nicht gibt (etwa weil das WLAN noch verbindet), von selbst, sobald sie erscheint, egal ob er zum Starten auf sie gewartet hat oder schon auf seinen anderen Adressen lief. Nach einem Start von Hand zeigt der Status die Adressen, auf denen er nicht lauschen konnte: Starte den Daemon neu, sobald es sie gibt.
 
-> **SSH über USB (ohne WLAN, ohne ADB).** Schalte am Telefon **USB-Tethering** ein und füge seine USB-Adresse (meist `192.168.42.129`) zu `LISTEN_ADDRESSES` hinzu, mit `LISTEN_ALL` aus. Der Daemon ist dann nur über das Kabel erreichbar, was bei großen Übertragungen meist schneller und stabiler ist als drahtlos. Die Adresse wird beim Start des Daemons gebunden, schalte also zuerst das Tethering ein und wähle dann **Speichern & neu starten**.
+> **SSH über USB (ohne WLAN, ohne ADB).** Schalte am Telefon **USB-Tethering** ein und füge seine USB-Adresse (mit `ip addr` ablesbar, neuere Android-Versionen ändern sie) zu `LISTEN_ADDRESSES` hinzu, mit `LISTEN_ALL` aus. Der Daemon ist dann nur über das Kabel erreichbar, was bei großen Übertragungen meist schneller und stabiler ist als drahtlos. Die Adresse wird beim Start des Daemons gebunden, schalte also zuerst das Tethering ein und wähle dann **Speichern & neu starten**.
 
 ## Identität
 
@@ -89,7 +89,7 @@ Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standar
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login-Shell (absoluter Pfad). Leer nutzt den Standard des Kontos. |
-| `HOME_DIR` | `/data/adb` | `HOME` und Startverzeichnis der Sitzung (absoluter Pfad). Leer nutzt das Home von root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` und Startverzeichnis der Sitzung (absoluter Pfad). Leer nutzt das Home von root (`/`). Das Standardverzeichnis kann nur root betreten. |
 | `PASS_ENV` | `1` | Gibt die Plattformumgebung des Daemons (`BOOTCLASSPATH` usw.) an Login-Sitzungen weiter, nötig für Root-Ops-Tools, die über SSH laufen und auf das Android-Framework zugreifen (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Zusätzliche Umgebung, `'K=V;K2=V2'` (benötigt aktives `PASS_ENV`). Ein Eintrag, der nicht `NAME=value` entspricht, wird übersprungen. Namen, die mit `DROPBEAR_` beginnen, werden ignoriert. |
 | `IDLE_TIMEOUT` | `0` | Nach N Leerlaufsekunden trennen. `0` deaktiviert. |
@@ -108,9 +108,12 @@ Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standar
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
-| `HOSTKEY_TYPE` | `ed25519` | Host-Schlüsseltyp: `ed25519` oder `ecdsa`. Wird beim ersten Start in den Geheimnisspeicher erzeugt. |
+| `HOSTKEY_TYPE` | `ed25519` | Host-Schlüsseltyp: `ed25519` oder `ecdsa`. Wird beim ersten Start im Geheimnisspeicher erzeugt. |
 
 > **RSA wurde als Host-Schlüsseltyp entfernt**: seine veralteten `ssh-rsa`-Signaturen (SHA-1) sind unsicher, und `ed25519` und `ECDSA` sind modern, deutlich stärker und schneller.
+
+> **Ein `ecdsa`-Host-Schlüssel, den eine Version vor v1.17 erzeugt hat**, stammt von einem Dropbear mit einem Fehler bei der Erzeugung
+> solcher Schlüssel (CVE-2026-146431). Lösche `hostkey_ecdsa` aus dem Geheimnisspeicher und starte neu, um einen neuen zu erhalten.
 
 ## Der Geheimnisspeicher
 
@@ -130,12 +133,17 @@ Der Tab **Aktualisierungen** hält seine eigenen Einstellungen in `/data/adb/vdd
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Beim Öffnen der WebUI nach Updates suchen und sie installieren. |
-| `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet, trotzdem abgeschlossen. |
+| `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet oder unterbrochen wurde, trotzdem abgeschlossen. |
 | `silent_update` | `0` | Die Neustart-Leiste nicht anzeigen. |
 | `boot_retry_interval` | `30` | Sekunden zwischen den Versuchen, wenn das Gerät offline bootet. |
 | `boot_retry_minutes` | `1440` | Wie lange weiter versucht wird. `0` deaktiviert die Wiederholung. |
-| `net_policy` | `any` | Für Downloads erlaubtes Netzwerk: `any`, `wifi` oder `mobile`. |
+| `net_policy` | `any` | Für Downloads erlaubtes Netzwerk: `any`, `wifi` oder `mobile`. Die kleine Prüfung auf eine neue Version läuft in jedem Netzwerk. |
 | `source` | der öffentliche Feed | Woher der signierte Feed gelesen wird. |
+| `channel` | `stable` | Release-Kanal des Feeds. Es gibt nur `stable`. |
+| `profile` | `hardened` | Signatur verpflichtend und Downgrades blockiert. Lass es, wie es ist. |
+
+Der Updater ändert nie seine eigenen Dateien (den Ordner `vdlu/` des Moduls): Eine neue Engine oder ein neuer Signaturschlüssel kommt nur mit der Installation des `.zip`.
+Eine neue Daemon-Binärdatei wird beim nächsten Neustart des Daemons wirksam.
 
 Setze beide `auto_`-Schlüssel auf `0`, und das Modul stellt keine Netzwerkanfragen, solange du keine Schaltfläche drückst.
 

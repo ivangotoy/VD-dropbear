@@ -33,8 +33,7 @@ on:
     branches: [main, master]
     paths:
       - 'docs/**'
-      - '.github/scripts/gen_wiki.sh'
-      - '.github/scripts/wiki.conf'
+      - '.github/scripts/*wiki*'
       - '.github/workflows/wiki-sync.yml'
       # gen_wiki.sh also reads the English root docs, CHANGELOG and the README taglines
       - 'README*.md'

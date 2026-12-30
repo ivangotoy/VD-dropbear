@@ -48,7 +48,7 @@ Elke combinatie is toegestaan, de gekozen binds worden samengevoegd. Als je alle
 
 | Sleutel | Standaard | Betekenis |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Luister alleen op `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Luister op `127.0.0.1` / `::1`. Met alleen dit aan kan geen andere machine verbinden, maar elke app op het toestel nog wel. |
 | `LISTEN_ALL` | `0` | Luister op elke interface (`0.0.0.0` / `::`), stelt het toestel bloot. |
 | `LISTEN_IPV4` | `1` | Neem IPv4-binds op. |
 | `LISTEN_IPV6` | `1` | Neem IPv6-binds op. |
@@ -56,7 +56,7 @@ Elke combinatie is toegestaan, de gekozen binds worden samengevoegd. Als je alle
 
 Bij het opstarten bindt de daemon een adres dat nog niet bestaat (de wifi verbindt bijvoorbeeld nog) zelf zodra het verschijnt, of de daemon er nu op wachtte om te starten of al op zijn andere adressen draaide. Na een handmatige start toont de status de adressen waarop hij niet kon luisteren: herstart de daemon zodra ze bestaan.
 
-> **SSH via USB (zonder wifi, zonder ADB).** Zet **USB-tethering** op de telefoon aan en voeg het USB-adres (meestal `192.168.42.129`) toe aan `LISTEN_ADDRESSES`, met `LISTEN_ALL` uit. De daemon is dan alleen via de kabel bereikbaar, wat voor grote overdrachten meestal sneller en stabieler is dan draadloos. Het adres wordt gebonden wanneer de daemon start, dus zet eerst tethering aan en kies dan **Opslaan en herstarten**.
+> **SSH via USB (zonder wifi, zonder ADB).** Zet **USB-tethering** op de telefoon aan en voeg het USB-adres (bekijk het met `ip addr`, nieuwere Android-versies wijzigen het) toe aan `LISTEN_ADDRESSES`, met `LISTEN_ALL` uit. De daemon is dan alleen via de kabel bereikbaar, wat voor grote overdrachten meestal sneller en stabieler is dan draadloos. Het adres wordt gebonden wanneer de daemon start, dus zet eerst tethering aan en kies dan **Opslaan en herstarten**.
 
 ## Identiteit
 
@@ -80,8 +80,8 @@ Een login draait als het account waarmee je je authenticeert: standaard **root**
 | Sleutel | Standaard | Betekenis |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login-shell (absoluut pad). Leeg gebruikt de standaard van het account. |
-| `HOME_DIR` | `/data/adb` | `HOME` en startmap van de sessie (absoluut pad). Leeg gebruikt de home van root (`/`). |
-| `PASS_ENV` | `1` | Geeft de platform-environment van de daemon (`BOOTCLASSPATH`, enz.) door aan loginsessies, nodig voor root-ops-tools die via SSH draaien en het Android-framework aanroepen (`am`, `content`, `pm`). |
+| `HOME_DIR` | `/data/adb` | `HOME` en startmap van de sessie (absoluut pad). Leeg gebruikt de home van root (`/`). Alleen root kan de standaardmap openen. |
+| `PASS_ENV` | `1` | Geeft de platformomgeving van de daemon (`BOOTCLASSPATH`, enz.) door aan loginsessies, nodig voor root-ops-tools die via SSH draaien en het Android-framework aanroepen (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Extra omgevingsvariabelen, `'K=V;K2=V2'` (vereist `PASS_ENV` aan). Een item dat niet de vorm `NAME=value` heeft, wordt overgeslagen. Namen die met `DROPBEAR_` beginnen, worden genegeerd. |
 | `IDLE_TIMEOUT` | `0` | Verbreek na N seconden inactiviteit. `0` schakelt dit uit. |
 | `KEEPALIVE` | `0` | Stuur elke N seconden een keepalive. `0` schakelt dit uit. |
@@ -103,6 +103,9 @@ Een login draait als het account waarmee je je authenticeert: standaard **root**
 
 > **RSA is als hostsleuteltype geschrapt**: de verouderde `ssh-rsa`-handtekeningen (SHA-1) zijn onveilig, en `ed25519` en `ECDSA` zijn modern, veel sterker en sneller.
 
+> **Een `ecdsa`-hostsleutel die is gemaakt door een versie vóór v1.17** komt van een Dropbear met een fout in de manier waarop die
+> werd gegenereerd (CVE-2026-146431). Verwijder `hostkey_ecdsa` uit de geheimenopslag en herstart om een nieuwe te krijgen.
+
 ## De geheimenopslag
 
 Hier niet geconfigureerd, afgeleid van `START_IN_BFU`:
@@ -119,12 +122,17 @@ Het tabblad **Updates** bewaart zijn eigen instellingen in `/data/adb/vddropbear
 | Sleutel | Standaard | Betekenis |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Zoek naar updates, en installeer ze, wanneer de WebUI wordt geopend. |
-| `auto_on_reboot` | `1` | Hetzelfde bij elke keer opstarten, ook als de daemon is uitgeschakeld. Met `0` wordt een update die al op een herstart wacht toch voltooid. |
+| `auto_on_reboot` | `1` | Hetzelfde bij elke keer opstarten, ook als de daemon is uitgeschakeld. Met `0` wordt een update die al op een herstart wacht, of werd onderbroken, toch voltooid. |
 | `silent_update` | `0` | Toon de herstartbalk niet. |
 | `boot_retry_interval` | `30` | Seconden tussen pogingen wanneer het toestel offline opstart. |
 | `boot_retry_minutes` | `1440` | Hoe lang er geprobeerd blijft worden. `0` schakelt het opnieuw proberen uit. |
-| `net_policy` | `any` | Toegestaan netwerk voor downloads: `any`, `wifi` of `mobile`. |
+| `net_policy` | `any` | Toegestaan netwerk voor downloads: `any`, `wifi` of `mobile`. De kleine controle op een nieuwe versie gebeurt via elk netwerk. |
 | `source` | de publieke feed | Waar de ondertekende feed vandaan komt. |
+| `channel` | `stable` | Releasekanaal van de feed. Alleen `stable` bestaat. |
+| `profile` | `hardened` | Handtekening verplicht en downgrades geblokkeerd. Laat dit zoals het is. |
+
+De updater wijzigt nooit zijn eigen bestanden (de map `vdlu/` van de module): een nieuwe engine of ondertekensleutel komt alleen binnen door de `.zip` te installeren.
+Een nieuwe daemonbinary wordt van kracht bij de volgende herstart van de daemon.
 
 Zet beide `auto_`-sleutels op `0` en de module doet geen enkel netwerkverzoek, tenzij je op een knop drukt.
 

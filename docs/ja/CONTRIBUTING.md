@@ -35,13 +35,13 @@
 ## リポジトリの構成
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     インストール可能な KernelSU / APatch / Magisk モジュール (スクリプト、WebUI、設定、インストーラー)
+patches/    upstream の Dropbear に適用するパッチセット (SSH サーバーへの変更はこれだけ)
+build/      スクリプトがビルド用に upstream のソースを展開する場所 (コミットされない)
+scripts/    ビルドと保守の補助スクリプト
+tools/      テストと開発者向けツール
+.github/    CI ワークフローと issue/PR テンプレート
+docs/       ドキュメント (wiki にもミラーされる)
 ```
 
 ## ビルド
@@ -49,7 +49,7 @@ docs/       documentation (mirrored to the wiki)
 バイナリは、**upstreamの [mkj/dropbear](https://github.com/mkj/dropbear)** に `patches/` 内のパッチを加えたものからビルドされ、`module/bin/` 以下にコミットされます。CIはそれらを `module/bin/PROVENANCE.json` と照合するだけです。ローカルでビルドするにはAndroid NDKが必要です：
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # 追跡中の upstream を取得し、パッチを適用し、4 つの ABI すべてをビルドする
 ```
 
 パッチセットは意図的に最小限で監査可能に保たれています：中立／設定可能なアイデンティティ文字列、`authorized_keys` とパスワードファイルの設定駆動のパス、セッションのホームとログインシェルのパッチ、`/system/bin/sh` をログインシェルとして受け入れるパッチ、そして `authorized_keys` のオプションリスト内のエスケープされた引用符のパッチです。新しいパッチは小さく、文書化し、PRで正当化してください。
@@ -58,8 +58,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - 1つのPRにつき論理的な変更は1つ；動機とセキュリティへの影響を説明してください。
 - 既存のシェルスタイルに合わせてください（POSIX `sh` / Android `mksh`；bashism禁止）。
-- どのファイルにも短いSPDXヘッダがあります。それを保ってください。
-- 実際にユーザーから見える変更については、[`CHANGELOG.md`](../../CHANGELOG.md) を更新してください。
+- どのファイルにもSPDX行を含むプロジェクトのバナーがあります。それを保ち、新しいファイルにもコピーしてください。
+- WebUIや起動ロジックを変更した場合は、`python3 tools/webui-test.py` と `sh tools/rollback-test.sh` を実行し、修正した内容のケースを追加してください。
+- 実際にユーザーから見える変更については、[`CHANGELOG.md`](../../CHANGELOG.md) の `[Unreleased]` を更新してください。
 - PRを提出することで、あなたの貢献をプロジェクトの [Apache-2.0](../../LICENSE) ライセンスの下で提供することに同意したものとみなされます。
 
 ## 翻訳

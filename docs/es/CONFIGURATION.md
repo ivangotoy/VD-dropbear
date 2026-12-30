@@ -57,7 +57,7 @@ hace el bind a loopback en lugar de a todas las interfaces.
 
 | Clave | Por defecto | Significado |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Escucha solo en `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Escucha en `127.0.0.1` / `::1`. Con solo esto activado, ninguna otra máquina puede conectarse, pero todas las apps del dispositivo sí pueden. |
 | `LISTEN_ALL` | `0` | Escucha en todas las interfaces (`0.0.0.0` / `::`), expone el dispositivo. |
 | `LISTEN_IPV4` | `1` | Incluye binds IPv4. |
 | `LISTEN_IPV6` | `1` | Incluye binds IPv6. |
@@ -65,7 +65,7 @@ hace el bind a loopback en lugar de a todas las interfaces.
 
 En el arranque, una dirección que todavía no existe (el Wi-Fi aún conectándose, por ejemplo) la enlaza el propio daemon en cuanto aparece, tanto si el daemon la esperaba para iniciarse como si ya estaba en ejecución en sus otras direcciones. Tras un inicio manual, el estado muestra las direcciones en las que no pudo escuchar: reinicia el daemon cuando existan.
 
-> **SSH por USB (sin wifi, sin ADB).** Activa el **anclaje USB** del teléfono y añade su dirección USB (normalmente `192.168.42.129`) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` desactivado. El daemon queda accesible solo por el cable, lo que suele ser más rápido y estable que la conexión inalámbrica para transferencias grandes. El bind a la dirección se hace al iniciarse el daemon, así que activa primero el anclaje y luego pulsa **Guardar y reiniciar**.
+> **SSH por USB (sin wifi, sin ADB).** Activa el **anclaje USB** del teléfono y añade su dirección USB (mírala con `ip addr`, las versiones más nuevas de Android la cambian) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` desactivado. El daemon queda accesible solo por el cable, lo que suele ser más rápido y estable que la conexión inalámbrica para transferencias grandes. El bind a la dirección se hace al iniciarse el daemon, así que activa primero el anclaje y luego pulsa **Guardar y reiniciar**.
 
 ## Identidad
 
@@ -89,7 +89,7 @@ Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root*
 | Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de inicio de sesión (ruta absoluta). Si está vacía, usa la predeterminada de la cuenta. |
-| `HOME_DIR` | `/data/adb` | `HOME` y directorio inicial de la sesión (ruta absoluta). Si está vacío, usa el home de root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` y directorio inicial de la sesión (ruta absoluta). Si está vacío, usa el home de root (`/`). Solo root puede entrar en el predeterminado. |
 | `PASS_ENV` | `1` | Pasa el entorno de plataforma del daemon (`BOOTCLASSPATH`, etc.) a las sesiones de inicio, necesario para las herramientas de root-ops ejecutadas por SSH que llaman al framework de Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Entorno adicional, `'K=V;K2=V2'` (requiere `PASS_ENV` activado). Una entrada que no sea `NAME=value` se omite. Los nombres que empiezan por `DROPBEAR_` se ignoran. |
 | `IDLE_TIMEOUT` | `0` | Desconecta tras N segundos de inactividad. `0` lo deshabilita. |
@@ -112,6 +112,9 @@ Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root*
 
 > **RSA se eliminó como tipo de clave de host**: sus firmas heredadas `ssh-rsa` (SHA-1) son inseguras, y `ed25519` y `ECDSA` son modernas, mucho más fuertes y rápidas.
 
+> **Una clave de host `ecdsa` creada por una versión anterior a la v1.17** proviene de un Dropbear con un fallo en la forma de
+> generarla (CVE-2026-146431). Borra `hostkey_ecdsa` del almacén de secretos y reinicia para obtener una nueva.
+
 ## El almacén de secretos
 
 No se configura aquí, se resuelve a partir de `START_IN_BFU`:
@@ -130,12 +133,17 @@ La pestaña **Actualizaciones** guarda sus propios ajustes en `/data/adb/vddropb
 | Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Busca actualizaciones, y las instala, cuando se abre la WebUI. |
-| `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio se completa igualmente. |
+| `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio, o que se interrumpió, se completa igualmente. |
 | `silent_update` | `0` | No muestra la barra de reinicio. |
 | `boot_retry_interval` | `30` | Segundos entre intentos cuando el dispositivo arranca sin conexión. |
 | `boot_retry_minutes` | `1440` | Durante cuánto tiempo seguir intentándolo. `0` deshabilita los reintentos. |
-| `net_policy` | `any` | Red permitida para las descargas: `any`, `wifi` o `mobile`. |
+| `net_policy` | `any` | Red permitida para las descargas: `any`, `wifi` o `mobile`. La pequeña comprobación de si hay una versión nueva se hace en cualquier red. |
 | `source` | el feed público | De dónde se lee el feed firmado. |
+| `channel` | `stable` | Canal de publicación del feed. Solo existe `stable`. |
+| `profile` | `hardened` | Firma obligatoria y downgrades bloqueados. Déjalo como está. |
+
+El actualizador nunca cambia sus propios archivos (la carpeta `vdlu/` del módulo): un motor nuevo o una clave de firma nueva solo llega al instalar el `.zip`.
+Un binario nuevo del daemon surte efecto en el próximo reinicio del daemon.
 
 Pon las dos claves `auto_` a `0` y el módulo no hace ninguna petición de red salvo que pulses un botón.
 

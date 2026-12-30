@@ -40,7 +40,8 @@ fungerande anslutning, inklusive filöverföring och läget före första upplå
 
 Flasha modulens zip i **KernelSU**-, **APatch**- eller **Magisk**-hanteraren (eller från ett skal med
 `ksud module install` / `apd module install`) och starta om enheten, för det är då hanteraren aktiverar modulen. Öppna
-sedan modulens **WebUI**.
+sedan modulens **WebUI**. Magisk har inget eget WebUI: öppna sidan med en app som kan visa modulers WebUI, till exempel
+KsuWebUIStandalone eller WebUI X.
 
 ## 2. Lägg till en nyckel (rekommenderas)
 
@@ -51,7 +52,7 @@ Så här genererar du en nyckel på din dator, om du inte har någon:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # klistra in detta i WebUI:et
 ```
 
 ## 3. Eller ange ett lösenord
@@ -64,12 +65,12 @@ lämnar aldrig sidan.
 ## 4. Välj en port och var du vill lyssna
 
 Under **Inställningar**, ange **Port** och välj bindningarna. Som standard lyssnar VD Dropbear bara på
-**loopback**, för att nå den från ditt LAN eller ett VPN, aktivera de gränssnitt du vill ha. Undvik
+**loopback**, som ingen annan dator kan nå. För ditt LAN eller ett VPN lägger du till enhetens adress där i **Extra bindningar**. Undvik
 **Lyssna på alla gränssnitt** om du inte förstår exponeringen.
 
 Tryck på **Spara och starta om** för att tillämpa. Öppna SSH-sessioner överlever en omstart av daemonen. Om
 daemonen inte kan starta med den nya porten eller de nya adresserna lyssnar den åter på de senaste som fungerade, med de
-strängaste av de gamla och nya inloggningsalternativen, och WebUI:et talar om det.
+strängaste av de gamla och nya alternativen för lösenord och vidarebefordran, och WebUI:et talar om det.
 
 ## 5. Anslut
 
@@ -88,7 +89,7 @@ fungerar alla över samma anslutning.
 För snabbare och stabilare överföringar helt utan nätverk når du daemonen över USB-kabeln med **USB-delning (tethering)**, utan ADB eller USB-felsökning:
 
 1. Anslut kabeln och slå på **USB-delning** på telefonen (Inställningar -> Nätverk -> Surfzon och internetdelning).
-2. Telefonen hamnar i ett litet nätverk enbart över USB, vanligtvis på `192.168.42.129`.
+2. Telefonen hamnar i ett litet nätverk enbart över USB. Ta reda på dess adress med `ip addr`: äldre Android-versioner använder alltid `192.168.42.129`, nyare väljer en annan varje gång.
 3. Med USB-delningen fortfarande på går du tillbaka till steg 4 ovan, lägger till den adressen i fältet **Extra bindningar** (`LISTEN_ADDRESSES`) och lämnar **alla gränssnitt** avstängt, så att daemonen bara svarar via kabeln.
 
 Anslut sedan till USB-adressen i stället för den trådlösa:
@@ -98,13 +99,13 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Om `192.168.42.129` inte är adressen på din enhet, kontrollera telefonens USB-gränssnitt med `ip addr`.
+Byt ut `192.168.42.129` mot adressen som din enhet visar.
 
 
 ## 6. Före första upplåsning (BFU)
 
 Som standard startar daemonen först **efter** att du har låst upp enheten en gång (AFU), eftersom dess
-hemligheter ligger på credential-encrypted lagring. Om du behöver SSH **före** första upplåsningen
+hemligheter ligger på credential-encrypted lagring. Det skyddet kräver en PIN-kod, ett mönster eller ett lösenord på låsskärmen. Om du behöver SSH **före** första upplåsningen
 (till exempel för att låsa upp en enhet på distans efter en omstart) slå på **Starta före första upplåsningen (BFU)**. WebUI:et flyttar då nycklarna, lösenorden och
 värdnyckeln till device-encrypted lagring, som är läsbar före upplåsning: en medveten, dokumenterad avvägning.
 Stänger du av det flyttas de tillbaka. Se [Säkerhetsmodell](../../README.sv.md#säkerhetsmodell) i README.
@@ -124,7 +125,7 @@ Avsnittet **Gränssnitt**, överst i **Inställningar**, skräddarsyr WebUI:et e
 - **Tema.** Växla mellan **System** (följer enheten), **Mörkt** och **Ljust**.
 - **Gränssnittsskala.** Gör hela gränssnittet större eller mindre så att det passar din skärm.
 
-Varje val lagras på enheten och tillämpas nästa gång du öppnar WebUI. Inget av det ändrar hur
+Varje val lagras på enheten och tillämpas nästa gång du öppnar WebUI:et. Inget av det ändrar hur
 SSH-daemonen körs.
 
 ## 9. Uppdateringar
@@ -141,7 +142,7 @@ nätverkspolicy (alla, endast Wi-Fi, endast mobilt) och ett tyst läge. Se
 - **Nyckel avvisad.** Bekräfta att raden med den publika nyckeln är exakt som din klient erbjuder den,
   och att användarnamnet är `root`: nyckelinloggning fungerar bara för root.
 - **Kan inte ansluta från en annan dator.** Du är troligen fortfarande bunden endast till loopback.
-  Aktivera det gränssnitt du behöver och starta om.
+  Lägg till enhetens adress i **Extra bindningar** och tryck på **Spara och starta om**.
 - **SFTP/scp misslyckas men skalet fungerar.** Filöverföringsverktygen är byggda för Android 9 och senare och är bara
   tillgängliga för `root`. WebUI:ets status visar den upptäckta ABI:n.
 

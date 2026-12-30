@@ -33,34 +33,47 @@
 ## V repozitáři
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # instalovatelný modul
+│   ├── module.prop        # id, název, verze
+│   ├── service.sh         # vstupní bod při startu (politika startu BFU/AFU)
+│   ├── action.sh          # Action správce: spustí démona nebo ohlásí jeho stav
+│   ├── customize.sh       # nastavení při instalaci
+│   ├── uninstall.sh       # zastaví démona při odebrání
+│   ├── sepolicy.rule      # pravidla SELinux (žádná nejsou potřeba, zdokumentováno)
+│   ├── update.json        # informace o verzi pro kontrolu aktualizací ve správci
+│   ├── common/
+│   │   ├── vddropbear.sh  # základní knihovna (konfigurace, úložiště tajemství, démon, argv)
+│   │   ├── vddb-webui.sh  # backend WebUI (příkazy, které stránka volá)
+│   │   └── config.default # dodávaná výchozí konfigurace (zdokumentovaná)
+│   ├── webroot/
+│   │   ├── index.html     # WebUI
+│   │   ├── scripts.js     # logika stránky
+│   │   ├── styles.css     # styly stránky
+│   │   ├── lang/          # texty rozhraní, jeden soubor na jazyk
+│   │   ├── vdlu-i18n/     # texty panelu Aktualizace, jeden soubor na jazyk
+│   │   └── assets/        # loga
+│   ├── bin/<abi>/         # commitnuté SSH binárky (CI je znovu sestavuje jako důkaz reprodukovatelnosti)
+│   ├── vdlu/              # engine aktualizátoru, jeho ověřovač a důvěryhodný klíč
+│   ├── licenses/          # licence přibalených binárek
+│   ├── .vd/               # kontrola integrity spouštěná při flashování zipu
+│   └── META-INF/          # instalační stub pro Magisk/KSU
+├── patches/               # auditovatelné záplaty oproti upstream Dropbearu + localoptions.h
+├── scripts/
+│   ├── build.sh           # sestavit démona pro všechny ABI
+│   ├── build-bundles.sh   # sestavit sftp-server, scp, rsync pro všechny ABI
+│   ├── preflight.sh       # kontroly, které musí projít před vydáním
+│   └── repack-baseline.sh # zabalí a podepíše manifest aktualizátoru
+├── tools/
+│   ├── webui-test.py      # testy WebUI v prohlížeči
+│   ├── rollback-test.sh   # testy obnovení předchozího nastavení a opakování spuštění při startu systému
+│   └── screenshots/       # generátor snímků obrazovky WebUI
+├── docs/                  # dokumentace (tato složka) + podsložky podle jazyka
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # kontroly a generátory používané v CI
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # připnutý upstream tag Dropbearu
 ```
 
 ## Za běhu (na zařízení, ne v repozitáři)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # živá konfigurace, kterou upravujete vy (nebo WebUI)
 ├── config.good         # poslední konfigurace, která naběhla
+├── config.failed       # poslední odmítnutá, odložená stranou
 ├── bin/                # odkazy na přibalené nástroje pro tuto ABI
 ├── state/daemon.log    # log démona
 ├── vdlu/               # nastavení a stav aktualizátoru

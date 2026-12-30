@@ -43,7 +43,7 @@ ADB sam się zdradza: `adb_enabled` i `development_settings_enabled` są czyteln
 połączenie jest rejestrowane i nie ma żadnego wspieranego sposobu, by ukryć, że debugowanie jest (lub
 było) włączone. Agent pracujący przez ADB zostawia na urządzeniu ślad, który może odczytać dowolna
 aplikacja lub SDK antyfraudowe. VD Dropbear jest prywatną alternatywą: zwykłym logowaniem SSH, z
-poświadczeniami, które kontrolujesz, i banerem, który nie zdradza niczego.
+poświadczeniami, które kontrolujesz, i banerem, który ukrywa wersję.
 
 ## Co może zrobić agent
 
@@ -64,7 +64,8 @@ To jest root, więc traktuj go jak roota:
 
 - przydziel agentowi jego **własne poświadczenie**, a nie swoje osobiste;
 - aby ograniczyć jego zasięg, skieruj go na konto o niższych uprawnieniach (`shell`): wymaga to konta z hasłem, logowanie kluczem działa tylko dla roota;
-- ogranicz powiązania do sieci, którym ufasz: loopback lub VPN zamiast otwartego Internetu
+- ogranicz powiązania do sieci, którym ufasz: adres VPN albo loopback, gdy agent działa na samym urządzeniu,
+  nigdy otwarty Internet
   (zobacz [Konfiguracja](CONFIGURATION.md));
 - w przeciwnym razie pozostaw uwierzytelnianie hasłem wyłączone, klucz można odwołać i nigdy się go nie wpisuje;
 - usunięcie klucza blokuje nowe logowania, **Zatrzymaj** w WebUI zamyka też wszystkie otwarte sesje;
@@ -74,7 +75,7 @@ To jest root, więc traktuj go jak roota:
 
 1. Wygeneruj parę kluczy przeznaczoną wyłącznie dla agenta.
 2. Dodaj jego klucz publiczny w WebUI (**Autoryzowane klucze**).
-3. Powiąż tylko z loopbackiem lub swoim VPN, na porcie innym niż domyślny.
+3. Powiąż tylko z adresem VPN urządzenia (z loopbackiem, jeśli agent działa na samym urządzeniu), na porcie innym niż domyślny.
 4. Skieruj konfigurację SSH agenta na urządzenie i pozwól mu pracować.
 
 Przez USB, bez ADB: włącz tethering USB i przypnij do adresu USB dla połączenia tylko przez kabel, przydatne dla agenta na podłączonym laptopie. Zobacz przewodnik użytkownika.

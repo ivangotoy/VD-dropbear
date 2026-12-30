@@ -41,7 +41,8 @@ açılışı öncesi (BFU) modu dahil olmak üzere sizi kurulumdan çalışan bi
 
 Modül zip'ini **KernelSU**, **APatch** veya **Magisk** yöneticisinde flash'layın (veya bir kabuktan
 `ksud module install` / `apd module install` ile) ve cihazı yeniden başlatın, yönetici modülü ancak o zaman etkinleştirir. Sonra
-modülün **WebUI**'sini açın.
+modülün **WebUI**'sini açın. Magisk'in kendi WebUI'si yoktur: sayfayı KsuWebUIStandalone veya WebUI X gibi,
+modül WebUI'lerini gösteren bir uygulamayla açın.
 
 ## 2. Bir anahtar ekle (önerilir)
 
@@ -52,7 +53,7 @@ Yoksa, bilgisayarınızda bir anahtar oluşturmak için:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # bunu WebUI'ye yapıştırın
 ```
 
 ## 3. Ya da bir parola belirle
@@ -65,11 +66,11 @@ parolanın kendisi asla sayfadan çıkmaz.
 ## 4. Bir bağlantı noktası ve nerede dinleneceğini seç
 
 **Ayarlar** sekmesinde **Port**'u ayarlayın ve bağlamaları seçin. Varsayılan olarak VD Dropbear yalnızca
-**loopback** üzerinde dinler, ona LAN'ınızdan veya bir VPN'den erişmek için istediğiniz arayüzleri
-etkinleştirin. Maruziyeti anlamadıkça **Tüm arayüzlerde dinle** seçeneğinden kaçının.
+**loopback** üzerinde dinler, buna başka hiçbir makine erişemez. LAN'ınız veya bir VPN için cihazın o ağdaki
+adresini **Ek bağlamalar** alanına ekleyin. Maruziyeti anlamadıkça **Tüm arayüzlerde dinle** seçeneğinden kaçının.
 
 Uygulamak için **Kaydet ve yeniden başlat** düğmesine basın. Açık SSH oturumları yeniden başlatmada kapanmaz. Daemon yeni bağlantı noktası
-veya adreslerle başlayamazsa, eski ve yeni oturum açma seçeneklerinden daha sıkı olanlarla, çalışan son adresleri dinlemeye
+veya adreslerle başlayamazsa, eski ve yeni parola ve yönlendirme seçeneklerinden daha sıkı olanlarla, çalışan son adresleri dinlemeye
 geri döner ve WebUI bunu bildirir.
 
 ## 5. Bağlan
@@ -89,7 +90,8 @@ yedeklemeler aynı bağlantı üzerinden çalışır.
 Hiç ağ olmadan daha hızlı ve kararlı aktarımlar için daemon'a USB kablosuyla **USB bağlantı paylaşımı (tethering)** üzerinden ulaşın, ADB veya USB hata ayıklama olmadan:
 
 1. Kabloyu takın, ardından telefonda **USB bağlantı paylaşımı**'nı açın (Ayarlar -> Ağ -> Erişim noktası ve bağlantı paylaşımı).
-2. Telefon yalnızca USB'den oluşan küçük bir ağa katılır, genellikle `192.168.42.129` adresinde.
+2. Telefon yalnızca USB'den oluşan küçük bir ağa katılır. Adresini `ip addr` ile bulun: eski Android sürümleri her zaman
+   `192.168.42.129` kullanır, yeniler her seferinde başka bir adres seçer.
 3. Bağlantı paylaşımı hâlâ açıkken, yukarıdaki 4. adımda bu adresi **Ek bağlamalar** (`LISTEN_ADDRESSES`) alanına ekleyin ve **tüm arayüzler**'i kapalı bırakın, böylece daemon yalnızca kablo üzerinden yanıt verir.
 
 Sonra kablosuz adres yerine USB adresine bağlanın:
@@ -99,13 +101,13 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-`192.168.42.129` cihazınızdaki adres değilse, telefonun USB arayüzünü `ip addr` ile kontrol edin.
+`192.168.42.129` yerine cihazınızın gösterdiği adresi yazın.
 
 
 ## 6. İlk kilit açılışından önce (BFU)
 
 Varsayılan olarak daemon, sırları kimlik bilgisi şifrelemeli depoda bulunduğu için yalnızca cihazın kilidini
-bir kez açtıktan **sonra** başlar (AFU). İlk kilit açılışından **önce** SSH'ye ihtiyacınız varsa
+bir kez açtıktan **sonra** başlar (AFU). Bu koruma, kilit ekranında bir PIN, desen veya parola gerektirir. İlk kilit açılışından **önce** SSH'ye ihtiyacınız varsa
 (örneğin bir yeniden başlatmadan sonra bir cihazın kilidini uzaktan açmak için) **İlk kilit açılışından önce başlat (BFU)**
 seçeneğini açın. WebUI o zaman anahtarları, parolaları ve host key'i kilit açılmadan önce okunabilen
 cihaz şifrelemeli depoya taşır: bilinçli, belgelenmiş bir ödünleşme. Kapatmak onları geri taşır. README'deki [Güvenlik modeli](../../README.tr.md#güvenlik-modeli) bölümüne bakın.
@@ -139,10 +141,10 @@ yalnızca Wi-Fi, yalnızca mobil) ve bir sessiz mod bulunur. Tüm anahtarlar iç
 
 - **Başlamıyor.** `/data/adb/vddropbear/state/daemon.log`'u kontrol edin. **Etkin** seçeneğinin açık
   olduğundan ve bir host key oluşturulabildiğinden emin olun. Dinlediği adresler önyüklemede henüz yoksa, biri ortaya çıkar çıkmaz kendiliğinden başlar.
-- **Anahtar reddedildi.** Açık anahtar satırının istemcinizin sunduğu gibi tam olarak aynı olduğunu ve
+- **Anahtar reddedildi.** Açık anahtar satırının istemcinizin sunduğuyla tam olarak aynı olduğunu ve
   kullanıcı adının `root` olduğunu doğrulayın: anahtarla oturum açma yalnızca root için çalışır.
-- **Başka bir makineden bağlanamıyorum.** Muhtemelen hâlâ yalnızca loopback'e bağlısınız. İhtiyacınız
-  olan arayüzü etkinleştirin ve yeniden başlatın.
+- **Başka bir makineden bağlanamıyorum.** Muhtemelen hâlâ yalnızca loopback'e bağlısınız. Cihazın
+  adresini **Ek bağlamalar** alanına ekleyin ve **Kaydet ve yeniden başlat** düğmesine basın.
 - **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Dosya aktarım araçları Android 9 ve üzeri için derlenmiştir
   ve yalnızca `root` kullanıcısı tarafından kullanılabilir. WebUI durumu algılanan ABI'yi gösterir.
 

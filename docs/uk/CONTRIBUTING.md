@@ -36,13 +36,13 @@
 ## Структура репозиторію
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     встановлюваний модуль KernelSU / APatch / Magisk (скрипти, WebUI, конфігурація, інсталятор)
+patches/    набір патчів поверх upstream Dropbear (єдині зміни SSH-сервера)
+build/      куди скрипти розпаковують вихідний код upstream для збирання (не комітиться)
+scripts/    допоміжні скрипти збирання та супроводу
+tools/      тести й інструменти розробника
+.github/    CI workflow і шаблони issue/PR
+docs/       документація (дзеркалюється у wiki)
 ```
 
 ## Збирання
@@ -52,7 +52,7 @@ docs/       documentation (mirrored to the wiki)
 локального збирання вам потрібен Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # завантажує відстежуваний upstream, застосовує патчі, збирає всі чотири ABI
 ```
 
 Набір патчів навмисно мінімальний і придатний для аудиту: нейтральний/налаштовуваний рядок
@@ -65,8 +65,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - Одна логічна зміна на PR, опишіть мотивацію та вплив на безпеку.
 - Дотримуйтеся наявного стилю оболонки (POSIX `sh` / Android `mksh`, без башизмів).
-- Кожен файл містить короткий SPDX-заголовок. Зберігайте його.
-- Оновлюйте [`CHANGELOG.md`](../../CHANGELOG.md) для будь-якої реальної
+- Кожен файл містить банер проєкту з рядком SPDX. Зберігайте його й копіюйте в нові файли.
+- Якщо ви змінюєте WebUI або логіку запуску, запустіть `python3 tools/webui-test.py` і `sh tools/rollback-test.sh` та додайте випадок для того, що виправили.
+- Оновлюйте [`CHANGELOG.md`](../../CHANGELOG.md) у розділі `[Unreleased]` для будь-якої реальної
   зміни, видимої користувачу.
 - Надсилаючи PR, ви погоджуєтеся ліцензувати свій внесок за ліцензією проєкту
   [Apache-2.0](../../LICENSE).

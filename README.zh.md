@@ -67,7 +67,7 @@ Android 内置的、在自己手机上获得 shell 的方式是 ADB（USB 调试
 RASP 库都能读到它们，连接会被记录，而且没有受支持的办法可以隐藏 ADB 正在开启、或曾经开启过。即便在一台原厂、未 root 的手机上，这种暴露也如影随形：要想获得 shell，你就不得不昭告天下。
 
 VD Dropbear 是私密的替代方案。在已 root 的设备上，它为你提供一个真正的 SSH 服务器：通过网络访问的 root
-shell、SFTP 和 rsync，没有 `adb_enabled` 这一破绽，没有 USB 调试标志，版本横幅什么也不透露，而且凭据由你掌控。你的访问权始终属于你自己，而不是一面全局可读、设备上任何东西都能读到的「我正在被调试」的旗帜。
+shell、SFTP 和 rsync，没有 `adb_enabled` 这一破绽，没有 USB 调试标志，横幅会隐藏版本，而且凭据由你掌控。你的访问权始终属于你自己，而不是一面全局可读、设备上任何东西都能读到的「我正在被调试」的旗帜。
 
 ## 功能
 
@@ -79,11 +79,11 @@ shell、SFTP 和 rsync，没有 `adb_enabled` 这一破绽，没有 USB 调试�
   - 公钥和/或密码身份验证，最大验证尝试次数
   - 登录 shell、`HOME`、额外的环境变量
   - 空闲超时、keepalive、接收窗口
-  - 本地 / 远程端口转发和 gateway 端口（默认全部**关闭**）
+  - 本地 / 远程端口转发和 网关端口（默认全部**关闭**）
   - 主机密钥类型（ed25519 / ecdsa）
-- **隐藏的版本横幅。** SSH 协议要求必须有*一个*横幅，因此无法将其移除，但 VD Dropbear 将其替换为一条毫无信息量的横幅，这样扫描器就无法指纹识别出确切的服务器或版本，从而对其发动针对已知版本的攻击。
+- **隐藏的版本横幅。** SSH 协议要求必须有*一个*横幅，因此无法将其移除，但 VD Dropbear 将其替换为一条既不透露服务器名称也不透露其版本的横幅。密钥交换仍能看出它是 Dropbear，所以隐藏的是版本，而不是软件本身。
 - **以合理方式存储机密**（见[安全模型](#安全模型)）。
-- **自带你自己的凭据。** 添加已授权的密钥和密码账户。登录会以你用来认证的账户身份运行：默认是 **root**，也可以是权限更低的 Android 账户（`shell`、`system`），后者需使用密码。密钥登录仅适用于 root。WebUI 会强制要求最低密码强度，并且绝不以明文存储密码。
+- **自带你自己的凭据。** 添加已授权的密钥和密码账户。登录会以你用来认证的账户身份运行：默认是 **root**，也可以是权限更低的 Android 账户（`shell`、`system`），后者需使用密码。密钥登录仅适用于 root。WebUI 要求密码至少 12 个字符，并且绝不以明文存储密码。
 - **内置文件传输与同步。** 该套件附带 `sftp-server`、`scp` 和 `rsync`，因此 SFTP、sshfs、图形界面客户端和备份都能在同一个连接上运行。
 - **通过 USB 的 SSH，无需 ADB。** 打开 USB 网络共享并把守护进程绑定到 USB 地址：通过数据线的同一会话，对于大文件传输比无线更快更稳定。
 - **兼容每一款设备和模拟器。** `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64`。守护进程面向 Android 7.0 及更高版本构建，文件传输工具面向 Android 9 构建。
@@ -105,7 +105,7 @@ shell，并且可以：
 
 > **默认即 root，所以请把它当作 root 来对待。** 默认登录会以 root 身份落地，你也可以用权限更低的账户（`shell`、
 > `system`）登录（见下方警告）。当你把访问权交给某个智能体时，为它配一份它自己的凭据（而非你的个人密钥），
-> 并把绑定限制在你信任的网络内（loopback 或 VPN，而非开放的互联网）。如果想限制它的触及范围，就让它使用像 `shell`
+> 并把绑定限制在你信任的网络内（VPN 地址，或者当智能体就在设备上运行时用 loopback，绝不要用开放的互联网）。如果想限制它的触及范围，就让它使用像 `shell`
 > 这样权限更低的账户，这需要密码登录，否则请让密码验证保持关闭。移除密钥会阻止新的登录，而 WebUI 中的
 > **停止** 还会关闭所有已打开的会话。
 
@@ -113,6 +113,7 @@ shell，并且可以：
 
 在 KernelSU、APatch 或 Magisk 管理器中刷入模块 zip（或在命令行用 `ksud module install` /
 `apd module install`），然后重启，管理器会在此时激活它。之后打开它的 **WebUI**，设置端口并添加你的密钥。
+Magisk 没有自带的 WebUI：请用能够承载模块 WebUI 的应用打开该页面，例如 KsuWebUIStandalone 或 WebUI X。
 
 ## 安全模型
 
@@ -134,7 +135,7 @@ shell，并且可以：
 
 ### 密码
 
-密码登录**默认关闭**，因为登录默认即 root，而密钥要安全得多。当你确实要设置密码时，WebUI 会强制要求最低强度，并且只存储一个哈希，绝不存明文。
+密码登录**默认关闭**，因为登录默认即 root，而密钥要安全得多。当你确实要设置密码时，WebUI 要求至少 12 个字符，并且只存储一个哈希，绝不存明文。
 
 ## 构建
 
@@ -146,11 +147,11 @@ shell，并且可以：
 
 ## 增量更新（VDLU）
 
-VD Dropbear 内置 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** 引擎（随附于 `vdlu/`）：模块只拉取发生变化的文件来更新自身（按内容寻址的 blob + 一个带签名的 `manifest.json`），而不是重新下载整个 `.zip`。**Hardened** 配置：ed25519 签名为强制项，降级被阻止，完整的 `.zip` 仍作为回退保持有效。
+VD Dropbear 内置 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** 引擎（随附于 `module/vdlu/`）：模块只拉取发生变化的文件来更新自身（按内容寻址的 blob + 一个带签名的 `manifest.json`），而不是重新下载整个 `.zip`。**Hardened** 配置：ed25519 签名为强制项，降级被阻止，完整的 `.zip` 仍作为回退保持有效。
 
 - **默认开启：** 它会在开机时（后台运行，绝不拖慢开机）以及你打开 WebUI 时检查已签名的订阅源，并安装发生变化的内容。两个开关都在 **更新** 标签页中。
 - **LIVE**（无需重启）：文件就地替换。当没有任何订阅源可达时为 no-op。
-- **状态**位于 `/data/adb/<module>/vdlu/`，在模块之外，因而在重新刷入后仍会保留。
+- **状态**位于 `/data/adb/vddropbear/vdlu/`，在模块之外，因而在重新刷入后仍会保留。
 - **WebUI：** 一个 **更新** 面板，带进度提示和取消、网络策略以及静默模式。
 
 ## 文档
@@ -175,7 +176,7 @@ VD Dropbear 内置 **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: 你的 Google 服务（RCS、Wallet、Play Integrity 认证），在设备上通过 root 读取。
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: 一款顺畅的 root 侧载安装器，支持单个、批量和分割 APK，带 Play Protect 验证器开关和安装来源伪装。
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: 一款设备方法调试器，用每一种能读取某项数据的方法读取它，并将结果并排比较。
-- **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: 一个嵌入 KernelSU、APatch 和 Magisk 模块的免刷机增量自更新引擎。
+- **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate)**: 一个嵌入 KernelSU、APatch 和 Magisk 模块、无需刷入的增量自更新引擎。
 - **[VDModules](https://github.com/VD171/VD-Modules)**: VD171 的 Android 生态系统的家园与目录。
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: 一个 Pixel `build.prop` 指纹数据集（[@T3SL4](https://github.com/0x11DFE) 的分支）。
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: 通过一个小巧的 Go CLI 把 Telegram 用作对象存储。

@@ -71,8 +71,7 @@ hỗ trợ để che giấu việc ADB đang bật, hoặc từng được bật
 một chiếc điện thoại nguyên gốc, chưa root: để có một shell, bạn buộc phải tuyên bố điều đó.
 
 VD Dropbear là lựa chọn riêng tư. Trên một thiết bị đã root, nó cho bạn một máy chủ SSH thực thụ:
-shell root, SFTP và rsync qua mạng, không có dấu vết `adb_enabled`, không có cờ gỡ lỗi USB, một
-banner phiên bản chẳng để lộ gì, và thông tin đăng nhập do bạn kiểm soát. Quyền truy cập của bạn vẫn
+shell root, SFTP và rsync qua mạng, không có dấu vết `adb_enabled`, không có cờ gỡ lỗi USB, một banner ẩn phiên bản, và thông tin đăng nhập do bạn kiểm soát. Quyền truy cập của bạn vẫn
 là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất cứ thứ gì trên thiết bị cũng đọc được.
 
 ## Tính năng
@@ -88,13 +87,13 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
   - chuyển tiếp cổng cục bộ / từ xa và cổng gateway (tất cả đều **tắt** theo mặc định)
   - loại host key (ed25519 / ecdsa)
 - **Banner phiên bản được ẩn.** Giao thức SSH yêu cầu phải có *một* banner, nên không thể bỏ đi,
-  nhưng VD Dropbear thay nó bằng một banner vô thưởng vô phạt để các trình quét không thể nhận diện
-  chính xác máy chủ hay phiên bản mà nhắm các đòn tấn công theo phiên bản đã biết vào nó.
+  nhưng VD Dropbear thay nó bằng một banner không nêu tên máy chủ lẫn phiên bản. Quá trình trao đổi khóa
+  vẫn có thể cho biết đó là Dropbear, nên thứ được ẩn là phiên bản, không phải phần mềm.
 - **Bí mật được lưu trữ một cách hợp lý** (xem [Mô hình bảo mật](#mô-hình-bảo-mật)).
 - **Mang theo thông tin đăng nhập của riêng bạn.** Thêm các khóa được ủy quyền và tài khoản mật khẩu.
   Một lần đăng nhập chạy dưới danh nghĩa tài khoản bạn dùng để xác thực: mặc định là **root**, hoặc một
   tài khoản Android quyền thấp hơn (`shell`, `system`) nếu dùng mật khẩu. Đăng nhập bằng khóa chỉ hoạt động với root.
-  WebUI buộc mật khẩu đạt độ mạnh tối thiểu và không bao giờ lưu mật khẩu ở dạng văn bản thuần.
+  WebUI yêu cầu mật khẩu dài ít nhất 12 ký tự và không bao giờ lưu nó ở dạng văn bản thuần.
 - **Tích hợp sẵn truyền và đồng bộ tệp.** Gói đi kèm `sftp-server`, `scp` và `rsync`, nên SFTP,
   sshfs, các trình khách giao diện đồ họa và sao lưu đều hoạt động qua cùng một kết nối.
 - **SSH qua USB, không ADB.** Bật chia sẻ kết nối USB và bind daemon vào địa chỉ USB: cùng phiên qua cáp, nhanh và ổn định hơn wifi cho các lần truyền lớn.
@@ -123,8 +122,8 @@ dạng văn bản thuần), một tác nhân có thể tự khám phá cách dù
 > **Mặc định là root, nên hãy đối xử với nó như root.** Một lần đăng nhập mặc định vào với quyền root,
 > và bạn cũng có thể đăng nhập bằng một tài khoản quyền thấp hơn (`shell`, `system`), xem cảnh báo bên
 > dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
-> khóa cá nhân của bạn) và giới hạn các bind vào những mạng bạn tin tưởng (loopback hoặc một VPN
-> thay vì internet mở). Để giới hạn phạm vi của nó, hãy trỏ nó tới một tài khoản quyền thấp hơn như
+> khóa cá nhân của bạn) và giới hạn các bind vào những mạng bạn tin tưởng (một địa chỉ VPN, hoặc
+> loopback khi tác nhân chạy ngay trên thiết bị, không bao giờ là internet mở). Để giới hạn phạm vi của nó, hãy trỏ nó tới một tài khoản quyền thấp hơn như
 > `shell`, tài khoản này cần đăng nhập bằng mật khẩu, còn không thì hãy giữ xác thực bằng mật khẩu ở trạng
 > thái tắt. Gỡ một khóa sẽ chặn các lần đăng nhập mới, còn **Dừng** trong WebUI đóng luôn mọi phiên đang mở.
 
@@ -132,7 +131,8 @@ dạng văn bản thuần), một tác nhân có thể tự khám phá cách dù
 
 Flash tệp zip của mô-đun trong trình quản lý KernelSU, APatch hoặc Magisk (hoặc từ dòng lệnh với
 `ksud module install` / `apd module install`) rồi khởi động lại thiết bị, chỉ khi đó trình quản lý mới kích hoạt mô-đun. Sau đó mở **WebUI** của nó,
-đặt cổng và thêm khóa của bạn.
+đặt cổng và thêm khóa của bạn. Magisk không có WebUI riêng: hãy mở trang bằng một ứng dụng hiển thị được
+WebUI của mô-đun, chẳng hạn KsuWebUIStandalone hoặc WebUI X.
 
 ## Mô hình bảo mật
 
@@ -161,7 +161,7 @@ thì nó bị phơi bày, còn dẫn xuất từ thông tin đăng nhập của 
 ### Mật khẩu
 
 Đăng nhập bằng mật khẩu **tắt theo mặc định**, bởi một lần đăng nhập mặc định là root và khóa thì an toàn
-hơn nhiều. Khi bạn thực sự đặt một mật khẩu, WebUI buộc nó đạt độ mạnh tối thiểu và chỉ lưu một hash,
+hơn nhiều. Khi bạn thực sự đặt một mật khẩu, WebUI yêu cầu ít nhất 12 ký tự và chỉ lưu một hash,
 không bao giờ lưu văn bản thuần.
 
 ## Biên dịch
@@ -176,11 +176,11 @@ và được commit cùng sha256 của chúng trong `module/bin/PROVENANCE.json`
 
 ## Cập nhật tăng dần (VDLU)
 
-VD Dropbear đi kèm engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (nhúng trong `vdlu/`): mô-đun tự cập nhật bằng cách chỉ tải về những tệp đã thay đổi (blob định địa chỉ theo nội dung + một `manifest.json` đã ký), thay vì tải lại toàn bộ `.zip`. Hồ sơ **Hardened**: chữ ký ed25519 là bắt buộc và việc hạ cấp bị chặn, bản `.zip` đầy đủ vẫn hợp lệ như phương án dự phòng.
+VD Dropbear đi kèm engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (nhúng trong `module/vdlu/`): mô-đun tự cập nhật bằng cách chỉ tải về những tệp đã thay đổi (blob định địa chỉ theo nội dung + một `manifest.json` đã ký), thay vì tải lại toàn bộ `.zip`. Hồ sơ **Hardened**: chữ ký ed25519 là bắt buộc và việc hạ cấp bị chặn, bản `.zip` đầy đủ vẫn hợp lệ như phương án dự phòng.
 
 - **Bật theo mặc định:** nó kiểm tra feed đã ký và cài đặt những gì đã thay đổi, khi khởi động (chạy nền, không bao giờ làm nghẽn khởi động) và khi bạn mở WebUI. Cả hai công tắc đều nằm trong thẻ **Cập nhật**.
 - **LIVE** (không khởi động lại): các tệp được thay thế tại chỗ. Là no-op khi không có feed nào tiếp cận được.
-- **Trạng thái** trong `/data/adb/<module>/vdlu/`, bên ngoài mô-đun, nên nó sống sót qua một lần reflash.
+- **Trạng thái** trong `/data/adb/vddropbear/vdlu/`, bên ngoài mô-đun, nên nó sống sót qua một lần reflash.
 - **WebUI:** một bảng **Cập nhật** với toast tiến trình và nút hủy, chính sách mạng và chế độ im lặng.
 
 ## Tài liệu

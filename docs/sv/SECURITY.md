@@ -36,9 +36,9 @@ VD Dropbear startar en SSH-server, och **en inloggning ger som standard ett root
 och inloggningsuppgifter. Vänligen:
 
 - **Föredra publika nycklar framför lösenord.** Lösenordsinloggning är av som standard.
-- Om du måste använda ett lösenord, använd ett starkt. WebUI:et kräver en miniminivå och lagrar bara en hash.
-- **Exponera inte porten mot det öppna internet.** Bind till loopback eller ett betrott LAN, eller nå
-  den över ett VPN / en tunnel.
+- Om du måste använda ett lösenord, använd ett starkt. WebUI:et kräver minst 12 tecken och lagrar bara en hash.
+- **Exponera inte porten mot det öppna internet.** Bind till en adress i ett betrott LAN eller VPN.
+  Loopback går bara att nå från själva enheten, och där av alla appar.
 - Förstå **BFU-avvägningen**: att aktivera start före upplåsning lägger värdnyckeln och
   inloggningsuppgifterna på device-encrypted lagring, läsbar innan enheten låses upp. Lämna den av om
   du inte behöver SSH före upplåsning.
@@ -46,8 +46,8 @@ och inloggningsuppgifter. Vänligen:
 
 ## Vad VD Dropbear gör för att hjälpa
 
-- En neutral, föga avslöjande versionsbanner så att nätverksskannrar inte kan fingeravtrycka exakt
-  server och version.
+- En neutral banner som varken anger servern eller dess version. Nyckelutbytet avslöjar fortfarande att det
+  är en Dropbear, så detta döljer versionen, inte programvaran.
 - Inloggningsuppgifter på credential-encrypted lagring som standard (dekrypteras först efter att du låst upp).
 - SSH-daemonen gör inga egna nätverksanrop, ingen telemetri, ingen analys. Den inkrementella
   uppdateraren (VDLU) är **på som standard**: vid uppstart och när WebUI:et öppnas laddar den ner sin signerade feed

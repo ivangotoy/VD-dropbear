@@ -37,9 +37,9 @@ credenciales de este servidor. Por favor:
 
 - **Prefiere las claves públicas a las contraseñas.** El inicio de sesión por contraseña está desactivado
   por defecto.
-- Si debes usar una contraseña, usa una fuerte. La WebUI exige un mínimo y solo almacena un hash.
-- **No expongas el puerto a la Internet pública.** Haz el bind a loopback o a una LAN de confianza, o
-  llega a él a través de una VPN / túnel.
+- Si debes usar una contraseña, usa una fuerte. La WebUI pide al menos 12 caracteres y solo almacena un hash.
+- **No expongas el puerto a la Internet pública.** Haz el bind a una dirección de una LAN de confianza o
+  de VPN. A loopback solo se llega desde el propio dispositivo, y allí desde cualquier app.
 - Comprende el **compromiso del modo BFU**: activar el inicio antes del desbloqueo coloca la clave de host y
   las credenciales en almacenamiento cifrado por dispositivo, legible antes de desbloquear el
   dispositivo. Déjalo desactivado salvo que necesites SSH antes del desbloqueo.
@@ -47,8 +47,8 @@ credenciales de este servidor. Por favor:
 
 ## Qué hace VD Dropbear para ayudar
 
-- Un banner de versión neutro y poco informativo para que los escáneres de red no puedan identificar el
-  servidor y la versión exactos.
+- Un banner neutro que no revela ni el servidor ni su versión. El intercambio de claves todavía permite saber
+  que es un Dropbear, así que esto oculta la versión, no el software.
 - Credenciales en almacenamiento cifrado por credenciales por defecto (descifrado solo después de que
   desbloquees).
 - El daemon SSH no hace llamadas de red propias, sin telemetría, sin analíticas. El actualizador

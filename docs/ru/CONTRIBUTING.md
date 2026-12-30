@@ -36,13 +36,13 @@
 ## Структура репозитория
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     устанавливаемый модуль KernelSU / APatch / Magisk (скрипты, WebUI, конфигурация, установщик)
+patches/    набор патчей поверх upstream Dropbear (единственные изменения SSH-сервера)
+build/      куда скрипты распаковывают исходники upstream для сборки (не коммитится)
+scripts/    вспомогательные скрипты сборки и сопровождения
+tools/      тесты и инструменты разработчика
+.github/    CI workflow и шаблоны issue/PR
+docs/       документация (зеркалируется в wiki)
 ```
 
 ## Сборка
@@ -51,7 +51,7 @@ docs/       documentation (mirrored to the wiki)
 `patches/`, он закоммичен в `module/bin/` и в CI только сверяется с `module/bin/PROVENANCE.json`. Для локальной сборки вам нужен Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # скачивает отслеживаемый upstream, применяет патчи, собирает все четыре ABI
 ```
 
 Набор патчей намеренно минимален и поддаётся аудиту: нейтральная/настраиваемая строка идентификации,
@@ -63,8 +63,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - Одно логическое изменение на PR, опишите мотивацию и влияние на безопасность.
 - Придерживайтесь существующего стиля шелла (POSIX `sh` / Android `mksh`, без башизмов).
-- В каждом файле есть короткий заголовок SPDX. Сохраняйте его.
-- Обновляйте [`CHANGELOG.md`](../../CHANGELOG.md) при любом реальном, видимом пользователю изменении.
+- В каждом файле есть баннер проекта со строкой SPDX. Сохраняйте его и копируйте в новые файлы.
+- Если вы меняете WebUI или логику запуска, запустите `python3 tools/webui-test.py` и `sh tools/rollback-test.sh` и добавьте случай для того, что исправили.
+- Обновляйте [`CHANGELOG.md`](../../CHANGELOG.md) в разделе `[Unreleased]` при любом реальном, видимом пользователю изменении.
 - Отправляя PR, вы соглашаетесь лицензировать свой вклад под лицензией проекта [Apache-2.0](../../LICENSE).
 
 ## Переводы

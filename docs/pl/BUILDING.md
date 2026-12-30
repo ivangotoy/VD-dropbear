@@ -91,7 +91,7 @@ Jeszcze zanim uruchomi się jakikolwiek kod, Dropbear odmawia budowania:
 
 Przy niezdefiniowanym `HAVE_CRYPT` (zawsze, na bionic) i włączonym uwierzytelnianiu hasłem, to twardy
 `#error`. Ponieważ nasz weryfikator nigdy nie wywołuje `crypt()`, łatka `0003` **usuwa tego strażnika**.
-(Pozostawia nietkniętą kontrolę „co najmniej jedna metoda uwierzytelniania musi być włączona".)
+(Pozostawia nietkniętą kontrolę „co najmniej jedna metoda uwierzytelniania musi być włączona”.)
 
 ### 3. pułapka libtomcrypt: PBKDF2 jest *wykluczany* z kompilacji
 

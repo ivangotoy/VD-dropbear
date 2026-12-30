@@ -37,10 +37,10 @@ de ce serveur. Merci de :
 
 - **Préférer les clés publiques aux mots de passe.** La connexion par mot de passe est désactivée par
   défaut.
-- Si vous devez utiliser un mot de passe, choisissez-en un robuste. La WebUI impose un minimum et ne
+- Si vous devez utiliser un mot de passe, choisissez-en un robuste. La WebUI demande au moins 12 caractères et ne
   stocke qu'un hachage.
-- **Ne pas exposer le port à l'Internet public.** Faites le bind sur loopback ou un LAN de confiance, ou
-  atteignez-le via un VPN / tunnel.
+- **Ne pas exposer le port à l'Internet public.** Faites le bind sur une adresse d'un LAN de confiance ou
+  d'un VPN. Loopback n'est joignable que depuis l'appareil lui-même, et là par toutes les applications.
 - Comprendre le **compromis BFU** : activer le démarrage avant déverrouillage place la clé d'hôte et les
   identifiants sur un stockage chiffré par appareil, lisible avant que l'appareil soit déverrouillé.
   Laissez-le désactivé sauf si vous avez besoin de SSH avant le déverrouillage.
@@ -48,8 +48,8 @@ de ce serveur. Merci de :
 
 ## Ce que VD Dropbear fait pour aider
 
-- Une bannière de version neutre et peu informative afin que les scanners réseau ne puissent pas
-  identifier le serveur et la version exacts.
+- Une bannière neutre qui n'indique ni le serveur ni sa version. L'échange de clés permet encore de
+  reconnaître un Dropbear, cela masque donc la version, pas le logiciel.
 - Des identifiants sur un stockage chiffré par identifiants par défaut (déchiffré uniquement après votre
   déverrouillage).
 - Le démon SSH ne fait aucun appel réseau propre, aucune télémétrie, aucune analytique. Le programme de

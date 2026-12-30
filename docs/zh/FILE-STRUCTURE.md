@@ -33,34 +33,47 @@
 ## 在仓库中
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # 可安装的模块
+│   ├── module.prop        # id、名称、版本
+│   ├── service.sh         # 开机入口（BFU/AFU 启动策略）
+│   ├── action.sh          # 管理器 Action 按钮：启动守护进程或报告其状态
+│   ├── customize.sh       # 安装时的设置
+│   ├── uninstall.sh       # 卸载时停止守护进程
+│   ├── sepolicy.rule      # SELinux 规则（无需任何规则，已有文档）
+│   ├── update.json        # 供管理器检查更新的版本信息
+│   ├── common/
+│   │   ├── vddropbear.sh  # 核心库（配置、机密存储、守护进程、argv）
+│   │   ├── vddb-webui.sh  # WebUI 后端（页面调用的命令）
+│   │   └── config.default # 随包提供的默认配置（已有文档）
+│   ├── webroot/
+│   │   ├── index.html     # WebUI
+│   │   ├── scripts.js     # 页面逻辑
+│   │   ├── styles.css     # 页面样式
+│   │   ├── lang/          # 界面文本，每种语言一个文件
+│   │   ├── vdlu-i18n/     # 更新面板的文本，每种语言一个文件
+│   │   └── assets/        # 徽标
+│   ├── bin/<abi>/         # 已提交的 SSH 二进制文件（CI 重新构建以证明可复现）
+│   ├── vdlu/              # 更新程序引擎、其校验器和受信任的密钥
+│   ├── licenses/          # 随附二进制文件的许可证
+│   ├── .vd/               # 刷入 zip 时运行的完整性检查
+│   └── META-INF/          # Magisk/KSU 安装器桩
+├── patches/               # 相对于上游 Dropbear 的可审计补丁 + localoptions.h
+├── scripts/
+│   ├── build.sh           # 为所有 ABI 构建守护进程
+│   ├── build-bundles.sh   # 为所有 ABI 构建 sftp-server、scp、rsync
+│   ├── preflight.sh       # 发布前须通过的检查
+│   └── repack-baseline.sh # 打包并签名更新程序清单
+├── tools/
+│   ├── webui-test.py      # WebUI 的浏览器测试
+│   ├── rollback-test.sh   # 设置回滚和开机重试测试
+│   └── screenshots/       # WebUI 截图生成器
+├── docs/                  # 文档（本文件夹）+ 按语言划分的子目录
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # CI 使用的检查和生成器
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # 固定的上游 Dropbear 标签
 ```
 
 ## 运行时（在设备上，而非仓库中）
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # 你（或 WebUI）编辑的实时配置
 ├── config.good         # 最近一次启动成功的配置
+├── config.failed       # 最近一次被拒绝的配置，另行保存
 ├── bin/                # 指向适用于此 ABI 的随附工具的链接
 ├── state/daemon.log    # 守护进程日志
 ├── vdlu/               # 更新程序的设置和状态

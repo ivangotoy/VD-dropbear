@@ -33,34 +33,47 @@
 ## 저장소 내
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # 설치 가능한 모듈
+│   ├── module.prop        # id, 이름, 버전
+│   ├── service.sh         # 부팅 진입점 (BFU/AFU 시작 정책)
+│   ├── action.sh          # 매니저의 Action 버튼: 데몬을 시작하거나 상태를 알림
+│   ├── customize.sh       # 설치 시점 설정
+│   ├── uninstall.sh       # 제거 시 데몬 중지
+│   ├── sepolicy.rule      # SELinux 규칙 (필요한 것 없음, 문서화됨)
+│   ├── update.json        # 매니저의 업데이트 확인용 버전 정보
+│   ├── common/
+│   │   ├── vddropbear.sh  # 핵심 라이브러리 (설정, 시크릿 저장소, 데몬, argv)
+│   │   ├── vddb-webui.sh  # WebUI 백엔드 (페이지가 호출하는 명령)
+│   │   └── config.default # 기본 제공 설정 (문서화됨)
+│   ├── webroot/
+│   │   ├── index.html     # WebUI
+│   │   ├── scripts.js     # 페이지 로직
+│   │   ├── styles.css     # 페이지 스타일
+│   │   ├── lang/          # 인터페이스 문자열, 언어별 파일 하나
+│   │   ├── vdlu-i18n/     # 업데이트 패널 문자열, 언어별 파일 하나
+│   │   └── assets/        # 로고
+│   ├── bin/<abi>/         # 커밋된 SSH 바이너리 (재현 가능함을 증명하기 위해 CI가 다시 빌드함)
+│   ├── vdlu/              # 업데이터 엔진, 검증기, 신뢰할 수 있는 키
+│   ├── licenses/          # 함께 제공되는 바이너리의 라이선스
+│   ├── .vd/               # zip을 플래시할 때 실행되는 무결성 검사
+│   └── META-INF/          # Magisk/KSU 설치 프로그램 스텁
+├── patches/               # upstream Dropbear 대비 감사 가능한 패치 + localoptions.h
+├── scripts/
+│   ├── build.sh           # 모든 ABI용 데몬 빌드
+│   ├── build-bundles.sh   # 모든 ABI용 sftp-server, scp, rsync 빌드
+│   ├── preflight.sh       # 릴리스 전에 통과해야 하는 검사
+│   └── repack-baseline.sh # 업데이터 매니페스트 묶기 및 서명
+├── tools/
+│   ├── webui-test.py      # WebUI 브라우저 테스트
+│   ├── rollback-test.sh   # 설정 롤백 및 부팅 시 재시도 테스트
+│   └── screenshots/       # WebUI 스크린샷 생성기
+├── docs/                  # 문서 (이 폴더) + 언어별 하위 디렉터리
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # CI가 사용하는 검사와 생성기
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # 고정된 upstream Dropbear 태그
 ```
 
 ## 런타임(기기 위, 저장소 아님)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # 사용자(또는 WebUI)가 편집하는 라이브 설정
 ├── config.good         # 마지막으로 시작된 설정
+├── config.failed       # 마지막으로 거부된 설정, 따로 보관됨
 ├── bin/                # 이 ABI용으로 함께 제공되는 도구의 링크
 ├── state/daemon.log    # 데몬 로그
 ├── vdlu/               # 업데이터 설정과 상태

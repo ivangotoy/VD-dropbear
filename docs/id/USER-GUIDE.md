@@ -40,7 +40,8 @@ pemasangan hingga koneksi yang berfungsi, termasuk transfer berkas dan mode sebe
 
 Flash zip modul di manajer **KernelSU**, **APatch** atau **Magisk** (atau dari shell dengan
 `ksud module install` / `apd module install`) lalu reboot, karena saat itulah manajer mengaktifkan modul. Kemudian
-buka **WebUI** modul tersebut.
+buka **WebUI** modul tersebut. Magisk tidak punya WebUI sendiri: buka halamannya dengan aplikasi yang menampilkan
+WebUI modul, seperti KsuWebUIStandalone atau WebUI X.
 
 ## 2. Tambahkan kunci (disarankan)
 
@@ -51,7 +52,7 @@ Untuk membuat kunci di komputer Anda, jika belum punya:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # tempelkan ini ke WebUI
 ```
 
 ## 3. Atau atur kata sandi
@@ -64,11 +65,12 @@ pernah keluar dari halaman.
 ## 4. Pilih port dan tempat mendengarkan
 
 Di tab **Pengaturan**, atur **Port** dan pilih bind-nya. Secara default VD Dropbear hanya mendengarkan di
-**loopback**, untuk menjangkaunya dari LAN atau VPN Anda, aktifkan antarmuka yang Anda inginkan. Hindari
+**loopback**, yang tidak dapat dijangkau mesin lain. Untuk LAN atau VPN, tambahkan alamat perangkat di jaringan itu
+ke **Ikatan tambahan**. Hindari
 **Dengarkan di semua antarmuka** kecuali Anda memahami paparannya.
 
 Tekan **Simpan & mulai ulang** untuk menerapkan. Sesi SSH yang terbuka tetap bertahan saat daemon dimulai ulang. Jika daemon tidak dapat
-dimulai dengan port atau alamat baru, ia kembali mendengarkan di yang terakhir berfungsi, dengan opsi login yang lebih ketat
+dimulai dengan port atau alamat baru, ia kembali mendengarkan di yang terakhir berfungsi, dengan opsi kata sandi dan penerusan yang lebih ketat
 di antara yang lama dan yang baru, dan WebUI memberitahukannya.
 
 ## 5. Sambungkan
@@ -88,7 +90,8 @@ berfungsi lewat koneksi yang sama.
 Untuk transfer yang lebih cepat dan stabil tanpa jaringan sama sekali, jangkau daemon lewat kabel USB menggunakan **tethering USB**, tanpa ADB atau debugging USB:
 
 1. Colok kabelnya, lalu di ponsel nyalakan **tethering USB** (Setelan -> Jaringan -> Hotspot dan tethering).
-2. Ponsel masuk ke jaringan kecil khusus USB, biasanya di `192.168.42.129`.
+2. Ponsel masuk ke jaringan kecil khusus USB. Cari alamatnya dengan `ip addr`: versi Android lama selalu memakai
+   `192.168.42.129`, versi yang lebih baru memilih alamat lain setiap kali.
 3. Dengan tethering masih menyala, di langkah 4 di atas, tambahkan alamat itu ke kolom **Ikatan tambahan** (`LISTEN_ADDRESSES`) dan biarkan **semua antarmuka** mati, agar daemon hanya menjawab lewat kabel.
 
 Lalu sambungkan ke alamat USB alih-alih yang nirkabel:
@@ -98,13 +101,14 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Kalau `192.168.42.129` bukan alamat di perangkat Anda, lihat antarmuka USB ponsel dengan `ip addr`.
+Ganti `192.168.42.129` dengan alamat yang ditampilkan perangkat Anda.
 
 
 ## 6. Sebelum buka kunci pertama (BFU)
 
 Secara default daemon hanya mulai **setelah** Anda membuka kunci perangkat sekali (AFU), karena
-rahasianya berada di penyimpanan terenkripsi kredensial. Jika Anda butuh SSH **sebelum** buka kunci pertama
+rahasianya berada di penyimpanan terenkripsi kredensial. Perlindungan itu memerlukan PIN, pola, atau kata sandi
+di layar kunci. Jika Anda butuh SSH **sebelum** buka kunci pertama
 (misalnya untuk membuka kunci perangkat dari jarak jauh setelah reboot), nyalakan **Mulai sebelum buka kunci pertama (BFU)**. WebUI kemudian memindahkan kunci, kata sandi, dan host key ke penyimpanan terenkripsi perangkat, yang
 dapat dibaca sebelum buka kunci: sebuah kompromi yang disengaja dan terdokumentasi. Mematikannya memindahkan semuanya kembali. Lihat [Model keamanan](../../README.id.md#model-keamanan) di README.
 
@@ -139,8 +143,8 @@ jaringan (apa saja, hanya Wi-Fi, hanya seluler), dan mode senyap. Lihat
   dan sebuah host key dapat dibuat. Jika alamat tempat ia mendengarkan belum ada saat boot, ia akan mulai sendiri begitu salah satunya muncul.
 - **Kunci ditolak.** Pastikan baris kunci publik persis seperti yang ditawarkan klien Anda, dan bahwa
   nama penggunanya adalah `root`: login dengan kunci hanya berlaku untuk root.
-- **Tidak bisa tersambung dari mesin lain.** Anda mungkin masih melakukan bind hanya ke loopback:
-  aktifkan antarmuka yang Anda perlukan dan mulai ulang.
+- **Tidak bisa tersambung dari mesin lain.** Anda mungkin masih melakukan bind hanya ke loopback.
+  Tambahkan alamat perangkat ke **Ikatan tambahan** lalu tekan **Simpan & mulai ulang**.
 - **SFTP/scp gagal tetapi shell berfungsi.** Alat transfer berkas dibangun untuk Android 9 dan yang lebih baru,
   dan hanya tersedia untuk `root`. Status WebUI menampilkan ABI yang terdeteksi.
 

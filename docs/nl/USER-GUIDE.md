@@ -36,7 +36,7 @@ VD Dropbear geeft je geroote toestel een private SSH-server. Deze handleiding ne
 
 ## 1. Installeren
 
-Flash de module-zip in de **KernelSU**-, **APatch**- of **Magisk**-manager (of vanuit een shell met `ksud module install` / `apd module install`) en start het toestel opnieuw op, want pas dan activeert de manager de module. Open daarna de **WebUI** van de module.
+Flash de module-zip in de **KernelSU**-, **APatch**- of **Magisk**-manager (of vanuit een shell met `ksud module install` / `apd module install`) en start het toestel opnieuw op, want pas dan activeert de manager de module. Open daarna de **WebUI** van de module. Magisk heeft geen eigen WebUI: open de pagina met een app die WebUI's van modules kan tonen, zoals KsuWebUIStandalone of WebUI X.
 
 ## 2. Een sleutel toevoegen (aanbevolen)
 
@@ -46,7 +46,7 @@ Om op je computer een sleutel te genereren, als je er nog geen hebt:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # plak dit in de WebUI
 ```
 
 ## 3. Of stel een wachtwoord in
@@ -55,9 +55,9 @@ Wachtwoordlogin staat standaard uit (een login is standaard root, dus sleutels v
 
 ## 4. Kies een poort en waar te luisteren
 
-Stel onder **Instellingen** de **Poort** in en kies de binds. Standaard luistert VD Dropbear alleen op **loopback**, om het vanaf je LAN of een VPN te bereiken, schakel de interfaces in die je wilt. Vermijd **Luisteren op alle interfaces** tenzij je de blootstelling begrijpt.
+Stel onder **Instellingen** de **Poort** in en kies de binds. Standaard luistert VD Dropbear alleen op **loopback**, dat geen enkele andere machine kan bereiken. Voeg voor je LAN of een VPN het adres dat het toestel daar heeft toe aan **Extra bindings**. Vermijd **Luisteren op alle interfaces** tenzij je de blootstelling begrijpt.
 
-Druk op **Opslaan en herstarten** om toe te passen. Open SSH-sessies overleven een herstart van de daemon. Als de daemon niet kan starten met de nieuwe poort of adressen, luistert hij weer op de laatste die werkten, met de strengste van de oude en nieuwe loginopties, en de WebUI meldt dat.
+Druk op **Opslaan en herstarten** om toe te passen. Open SSH-sessies overleven een herstart van de daemon. Als de daemon niet kan starten met de nieuwe poort of adressen, luistert hij weer op de laatste die werkten, met de strengste van de oude en nieuwe wachtwoord- en forwardingopties, en de WebUI meldt dat.
 
 ## 5. Verbinden
 
@@ -75,7 +75,7 @@ rsync -e 'ssh -p 2222' -av ./dir/ root@<device-ip>:/sdcard/dir/
 Voor snellere, stabielere overdrachten zonder netwerk ertussen bereik je de daemon via de USB-kabel met **USB-tethering**, zonder ADB of USB-foutopsporing:
 
 1. Sluit de kabel aan en zet op de telefoon **USB-tethering** aan (Instellingen -> Netwerk -> Hotspot en tethering).
-2. De telefoon komt in een klein USB-only netwerk, meestal op `192.168.42.129`.
+2. De telefoon komt in een klein USB-only netwerk. Zoek het adres op met `ip addr`: oudere Android-versies gebruiken altijd `192.168.42.129`, nieuwere kiezen elke keer een ander.
 3. Voeg dat adres, met tethering nog steeds aan, bij stap 4 hierboven toe aan het veld **Extra bindings** (`LISTEN_ADDRESSES`) en laat **alle interfaces** uit, zodat de daemon alleen via de kabel antwoordt.
 
 Maak dan verbinding met het USB-adres in plaats van het draadloze:
@@ -85,12 +85,12 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Als `192.168.42.129` niet het adres op jouw apparaat is, bekijk dan de USB-interface van de telefoon met `ip addr`.
+Vervang `192.168.42.129` door het adres dat jouw apparaat toont.
 
 
 ## 6. Vóór de eerste ontgrendeling (BFU)
 
-Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (AFU), omdat de geheimen op credential-encrypted opslag staan. Als je SSH **voor** de eerste ontgrendeling nodig hebt (bijvoorbeeld om een toestel na een herstart op afstand te ontgrendelen) zet dan **Starten vóór eerste ontgrendeling (BFU)** aan. De WebUI verplaatst de sleutels, wachtwoorden en hostsleutel dan naar device-encrypted opslag, die leesbaar is vóór ontgrendeling: een bewuste, gedocumenteerde afweging. Zet je het uit, dan verhuizen ze terug. Zie [Beveiligingsmodel](../../README.nl.md#beveiligingsmodel) in de README.
+Standaard start de daemon pas **nadat** je het toestel één keer ontgrendelt (AFU), omdat de geheimen op credential-encrypted opslag staan. Die bescherming vereist een pincode, patroon of wachtwoord op het vergrendelscherm. Als je SSH **voor** de eerste ontgrendeling nodig hebt (bijvoorbeeld om een toestel na een herstart op afstand te ontgrendelen) zet dan **Starten vóór eerste ontgrendeling (BFU)** aan. De WebUI verplaatst de sleutels, wachtwoorden en hostsleutel dan naar device-encrypted opslag, die leesbaar is vóór ontgrendeling: een bewuste, gedocumenteerde afweging. Zet je het uit, dan verhuizen ze terug. Zie [Beveiligingsmodel](../../README.nl.md#beveiligingsmodel) in de README.
 
 ## 7. De daemon besturen
 
@@ -118,7 +118,7 @@ De module werkt zichzelf bij vanuit een ondertekende feed, en dat staat **standa
 
 - **Het start niet.** Controleer `/data/adb/vddropbear/state/daemon.log`. Zorg dat **Ingeschakeld** aan staat en dat er een hostsleutel gegenereerd kon worden. Bestaan de adressen waarop hij luistert bij het opstarten nog niet, dan start hij vanzelf zodra er een verschijnt.
 - **Sleutel geweigerd.** Bevestig dat de regel met de publieke sleutel exact is zoals je client die aanbiedt, en dat de gebruikersnaam `root` is: inloggen met een sleutel werkt alleen voor root.
-- **Kan niet verbinden vanaf een andere machine.** Je bent waarschijnlijk nog alleen aan loopback gebonden. Schakel de interface in die je nodig hebt en herstart.
+- **Kan niet verbinden vanaf een andere machine.** Je bent waarschijnlijk nog alleen aan loopback gebonden. Voeg het adres van het toestel toe aan **Extra bindings** en druk op **Opslaan en herstarten**.
 - **SFTP/scp mislukt maar de shell werkt.** De tools voor bestandsoverdracht zijn gebouwd voor Android 9 en nieuwer, en zijn alleen beschikbaar voor `root`. De WebUI-status toont de gedetecteerde ABI.
 
 <!-- doc-footer -->

@@ -74,9 +74,9 @@ ankündigen.
 
 VD Dropbear ist die private Alternative. Auf einem gerooteten Gerät gibt es dir einen echten
 SSH-Server: Root-Shell, SFTP und rsync über das Netzwerk, ohne verräterisches `adb_enabled`, ohne
-USB-Debugging-Flag, mit einem Versionsbanner, das nichts preisgibt, und mit Zugangsdaten, die du
-kontrollierst. Dein Zugang bleibt deiner, statt eines global lesbaren „Ich werde debuggt"-Flags, das
-alles auf dem Gerät auslesen kann.
+USB-Debugging-Flag, mit einem Banner, das die Version verbirgt, und mit Zugangsdaten, die du
+kontrollierst. Dein Zugang bleibt deiner, statt eines global lesbaren „Ich werde debuggt“-Flags, das
+von allem auf dem Gerät ausgelesen werden kann.
 
 ## Funktionen
 
@@ -92,14 +92,14 @@ alles auf dem Gerät auslesen kann.
   - lokale / entfernte Portweiterleitung und Gateway-Ports (standardmäßig alle **aus**)
   - Typ des Host-Schlüssels (ed25519 / ecdsa)
 - **Verstecktes Versionsbanner.** Das SSH-Protokoll verlangt *ein* Banner, es lässt sich also nicht
-  entfernen, aber VD Dropbear ersetzt es durch ein nichtssagendes, damit Scanner den genauen Server
-  oder die genaue Version nicht per Fingerprint bestimmen und keine auf diese Version gemünzten
-  Angriffe darauf richten können.
+  entfernen, aber VD Dropbear ersetzt es durch eines, das weder den Server noch seine
+  Version nennt. Am Schlüsselaustausch lässt sich weiterhin erkennen, dass es ein Dropbear ist, verborgen wird
+  also die Version, nicht die Software.
 - **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#sicherheitsmodell)).
 - **Bring deine eigenen Zugangsdaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Eine
   Anmeldung läuft als das Konto, mit dem du dich authentifizierst: **root** standardmäßig oder ein
-  Android-Konto mit geringeren Rechten (`shell`, `system`) mit Passwort. Die Anmeldung per Schlüssel funktioniert nur für root. Die WebUI erzwingt eine
-  Mindest-Passwortstärke und speichert ein Passwort nie im Klartext.
+  Android-Konto mit geringeren Rechten (`shell`, `system`) mit Passwort. Die Anmeldung per Schlüssel funktioniert nur für root. Die WebUI verlangt ein
+  Passwort mit mindestens 12 Zeichen und speichert es nie im Klartext.
 - **Dateiübertragung und Synchronisierung eingebaut.** Das Paket liefert `sftp-server`, `scp` und
   `rsync` mit, sodass SFTP, sshfs, GUI-Clients und Backups alle über dieselbe Verbindung laufen.
 - **SSH über USB, ohne ADB.** Schalte USB-Tethering ein und binde den Daemon an die USB-Adresse: dieselbe Sitzung über das Kabel, schneller und stabiler als WLAN bei großen Übertragungen.
@@ -129,8 +129,8 @@ Klartext), kann ein Agent ohne Rätselraten herausfinden, wie er es benutzt.
 > **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und du
 > kannst dich auch mit einem Konto mit geringeren Rechten (`shell`, `system`) anmelden, siehe Warnung
 > unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Zugangsdaten (nicht deinen
-> persönlichen Schlüssel) und beschränke die Bindungen auf Netzwerke, denen du vertraust (loopback oder ein VPN
-> statt des offenen Internets). Um seine Reichweite zu begrenzen, richte ihn auf ein Konto mit geringeren Rechten
+> persönlichen Schlüssel) und beschränke die Bindungen auf Netzwerke, denen du vertraust (eine VPN-Adresse
+> oder loopback, wenn der Agent auf dem Gerät selbst läuft, nie das offene Internet). Um seine Reichweite zu begrenzen, richte ihn auf ein Konto mit geringeren Rechten
 > wie `shell`, das die Passwort-Anmeldung braucht. Lass die Passwort-Authentifizierung andernfalls aus. Das
 > Entfernen eines Schlüssels blockiert neue Anmeldungen, und **Stoppen** in der WebUI schließt auch alle offenen
 > Sitzungen.
@@ -139,7 +139,8 @@ Klartext), kann ein Agent ohne Rätselraten herausfinden, wie er es benutzt.
 
 Flashe das Modul-Zip im KernelSU-, APatch- oder Magisk-Manager (oder über die Kommandozeile mit
 `ksud module install` / `apd module install`) und starte das Gerät neu, denn erst dann aktiviert der Manager das Modul. Öffne
-danach seine **WebUI**, setze den Port und füge deine Schlüssel hinzu.
+danach seine **WebUI**, setze den Port und füge deine Schlüssel hinzu. Magisk hat keine eigene WebUI: Öffne die Seite mit einer App, die
+Modul-WebUIs anzeigt, etwa KsuWebUIStandalone oder WebUI X.
 
 ## Sicherheitsmodell
 
@@ -171,7 +172,7 @@ echten Schutz.
 ### Passwörter
 
 Die Passwort-Anmeldung ist **standardmäßig aus**, weil eine Anmeldung standardmäßig Root ist und Schlüssel weit
-sicherer sind. Wenn du doch ein Passwort setzt, erzwingt die WebUI eine Mindeststärke und speichert nur
+sicherer sind. Wenn du doch ein Passwort setzt, verlangt die WebUI mindestens 12 Zeichen und speichert nur
 einen Hash, nie Klartext.
 
 ## Build
@@ -187,17 +188,17 @@ Binaries werden lokal mit `scripts/build.sh` neu gebaut und committet, mit ihren
 
 ## Inkrementelle Updates (VDLU)
 
-VD Dropbear liefert die **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)**-Engine mit (eingebettet in `vdlu/`): das Modul aktualisiert sich selbst, indem es nur die geänderten Dateien lädt (inhaltsadressierte Blobs + eine signierte `manifest.json`), statt das ganze `.zip` erneut herunterzuladen. **Hardened**-Profil: die ed25519-Signatur ist verpflichtend und Downgrades werden blockiert, das vollständige `.zip` bleibt als Fallback gültig.
+VD Dropbear liefert die **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)**-Engine mit (eingebettet in `module/vdlu/`): das Modul aktualisiert sich selbst, indem es nur die geänderten Dateien lädt (inhaltsadressierte Blobs + eine signierte `manifest.json`), statt das ganze `.zip` erneut herunterzuladen. **Hardened**-Profil: die ed25519-Signatur ist verpflichtend und Downgrades werden blockiert, das vollständige `.zip` bleibt als Fallback gültig.
 
 - **Standardmäßig aktiv:** Die Engine prüft den signierten Feed und installiert das Geänderte beim Booten (im Hintergrund, ohne den Boot je zu blockieren) und wenn du die WebUI öffnest. Beide Schalter findest du im Tab **Aktualisierungen**.
 - **LIVE** (kein Reboot): Dateien werden direkt ersetzt. Ein No-op, wenn kein Feed erreichbar ist.
-- **Status** in `/data/adb/<module>/vdlu/`, außerhalb des Moduls, sodass er einen Reflash übersteht.
+- **Status** in `/data/adb/vddropbear/vdlu/`, außerhalb des Moduls, sodass er einen Reflash übersteht.
 - **WebUI:** ein Panel **Aktualisierungen** mit Fortschritts-Toast und Abbrechen, einer Netzwerkrichtlinie und einem stillen Modus.
 
 ## Dokumentation
 
 <!-- vd-docs -->
-- **[Wiki](https://github.com/VD171/VD-dropbear/wiki/de-Home)**: die vollständige Dokumentation, online durchsuchbar.
+- **[Wiki](https://github.com/VD171/VD-dropbear/wiki/de-Home)**: die vollständige Dokumentation, online einsehbar.
 - **[Benutzerhandbuch](https://github.com/VD171/VD-dropbear/wiki/de-USER-GUIDE)**: Installation, Schlüssel, Passwörter, Verbinden, Dateiübertragung, BFU/AFU.
 - **[Konfiguration](https://github.com/VD171/VD-dropbear/wiki/de-CONFIGURATION)**: jede Einstellung, mit Standardwerten.
 - **[Architektur](https://github.com/VD171/VD-dropbear/wiki/de-ARCHITECTURE)** und **[Dateistruktur](https://github.com/VD171/VD-dropbear/wiki/de-FILE-STRUCTURE)**: wie Modul und Daemon funktionieren und wo alles liegt.
@@ -246,7 +247,7 @@ gelinkt).
 ## Marken
 
 VD Dropbear ist ein unabhängiges, inoffizielles Projekt, weder mit Dritten verbunden noch von ihnen
-unterstützt. „Android" ist eine Marke von Google LLC. „SSH" ist eine eingetragene Marke von SSH
+unterstützt. „Android“ ist eine Marke von Google LLC. „SSH“ ist eine eingetragene Marke von SSH
 Communications Security. VD Dropbear läuft vollständig auf deinem Gerät.
 
 ## Schlagwörter

@@ -56,7 +56,7 @@ Cho phép bất kỳ tổ hợp nào, các bind được chọn sẽ được g�
 
 | Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Chỉ lắng nghe trên `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Lắng nghe trên `127.0.0.1` / `::1`. Nếu chỉ bật mục này, không máy nào khác kết nối được, nhưng mọi ứng dụng trên thiết bị vẫn kết nối được. |
 | `LISTEN_ALL` | `0` | Lắng nghe trên mọi giao diện (`0.0.0.0` / `::`), phơi bày thiết bị. |
 | `LISTEN_IPV4` | `1` | Bao gồm các bind IPv4. |
 | `LISTEN_IPV6` | `1` | Bao gồm các bind IPv6. |
@@ -64,7 +64,7 @@ Cho phép bất kỳ tổ hợp nào, các bind được chọn sẽ được g�
 
 Khi khởi động, một địa chỉ chưa tồn tại (ví dụ Wi-Fi vẫn đang kết nối) sẽ được chính daemon gắn ngay khi nó xuất hiện, dù daemon đang chờ địa chỉ đó để khởi chạy hay đã chạy trên các địa chỉ khác. Sau khi khởi chạy bằng tay, trạng thái hiển thị những địa chỉ mà nó không lắng nghe được: hãy khởi động lại daemon khi các địa chỉ đó đã có.
 
-> **SSH qua USB (không wifi, không ADB).** Bật **chia sẻ kết nối USB** trên điện thoại và thêm địa chỉ USB của nó (thường là `192.168.42.129`) vào `LISTEN_ADDRESSES`, với `LISTEN_ALL` tắt. Khi đó daemon chỉ truy cập được qua cáp, thường nhanh và ổn định hơn không dây cho các lần truyền lớn. Địa chỉ được bind khi daemon khởi động, nên hãy bật chia sẻ kết nối trước, rồi nhấn **Lưu và khởi động lại**.
+> **SSH qua USB (không wifi, không ADB).** Bật **chia sẻ kết nối USB** trên điện thoại và thêm địa chỉ USB của nó (xem bằng `ip addr`, các phiên bản Android mới thay đổi địa chỉ này) vào `LISTEN_ADDRESSES`, với `LISTEN_ALL` tắt. Khi đó daemon chỉ truy cập được qua cáp, thường nhanh và ổn định hơn không dây cho các lần truyền lớn. Địa chỉ được bind khi daemon khởi động, nên hãy bật chia sẻ kết nối trước, rồi nhấn **Lưu và khởi động lại**.
 
 ## Nhận dạng
 
@@ -88,7 +88,7 @@ Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: m�
 | Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell đăng nhập (đường dẫn tuyệt đối). Để trống thì dùng mặc định của tài khoản. |
-| `HOME_DIR` | `/data/adb` | `HOME` và thư mục khởi đầu của phiên (đường dẫn tuyệt đối). Để trống thì dùng home của root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` và thư mục khởi đầu của phiên (đường dẫn tuyệt đối). Để trống thì dùng home của root (`/`). Chỉ root mới vào được thư mục mặc định. |
 | `PASS_ENV` | `1` | Truyền môi trường nền tảng của daemon (`BOOTCLASSPATH`, v.v.) cho các phiên đăng nhập, cần cho các công cụ thao tác root chạy qua SSH mà gọi đến framework Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Môi trường bổ sung, `'K=V;K2=V2'` (cần bật `PASS_ENV`). Mục nào không có dạng `NAME=value` sẽ bị bỏ qua. Các tên bắt đầu bằng `DROPBEAR_` bị bỏ qua. |
 | `IDLE_TIMEOUT` | `0` | Ngắt kết nối sau N giây không hoạt động. `0` vô hiệu hóa. |
@@ -111,6 +111,9 @@ Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: m�
 
 > **RSA đã bị loại bỏ khỏi các loại host key**: chữ ký `ssh-rsa` (SHA-1) cũ không an toàn, và `ed25519` và `ECDSA` hiện đại, mạnh hơn và nhanh hơn nhiều.
 
+> **Host key `ecdsa` do một phiên bản trước v1.17 tạo ra** đến từ một Dropbear có lỗi trong cách sinh loại khóa này
+> (CVE-2026-146431). Hãy xóa `hostkey_ecdsa` khỏi kho bí mật và khởi động lại daemon để có khóa mới.
+
 ## Kho bí mật
 
 Không được cấu hình ở đây, được xác định từ `START_IN_BFU`:
@@ -129,12 +132,17 @@ Thẻ **Cập nhật** giữ các thiết lập riêng trong `/data/adb/vddropbe
 | Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Kiểm tra bản cập nhật và cài đặt chúng khi mở WebUI. |
-| `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại vẫn được hoàn tất. |
+| `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại hoặc bị gián đoạn vẫn được hoàn tất. |
 | `silent_update` | `0` | Không hiển thị thanh khởi động lại. |
 | `boot_retry_interval` | `30` | Số giây giữa các lần thử khi thiết bị khởi động lúc ngoại tuyến. |
 | `boot_retry_minutes` | `1440` | Thử lại trong bao lâu. `0` tắt việc thử lại. |
-| `net_policy` | `any` | Mạng được phép dùng để tải xuống: `any`, `wifi` hoặc `mobile`. |
+| `net_policy` | `any` | Mạng được phép dùng để tải xuống: `any`, `wifi` hoặc `mobile`. Lần kiểm tra nhỏ để tìm phiên bản mới chạy trên mọi mạng. |
 | `source` | feed công khai | Nơi đọc feed đã ký. |
+| `channel` | `stable` | Kênh phát hành của feed. Chỉ có `stable`. |
+| `profile` | `hardened` | Bắt buộc có chữ ký và chặn hạ cấp. Hãy để nguyên. |
+
+Trình cập nhật không bao giờ thay đổi các tệp của chính nó (thư mục `vdlu/` của mô-đun): engine hoặc khóa ký mới chỉ đến khi cài `.zip`.
+Tệp nhị phân mới của daemon có hiệu lực ở lần khởi động lại daemon tiếp theo.
 
 Đặt cả hai khóa `auto_` thành `0` thì mô-đun không thực hiện yêu cầu mạng nào trừ khi bạn nhấn một nút.
 

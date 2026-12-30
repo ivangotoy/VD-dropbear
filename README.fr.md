@@ -72,7 +72,7 @@ rooté : pour obtenir un shell, vous devez l'annoncer.
 
 VD Dropbear est l'alternative privée. Sur un appareil rooté, il vous donne un vrai serveur SSH : shell
 root, SFTP et rsync sur le réseau, sans le signe révélateur `adb_enabled`, sans drapeau de débogage
-USB, avec une bannière de version qui ne révèle rien, et avec des identifiants que vous contrôlez.
+USB, avec une bannière qui masque la version, et avec des identifiants que vous contrôlez.
 Votre accès reste le vôtre, au lieu d'un drapeau « je suis en cours de débogage » lisible globalement
 que tout ce qui se trouve sur l'appareil peut lire.
 
@@ -91,14 +91,14 @@ que tout ce qui se trouve sur l'appareil peut lire.
   - redirection de ports locale / distante et gateway ports (tout **désactivé** par défaut)
   - type de clé d'hôte (ed25519 / ecdsa)
 - **Bannière de version masquée.** Le protocole SSH exige *une* bannière, elle ne peut donc pas être
-  supprimée, mais VD Dropbear la remplace par une bannière qui ne révèle rien, pour que les scanners ne
-  puissent pas identifier précisément le serveur ou la version et lui lancer des attaques ciblant une
-  version connue.
+  supprimée, mais VD Dropbear la remplace par une bannière qui n'indique ni le serveur ni sa
+  version. L'échange de clés permet encore de reconnaître un Dropbear, cela masque donc la version, pas le
+  logiciel.
 - **Secrets stockés judicieusement** (voir [Modèle de sécurité](#modèle-de-sécurité)).
 - **Apportez vos propres identifiants.** Ajoutez des clés autorisées et des comptes à mot de passe. Une
   connexion s'exécute en tant que le compte avec lequel vous vous authentifiez : **root** par défaut, ou un
-  compte Android de moindre privilège (`shell`, `system`) avec un mot de passe. La connexion par clé ne fonctionne que pour root. La WebUI impose une force minimale de mot de
-  passe et ne stocke jamais un mot de passe en clair.
+  compte Android de moindre privilège (`shell`, `system`) avec un mot de passe. La connexion par clé ne fonctionne que pour root. La WebUI demande un mot de passe d'au moins 12 caractères
+  et ne le stocke jamais en clair.
 - **Transfert et synchronisation de fichiers intégrés.** Le paquet livre `sftp-server`, `scp` et
   `rsync`, de sorte que SFTP, sshfs, les clients graphiques et les sauvegardes fonctionnent tous par
   la même connexion.
@@ -129,8 +129,8 @@ prévisibles et un état en texte clair), un agent peut découvrir comment l'uti
 > **Root par défaut, alors traitez-le comme du root.** Une connexion par défaut arrive en root, et vous
 > pouvez aussi vous connecter avec un compte de moindre privilège (`shell`, `system`), voir
 > l'avertissement ci-dessous. Quand vous confiez l'accès à un agent, donnez-lui son propre identifiant
-> (pas votre clé personnelle) et limitez les binds aux réseaux auxquels vous faites confiance (loopback ou un VPN
-> plutôt que l'internet ouvert). Pour limiter sa portée, pointez-le vers un compte de moindre privilège comme
+> (pas votre clé personnelle) et limitez les binds aux réseaux auxquels vous faites confiance (une adresse
+> VPN, ou loopback quand l'agent tourne sur l'appareil lui-même, jamais l'internet ouvert). Pour limiter sa portée, pointez-le vers un compte de moindre privilège comme
 > `shell`, qui exige la connexion par mot de passe. Sinon, laissez l'authentification par mot de passe
 > désactivée. Retirer une clé bloque les nouvelles connexions, et **Arrêter** dans la WebUI ferme aussi toutes
 > les sessions ouvertes.
@@ -139,7 +139,8 @@ prévisibles et un état en texte clair), un agent peut découvrir comment l'uti
 
 Flashez le zip du module dans le gestionnaire KernelSU, APatch ou Magisk (ou en ligne de commande avec
 `ksud module install` / `apd module install`) et redémarrez, car c'est à ce moment que le gestionnaire l'active. Ouvrez
-ensuite sa **WebUI**, réglez le port et ajoutez vos clés.
+ensuite sa **WebUI**, réglez le port et ajoutez vos clés. Magisk n'a pas de WebUI propre : ouvrez la page avec une application qui
+héberge les WebUI des modules, comme KsuWebUIStandalone ou WebUI X.
 
 ## Modèle de sécurité
 
@@ -170,7 +171,7 @@ que réimplémenter CE). Cela donnerait un faux sentiment de sécurité, pas une
 ### Mots de passe
 
 La connexion par mot de passe est **désactivée par défaut**, car une connexion est root par défaut et les clés
-sont bien plus sûres. Quand vous définissez malgré tout un mot de passe, la WebUI impose une force minimale
+sont bien plus sûres. Quand vous définissez malgré tout un mot de passe, la WebUI demande au moins 12 caractères
 et ne stocke qu'un hachage, jamais de texte en clair.
 
 ## Compilation
@@ -186,11 +187,11 @@ leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assemb
 
 ## Mises à jour incrémentielles (VDLU)
 
-VD Dropbear embarque le moteur **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (intégré dans `vdlu/`) : le module se met à jour lui-même en ne récupérant que les fichiers modifiés (blobs adressés par contenu + un `manifest.json` signé), au lieu de retélécharger tout le `.zip`. Profil **Hardened** : la signature ed25519 est obligatoire et les downgrades sont bloqués, le `.zip` complet reste valide comme solution de repli.
+VD Dropbear embarque le moteur **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (intégré dans `module/vdlu/`) : le module se met à jour lui-même en ne récupérant que les fichiers modifiés (blobs adressés par contenu + un `manifest.json` signé), au lieu de retélécharger tout le `.zip`. Profil **Hardened** : la signature ed25519 est obligatoire et les downgrades sont bloqués, le `.zip` complet reste valide comme solution de repli.
 
 - **Activé par défaut :** il vérifie le flux signé et installe ce qui a changé au démarrage (en arrière-plan, sans jamais le bloquer) et quand vous ouvrez la WebUI. Les deux interrupteurs se trouvent dans l'onglet **Mises à jour**.
 - **LIVE** (sans redémarrage) : les fichiers sont remplacés sur place. Un no-op quand aucun flux n'est joignable.
-- **État** dans `/data/adb/<module>/vdlu/`, hors du module, pour qu'il survive à un reflash.
+- **État** dans `/data/adb/vddropbear/vdlu/`, hors du module, pour qu'il survive à un reflash.
 - **WebUI :** un panneau **Mises à jour** avec un toast de progression et une annulation, une politique réseau et un mode silencieux.
 
 ## Documentation

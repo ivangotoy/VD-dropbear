@@ -33,34 +33,47 @@
 ## ในที่เก็บโค้ด
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # โมดูลที่ติดตั้งได้
+│   ├── module.prop        # id, ชื่อ, เวอร์ชัน
+│   ├── service.sh         # จุดเริ่มต้นตอนบูต (นโยบายการเริ่ม BFU/AFU)
+│   ├── action.sh          # ปุ่ม Action ของตัวจัดการ: เริ่มเดมอนหรือรายงานสถานะ
+│   ├── customize.sh       # การตั้งค่าตอนติดตั้ง
+│   ├── uninstall.sh       # หยุดเดมอนเมื่อถอนการติดตั้ง
+│   ├── sepolicy.rule      # กฎ SELinux (ไม่จำเป็นต้องมี, มีเอกสารกำกับ)
+│   ├── update.json        # ข้อมูลเวอร์ชันสำหรับการตรวจหาอัปเดตของตัวจัดการ
+│   ├── common/
+│   │   ├── vddropbear.sh  # ไลบรารีหลัก (คอนฟิก, ที่เก็บความลับ, เดมอน, argv)
+│   │   ├── vddb-webui.sh  # แบ็กเอนด์ WebUI (คำสั่งที่หน้าเว็บเรียกใช้)
+│   │   └── config.default # คอนฟิกเริ่มต้นที่มาพร้อม (มีเอกสารกำกับ)
+│   ├── webroot/
+│   │   ├── index.html     # WebUI
+│   │   ├── scripts.js     # ลอจิกของหน้าเว็บ
+│   │   ├── styles.css     # สไตล์ของหน้าเว็บ
+│   │   ├── lang/          # ข้อความของอินเทอร์เฟซ, หนึ่งไฟล์ต่อภาษา
+│   │   ├── vdlu-i18n/     # ข้อความของแผงอัปเดต, หนึ่งไฟล์ต่อภาษา
+│   │   └── assets/        # โลโก้
+│   ├── bin/<abi>/         # ไบนารี SSH ที่คอมมิตไว้ (CI บิลด์ใหม่เพื่อพิสูจน์ว่าทำซ้ำได้)
+│   ├── vdlu/              # เอนจินตัวอัปเดต, ตัวตรวจสอบ และคีย์ที่เชื่อถือได้
+│   ├── licenses/          # สัญญาอนุญาตของไบนารีที่รวมมา
+│   ├── .vd/               # การตรวจสอบความสมบูรณ์ที่รันเมื่อแฟลช zip
+│   └── META-INF/          # สตับตัวติดตั้ง Magisk/KSU
+├── patches/               # แพตช์ที่ตรวจสอบได้เทียบกับ upstream Dropbear + localoptions.h
+├── scripts/
+│   ├── build.sh           # บิลด์เดมอนสำหรับทุก ABI
+│   ├── build-bundles.sh   # บิลด์ sftp-server, scp, rsync สำหรับทุก ABI
+│   ├── preflight.sh       # การตรวจสอบที่ต้องผ่านก่อนออกรีลีส
+│   └── repack-baseline.sh # แพ็กและเซ็นไฟล์ manifest ของตัวอัปเดต
+├── tools/
+│   ├── webui-test.py      # การทดสอบ WebUI ในเบราว์เซอร์
+│   ├── rollback-test.sh   # การทดสอบการย้อนกลับการตั้งค่าและการลองใหม่ตอนบูต
+│   └── screenshots/       # ตัวสร้างภาพหน้าจอของ WebUI
+├── docs/                  # เอกสาร (โฟลเดอร์นี้) + ไดเรกทอรีย่อยต่อภาษา
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # การตรวจสอบและตัวสร้างที่ CI ใช้
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # แท็ก upstream Dropbear ที่ปักหมุดไว้
 ```
 
 ## ขณะรันไทม์ (บนอุปกรณ์ ไม่ใช่ในที่เก็บโค้ด)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # คอนฟิกที่ใช้งานจริงซึ่งคุณ (หรือ WebUI) แก้ไข
 ├── config.good         # การกำหนดค่าล่าสุดที่เริ่มได้
+├── config.failed       # การกำหนดค่าล่าสุดที่ถูกปฏิเสธ แยกเก็บไว้
 ├── bin/                # ลิงก์ไปยังเครื่องมือที่รวมมาสำหรับ ABI นี้
 ├── state/daemon.log    # ล็อกของเดมอน
 ├── vdlu/               # การตั้งค่าและสถานะของตัวอัปเดต
@@ -82,7 +96,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 
 การกำหนดค่าขณะรันไทม์และความลับจะถูกเก็บไว้โดยเจตนาเมื่อคุณถอนการติดตั้ง ดังนั้นการติดตั้งใหม่
-จะคงการตั้งค่าและคีย์ของคุณไว้ หากต้องการล้างมัน ให้ลบไดเรกทอรีเหล่านั้นด้วยมือบันทึกของเดมอนและไฟล์ทำงานของตัวอัปเดต (ไฟล์ที่ดาวน์โหลด สำเนาสำหรับย้อนกลับ) จะถูกลบ ส่วนการตั้งค่าของตัวอัปเดตเองจะยังอยู่
+จะคงการตั้งค่าและคีย์ของคุณไว้ หากต้องการล้างมัน ให้ลบไดเรกทอรีเหล่านั้นด้วยมือ บันทึกของเดมอนและไฟล์ทำงานของตัวอัปเดต (ไฟล์ที่ดาวน์โหลด สำเนาสำหรับย้อนกลับ) จะถูกลบ ส่วนการตั้งค่าของตัวอัปเดตเองจะยังอยู่
 
 <!-- doc-footer -->
 

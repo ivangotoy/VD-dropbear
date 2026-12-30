@@ -116,6 +116,8 @@ of the fleet, so the default scheme applies (no `SCHEME` override):
    Then run `bash scripts/preflight.sh` until it passes, commit the version, the CHANGELOG and
    `baseline.json`, push `main`, and dispatch the release workflow (`release.yml`). Do this before the feed:
    step 4 also checks `module/update.json` on GitHub `main`.
+   To correct the text of a release that is already out, dispatch `refresh-release-notes.yml` with the
+   version and the full highlights text. Never edit it by hand, that puts a person behind the release.
 
 3. Publish `out/manifest.json` and `out/blobs/` to the feed, which is the `source` seeded in
    `config.default`:

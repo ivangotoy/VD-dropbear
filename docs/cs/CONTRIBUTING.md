@@ -36,13 +36,13 @@ posuzují s ohledem na to.
 ## Rozvržení repozitáře
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     instalovatelný modul pro KernelSU / APatch / Magisk (skripty, WebUI, konfigurace, instalátor)
+patches/    sada záplat nad upstreamem Dropbear (jediné změny SSH serveru)
+build/      sem skripty rozbalují zdrojové kódy upstreamu k sestavení (necommituje se)
+scripts/    pomocné skripty pro sestavení a údržbu
+tools/      testy a vývojářské nástroje
+.github/    CI workflow a šablony issue/PR
+docs/       dokumentace (zrcadlí se do wiki)
 ```
 
 ## Sestavení
@@ -51,7 +51,7 @@ Binárka se sestavuje z **upstreamového [mkj/dropbear](https://github.com/mkj/d
 v `patches/`, je commitnutá pod `module/bin/` a CI ji jen kontroluje podle `module/bin/PROVENANCE.json`. Pro lokální sestavení potřebuješ Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # stáhne sledovaný upstream, použije záplaty, sestaví všechna čtyři ABI
 ```
 
 Sada záplat je záměrně minimální a auditovatelná: neutrální/konfigurovatelný identifikační řetězec,
@@ -61,11 +61,12 @@ voleb `authorized_keys`. Nové záplaty prosím udržuj malé, zdokumentované a
 
 ## Pull requesty
 
-- Jedna logická změna na jeden PR, popiš motivaci a bezpečnostní dopad.
-- Drž se stávajícího stylu shellu (POSIX `sh` / Android `mksh`, žádné bashismy).
-- Každý soubor nese krátkou hlavičku SPDX. Zachovej ji.
-- Aktualizuj [`CHANGELOG.md`](../../CHANGELOG.md) u každé reálné změny viditelné pro uživatele.
-- Odesláním PR souhlasíš s licencováním svého příspěvku pod licencí projektu [Apache-2.0](../../LICENSE).
+- Jedna logická změna na jeden PR, popište motivaci a bezpečnostní dopad.
+- Držte se stávajícího stylu shellu (POSIX `sh` / Android `mksh`, žádné bashismy).
+- Každý soubor nese banner projektu s řádkem SPDX. Zachovejte ho a kopírujte ho do nových souborů.
+- Pokud měníte WebUI nebo logiku spouštění, spusťte `python3 tools/webui-test.py` a `sh tools/rollback-test.sh` a přidejte případ pro to, co jste opravili.
+- Aktualizujte [`CHANGELOG.md`](../../CHANGELOG.md) pod `[Unreleased]` u každé reálné změny viditelné pro uživatele.
+- Odesláním PR souhlasíte s licencováním svého příspěvku pod licencí projektu [Apache-2.0](../../LICENSE).
 
 ## Překlady
 

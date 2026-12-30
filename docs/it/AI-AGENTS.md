@@ -44,7 +44,7 @@ ADB si annuncia da solo: `adb_enabled` e `development_settings_enabled` sono leg
 connessione viene registrata e non esiste alcun modo supportato per nascondere che il debug è (o era)
 attivo. Un agente che lavora tramite ADB lascia quella traccia sul dispositivo, leggibile da qualsiasi
 app o SDK antifrode. VD Dropbear è l'alternativa privata: un normale accesso SSH, con credenziali che
-controlli tu e un banner che non rivela nulla.
+controlli tu e un banner che nasconde la versione.
 
 ## Cosa può fare un agente
 
@@ -65,7 +65,7 @@ Questo è root, quindi trattalo come root:
 
 - assegna all'agente una **credenziale propria**, non quella personale;
 - per limitarne la portata, indirizzalo a un account con privilegi inferiori (`shell`): serve un account con password, l'accesso con chiave funziona solo per root;
-- limita i bind alle reti di cui ti fidi: loopback o una VPN anziché l'Internet aperta
+- limita i bind alle reti di cui ti fidi: un indirizzo VPN, o loopback quando l'agente gira sul dispositivo stesso, mai l'Internet aperta
   (vedi [Configurazione](CONFIGURATION.md));
 - altrimenti tieni disattivata l'autenticazione con password, una chiave è revocabile e non viene mai digitata;
 - rimuovere una chiave blocca i nuovi accessi, **Arresta** nella WebUI chiude anche tutte le sessioni aperte;
@@ -75,7 +75,7 @@ Questo è root, quindi trattalo come root:
 
 1. Genera una coppia di chiavi solo per l'agente.
 2. Aggiungi la sua chiave pubblica nella WebUI (**Chiavi autorizzate**).
-3. Fai il bind solo su loopback o sulla tua VPN, su una porta non predefinita.
+3. Fai il bind solo sull'indirizzo VPN del dispositivo (su loopback se l'agente gira sul dispositivo), su una porta non predefinita.
 4. Punta la configurazione SSH dell'agente al dispositivo e lascialo lavorare.
 
 Via USB, senza ADB: attiva il tethering USB e lega all'indirizzo USB per un collegamento solo via cavo, comodo per un agente su un laptop collegato. Vedi la guida utente.

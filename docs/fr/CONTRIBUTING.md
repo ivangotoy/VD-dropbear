@@ -36,13 +36,13 @@ changements sont relus avec cela à l'esprit.
 ## Organisation du dépôt
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     le module installable pour KernelSU / APatch / Magisk (scripts, WebUI, configuration, installateur)
+patches/    le jeu de correctifs appliqué par-dessus Dropbear upstream (les seuls changements du serveur SSH)
+build/      où les scripts extraient les sources upstream pour compiler (non commité)
+scripts/    utilitaires de compilation et de maintenance
+tools/      tests et outils de développement
+.github/    workflows de la CI et modèles d'issue/PR
+docs/       documentation (recopiée dans le wiki)
 ```
 
 ## Compilation
@@ -51,7 +51,7 @@ Le binaire est compilé à partir de **[mkj/dropbear](https://github.com/mkj/dro
 correctifs de `patches/`, commité dans `module/bin/` et seulement vérifié par la CI d'après `module/bin/PROVENANCE.json`. Pour compiler en local, il vous faut le NDK Android :
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # récupère l'upstream suivi, applique les correctifs, compile les quatre ABIs
 ```
 
 Le jeu de correctifs est délibérément minimal et auditable : une chaîne d'identité neutre/configurable,
@@ -64,8 +64,9 @@ documentés et justifiés dans la PR.
 
 - Un changement logique par PR, décrivez la motivation et l'impact sur la sécurité.
 - Respectez le style de shell existant (POSIX `sh` / `mksh` d'Android, pas de bashismes).
-- Chaque fichier porte un court en-tête SPDX. Conservez-le.
-- Mettez à jour [`CHANGELOG.md`](../../CHANGELOG.md) pour tout changement réel et visible par l'utilisateur.
+- Chaque fichier porte la bannière du projet avec sa ligne SPDX. Conservez-la et copiez-la dans les nouveaux fichiers.
+- Si vous modifiez la WebUI ou la logique de démarrage, lancez `python3 tools/webui-test.py` et `sh tools/rollback-test.sh`, et ajoutez un cas pour ce que vous avez corrigé.
+- Mettez à jour [`CHANGELOG.md`](../../CHANGELOG.md) sous `[Unreleased]` pour tout changement réel et visible par l'utilisateur.
 - En soumettant une PR, vous acceptez de licencier votre contribution sous la licence [Apache-2.0](../../LICENSE) du projet.
 
 ## Traductions

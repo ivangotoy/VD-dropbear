@@ -158,7 +158,7 @@ statiques. Cela compte, et cela a été appris à la dure, **sur un vrai apparei
 
 Leçon pour tester : **`qemu-aarch64` (qemu-user) n'est pas un smoke test valide** ici (il fait aussi un
 segfault sur ces binaires), et une compilation+liaison réussie non plus. **Exécutez le binaire sur un
-vrai appareil Android arm64.** (Cela a été validé exactement ainsi : le démon a été lancé sur un port alternatif sur un appareil vivant et une connexion
+vrai appareil Android arm64.** (Cela a été validé exactement ainsi : le démon a été lancé sur un port alternatif sur un appareil en service et une connexion
 par mot de passe a été confirmée comme réussie, un mauvais mot de passe étant rejeté.)
 
 ## Pas de flag `-E`

@@ -90,7 +90,7 @@ Ještě než se spustí jakýkoli kód, Dropbear odmítne sestavení:
 
 S nedefinovaným `HAVE_CRYPT` (vždy, na bionicu) a zapnutou autentizací heslem je tohle tvrdý `#error`.
 Protože náš ověřovač nikdy nevolá `crypt()`, záplata `0003` **tuto kontrolu odstraňuje**. (Ponechává
-nedotčenou kontrolu „musí být zapnutá alespoň jedna metoda autentizace".)
+nedotčenou kontrolu „musí být zapnutá alespoň jedna metoda autentizace“.)
 
 ### 3. past libtomcrypt: PBKDF2 je z kompilace *vynecháno*
 

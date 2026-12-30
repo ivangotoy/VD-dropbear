@@ -59,7 +59,7 @@ loopback rather than every interface.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Listen on `127.0.0.1` / `::1` only. |
+| `LISTEN_LOOPBACK` | `1` | Listen on `127.0.0.1` / `::1`. Alone, no other machine can connect, and every app on the device still can. |
 | `LISTEN_ALL` | `0` | Listen on every interface (`0.0.0.0` / `::`), exposes the device. |
 | `LISTEN_IPV4` | `1` | Include IPv4 binds. |
 | `LISTEN_IPV6` | `1` | Include IPv6 binds. |
@@ -68,7 +68,7 @@ loopback rather than every interface.
 At boot, an address that does not exist yet (Wi-Fi still connecting, for example) is bound by the daemon itself once it appears, whether the daemon was waiting for it to start or was already running on its other addresses. After a start by hand, the status shows the addresses it could not listen on: restart the daemon once they exist.
 
 > **SSH over USB (no wifi, no ADB).** Turn on the phone's **USB tethering** and add its USB address
-> (usually `192.168.42.129`) to `LISTEN_ADDRESSES`, with `LISTEN_ALL` off. The daemon is then reachable
+> (see it with `ip addr`, newer Android versions change it) to `LISTEN_ADDRESSES`, with `LISTEN_ALL` off. The daemon is then reachable
 > only through the cable, which is typically faster and steadier than wireless for large transfers.
 > The address is bound when the daemon starts, so turn tethering on first, then **Save & restart**.
 
@@ -94,7 +94,7 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Login shell (absolute path). Blank = account default. |
-| `HOME_DIR` | `/data/adb` | Session `HOME` and starting directory (absolute path). Blank = root's home (`/`). |
+| `HOME_DIR` | `/data/adb` | Session `HOME` and starting directory (absolute path). Blank = root's home (`/`). Only root can enter the default one. |
 | `PASS_ENV` | `1` | Pass the daemon's platform environment (`BOOTCLASSPATH` etc.) to login sessions, needed by root-ops tools run over SSH that shell out to the Android framework (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Extra environment, `'K=V;K2=V2'` (needs `PASS_ENV` on). An entry that is not `NAME=value` is skipped. Names starting with `DROPBEAR_` are ignored. |
 | `IDLE_TIMEOUT` | `0` | Disconnect after N idle seconds. `0` disables. |
@@ -117,6 +117,9 @@ A login runs as the account you authenticate as. Keys log in as **root** only: t
 
 > **RSA was dropped as a host-key type**: its legacy `ssh-rsa` (SHA-1) signatures are insecure, and `ed25519` and `ECDSA` are modern, much stronger and faster.
 
+> **An `ecdsa` host key made by a version before v1.17** came from a Dropbear with a flaw in how it generated them
+> (CVE-2026-146431). Delete `hostkey_ecdsa` from the secret store and restart to get a new one.
+
 ## The secret store
 
 Not configured here, resolved from `START_IN_BFU`:
@@ -137,12 +140,17 @@ The **Updates** tab keeps its own settings in `/data/adb/vddropbear/vdlu/config`
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Check for updates, and install them, when the WebUI opens. |
-| `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot is still finished. |
+| `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot, or was interrupted, is still finished. |
 | `silent_update` | `0` | Do not show the reboot bar. |
 | `boot_retry_interval` | `30` | Seconds between tries when the device boots offline. |
 | `boot_retry_minutes` | `1440` | How long to keep trying. `0` disables the retry. |
-| `net_policy` | `any` | Network allowed for downloads: `any`, `wifi` or `mobile`. |
+| `net_policy` | `any` | Network allowed for downloads: `any`, `wifi` or `mobile`. The small check for a new version runs on any network. |
 | `source` | the public feed | Where the signed feed is read from. |
+| `channel` | `stable` | Release channel of the feed. Only `stable` exists. |
+| `profile` | `hardened` | Signature required and downgrades blocked. Leave it as it is. |
+
+The updater never changes its own files (the `vdlu/` folder of the module): a new engine or signing key arrives only by installing the `.zip`.
+A new daemon binary takes effect at the next restart of the daemon.
 
 Set both `auto_` keys to `0` and the module makes no network request unless you press a button.
 

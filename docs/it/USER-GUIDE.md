@@ -41,7 +41,8 @@ prima del primo sblocco (BFU).
 
 Flasha lo zip del modulo nel manager **KernelSU**, **APatch** o **Magisk** (oppure da una shell con
 `ksud module install` / `apd module install`) e riavvia, perché è allora che il manager lo attiva. Poi
-apri la **WebUI** del modulo.
+apri la **WebUI** del modulo. Magisk non ha una WebUI propria: apri la pagina con un'app che ospita le WebUI dei moduli,
+come KsuWebUIStandalone o WebUI X.
 
 ## 2. Aggiungi una chiave (consigliato)
 
@@ -52,7 +53,7 @@ Per generare una chiave sul tuo computer, se non ne hai una:
 
 ```sh
 ssh-keygen -t ed25519 -C "you@host"
-cat ~/.ssh/id_ed25519.pub     # paste this into the WebUI
+cat ~/.ssh/id_ed25519.pub     # incolla questo nella WebUI
 ```
 
 ## 3. Oppure imposta una password
@@ -65,12 +66,12 @@ browser con PBKDF2, la password stessa non lascia mai la pagina.
 ## 4. Scegli una porta e dove ascoltare
 
 Sotto **Impostazioni**, imposta la **Porta** e scegli i bind. Per impostazione predefinita VD Dropbear
-ascolta solo su **loopback**, per raggiungerlo dalla tua LAN o da una VPN, abilita le interfacce che
-vuoi. Evita **Ascolta su tutte le interfacce** a meno che tu non comprenda l'esposizione.
+ascolta solo su **loopback**, che nessun'altra macchina può raggiungere. Per la tua LAN o una VPN, aggiungi l'indirizzo che il
+dispositivo ha lì a **Bind aggiuntivi**. Evita **Ascolta su tutte le interfacce** a meno che tu non comprenda l'esposizione.
 
 Premi **Salva e riavvia** per applicare. Le sessioni SSH aperte sopravvivono a un riavvio del daemon. Se il
 daemon non riesce ad avviarsi con la nuova porta o i nuovi indirizzi, torna in ascolto sugli ultimi che funzionavano, con
-le opzioni di accesso più restrittive tra le vecchie e le nuove, e la WebUI lo segnala.
+le opzioni di password e di forwarding più restrittive tra le vecchie e le nuove, e la WebUI lo segnala.
 
 ## 5. Connetti
 
@@ -89,7 +90,7 @@ tutti sulla stessa connessione.
 Per trasferimenti più veloci e stabili, senza alcuna rete di mezzo, raggiungi il daemon tramite il cavo USB usando il **tethering USB**, senza ADB né debug USB:
 
 1. Collega il cavo, poi sul telefono attiva il **tethering USB** (Impostazioni -> Rete -> Hotspot e tethering).
-2. Il telefono entra in una piccola rete solo-USB, di solito a `192.168.42.129`.
+2. Il telefono entra in una piccola rete solo-USB. Trova il suo indirizzo con `ip addr`: le versioni più vecchie di Android usano sempre `192.168.42.129`, quelle più recenti ne scelgono un altro ogni volta.
 3. Con il tethering ancora attivo, torna al passo 4 qui sopra, aggiungi quell'indirizzo al campo **Bind aggiuntivi** (`LISTEN_ADDRESSES`) e lascia **tutte le interfacce** disattivato, così il daemon risponde solo tramite il cavo.
 
 Poi connettiti all'indirizzo USB invece che a quello wireless:
@@ -99,13 +100,13 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-Se `192.168.42.129` non è l'indirizzo sul tuo dispositivo, controlla l'interfaccia USB del telefono con `ip addr`.
+Sostituisci `192.168.42.129` con l'indirizzo mostrato dal tuo dispositivo.
 
 
 ## 6. Prima del primo sblocco (BFU)
 
 Per impostazione predefinita il daemon si avvia solo **dopo** che hai sbloccato il dispositivo una
-volta (AFU), perché i suoi segreti risiedono sullo storage credential-encrypted. Se hai bisogno di SSH
+volta (AFU), perché i suoi segreti risiedono sullo storage credential-encrypted. Questa protezione richiede un PIN, una sequenza o una password nella schermata di blocco. Se hai bisogno di SSH
 **prima** del primo sblocco (per esempio per sbloccare un dispositivo da remoto dopo un riavvio),
 attiva **Avvia prima del primo sblocco (BFU)**. La WebUI sposta allora le chiavi, le password e la host key sullo
 storage device-encrypted, che è leggibile prima dello sblocco: un compromesso deliberato e documentato.
@@ -145,7 +146,7 @@ la [Configurazione](CONFIGURATION.md) per tutte le chiavi.
 - **Chiave rifiutata.** Verifica che la riga della chiave pubblica sia esattamente quella che il tuo
   client offre, e che il nome utente sia `root`: l'accesso con chiave funziona solo per root.
 - **Non riesco a connettermi da un'altra macchina.** Probabilmente sei ancora in bind solo su loopback:
-  abilita l'interfaccia che ti serve e riavvia.
+  aggiungi l'indirizzo del dispositivo a **Bind aggiuntivi** e premi **Salva e riavvia**.
 - **SFTP/scp fallisce ma la shell funziona.** Gli strumenti di trasferimento file sono compilati per Android 9 e versioni
   successive, e sono disponibili solo per `root`. Lo stato della WebUI mostra l'ABI rilevata.
 

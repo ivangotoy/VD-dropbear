@@ -165,12 +165,12 @@ Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا
 يترجم `scripts/build-bundles.sh` تقاطعيًا أدوات نقل الملفات كملفات ثنائية ديناميكية إلى `module/bin/<abi>/`.
 شغّله مباشرة بعد `build.sh`.
 
-- **rsync** (مع popt + zlib مُضمَّنين) يُترجَم نظيفًا بمجرد أن تُخبر `configure` الخاص به أن bionic لا تملك
+- **‏rsync** (مع popt + zlib مُضمَّنين) يُترجَم نظيفًا بمجرد أن تُخبر `configure` الخاص به أن bionic لا تملك
   `lutimes` (`ac_cv_func_lutimes=no`).
 - **sftp-server** و**scp** يأتيان من **OpenSSH portable**، مبنيّين بـ `--without-openssl` (التعمية
   المدمجة في OpenSSH تكفي لهذين)، مع **zlib** ساكن صغير يبنيه هذا السكربت أولًا.
 
-OpenSSH على Android صعب المراس مثل قصة crypt() أعلاه، لأن `configure` الخاص به يكتشف عدة دوال libc بشكل
+‏OpenSSH على Android صعب المراس مثل قصة crypt() أعلاه، لأن `configure` الخاص به يكتشف عدة دوال libc بشكل
 خاطئ عند الترجمة التقاطعية. يُرمِّز السكربت الإصلاح؛ وللتوثيق، القطع هي:
 
 1. **بذرة ذاكرة مؤقتة لدوال تفتقر إليها bionic** لكن configure يظنّ أنها موجودة، ليُترجَم بدلًا منها نسخ

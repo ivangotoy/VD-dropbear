@@ -44,7 +44,7 @@ ADB kendini ilan eder: `adb_enabled` ve `development_settings_enabled` herkes ta
 bağlantı günlüğe kaydedilir ve hata ayıklamanın açık olduğunu (ya da olmuş olduğunu) gizlemenin
 desteklenen bir yolu yoktur. ADB üzerinden çalışan bir ajan, bu izi cihazda herhangi bir uygulamanın
 veya dolandırıcılık karşıtı SDK'nın okuyabileceği şekilde bırakır. VD Dropbear gizliliğinizi koruyan alternatiftir:
-sizin denetlediğiniz kimlik bilgileriyle ve hiçbir şey açığa vurmayan bir başlık ile sıradan bir SSH
+sizin denetlediğiniz kimlik bilgileriyle ve sürümü gizleyen bir başlık ile sıradan bir SSH
 oturum açması.
 
 ## Bir ajan neler yapabilir
@@ -66,7 +66,8 @@ Bu root'tur, o yüzden ona root gibi davranın:
 
 - ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin;
 - erişimini sınırlamak için onu daha düşük ayrıcalıklı bir hesaba (`shell`) yönlendirin: bunun için parolalı bir hesap gerekir, anahtarla oturum açma yalnızca root için çalışır;
-- bağlamaları güvendiğiniz ağlarla sınırlandırın: açık internet yerine loopback veya bir VPN
+- bağlamaları güvendiğiniz ağlarla sınırlandırın: bir VPN adresi ya da ajan cihazın kendisinde çalışıyorsa
+  loopback, asla açık internet değil
   (bkz. [Yapılandırma](CONFIGURATION.md));
 - aksi hâlde parola kimlik doğrulamasını kapalı tutun, bir anahtar geri alınabilir ve asla yazılmaz;
 - bir anahtarı kaldırmak yeni oturumları engeller, WebUI'deki **Durdur** açık olan tüm oturumları da kapatır;
@@ -76,7 +77,7 @@ Bu root'tur, o yüzden ona root gibi davranın:
 
 1. Yalnızca ajan için bir anahtar çifti oluşturun.
 2. Açık anahtarını WebUI'de ekleyin (**Yetkili anahtarlar**).
-3. Yalnızca loopback'e veya VPN'inize, varsayılan olmayan bir bağlantı noktasında bağlayın.
+3. Yalnızca cihazın VPN adresine (ajan cihazda çalışıyorsa loopback'e), varsayılan olmayan bir bağlantı noktasında bağlayın.
 4. Ajanın SSH yapılandırmasını cihaza yönlendirin ve çalışmasına izin verin.
 
 USB üzerinden, ADB olmadan: USB bağlantı paylaşımını açın ve yalnızca kablo bağlantısı için USB adresine bağlayın, kabloyla bağlı bir dizüstünde çalışan bir ajan için kullanışlıdır. Kullanıcı kılavuzuna bakın.

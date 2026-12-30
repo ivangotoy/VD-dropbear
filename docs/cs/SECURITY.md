@@ -37,9 +37,9 @@ Bezpečnost vašeho zařízení se proto rovná bezpečnosti konfigurace a přih
 serveru. Prosíme:
 
 - **Upřednostňujte veřejné klíče před hesly.** Přihlášení heslem je ve výchozím stavu vypnuté.
-- Pokud heslo použít musíte, zvolte silné. WebUI vynucuje minimum a ukládá pouze hash.
-- **Nevystavujte port do veřejného internetu.** Navažte na loopback nebo důvěryhodnou LAN, nebo se k němu
-  připojujte přes VPN / tunel.
+- Pokud heslo použít musíte, zvolte silné. WebUI vyžaduje alespoň 12 znaků a ukládá pouze hash.
+- **Nevystavujte port do veřejného internetu.** Navažte ho na adresu v důvěryhodné LAN nebo VPN. Loopback je
+  dostupný jen ze samotného zařízení, tam ale každé aplikaci.
 - Pochopte **kompromis BFU**: zapnutí spuštění před odemčením umístí hostitelský klíč a přihlašovací
   údaje na úložiště šifrované zařízením, čitelné dřív, než je zařízení odemčeno. Nechte to vypnuté,
   pokud SSH před odemčením nepotřebujete.
@@ -47,12 +47,13 @@ serveru. Prosíme:
 
 ## Čím VD Dropbear pomáhá
 
-- Neutrální, málo vypovídající banner verze, aby síťové skenery nemohly přesně určit server a verzi.
+- Neutrální banner, který neuvádí ani server, ani jeho verzi. Z výměny klíčů se stále dá poznat, že jde
+  o Dropbear, takže se skrývá verze, ne samotný software.
 - Přihlašovací údaje ve výchozím nastavení na úložišti šifrovaném přihlašovacími údaji (dešifrují se
   až po odemčení).
 - SSH démon neprovádí žádná vlastní síťová volání, žádnou telemetrii, žádnou analytiku. Přírůstkový
   aktualizátor (VDLU) je **ve výchozím stavu zapnutý**: při startu a při otevření WebUI stáhne svůj podepsaný
-  kanál z GitHub Pages a nainstaluje to, co se změnilo. Vypnete to oběma přepínači na kartě **Aktualizace**.
+  kanál z git.digtvbg.com a nainstaluje to, co se změnilo. Vypneš to oběma přepínači na kartě **Aktualizace**.
 
 ## Podporované verze
 

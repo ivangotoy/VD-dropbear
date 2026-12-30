@@ -212,8 +212,8 @@ de volledigheid zijn de onderdelen:
    terug (Android houdt geen GECOS-veld bij). OpenSSH's `pwcopy()` beschermt `pw_passwd` tegen `NULL`
    maar niet `pw_gecos`, dus `sftp-server` bereikt `xstrdup(NULL)` en doet een SIGSEGV bij het starten,
    op het moment dat een sessie opent. (`scp` via het legacy-protocol roept `pwcopy` nooit aan, daarom
-   werkte het terwijl SFTP niet werkte.) De build patcht `pwcopy()` om `pw_gecos` tot `""` samen te
-   voegen.
+   werkte het terwijl SFTP niet werkte.) De build patcht `pwcopy()` om een `NULL` in `pw_gecos` door `""` te
+   vervangen.
 
 De vastgezette versies staan bovenaan `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

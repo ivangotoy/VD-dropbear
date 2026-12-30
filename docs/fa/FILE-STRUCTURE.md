@@ -33,34 +33,47 @@
 ## در مخزن
 
 ```
-module/                     the installable module
-  module.prop               id, name, version
-  service.sh                boot entry (BFU/AFU start policy)
-  action.sh                 manager Action: start the daemon if stopped
-  customize.sh              install-time setup
-  uninstall.sh              stop the daemon on removal
-  .vd/sha256-gate.sh        flash-time check of every file against its .sha256 companion
-  common/
-    vddropbear.sh           core library (config, secret store, daemon, argv)
-    vddb-webui.sh           WebUI backend (the verbs the page drives)
-    config.default          shipped default configuration (documented)
-  webroot/
-    index.html              the WebUI
-    assets/                 logos
-    vdlu.js, vdlu.css       the Updates panel (VDLU updater)
-  bin/<abi>/                committed binaries (sha256 in bin/PROVENANCE.json)
-  vdlu/                     VDLU flashless updater: update.sh (engine), vdlu-verify and verify/<abi>/
-                            (signature check), keyring/ (trusted key), config.default (feed)
-  META-INF/                 Magisk/KSU installer stub
-patches/                    auditable patches vs upstream Dropbear + localoptions.h
-scripts/
-  build.sh                  build the daemon for all ABIs
-  build-bundles.sh          build sftp-server, scp, rsync for all ABIs
-docs/                       documentation (this folder) + per-language subdirs
-.github/workflows/         ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, wiki-sync.yml
-.forgejo/                   this fork's release: module-ci.sh + module-ci.conf (build, release, update.json)
-tests/run.sh                this fork's test suite (POSIX sh)
-UPSTREAM_VERSION            the pinned upstream Dropbear tag
+VD-dropbear/
+├── module/                # ماژول قابل نصب
+│   ├── module.prop        # id، نام، نسخه
+│   ├── service.sh         # ورودی بوت (سیاست آغاز BFU/AFU)
+│   ├── action.sh          # دکمهٔ Action مدیر: دیمون را راه‌اندازی می‌کند یا وضعیتش را گزارش می‌دهد
+│   ├── customize.sh       # راه‌اندازی در زمان نصب
+│   ├── uninstall.sh       # دیمون را هنگام حذف متوقف می‌کند
+│   ├── sepolicy.rule      # قواعد SELinux (نیازی به هیچ‌کدام نیست، مستندشده)
+│   ├── update.json        # اطلاعات نسخه برای بررسی به‌روزرسانی در مدیر
+│   ├── common/
+│   │   ├── vddropbear.sh  # کتابخانهٔ هسته (پیکربندی، انبار راز، دیمون، argv)
+│   │   ├── vddb-webui.sh  # بک‌اند WebUI (فرمان‌هایی که صفحه اجرا می‌کند)
+│   │   └── config.default # پیکربندی پیش‌فرض عرضه‌شده (مستندشده)
+│   ├── webroot/
+│   │   ├── index.html     # همان WebUI
+│   │   ├── scripts.js     # منطق صفحه
+│   │   ├── styles.css     # سبک‌های صفحه
+│   │   ├── lang/          # متن‌های رابط، یک فایل برای هر زبان
+│   │   ├── vdlu-i18n/     # متن‌های پنل به‌روزرسانی‌ها، یک فایل برای هر زبان
+│   │   └── assets/        # لوگوها
+│   ├── bin/<abi>/         # باینری‌های SSH کامیت‌شده (CI برای اثبات بازتولیدپذیری دوباره می‌سازد)
+│   ├── vdlu/              # موتور به‌روزرسان، راستی‌آزما و کلید مورداعتماد آن
+│   ├── licenses/          # مجوزهای باینری‌های همراه
+│   ├── .vd/               # بررسی یکپارچگی که هنگام فلش‌کردن زیپ اجرا می‌شود
+│   └── META-INF/          # استاب نصب‌کنندهٔ Magisk/KSU
+├── patches/               # وصله‌های قابل‌ممیزی در برابر Dropbear upstream + localoptions.h
+├── scripts/
+│   ├── build.sh           # ساخت دیمون برای همهٔ ABIها
+│   ├── build-bundles.sh   # ساخت sftp-server, scp, rsync برای همهٔ ABIها
+│   ├── preflight.sh       # بررسی‌هایی که پیش از ریلیز باید موفق شوند
+│   └── repack-baseline.sh # بسته‌بندی و امضای مانیفست به‌روزرسان
+├── tools/
+│   ├── webui-test.py      # آزمون‌های مرورگری WebUI
+│   ├── rollback-test.sh   # آزمون بازگردانی تنظیمات و تلاش دوباره هنگام بوت
+│   └── screenshots/       # سازندهٔ اسکرین‌شات‌های WebUI
+├── docs/                  # مستندات (همین پوشه) + زیرپوشه‌ها برای هر زبان
+├── .forgejo/              # this fork's release (module-ci.sh, module-ci.conf), VDLU tools and feed
+├── tests/run.sh           # this fork's test suite (POSIX sh)
+├── .github/scripts/       # بررسی‌ها و مولدهای مورد استفادهٔ CI
+├── .github/workflows/     # ci.yml (lint+preflight), release.yml (dispatch -> publish), reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
+└── UPSTREAM_VERSION       # تگ پین‌شدهٔ Dropbear upstream
 ```
 
 ## در زمان اجرا (روی دستگاه، نه در مخزن)
@@ -69,6 +82,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
 ├── config              # پیکربندی زنده‌ای که شما (یا WebUI) ویرایش می‌کنید
 ├── config.good         # آخرین پیکربندی‌ای که شروع شده
+├── config.failed       # آخرین پیکربندی‌ای که رد شده و کنار گذاشته شده
 ├── bin/                # پیوندها به ابزارهای همراه برای این ABI
 ├── state/daemon.log    # لاگ دیمون
 ├── vdlu/               # تنظیمات و وضعیت به‌روزرسان

@@ -35,13 +35,13 @@
 ## 저장소 구성
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     설치 가능한 KernelSU / APatch / Magisk 모듈 (스크립트, WebUI, 설정, 설치 프로그램)
+patches/    upstream Dropbear 위에 적용되는 패치 세트 (SSH 서버에 대한 유일한 변경)
+build/      스크립트가 빌드를 위해 upstream 소스를 푸는 곳 (커밋되지 않음)
+scripts/    빌드 및 유지 관리 도우미
+tools/      테스트 및 개발자 도구
+.github/    CI 워크플로와 이슈/PR 템플릿
+docs/       문서 (위키에 미러링됨)
 ```
 
 ## 빌드
@@ -49,7 +49,7 @@ docs/       documentation (mirrored to the wiki)
 바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** 에 `patches/` 의 패치를 더해 빌드하며, `module/bin/` 아래에 커밋되고 CI는 `module/bin/PROVENANCE.json` 과 대조해 확인만 합니다. 로컬에서 빌드하려면 Android NDK가 필요합니다:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # 추적 중인 upstream을 가져와 패치를 적용하고 네 가지 ABI를 모두 빌드
 ```
 
 패치 세트는 의도적으로 최소한이며 감사 가능하게 유지됩니다: 중립적/설정 가능한 신원 문자열, `authorized_keys` 와 비밀번호 파일의 설정 기반 경로, 세션 홈과 로그인 셸 패치, `/system/bin/sh`를 로그인 셸로 허용하는 패치, 그리고 `authorized_keys` 옵션 목록 안의 이스케이프된 따옴표 패치입니다. 새 패치는 작게, 문서화하여, PR에서 정당화해 주십시오.
@@ -58,8 +58,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - PR 하나에 논리적 변경 하나, 동기와 보안 영향을 설명하십시오.
 - 기존 셸 스타일에 맞추십시오(POSIX `sh` / Android `mksh`, bashism 금지).
-- 모든 파일에 짧은 SPDX 헤더가 있습니다. 그대로 유지하십시오.
-- 실제로 사용자에게 보이는 변경은 [`CHANGELOG.md`](../../CHANGELOG.md) 에 갱신하십시오.
+- 모든 파일에 SPDX 줄이 포함된 프로젝트 배너가 있습니다. 그대로 유지하고 새 파일에도 복사하십시오.
+- WebUI나 시작 로직을 변경했다면 `python3 tools/webui-test.py` 와 `sh tools/rollback-test.sh` 를 실행하고, 고친 내용에 대한 케이스를 추가하십시오.
+- 실제로 사용자에게 보이는 변경은 [`CHANGELOG.md`](../../CHANGELOG.md) 의 `[Unreleased]` 아래에 갱신하십시오.
 - PR을 제출함으로써, 귀하의 기여를 프로젝트의 [Apache-2.0](../../LICENSE) 라이선스로 제공하는 데 동의하게 됩니다.
 
 ## 번역

@@ -70,8 +70,8 @@ non esiste un modo supportato per nascondere che ADB è, o è mai stato, attivo.
 anche su un telefono stock e non rootato: per ottenere una shell devi dichiararlo.
 
 VD Dropbear è l'alternativa privata. Su un dispositivo rootato ti dà un vero server SSH: shell root,
-SFTP e rsync sulla rete, senza la traccia `adb_enabled`, senza il flag di debug USB, con un banner di
-versione che non rivela nulla e con credenziali che controlli tu. Il tuo accesso resta tuo, invece di un
+SFTP e rsync sulla rete, senza la traccia `adb_enabled`, senza il flag di debug USB, con un banner
+che nasconde la versione e con credenziali che controlli tu. Il tuo accesso resta tuo, invece di un
 flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque cosa sul dispositivo può leggere.
 
 ## Funzionalità
@@ -83,17 +83,17 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
   - **avvio prima del primo sblocco (BFU) o solo dopo di esso (AFU)**, un singolo interruttore
   - autenticazione a chiave pubblica e/o a password, numero massimo di tentativi di autenticazione
   - shell di login, `HOME`, environment aggiuntivo
-  - idle timeout, keepalive, receive window
+  - timeout di inattività, keepalive, finestra di ricezione
   - port forwarding locale / remoto e gateway ports (tutti **disattivati** di default)
   - tipo di host key (ed25519 / ecdsa)
 - **Banner di versione nascosto.** Il protocollo SSH richiede *un* banner, quindi non può essere rimosso,
-  ma VD Dropbear lo sostituisce con uno privo di informazioni, così gli scanner non possono identificare
-  il server o la versione esatti e puntargli contro attacchi mirati a versioni note.
+  ma VD Dropbear lo sostituisce con uno che non rivela né il server né la sua versione. Lo scambio di
+  chiavi permette comunque di capire che è un Dropbear, quindi questo nasconde la versione, non il software.
 - **Segreti conservati con criterio** (vedi [Modello di sicurezza](#modello-di-sicurezza)).
 - **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Un login viene
   eseguito come l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account
-  Android con privilegi inferiori (`shell`, `system`) con una password. L'accesso con chiave funziona solo per root. La WebUI impone una
-  robustezza minima della password e non memorizza mai una password in chiaro.
+  Android con privilegi inferiori (`shell`, `system`) con una password. L'accesso con chiave funziona solo per root. La WebUI chiede una
+  password di almeno 12 caratteri e non la memorizza mai in chiaro.
 - **Trasferimento e sincronizzazione file integrati.** Il pacchetto include `sftp-server`, `scp` e
   `rsync`, così SFTP, sshfs, client GUI e backup funzionano tutti sulla stessa connessione.
 - **SSH via USB, senza ADB.** Attiva il tethering USB e lega il daemon all'indirizzo USB: la stessa sessione via cavo, più veloce e stabile del wifi per i trasferimenti grandi.
@@ -122,7 +122,8 @@ un agente può scoprire come usarlo senza tirare a indovinare.
 > **Root per impostazione predefinita, quindi trattalo come root.** Un login predefinito entra come root,
 > e puoi anche accedere come un account con privilegi inferiori (`shell`, `system`), vedi
 > l'avviso qui sotto. Quando affidi l'accesso a un agente, dagli una credenziale propria (non la tua
-> chiave personale) e limita i bind alle reti di cui ti fidi (loopback o una VPN anziché l'internet aperta). Per
+> chiave personale) e limita i bind alle reti di cui ti fidi (un indirizzo VPN, o loopback quando l'agente
+> gira sul dispositivo stesso, mai l'internet aperta). Per
 > limitarne la portata, puntalo a un account con privilegi inferiori come `shell`, che richiede il login con
 > password. Altrimenti tieni disattivata l'autenticazione a password. Rimuovere una chiave blocca i nuovi
 > accessi, e **Arresta** nella WebUI chiude anche tutte le sessioni aperte.
@@ -131,7 +132,8 @@ un agente può scoprire come usarlo senza tirare a indovinare.
 
 Flasha lo zip del modulo nel manager KernelSU, APatch o Magisk (o da riga di comando con
 `ksud module install` / `apd module install`) e riavvia, perché è allora che il manager lo attiva. Poi apri la sua
-**WebUI**, imposta la porta e aggiungi le tue chiavi.
+**WebUI**, imposta la porta e aggiungi le tue chiavi. Magisk non ha una WebUI propria: apri la pagina con un'app che
+ospita le WebUI dei moduli, come KsuWebUIStandalone o WebUI X.
 
 ## Modello di sicurezza
 
@@ -161,7 +163,7 @@ un falso senso di sicurezza, non una protezione reale.
 ### Password
 
 Il login con password è **disattivato di default**, perché un login è root per impostazione predefinita e le chiavi sono molto più
-sicure. Quando imposti una password, la WebUI impone una robustezza minima e memorizza solo un hash, mai
+sicure. Quando imposti una password, la WebUI chiede almeno 12 caratteri e memorizza solo un hash, mai
 testo in chiaro.
 
 ## Compilazione
@@ -176,11 +178,11 @@ committati, con il loro sha256 in `module/bin/PROVENANCE.json`, che la CI verifi
 
 ## Aggiornamenti incrementali (VDLU)
 
-VD Dropbear include il motore **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (incorporato in `vdlu/`): il modulo si aggiorna da solo scaricando soltanto i file cambiati (blob indirizzati per contenuto + un `manifest.json` firmato), invece di riscaricare l'intero `.zip`. Profilo **Hardened**: la firma ed25519 è obbligatoria e i downgrade sono bloccati, il `.zip` completo resta valido come fallback.
+VD Dropbear include il motore **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (incorporato in `module/vdlu/`): il modulo si aggiorna da solo scaricando soltanto i file cambiati (blob indirizzati per contenuto + un `manifest.json` firmato), invece di riscaricare l'intero `.zip`. Profilo **Hardened**: la firma ed25519 è obbligatoria e i downgrade sono bloccati, il `.zip` completo resta valido come fallback.
 
 - **Attivo per impostazione predefinita:** controlla il feed firmato e installa ciò che è cambiato al boot (in background, senza mai bloccarlo) e quando apri la WebUI. Entrambi gli interruttori sono nella scheda **Aggiornamenti**.
 - **LIVE** (senza riavvio): i file vengono sostituiti sul posto. Un no-op quando nessun feed è raggiungibile.
-- **Stato** in `/data/adb/<module>/vdlu/`, fuori dal modulo, così sopravvive a un reflash.
+- **Stato** in `/data/adb/vddropbear/vdlu/`, fuori dal modulo, così sopravvive a un reflash.
 - **WebUI:** un pannello **Aggiornamenti** con un toast di avanzamento e annulla, un criterio di rete e una modalità silenziosa.
 
 ## Documentazione

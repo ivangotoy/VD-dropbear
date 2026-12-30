@@ -73,7 +73,7 @@ root: para conseguir una shell, tienes que anunciarlo.
 
 VD Dropbear es la alternativa privada. En un dispositivo con root te da un servidor SSH de verdad:
 shell de root, SFTP y rsync por la red, sin el delator `adb_enabled`, sin la bandera de depuración por
-USB, con un banner de versión que no revela nada y con credenciales que tú controlas. Tu acceso sigue
+USB, con un banner que oculta la versión y con credenciales que tú controlas. Tu acceso sigue
 siendo tuyo, en lugar de una bandera de "me están depurando" legible globalmente que cualquier cosa en
 el dispositivo puede leer.
 
@@ -91,13 +91,13 @@ el dispositivo puede leer.
   - reenvío de puertos local / remoto y gateway ports (todo **desactivado** por defecto)
   - tipo de clave de host (ed25519 / ecdsa)
 - **Banner de versión oculto.** El protocolo SSH exige *un* banner, así que no se puede eliminar, pero
-  VD Dropbear lo sustituye por uno sin información para que los escáneres no puedan identificar con
-  exactitud el servidor ni la versión y dirigirle ataques conocidos para esa versión.
+  VD Dropbear lo sustituye por uno que no revela ni el servidor ni su versión. El intercambio de claves
+  todavía permite saber que es un Dropbear, así que esto oculta la versión, no el software.
 - **Secretos guardados con criterio** (consulta [Modelo de seguridad](#modelo-de-seguridad)).
 - **Trae tus propias credenciales.** Añade claves autorizadas y cuentas con contraseña. Un inicio de
   sesión se ejecuta como la cuenta con la que te autenticas: **root** por defecto, o una cuenta de
-  Android de menor privilegio (`shell`, `system`) con contraseña. El inicio de sesión por clave funciona solo para root. La WebUI exige una fortaleza mínima de contraseña y
-  nunca guarda una contraseña en texto plano.
+  Android de menor privilegio (`shell`, `system`) con contraseña. El inicio de sesión por clave funciona solo para root. La WebUI pide una contraseña de al menos 12 caracteres y
+  nunca la guarda en texto plano.
 - **Transferencia y sincronización de archivos integradas.** El paquete incluye `sftp-server`, `scp` y
   `rsync`, de modo que SFTP, sshfs, los clientes gráficos y las copias de seguridad funcionan todos por
   la misma conexión.
@@ -127,8 +127,8 @@ predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin
 > **Root por defecto, así que trátalo como root.** Un inicio de sesión por defecto entra como root, y
 > también puedes entrar como una cuenta de menor privilegio (`shell`, `system`), consulta la
 > advertencia de abajo. Cuando entregues el acceso a un agente, dale su propia credencial (no tu clave
-> personal) y acota los binds a las redes en las que confías (loopback o una VPN en vez de la internet
-> abierta). Para limitar su alcance, apúntalo a una cuenta de menor privilegio como `shell`, que necesita el
+> personal) y acota los binds a las redes en las que confías (una dirección de VPN, o loopback cuando el agente se
+> ejecuta en el propio dispositivo, nunca la internet abierta). Para limitar su alcance, apúntalo a una cuenta de menor privilegio como `shell`, que necesita el
 > inicio de sesión por contraseña. Si no, mantén la autenticación por contraseña desactivada. Quitar una clave
 > bloquea los nuevos inicios de sesión, y **Detener** en la WebUI también cierra todas las sesiones abiertas.
 
@@ -136,7 +136,8 @@ predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin
 
 Flashea el zip del módulo en el gestor de KernelSU, APatch o Magisk (o desde la línea de comandos con
 `ksud module install` / `apd module install`) y reinicia, que es cuando el gestor lo activa. Luego abre su
-**WebUI**, fija el puerto y añade tus claves.
+**WebUI**, fija el puerto y añade tus claves. Magisk no tiene WebUI propia: abre la página con una app que
+aloje WebUIs de módulos, como KsuWebUIStandalone o WebUI X.
 
 ## Modelo de seguridad
 
@@ -166,8 +167,8 @@ una falsa sensación de seguridad, no una protección real.
 ### Contraseñas
 
 El inicio de sesión por contraseña está **desactivado por defecto**, porque un inicio de sesión es
-root por defecto y las claves son mucho más seguras. Cuando sí estableces una contraseña, la WebUI exige una
-fortaleza mínima y guarda solo un hash, nunca texto plano.
+root por defecto y las claves son mucho más seguras. Cuando sí estableces una contraseña, la WebUI pide al menos
+12 caracteres y guarda solo un hash, nunca texto plano.
 
 ## Compilación
 
@@ -182,11 +183,11 @@ en local con `scripts/build.sh` y se commitean con su sha256 en `module/bin/PROV
 
 ## Actualizaciones incrementales (VDLU)
 
-VD Dropbear incluye el motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (incorporado en `vdlu/`): el módulo se actualiza solo descargando únicamente los archivos que cambiaron (blobs direccionados por contenido + un `manifest.json` firmado), en lugar de volver a descargar el `.zip` completo. Perfil **Hardened**: la firma ed25519 es obligatoria y los downgrades están bloqueados, el `.zip` completo sigue siendo válido como alternativa.
+VD Dropbear incluye el motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** (incorporado en `module/vdlu/`): el módulo se actualiza solo descargando únicamente los archivos que cambiaron (blobs direccionados por contenido + un `manifest.json` firmado), en lugar de volver a descargar el `.zip` completo. Perfil **Hardened**: la firma ed25519 es obligatoria y los downgrades están bloqueados, el `.zip` completo sigue siendo válido como alternativa.
 
 - **Activado por defecto:** comprueba el feed firmado e instala lo que cambió en el arranque (en segundo plano, sin bloquearlo nunca) y cuando abres la WebUI. Los dos interruptores están en la pestaña **Actualizaciones**.
 - **LIVE** (sin reinicio): los archivos se reemplazan en el sitio. Un no-op cuando ningún feed es accesible.
-- **Estado** en `/data/adb/<module>/vdlu/`, fuera del módulo, para que sobreviva a un reflasheo.
+- **Estado** en `/data/adb/vddropbear/vdlu/`, fuera del módulo, para que sobreviva a un reflasheo.
 - **WebUI:** un panel **Actualizaciones** con un toast de progreso y cancelar, una política de red y un modo silencioso.
 
 ## Documentación
@@ -207,7 +208,7 @@ Cada página de la wiki también está traducida a cada idioma del selector de a
 ## Véase también
 
 - **[COPG-VD](https://github.com/VD171/COPG-VD)**: falsificación global de la huella del dispositivo, en todo el dispositivo con alcance por app y una WebUI.
-- **[VDBackup](https://github.com/VD171/VD-Backup)**: copia de seguridad y restauración completa de apps y datos con root, controlada por completo desde una WebUI.
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: copia de seguridad y restauración completas de apps y datos con root, controladas por completo desde una WebUI.
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: tus servicios de Google (RCS, Wallet, atestaciones de Play Integrity), leídos en tu dispositivo mediante root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: un instalador de carga lateral con root sin fricciones para APKs únicos, por lotes y divididos, con un interruptor del verificador de Play Protect y falsificación del origen de instalación.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: un depurador de métodos de dispositivo que lee cada elemento con todos los métodos que pueden leerlo y los compara uno al lado del otro.

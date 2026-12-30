@@ -43,7 +43,7 @@ ADB tự thông báo về mình: `adb_enabled` và `development_settings_enabled
 được ghi nhật ký, và không có cách nào được hỗ trợ để che giấu việc gỡ lỗi đang (hoặc đã) được bật. Một
 tác nhân làm việc qua ADB để lại dấu vết đó trên thiết bị cho bất kỳ ứng dụng hoặc SDK chống gian lận
 nào đọc được. VD Dropbear là lựa chọn riêng tư thay thế: một lần đăng nhập SSH bình thường, với thông
-tin xác thực do bạn kiểm soát và một banner không tiết lộ điều gì.
+tin xác thực do bạn kiểm soát và một banner ẩn phiên bản.
 
 ## Những gì một tác nhân có thể làm
 
@@ -64,7 +64,8 @@ trạng thái ở dạng văn bản thuần), một tác nhân có thể tự t�
 
 - cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn;
 - để giới hạn tầm với của nó, hãy trỏ nó tới một tài khoản có đặc quyền thấp hơn (`shell`): việc đó cần một tài khoản dùng mật khẩu, đăng nhập bằng khóa chỉ hoạt động với root;
-- giới hạn các bind vào những mạng bạn tin cậy: loopback hoặc một VPN thay vì Internet mở
+- giới hạn các bind vào những mạng bạn tin cậy: một địa chỉ VPN, hoặc loopback khi tác nhân chạy ngay
+  trên thiết bị, không bao giờ là Internet mở
   (xem [Cấu hình](CONFIGURATION.md));
 - nếu không thì giữ xác thực bằng mật khẩu tắt, một khóa có thể thu hồi và không bao giờ phải gõ ra;
 - gỡ một khóa sẽ chặn các lần đăng nhập mới, còn **Dừng** trong WebUI đóng luôn mọi phiên đang mở;
@@ -74,7 +75,7 @@ trạng thái ở dạng văn bản thuần), một tác nhân có thể tự t�
 
 1. Tạo một cặp khóa chỉ dành cho tác nhân.
 2. Thêm khóa công khai của nó trong WebUI (**Khóa được ủy quyền**).
-3. Chỉ bind vào loopback hoặc VPN của bạn, trên một cổng không mặc định.
+3. Chỉ bind vào địa chỉ VPN của thiết bị (loopback nếu tác nhân chạy trên thiết bị), trên một cổng không mặc định.
 4. Trỏ cấu hình SSH của tác nhân vào thiết bị và để nó làm việc.
 
 Qua USB, không ADB: bật chia sẻ kết nối USB và bind vào địa chỉ USB để có liên kết chỉ qua cáp, tiện cho một tác nhân trên laptop đã kết nối. Xem hướng dẫn sử dụng.

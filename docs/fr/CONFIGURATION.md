@@ -58,7 +58,7 @@ fait le bind sur loopback plutôt que sur chaque interface.
 
 | Clé | Défaut | Signification |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Écoute uniquement sur `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Écoute sur `127.0.0.1` / `::1`. Seul, il ne permet à aucune autre machine de se connecter, mais toutes les applications de l'appareil le peuvent encore. |
 | `LISTEN_ALL` | `0` | Écoute sur chaque interface (`0.0.0.0` / `::`), expose l'appareil. |
 | `LISTEN_IPV4` | `1` | Inclut les binds IPv4. |
 | `LISTEN_IPV6` | `1` | Inclut les binds IPv6. |
@@ -66,7 +66,7 @@ fait le bind sur loopback plutôt que sur chaque interface.
 
 Au démarrage, une adresse qui n'existe pas encore (le Wi-Fi en cours de connexion, par exemple) est liée par le démon lui-même dès qu'elle apparaît, que le démon l'attende pour démarrer ou qu'il tourne déjà sur ses autres adresses. Après un démarrage manuel, l'état affiche les adresses sur lesquelles il n'a pas pu écouter : redémarrez le démon quand elles existent.
 
-> **SSH par USB (sans wifi, sans ADB).** Activez le **partage de connexion USB** du téléphone et ajoutez son adresse USB (en général `192.168.42.129`) à `LISTEN_ADDRESSES`, avec `LISTEN_ALL` désactivé. Le démon n'est alors accessible que par le câble, ce qui est souvent plus rapide et plus stable que le sans-fil pour les gros transferts. Le bind sur l'adresse se fait au démarrage du démon, activez donc d'abord le partage de connexion, puis **Enregistrer et redémarrer**.
+> **SSH par USB (sans wifi, sans ADB).** Activez le **partage de connexion USB** du téléphone et ajoutez son adresse USB (affichez-la avec `ip addr`, les versions récentes d'Android la changent) à `LISTEN_ADDRESSES`, avec `LISTEN_ALL` désactivé. Le démon n'est alors accessible que par le câble, ce qui est souvent plus rapide et plus stable que le sans-fil pour les gros transferts. Le bind sur l'adresse se fait au démarrage du démon, activez donc d'abord le partage de connexion, puis **Enregistrer et redémarrer**.
 
 ## Identité
 
@@ -90,7 +90,7 @@ Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **r
 | Clé | Défaut | Signification |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Shell de connexion (chemin absolu). Vide, utilise celui par défaut du compte. |
-| `HOME_DIR` | `/data/adb` | `HOME` et répertoire de départ de la session (chemin absolu). Vide, utilise le home de root (`/`). |
+| `HOME_DIR` | `/data/adb` | `HOME` et répertoire de départ de la session (chemin absolu). Vide, utilise le home de root (`/`). Seul root peut entrer dans celui par défaut. |
 | `PASS_ENV` | `1` | Transmet l'environnement de plateforme du démon (`BOOTCLASSPATH`, etc.) aux sessions de connexion, nécessaire aux outils root-ops lancés via SSH qui appellent le framework Android (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Environnement supplémentaire, `'K=V;K2=V2'` (nécessite `PASS_ENV` activé). Une entrée qui n'est pas de la forme `NAME=value` est ignorée. Les noms commençant par `DROPBEAR_` sont ignorés. |
 | `IDLE_TIMEOUT` | `0` | Déconnecte après N secondes d'inactivité. `0` désactive. |
@@ -113,6 +113,9 @@ Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **r
 
 > **RSA a été abandonné comme type de clé d'hôte** : ses signatures `ssh-rsa` héritées (SHA-1) ne sont pas sûres, et `ed25519` et `ECDSA` sont modernes, bien plus robustes et rapides.
 
+> **Une clé d'hôte `ecdsa` créée par une version antérieure à la v1.17** provient d'un Dropbear dont la génération de ces clés
+> comportait une faille (CVE-2026-146431). Supprimez `hostkey_ecdsa` du magasin de secrets et redémarrez pour en obtenir une nouvelle.
+
 ## Le magasin de secrets
 
 Non configuré ici, résolu à partir de `START_IN_BFU` :
@@ -131,12 +134,17 @@ L'onglet **Mises à jour** conserve ses propres réglages dans `/data/adb/vddrop
 | Clé | Défaut | Signification |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Recherche les mises à jour, et les installe, à l'ouverture de la WebUI. |
-| `auto_on_reboot` | `1` | La même chose à chaque démarrage, même quand le démon est désactivé. Avec `0`, une mise à jour qui attend déjà un redémarrage est quand même terminée. |
+| `auto_on_reboot` | `1` | La même chose à chaque démarrage, même quand le démon est désactivé. Avec `0`, une mise à jour qui attend déjà un redémarrage, ou qui a été interrompue, est quand même terminée. |
 | `silent_update` | `0` | Ne pas afficher la barre de redémarrage. |
 | `boot_retry_interval` | `30` | Secondes entre les tentatives quand l'appareil démarre hors ligne. |
 | `boot_retry_minutes` | `1440` | Pendant combien de temps continuer à essayer. `0` désactive les nouvelles tentatives. |
-| `net_policy` | `any` | Réseau autorisé pour les téléchargements : `any`, `wifi` ou `mobile`. |
+| `net_policy` | `any` | Réseau autorisé pour les téléchargements : `any`, `wifi` ou `mobile`. La petite vérification de nouvelle version se fait sur n'importe quel réseau. |
 | `source` | le flux public | D'où le flux signé est lu. |
+| `channel` | `stable` | Canal de publication du flux. Seul `stable` existe. |
+| `profile` | `hardened` | Signature obligatoire et downgrades bloqués. Laissez-le tel quel. |
+
+Le programme de mise à jour ne modifie jamais ses propres fichiers (le dossier `vdlu/` du module) : un nouveau moteur ou une nouvelle clé de signature n'arrive qu'en installant le `.zip`.
+Un nouveau binaire du démon prend effet au prochain redémarrage du démon.
 
 Mettez les deux clés `auto_` à `0` et le module n'effectue aucune requête réseau, sauf si vous appuyez sur un bouton.
 

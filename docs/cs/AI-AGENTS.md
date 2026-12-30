@@ -44,7 +44,7 @@ ADB se samo ohlašuje: hodnoty `adb_enabled` a `development_settings_enabled` js
 kohokoli, spojení se zaznamenává a neexistuje podporovaný způsob, jak skrýt, že je (nebo bylo) ladění
 zapnuté. Agent pracující přes ADB zanechává na zařízení tuto stopu, kterou si může přečíst jakákoli
 aplikace nebo antipodvodové SDK. VD Dropbear je soukromá alternativa: běžné přihlášení přes SSH
-s přihlašovacími údaji, které ovládáte vy, a s bannerem, jenž nic neprozradí.
+s přihlašovacími údaji, které ovládáte vy, a s bannerem, který skrývá verzi.
 
 ## Co agent dokáže
 
@@ -65,7 +65,8 @@ Tohle je root, tak s tím zacházejte jako s rootem:
 
 - dejte agentovi **vlastní přihlašovací údaj**, ne ten svůj osobní;
 - chcete-li omezit jeho dosah, nasměrujte ho na účet s nižšími oprávněními (`shell`): k tomu je potřeba účet s heslem, přihlášení klíčem funguje jen pro roota;
-- omezte vazby na sítě, kterým důvěřujete: loopback nebo VPN místo otevřeného internetu
+- omezte vazby na sítě, kterým důvěřujete: adresa VPN, nebo loopback, když agent běží přímo na zařízení,
+  nikdy otevřený internet
   (viz [Konfigurace](CONFIGURATION.md));
 - jinak nechte ověřování heslem vypnuté, klíč lze odvolat a nikdy se nepíše;
 - odebrání klíče zablokuje nová přihlášení, **Zastavit** ve WebUI navíc ukončí všechny otevřené relace;
@@ -75,7 +76,7 @@ Tohle je root, tak s tím zacházejte jako s rootem:
 
 1. Vygenerujte pár klíčů jen pro agenta.
 2. Přidejte jeho veřejný klíč ve WebUI (**Autorizované klíče**).
-3. Nastavte vazbu jen na loopback nebo svou VPN, na jiném než výchozím portu.
+3. Nastavte vazbu jen na VPN adresu zařízení (na loopback, pokud agent běží přímo na zařízení), na jiném než výchozím portu.
 4. Nasměrujte konfiguraci SSH agenta na zařízení a nechte ho pracovat.
 
 Přes USB, bez ADB: zapněte USB tethering a nastavte vazbu na USB adresu pro spojení jen přes kabel, hodí se pro agenta na připojeném notebooku. Viz uživatelská příručka.

@@ -43,7 +43,7 @@ ADB tillkännager sig självt: `adb_enabled` och `development_settings_enabled` 
 anslutningen loggas, och det finns inget stödt sätt att dölja att felsökning är (eller har varit) på.
 En agent som arbetar över ADB lämnar det spåret på enheten för vilken app eller anti-bedrägeri-SDK som
 helst att läsa. VD Dropbear är det privata alternativet: en vanlig SSH-inloggning, med
-inloggningsuppgifter du styr och en banner som inte avslöjar något.
+inloggningsuppgifter du styr och en banner som döljer versionen.
 
 ## Vad en agent kan göra
 
@@ -64,8 +64,8 @@ Det här är root, så behandla det som root:
 
 - ge agenten sin **egen autentiseringsuppgift**, inte din personliga;
 - om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet (`shell`): det kräver ett lösenordskonto, nyckelinloggning fungerar bara för root;
-- begränsa bindningarna till nätverk du litar på: loopback eller ett VPN snarare än det öppna
-  internet (se [Konfiguration](CONFIGURATION.md));
+- begränsa bindningarna till nätverk du litar på: en VPN-adress, eller loopback när agenten körs på själva
+  enheten, aldrig det öppna internet (se [Konfiguration](CONFIGURATION.md));
 - håll annars lösenordsautentisering avstängd, en nyckel går att återkalla och skrivs aldrig in;
 - att ta bort en nyckel blockerar nya inloggningar, **Stoppa** i WebUI:et stänger också alla öppna sessioner;
 - kom ihåg att en standardanslutning är en fullständig root-session. Ge agenten bara den räckvidd den behöver.
@@ -73,8 +73,8 @@ Det här är root, så behandla det som root:
 ## En minimal uppsättning
 
 1. Generera ett nyckelpar enbart för agenten.
-2. Lägg till dess publika nyckel i WebUI (**Auktoriserade nycklar**).
-3. Bind endast till loopback eller ditt VPN, på en icke-standardport.
+2. Lägg till dess publika nyckel i WebUI:et (**Auktoriserade nycklar**).
+3. Bind endast till enhetens VPN-adress (till loopback om agenten körs på enheten), på en icke-standardport.
 4. Rikta agentens SSH-konfiguration mot enheten och låt den arbeta.
 
 Över USB, utan ADB: slå på USB-delning och bind till dess USB-adress för en anslutning enbart via kabel, praktiskt för en agent på en kabelansluten laptop. Se användarguiden.

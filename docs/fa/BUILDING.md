@@ -40,7 +40,7 @@
 # یک‌بار: یک Android NDK (r27 یا جدیدتر برای ساخت، r29 بایت‌های کامیت‌شده را بازتولید می‌کند)
 export NDK=/path/to/android-ndk
 
-# هر ABI را بساز (arm64-v8a armeabi-v7a x86 x86_64)
+# هر ABI را بسازید (arm64-v8a armeabi-v7a x86 x86_64)
 ./scripts/build.sh
 
 # یا فقط یکی، برای تکرار سریع
@@ -172,7 +172,7 @@ segfault می‌دهد)، و یک کامپایل+لینکِ موفق هم نیس
 ‏`scripts/build-bundles.sh` ابزارهای انتقال فایل را به‌صورت باینری‌های پویا به `module/bin/<abi>/` به‌طور
 متقاطع کامپایل می‌کند. آن را درست پس از `build.sh` اجرا کنید.
 
-- **rsync** (با popt + zlib جاسازی‌شده) به‌محض اینکه به `configure` آن بگویید bionic فاقد `lutimes` است
+- **‏rsync** (با popt + zlib جاسازی‌شده) به‌محض اینکه به `configure` آن بگویید bionic فاقد `lutimes` است
   (`ac_cv_func_lutimes=no`) تمیز کامپایل می‌شود.
 - **sftp-server** و **scp** از **OpenSSH portable** می‌آیند، ساخته‌شده با `--without-openssl` (رمزنگاری
   داخلی OpenSSH برای این دو کافی است)، با یک **zlib** ایستای کوچک که این اسکریپت ابتدا آن را می‌سازد.

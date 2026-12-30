@@ -36,13 +36,13 @@ Tack för ditt intresse. Det här är ett litet, säkerhetskänsligt projekt (de
 ## Repots struktur
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     den installerbara modulen för KernelSU / APatch / Magisk (skript, WebUI, konfiguration, installerare)
+patches/    patchuppsättningen som läggs ovanpå upstream Dropbear (de enda ändringarna i SSH-servern)
+build/      där skripten packar upp källkoden från upstream för att bygga (checkas inte in)
+scripts/    hjälpskript för bygge och underhåll
+tools/      tester och utvecklarverktyg
+.github/    CI-arbetsflöden och mallar för issues/PR:er
+docs/       dokumentation (speglas till wikin)
 ```
 
 ## Bygga
@@ -51,7 +51,7 @@ Binären byggs från **upstream [mkj/dropbear](https://github.com/mkj/dropbear)*
 `patches/`, checkas in under `module/bin/` och kontrolleras av CI bara mot `module/bin/PROVENANCE.json`. För att bygga lokalt behöver du Android NDK:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # hämtar den upstream som följs, applicerar patcharna, bygger alla fyra ABI:er
 ```
 
 Patchuppsättningen är avsiktligt minimal och granskningsbar: en neutral/konfigurerbar identitetssträng,
@@ -63,8 +63,9 @@ alternativlistan i `authorized_keys`. Håll gärna nya patchar små, dokumentera
 
 - En logisk ändring per PR, beskriv motivet och säkerhetspåverkan.
 - Följ den befintliga skalstilen (POSIX `sh` / Android `mksh`, inga bashismer).
-- Varje fil bär en kort SPDX-header. Behåll den.
-- Uppdatera [`CHANGELOG.md`](../../CHANGELOG.md) för varje verklig, användarsynlig ändring.
+- Varje fil bär projektets banner med sin SPDX-rad. Behåll den och kopiera den till nya filer.
+- Om du ändrar WebUI:et eller startlogiken, kör `python3 tools/webui-test.py` och `sh tools/rollback-test.sh` och lägg till ett fall för det du rättade.
+- Uppdatera [`CHANGELOG.md`](../../CHANGELOG.md) under `[Unreleased]` för varje verklig, användarsynlig ändring.
 - Genom att skicka in en PR godkänner du att licensiera ditt bidrag under projektets [Apache-2.0](../../LICENSE)-licens.
 
 ## Översättningar

@@ -44,7 +44,7 @@ ADB macht sich bemerkbar: `adb_enabled` und `development_settings_enabled` sind 
 Verbindung wird protokolliert, und es gibt keinen unterstützten Weg, zu verbergen, dass Debugging
 aktiv ist (oder war). Ein Agent, der über ADB arbeitet, hinterlässt diese Spur auf dem Gerät, die
 jede App oder jedes Anti-Betrugs-SDK auslesen kann. VD Dropbear ist die private Alternative: eine
-normale SSH-Anmeldung, mit Zugangsdaten, die du kontrollierst, und einem Banner, das nichts verrät.
+normale SSH-Anmeldung, mit Zugangsdaten, die du kontrollierst, und einem Banner, das die Version verbirgt.
 
 ## Was ein Agent tun kann
 
@@ -66,8 +66,8 @@ Das ist Root, also behandle es wie Root:
 
 - gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen;
 - um seine Reichweite zu begrenzen, verweise ihn auf ein Konto mit geringeren Rechten (`shell`): Das braucht ein Passwort-Konto, die Anmeldung per Schlüssel funktioniert nur für root;
-- beschränke die Bindungen auf Netzwerke, denen du vertraust: Loopback oder ein VPN statt des
-  offenen Internets (siehe [Konfiguration](CONFIGURATION.md));
+- beschränke die Bindungen auf Netzwerke, denen du vertraust: eine VPN-Adresse oder Loopback, wenn der Agent auf dem
+  Gerät selbst läuft, nie das offene Internet (siehe [Konfiguration](CONFIGURATION.md));
 - lass die Passwort-Authentifizierung andernfalls aus, ein Schlüssel ist widerrufbar und wird nie eingetippt;
 - das Entfernen eines Schlüssels blockiert neue Anmeldungen, **Stoppen** in der WebUI schließt auch alle offenen Sitzungen;
 - denk daran, dass eine Standardverbindung eine vollständige Root-Sitzung ist: gib dem Agenten nur die Reichweite, die er braucht.
@@ -76,7 +76,7 @@ Das ist Root, also behandle es wie Root:
 
 1. Erzeuge ein Schlüsselpaar nur für den Agenten.
 2. Füge seinen öffentlichen Schlüssel in der WebUI hinzu (**Autorisierte Schlüssel**).
-3. Binde nur an Loopback oder dein VPN, auf einem nicht standardmäßigen Port.
+3. Binde nur an die VPN-Adresse des Geräts (an Loopback, wenn der Agent auf dem Gerät läuft), auf einem nicht standardmäßigen Port.
 4. Richte die SSH-Konfiguration des Agenten auf das Gerät und lass ihn arbeiten.
 
 Über USB, ohne ADB: Schalte USB-Tethering ein und binde an die USB-Adresse für eine reine Kabelverbindung, praktisch für einen Agenten auf einem per Kabel verbundenen Laptop. Siehe das Benutzerhandbuch.

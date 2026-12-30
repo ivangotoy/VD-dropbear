@@ -77,7 +77,8 @@ module (`module.prop`) and on GitHub Releases.
 - **Updater settings that an older version lost or never had are put back at boot**: the feed address, the
   channel and the wait for the network. Values you set are not touched.
 - **The updater is more robust** (engine 13): stricter manifest checks, no lost settings, and every run ends with
-  a clear result.
+  a clear result. The updater itself is only
+  replaced by installing the zip, so install this version that way once.
 - **A malformed entry in Extra environment no longer keeps the daemon down** after a restart.
 - **The daemon starts however late you unlock.** It used to give up 15 minutes after boot.
 - **A failed read of the settings can no longer be saved back** over the real configuration as all-off.

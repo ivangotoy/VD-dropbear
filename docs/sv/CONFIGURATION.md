@@ -46,7 +46,7 @@ inloggning eller vidarebefordran förblir då på bara om båda konfigurationern
 
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|
-| `ENABLED` | `1` | Tillåt daemonen att köra. `0` blockerar varje start (uppstart, Action, WebUI), och när det tillämpas stoppas en körande daemon och dess sessioner. |
+| `ENABLED` | `1` | Tillåt att daemonen körs. `0` blockerar varje start (uppstart, Action, WebUI), och när det tillämpas stoppas en körande daemon och dess sessioner. |
 | `START_IN_BFU` | `0` | `0`: starta först efter första upplåsningen (AFU), hemligheter stannar på credential-encrypted (CE) lagring. `1`: starta även före första upplåsningen (BFU), hemligheter ligger på device-encrypted (DE) lagring, läsbar före upplåsning. Att ändra det i WebUI:et flyttar hemligheterna, en ändring för hand gör det inte. |
 | `PORT` | `2222` | Standardport att lyssna på (portar per bindning kan åsidosätta den i `LISTEN_ADDRESSES`). |
 
@@ -57,7 +57,7 @@ VD Dropbear till loopback i stället för till varje gränssnitt.
 
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Lyssna endast på `127.0.0.1` / `::1`. |
+| `LISTEN_LOOPBACK` | `1` | Lyssna på `127.0.0.1` / `::1`. Med bara detta på kan ingen annan dator ansluta, men alla appar på enheten kan det fortfarande. |
 | `LISTEN_ALL` | `0` | Lyssna på varje gränssnitt (`0.0.0.0` / `::`), exponerar enheten. |
 | `LISTEN_IPV4` | `1` | Inkludera IPv4-bindningar. |
 | `LISTEN_IPV6` | `1` | Inkludera IPv6-bindningar. |
@@ -65,7 +65,7 @@ VD Dropbear till loopback i stället för till varje gränssnitt.
 
 Vid uppstart binder daemonen själv en adress som inte finns ännu (Wi-Fi ansluter fortfarande, till exempel) så snart den dyker upp, oavsett om daemonen väntade på den för att starta eller redan kördes på sina andra adresser. Efter en manuell start visar statusen de adresser den inte kunde lyssna på: starta om daemonen när de finns.
 
-> **SSH över USB (utan wifi, utan ADB).** Slå på telefonens **USB-delning** och lägg till dess USB-adress (vanligtvis `192.168.42.129`) i `LISTEN_ADDRESSES`, med `LISTEN_ALL` av. Daemonen nås då bara via kabeln, vilket för stora överföringar oftast är snabbare och stabilare än trådlöst. Adressen binds när daemonen startar, så slå på USB-delningen först och välj sedan **Spara och starta om**.
+> **SSH över USB (utan wifi, utan ADB).** Slå på telefonens **USB-delning** och lägg till dess USB-adress (se den med `ip addr`, nyare Android-versioner ändrar den) i `LISTEN_ADDRESSES`, med `LISTEN_ALL` av. Daemonen nås då bara via kabeln, vilket för stora överföringar oftast är snabbare och stabilare än trådlöst. Adressen binds när daemonen startar, så slå på USB-delningen först och välj sedan **Spara och starta om**.
 
 ## Identitet
 
@@ -89,7 +89,7 @@ En inloggning körs som det konto du autentiserar dig som: **root** som standard
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Inloggningsskal (absolut sökväg). Tom använder kontots standard. |
-| `HOME_DIR` | `/data/adb` | Sessionens `HOME` och startkatalog (absolut sökväg). Tom använder roots hem (`/`). |
+| `HOME_DIR` | `/data/adb` | Sessionens `HOME` och startkatalog (absolut sökväg). Tom använder roots hem (`/`). Bara root kan gå in i standardkatalogen. |
 | `PASS_ENV` | `1` | Skicka daemonens plattformsmiljö (`BOOTCLASSPATH` osv.) till inloggningssessioner, behövs av root-verktyg som körs över SSH och anropar Androids ramverk (`am`, `content`, `pm`). |
 | `EXTRA_ENV` | `""` | Extra miljö, `'K=V;K2=V2'` (kräver att `PASS_ENV` är på). En post som inte är `NAME=value` hoppas över. Namn som börjar med `DROPBEAR_` ignoreras. |
 | `IDLE_TIMEOUT` | `0` | Koppla ner efter N sekunders inaktivitet. `0` inaktiverar. |
@@ -112,6 +112,9 @@ En inloggning körs som det konto du autentiserar dig som: **root** som standard
 
 > **RSA togs bort som värdnyckeltyp**: dess föråldrade `ssh-rsa`-signaturer (SHA-1) är osäkra, och `ed25519` och `ECDSA` är moderna, mycket starkare och snabbare.
 
+> **En `ecdsa`-värdnyckel skapad av en version före v1.17** kommer från en Dropbear med ett fel i hur den genererade sådana nycklar
+> (CVE-2026-146431). Ta bort `hostkey_ecdsa` från hemlighetslagret och starta om för att få en ny.
+
 ## Hemlighetslagret
 
 Konfigureras inte här, löses upp utifrån `START_IN_BFU`:
@@ -130,19 +133,24 @@ Fliken **Uppdateringar** har sina egna inställningar i `/data/adb/vddropbear/vd
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Sök efter uppdateringar, och installera dem, när WebUI:et öppnas. |
-| `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart. |
+| `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart eller som avbröts. |
 | `silent_update` | `0` | Visa inte omstartsfältet. |
 | `boot_retry_interval` | `30` | Sekunder mellan försöken när enheten startar offline. |
 | `boot_retry_minutes` | `1440` | Hur länge försöken ska fortsätta. `0` inaktiverar nya försök. |
-| `net_policy` | `any` | Tillåtet nätverk för nedladdningar: `any`, `wifi` eller `mobile`. |
+| `net_policy` | `any` | Tillåtet nätverk för nedladdningar: `any`, `wifi` eller `mobile`. Den lilla kontrollen av om det finns en ny version görs på alla nätverk. |
 | `source` | den publika feeden | Varifrån den signerade feeden läses. |
+| `channel` | `stable` | Feedens utgåvekanal. Bara `stable` finns. |
+| `profile` | `hardened` | Signatur krävs och nedgraderingar blockeras. Låt den vara som den är. |
+
+Uppdateraren ändrar aldrig sina egna filer (modulens mapp `vdlu/`): en ny motor eller signeringsnyckel kommer bara genom att installera `.zip`.
+En ny daemonbinär börjar gälla vid nästa omstart av daemonen.
 
 Sätt båda `auto_`-nycklarna till `0` så gör modulen inga nätverksanrop om du inte trycker på en knapp.
 
 ## Gränssnittsinställningar
 
 WebUI:ets språk, tema och gränssnittsskala är **inte** en del av den här konfigurationen. De är
-personliga visningsinställningar, som WebUI behåller på enheten och som väljs under
+personliga visningsinställningar, som WebUI:et behåller på enheten och som väljs under
 **Gränssnitt** på dess flik **Inställningar**, utan påverkan på daemonen eller konfigurationsfilen. Se
 [användarguiden](USER-GUIDE.md).
 

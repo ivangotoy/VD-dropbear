@@ -40,7 +40,8 @@ working connection, including file transfer and the before-first-unlock (BFU) mo
 
 Flash the module zip in the **KernelSU**, **APatch** or **Magisk** manager (or from a shell with
 `ksud module install` / `apd module install`) and reboot, which is when the manager activates it. Then
-open the module's **WebUI**.
+open the module's **WebUI**. Magisk has no WebUI of its own: open the page with an app that hosts module
+WebUIs, such as KsuWebUIStandalone or WebUI X.
 
 ## 2. Add a key (recommended)
 
@@ -103,12 +104,12 @@ starts a stopped daemon).
 ## 4. Pick a port and where to listen
 
 Under **Settings**, set the **Port** and choose the binds. By default VD Dropbear listens only on
-**loopback**, to reach it from your LAN or a VPN, enable the interfaces you want. Avoid
+**loopback**, which no other machine can reach. For your LAN or a VPN, add the device's address there to **Extra binds**. Avoid
 **Listen on all interfaces** unless you understand the exposure.
 
 Press **Save & restart** to apply. Open SSH sessions survive a restart. If the daemon cannot start with
 the new port or addresses, it goes back to listening on the last ones that worked, with the stricter of the
-old and new login options, and the WebUI says so.
+old and new password and forwarding options, and the WebUI says so.
 
 ## 5. Connect
 
@@ -129,7 +130,8 @@ For faster, steadier transfers with no network in the path, reach the daemon ove
 
 1. Plug in the cable, then on the phone turn on **USB tethering** (Settings -> Network -> Hotspot and
    tethering).
-2. The phone joins a small USB-only network, usually at `192.168.42.129`.
+2. The phone joins a small USB-only network. Find its address with `ip addr`: older Android versions always use
+   `192.168.42.129`, newer ones pick another each time.
 3. With tethering still on, back in step 4 above, add that address to the **Extra binds** field (`LISTEN_ADDRESSES`) and leave **all
    interfaces** off, so the daemon answers only through the cable.
 
@@ -140,12 +142,12 @@ ssh -p 2222 root@192.168.42.129
 scp -P 2222 file root@192.168.42.129:/sdcard/
 ```
 
-If `192.168.42.129` is not the address on your device, check the phone's USB interface with `ip addr`.
+Replace `192.168.42.129` with the address your device shows.
 
 ## 6. Before first unlock (BFU)
 
 By default the daemon starts only **after** you unlock the device once (AFU), because its secrets live
-on credential-encrypted storage. If you need SSH **before** first unlock (for example to unlock a
+on credential-encrypted storage. That protection needs a PIN, pattern or password on the lock screen. If you need SSH **before** first unlock (for example to unlock a
 device remotely after a reboot), turn on **Start before first unlock (BFU)**. The WebUI then moves the keys,
 passwords and host key to device-encrypted storage, which is readable before unlock: a deliberate,
 documented trade-off. Turning it off moves them back. See
@@ -190,8 +192,8 @@ policy (any, Wi-Fi only, mobile only) and a silent mode. See
   and a host key could be generated. If the addresses it listens on do not exist yet at boot, it starts by itself once one appears.
 - **Key rejected.** Confirm the public key line is exactly as your client offers it, and that the
   username is `root`: key login works for root only.
-- **Can't connect from another machine.** You are probably still bound to loopback only, enable the
-  interface you need and restart.
+- **Can't connect from another machine.** You are probably still bound to loopback only, add the
+  device's address to **Extra binds** and press **Save & restart**.
 - **SFTP/scp fails but shell works.** The file-transfer tools are built for Android 9 and newer, and are
   available to `root` only. The WebUI status shows the detected ABI.
 

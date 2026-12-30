@@ -44,7 +44,7 @@ ADB se signale lui-même : `adb_enabled` et `development_settings_enabled` sont 
 connexion est journalisée, et il n'existe aucun moyen pris en charge de cacher que le débogage est (ou a
 été) activé. Un agent qui travaille via ADB laisse cette trace sur l'appareil, lisible par n'importe
 quelle application ou n'importe quel SDK antifraude. VD Dropbear est l'alternative privée : une connexion
-SSH normale, avec des identifiants que vous contrôlez et une bannière qui ne révèle rien.
+SSH normale, avec des identifiants que vous contrôlez et une bannière qui masque la version.
 
 ## Ce qu'un agent peut faire
 
@@ -65,7 +65,7 @@ C'est du root, alors traitez-le comme du root :
 
 - donnez à l'agent son **propre identifiant**, pas le vôtre ;
 - pour limiter sa portée, dirigez-le vers un compte à privilèges réduits (`shell`) : cela demande un compte avec mot de passe, la connexion par clé ne fonctionne que pour root ;
-- limitez les binds aux réseaux de confiance : loopback ou un VPN plutôt que l'Internet ouvert
+- limitez les binds aux réseaux de confiance : une adresse VPN, ou loopback quand l'agent tourne sur l'appareil lui-même, jamais l'Internet ouvert
   (voir [Configuration](CONFIGURATION.md)) ;
 - sinon, laissez l'authentification par mot de passe désactivée, une clé est révocable et ne se tape jamais ;
 - retirer une clé bloque les nouvelles connexions, **Arrêter** dans la WebUI ferme aussi toutes les sessions ouvertes ;
@@ -75,7 +75,7 @@ C'est du root, alors traitez-le comme du root :
 
 1. Générez une paire de clés rien que pour l'agent.
 2. Ajoutez sa clé publique dans la WebUI (**Clés autorisées**).
-3. Faites le bind uniquement sur loopback ou votre VPN, sur un port non par défaut.
+3. Faites le bind uniquement sur l'adresse VPN de l'appareil (sur loopback si l'agent tourne sur l'appareil), sur un port non par défaut.
 4. Pointez la configuration SSH de l'agent vers l'appareil et laissez-le travailler.
 
 Par USB, sans ADB : activez le partage de connexion USB et liez le démon à son adresse USB pour un lien uniquement par câble, pratique pour un agent sur un portable connecté. Voir le guide de l'utilisateur.

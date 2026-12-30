@@ -36,9 +36,9 @@ VD Dropbear bir SSH sunucusu başlatır ve **oturum açma varsayılan olarak roo
 cihazınızın güvenliği, bu sunucunun yapılandırmasının ve kimlik bilgilerinin güvenliğine eşittir. Lütfen:
 
 - **Parolalar yerine açık anahtarları tercih edin.** Parolayla oturum açma varsayılan olarak kapalıdır.
-- Parola kullanmanız gerekiyorsa güçlü bir parola kullanın. WebUI bir asgari değer dayatır ve yalnızca bir özet saklar.
-- **Bağlantı noktasını kamuya açık internete açmayın.** Loopback'e veya güvenilir bir LAN'a bağlayın
-  ya da bir VPN / tünel üzerinden erişin.
+- Parola kullanmanız gerekiyorsa güçlü bir parola kullanın. WebUI en az 12 karakter ister ve yalnızca bir özet saklar.
+- **Bağlantı noktasını kamuya açık internete açmayın.** Güvenilir bir LAN veya VPN adresine bağlayın.
+  Loopback'e yalnızca cihazın kendisinden erişilir, orada ise her uygulama erişebilir.
 - **BFU ödünleşmesini** anlayın: kilit açılmadan başlatmayı etkinleştirmek, host key'i ve kimlik bilgilerini
   cihaz kilidi açılmadan önce okunabilen cihaz şifrelemeli depoya yerleştirir. Kilit açılışı öncesi SSH'ye
   ihtiyacınız yoksa kapalı bırakın.
@@ -46,9 +46,10 @@ cihazınızın güvenliği, bu sunucunun yapılandırmasının ve kimlik bilgile
 
 ## VD Dropbear yardımcı olmak için neler yapar
 
-- Ağ tarayıcılarının tam sunucuyu ve sürümü belirleyememesi için nötr, bilgi vermeyen bir sürüm başlığı.
+- Ne sunucuyu ne de sürümünü belirten nötr bir başlık. Anahtar değişiminden bunun bir Dropbear olduğu yine de
+  anlaşılabilir, yani gizlenen yazılım değil, sürümdür.
 - Varsayılan olarak kimlik bilgisi şifrelemeli depoda kimlik bilgileri (yalnızca kilidi açtıktan sonra şifresi çözülür).
-- SSH daemon'u kendine ait hiçbir ağ çağrısı yapmaz, telemetri yok, analitik yok. Artımlı güncelleyici (VDLU) **varsayılan olarak açıktır**: önyüklemede ve WebUI açıldığında imzalı beslemesini GitHub Pages'ten indirir ve değişenleri kurar. Bunu durdurmak için **Güncellemeler** sekmesindeki iki anahtarı da kapatın.
+- SSH daemon'u kendine ait hiçbir ağ çağrısı yapmaz, telemetri yok, analitik yok. Artımlı güncelleyici (VDLU) **varsayılan olarak açıktır**: önyüklemede ve WebUI açıldığında imzalı beslemesini git.digtvbg.com'dan indirir ve değişenleri kurar. Bunu durdurmak için **Güncellemeler** sekmesindeki iki anahtarı da kapatın.
 
 ## Desteklenen sürümler
 

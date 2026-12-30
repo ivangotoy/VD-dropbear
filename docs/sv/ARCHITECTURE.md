@@ -57,7 +57,7 @@ fungerade (`config.good`), både vid uppstart och från Action och WebUI:et. Bin
 `pgrep -x` exakt (Androids `mksh` saknar `exec -a`). Den startas med `setsid` så att den kopplas loss
 från anroparens processgrupp: det är det som gör att hanterarens Action inte blockerar.
 
-`setsid` täckte aldrig cgroups, och den luckan var en riktig regression: Action-knappen och WebUI körs
+`setsid` täckte aldrig cgroups, och den luckan var en riktig regression: Action-knappen och WebUI:et körs
 inuti hanterarappen, så en daemon som startats från endera ärvde appens freezer cgroup
 (`/apps/uid_<uid>/pid_<pid>`). Androids `CachedAppOptimizer` fryser den cgroup så snart den cachar
 appen, och daemonen fryses med den medan den fortfarande håller sin lyssnande socket. TCP-anslutningar
@@ -68,7 +68,7 @@ flyttar nu det spawnande skalet till root-cgroup (som freezern aldrig rör) för
 daemonen ärver denna exit. Det är en no-op vid uppstart (redan på `/`) och på plattformar utan
 freezer, "förenkla" inte spawnen tillbaka till ett naket `setsid`.
 
-En start vid uppstart som misslyckas, eller som lämnar en adress i `LISTEN_ADDRESSES` obunden, försöks igen i bakgrunden, allt mer sällan, tills varje adress är bunden eller någon stoppar daemonen. Starter och stopp överlappar aldrig: ett enda lås ställer det nya försöket vid uppstart, Action-knappen och WebUI:t i kö. Daemonens logg kortas till sin nyaste del när den passerar 1 MiB.
+En start vid uppstart som misslyckas, eller som lämnar en adress i `LISTEN_ADDRESSES` obunden, försöks igen i bakgrunden, allt mer sällan, tills varje adress är bunden eller någon stoppar daemonen. Starter och stopp överlappar aldrig: ett enda lås ställer det nya försöket vid uppstart, Action-knappen och WebUI:et i kö. Daemonens logg kortas till sin nyaste del när den passerar 1 MiB.
 
 ## Hemlighetslagret (CE kontra DE, BFU kontra AFU)
 

@@ -156,7 +156,7 @@ estáticos. Isso importa, e foi aprendido do jeito difícil, **num aparelho real
 
 Lição para testar: **`qemu-aarch64` (qemu-user) não é um smoke test válido** aqui (ele também dá
 segfault nesses binários), e um compile+link bem-sucedido também não é. **Rode o binário num aparelho
-Android arm64 real.** (Isto foi validado exatamente assim: o daemon foi iniciado numa porta alternativa num aparelho vivo e um login por senha foi
+Android arm64 real.** (Isto foi validado exatamente assim: o daemon foi iniciado numa porta alternativa num aparelho em uso e um login por senha foi
 confirmado como bem-sucedido, com uma senha errada rejeitada.)
 
 ## Sem a flag `-E`

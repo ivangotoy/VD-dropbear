@@ -36,13 +36,13 @@ değişiklikler bu göz önünde bulundurularak incelenir.
 ## Depo düzeni
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     kurulabilir KernelSU / APatch / Magisk modülü (betikler, WebUI, yapılandırma, kurucu)
+patches/    upstream Dropbear üzerine uygulanan yama kümesi (SSH sunucusundaki tek değişiklikler)
+build/      betiklerin derleme için upstream kaynaklarını açtığı yer (commit edilmez)
+scripts/    derleme ve bakım yardımcıları
+tools/      testler ve geliştirici araçları
+.github/    CI iş akışları ve issue/PR şablonları
+docs/       belgeler (wiki'ye yansıtılır)
 ```
 
 ## Derleme
@@ -51,7 +51,7 @@ docs/       documentation (mirrored to the wiki)
 yamalardan derlenir, `module/bin/` altına commit edilir ve CI tarafından yalnızca `module/bin/PROVENANCE.json` ile karşılaştırılarak denetlenir. Yerelde derlemek için Android NDK'ya ihtiyacınız var:
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # izlenen upstream'i indirir, yamaları uygular, dört ABI'nin tümünü derler
 ```
 
 Yama kümesi bilinçli olarak asgari ve denetlenebilirdir: nötr/yapılandırılabilir bir kimlik dizesi,
@@ -64,8 +64,9 @@ tutun.
 
 - PR başına bir mantıksal değişiklik, motivasyonu ve güvenlik etkisini açıklayın.
 - Mevcut kabuk stiline uyun (POSIX `sh` / Android `mksh`, bashism yok).
-- Her dosya kısa bir SPDX başlığı taşır. Onu koruyun.
-- Gerçek, kullanıcıya görünür her değişiklik için [`CHANGELOG.md`](../../CHANGELOG.md)'yi güncelleyin.
+- Her dosya, SPDX satırıyla birlikte proje banner'ını taşır. Onu koruyun ve yeni dosyalara kopyalayın.
+- WebUI'yi veya başlatma mantığını değiştirirseniz `python3 tools/webui-test.py` ve `sh tools/rollback-test.sh` komutlarını çalıştırın ve düzelttiğiniz şey için bir durum ekleyin.
+- Gerçek, kullanıcıya görünür her değişiklik için [`CHANGELOG.md`](../../CHANGELOG.md)'yi `[Unreleased]` altında güncelleyin.
 - Bir PR göndererek, katkınızı projenin [Apache-2.0](../../LICENSE) lisansı altında lisanslamayı kabul edersiniz.
 
 ## Çeviriler

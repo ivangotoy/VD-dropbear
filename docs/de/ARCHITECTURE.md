@@ -73,7 +73,7 @@ Kernel liegt, aber nichts ruft `accept()` auf, sodass Clients bei
 Seiten, und `/proc/<pid>/wchan` zeigt `do_freezer_trap` statt `do_select`. `vddb_escape_freezer`
 verschiebt die startende Shell nun vor dem Fork in die Root-cgroup (die der Freezer nie berührt),
 sodass der Daemon diesen Ausstieg erbt. Beim Booten ist es ein No-op (schon bei `/`) und auf
-Plattformen ohne Freezer, den Start nicht wieder auf ein nacktes `setsid` „vereinfachen".
+Plattformen ohne Freezer, den Start nicht wieder auf ein nacktes `setsid` „vereinfachen“.
 
 Ein Start beim Booten, der fehlschlägt oder eine Adresse aus `LISTEN_ADDRESSES` ungebunden lässt, wird im Hintergrund in immer größeren Abständen wiederholt, bis jede Adresse gebunden ist oder jemand den Daemon stoppt. Starts und Stopps überschneiden sich nie: Eine einzige Sperre reiht den Boot-Neuversuch, die Action-Schaltfläche und die WebUI hintereinander. Das Daemon-Log wird auf seinen neuesten Teil gekürzt, sobald es 1 MiB überschreitet.
 

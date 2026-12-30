@@ -44,7 +44,7 @@ ADB se delata: `adb_enabled` y `development_settings_enabled` son legibles por c
 queda registrada y no hay forma admitida de ocultar que la depuración está (o estuvo) activada. Un
 agente que trabaja a través de ADB deja ese rastro en el dispositivo para que cualquier app o SDK
 antifraude lo lea. VD Dropbear es la alternativa privada: un inicio de sesión SSH normal, con
-credenciales que tú controlas y un banner que no revela nada.
+credenciales que tú controlas y un banner que oculta la versión.
 
 ## Qué puede hacer un agente
 
@@ -65,7 +65,7 @@ Esto es root, así que trátalo como root:
 
 - dale al agente su **propia credencial**, no la tuya personal;
 - para limitar su alcance, apúntalo a una cuenta de menor privilegio (`shell`): eso requiere una cuenta con contraseña, el inicio de sesión por clave funciona solo para root;
-- limita los binds a redes en las que confíes: loopback o una VPN en lugar de la Internet abierta
+- limita los binds a redes en las que confíes: una dirección de VPN, o loopback cuando el agente se ejecuta en el propio dispositivo, nunca la Internet abierta
   (consulta [Configuración](CONFIGURATION.md));
 - si no, mantén la autenticación por contraseña desactivada, una clave es revocable y nunca se teclea;
 - quitar una clave bloquea los nuevos inicios de sesión, **Detener** en la WebUI también cierra todas las sesiones abiertas;
@@ -75,7 +75,7 @@ Esto es root, así que trátalo como root:
 
 1. Genera un par de claves solo para el agente.
 2. Añade su clave pública en la WebUI (**Claves autorizadas**).
-3. Haz el bind solo a loopback o a tu VPN, en un puerto no predeterminado.
+3. Haz el bind solo a la dirección de VPN del dispositivo (a loopback si el agente se ejecuta en el dispositivo), en un puerto no predeterminado.
 4. Apunta la configuración SSH del agente al dispositivo y déjalo trabajar.
 
 Por USB, sin ADB: activa el anclaje USB y vincula a su dirección USB para un enlace solo por cable, útil para un agente en un portátil conectado. Consulta la guía del usuario.

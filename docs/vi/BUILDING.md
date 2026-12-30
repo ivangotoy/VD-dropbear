@@ -100,9 +100,9 @@ Dropbear nhúng một **libtomcrypt** đã cắt gọt, vốn *thực sự* ch�
 - **Nguyên mẫu bị ẩn.** `pkcs_5_alg2` chỉ được khai báo bên trong `#ifdef LTC_PKCS_5` trong
   `tomcrypt_pkcs.h`. Các tệp nguồn *của chính* Dropbear không được biên dịch với `LTC_PKCS_5` được định
   nghĩa, nên khai báo bị vô hình và trình biên dịch báo lỗi *implicit function declaration*.
-- **Biểu tượng không tồn tại.** Tệ hơn, *thân* của `pkcs_5_alg2` cũng nằm sau `#ifdef LTC_PKCS_5`. Bản
+- **Ký hiệu không tồn tại.** Tệ hơn, *thân* của `pkcs_5_alg2` cũng nằm sau `#ifdef LTC_PKCS_5`. Bản
   build libtomcrypt của Dropbear không định nghĩa nó, nên `pkcs_5_2.o` biên dịch thành một **đối tượng
-  rỗng**: nó nằm trong `libtomcrypt.a`, nhưng không chứa biểu tượng `pkcs_5_alg2` nào. Việc liên kết thất
+  rỗng**: nó nằm trong `libtomcrypt.a`, nhưng không chứa ký hiệu `pkcs_5_alg2` nào. Việc liên kết thất
   bại với `undefined symbol: pkcs_5_alg2`.
 
 Bạn có thể tự thấy điều này:
@@ -117,7 +117,7 @@ llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
 # -> định nghĩa sha256_process
 ```
 
-**Câu trả lời của chúng tôi:** tự xây dựng PBKDF2 trên nguyên hàm mà Dropbear *thực sự* biên dịch.
+**Câu trả lời của chúng tôi:** tự xây dựng PBKDF2 trên hàm nguyên thủy mà Dropbear *thực sự* biên dịch.
 SHA-256 của nó (`sha256_init`, `sha256_process`, `sha256_done`) hiện diện và có thể liên kết, nên
 bản vá `0003` triển khai PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất,
 vì `dkLen == hLen` với SHA-256). Hai phần đệm của HMAC chỉ phụ thuộc vào mật khẩu, nên chúng được
@@ -186,13 +186,13 @@ hàm libc khi biên dịch chéo. Script đã tích hợp sẵn bản sửa, đ�
    OpenSSH làm `#define __sentinel__` (rỗng), sau đó làm hỏng chính `__attribute__((__sentinel__(1)))`
    của bionic trong `<unistd.h>` và mọi biên dịch thất bại với `expected ')'`.
 3. **Một compat `explicit_bzero` dùng `memset`.** `bzero` của bionic là một macro giống hàm (không phải
-   biểu tượng thật), nên compat mặc định của OpenSSH, vốn lấy `&bzero` làm con trỏ hàm, không biên dịch
+   ký hiệu thật), nên compat mặc định của OpenSSH, vốn lấy `&bzero` làm con trỏ hàm, không biên dịch
    được. bionic không có `explicit_bzero` riêng.
 4. **Loại bỏ `xcrypt.o` và `getrrsetbyname.o`** khỏi thư viện compat. `xcrypt.c` gọi
    `getpwent()`/`crypt()` vô điều kiện (bionic không có cái nào), và `getrrsetbyname.c` dùng nội bộ
    resolver mà bionic không phơi bày. Cả hai đều không được `sftp-server` hay `scp` dùng.
 5. **`-Wl,--allow-multiple-definition`.** `reallocarray` là hình ảnh phản chiếu của các hàm ở (1): bionic
-   không *khai báo* nó ở API 28, nên OpenSSH biên dịch compat riêng, nhưng **biểu tượng** thì vẫn tồn tại
+   không *khai báo* nó ở API 28, nên OpenSSH biên dịch compat riêng, nhưng **ký hiệu** thì vẫn tồn tại
    trong `libc.a`, nên hai cái va chạm khi liên kết. Cho phép bản trùng lặp sẽ lấy của bionic, điều đó
    ổn.
 6. **Bảo vệ `pw_gecos` khỏi NULL trong `pwcopy()`.** `getpwuid()` của bionic trả về `pw_gecos` bằng

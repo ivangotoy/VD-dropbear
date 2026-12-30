@@ -56,7 +56,7 @@ Dropbear her arayüz yerine loopback'e bağlanır.
 
 | Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
-| `LISTEN_LOOPBACK` | `1` | Yalnızca `127.0.0.1` / `::1` üzerinde dinle. |
+| `LISTEN_LOOPBACK` | `1` | `127.0.0.1` / `::1` üzerinde dinle. Yalnızca bu açıkken başka hiçbir makine bağlanamaz, ama cihazdaki her uygulama bağlanabilir. |
 | `LISTEN_ALL` | `0` | Her arayüzde dinle (`0.0.0.0` / `::`), cihazı açığa çıkarır. |
 | `LISTEN_IPV4` | `1` | IPv4 bağlamalarını dahil et. |
 | `LISTEN_IPV6` | `1` | IPv6 bağlamalarını dahil et. |
@@ -64,7 +64,7 @@ Dropbear her arayüz yerine loopback'e bağlanır.
 
 Önyüklemede henüz var olmayan bir adresi (örneğin Wi-Fi hâlâ bağlanıyorsa), daemon başlamak için onu bekliyor olsa da diğer adreslerinde zaten çalışıyor olsa da, adres ortaya çıkar çıkmaz kendisi bağlar. Elle başlatmadan sonra durum, dinleyemediği adresleri gösterir: adresler var olduğunda daemon'u yeniden başlatın.
 
-> **USB üzerinden SSH (wifi yok, ADB yok).** Telefonda **USB bağlantı paylaşımı**'nı açın ve USB adresini (genellikle `192.168.42.129`) `LISTEN_ALL` kapalıyken `LISTEN_ADDRESSES`'e ekleyin. Daemon'a o zaman yalnızca kablo üzerinden ulaşılır, bu büyük aktarımlarda genelde kablosuzdan daha hızlı ve kararlıdır. Adres, daemon başlarken bağlanır, bu yüzden önce bağlantı paylaşımını açın, sonra **Kaydet ve yeniden başlat** düğmesine basın.
+> **USB üzerinden SSH (wifi yok, ADB yok).** Telefonda **USB bağlantı paylaşımı**'nı açın ve USB adresini (`ip addr` ile görün, yeni Android sürümleri onu değiştirir) `LISTEN_ALL` kapalıyken `LISTEN_ADDRESSES`'e ekleyin. Daemon'a o zaman yalnızca kablo üzerinden ulaşılır, bu büyük aktarımlarda genelde kablosuzdan daha hızlı ve kararlıdır. Adres, daemon başlarken bağlanır, bu yüzden önce bağlantı paylaşımını açın, sonra **Kaydet ve yeniden başlat** düğmesine basın.
 
 ## Kimlik
 
@@ -88,7 +88,7 @@ Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan o
 | Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `LOGIN_SHELL` | `""` | Oturum açma kabuğu (mutlak yol). Boş bırakılırsa hesabın varsayılanı kullanılır. |
-| `HOME_DIR` | `/data/adb` | Oturumun `HOME` değeri ve başlangıç dizini (mutlak yol). Boş bırakılırsa root'un ev dizini (`/`) kullanılır. |
+| `HOME_DIR` | `/data/adb` | Oturumun `HOME` değeri ve başlangıç dizini (mutlak yol). Boş bırakılırsa root'un ev dizini (`/`) kullanılır. Varsayılan dizine yalnızca root girebilir. |
 | `PASS_ENV` | `1` | Daemon'un platform ortamını (`BOOTCLASSPATH` vb.) oturum açma oturumlarına geçirir. SSH üzerinden çalıştırılan ve Android çerçevesine (`am`, `content`, `pm`) komut gönderen root işlem araçları için gereklidir. |
 | `EXTRA_ENV` | `""` | Ek ortam, `'K=V;K2=V2'` (`PASS_ENV` açık olmalı). `NAME=value` biçiminde olmayan bir girdi atlanır. `DROPBEAR_` ile başlayan adlar yok sayılır. |
 | `IDLE_TIMEOUT` | `0` | N saniye boşta kaldıktan sonra bağlantıyı kes. `0` devre dışı bırakır. |
@@ -111,6 +111,9 @@ Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan o
 
 > **RSA, host key türü olarak kaldırıldı**: eski `ssh-rsa` (SHA-1) imzaları güvensizdir, `ed25519` ve `ECDSA` ise moderndir, çok daha güçlü ve hızlıdır.
 
+> **v1.17'den önceki bir sürümün oluşturduğu `ecdsa` host key'i**, bu anahtarları üretme biçiminde kusur olan bir Dropbear'dan
+> gelir (CVE-2026-146431). Yenisini almak için `hostkey_ecdsa` dosyasını sır deposundan silin ve daemon'u yeniden başlatın.
+
 ## Sır deposu
 
 Burada yapılandırılmaz, `START_IN_BFU`'dan çözümlenir:
@@ -129,12 +132,17 @@ Host key'i, `authorized_keys`'i ve `passwd` özet dosyasını barındırır. Par
 | Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | WebUI açıldığında güncellemeleri denetle ve kur. |
-| `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen bir güncelleme yine de tamamlanır. |
+| `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen ya da yarıda kalmış bir güncelleme yine de tamamlanır. |
 | `silent_update` | `0` | Yeniden başlatma çubuğunu gösterme. |
 | `boot_retry_interval` | `30` | Cihaz çevrimdışı açıldığında denemeler arasındaki saniye sayısı. |
 | `boot_retry_minutes` | `1440` | Denemeye ne kadar devam edileceği. `0` yeniden denemeyi kapatır. |
-| `net_policy` | `any` | İndirmeler için izin verilen ağ: `any`, `wifi` ya da `mobile`. |
+| `net_policy` | `any` | İndirmeler için izin verilen ağ: `any`, `wifi` ya da `mobile`. Yeni sürüm için yapılan küçük denetim her ağda çalışır. |
 | `source` | genel besleme | İmzalı beslemenin okunduğu yer. |
+| `channel` | `stable` | Beslemenin sürüm kanalı. Yalnızca `stable` vardır. |
+| `profile` | `hardened` | İmza zorunludur ve sürüm düşürmeler engellenir. Olduğu gibi bırakın. |
+
+Güncelleyici kendi dosyalarını (modülün `vdlu/` klasörü) asla değiştirmez: yeni bir motor veya imzalama anahtarı yalnızca `.zip` kurularak gelir.
+Yeni bir daemon ikili dosyası, daemon'un bir sonraki yeniden başlatılmasında etkili olur.
 
 İki `auto_` anahtarını da `0` yaparsanız modül, siz bir düğmeye basmadıkça hiçbir ağ isteği yapmaz.
 

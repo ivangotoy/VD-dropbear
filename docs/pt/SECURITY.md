@@ -36,9 +36,9 @@ O VD Dropbear inicia um servidor SSH, e **um login resulta, por padrão, em um s
 credenciais deste servidor. Por favor:
 
 - **Prefira chaves públicas a senhas.** O login por senha é desativado por padrão.
-- Se precisar usar uma senha, use uma forte. A WebUI impõe um mínimo e armazena apenas um hash.
-- **Não exponha a porta à Internet pública.** Faça bind no loopback ou em uma LAN confiável, ou
-  alcance-a por uma VPN / túnel.
+- Se precisar usar uma senha, use uma forte. A WebUI pede pelo menos 12 caracteres e armazena apenas um hash.
+- **Não exponha a porta à Internet pública.** Faça bind em um endereço de uma LAN confiável ou de
+  VPN. O loopback só é acessível a partir do próprio dispositivo, e ali por qualquer app.
 - Entenda o **trade-off do BFU**: ativar o início antes do desbloqueio coloca a chave de host e as
   credenciais no armazenamento criptografado por dispositivo, legível antes de o dispositivo ser
   desbloqueado. Deixe desativado, a menos que precise de SSH antes do desbloqueio.
@@ -46,8 +46,8 @@ credenciais deste servidor. Por favor:
 
 ## O que o VD Dropbear faz para ajudar
 
-- Um banner de versão neutro e sem informação, para que scanners de rede não consigam identificar o
-  servidor e a versão exatos.
+- Um banner neutro que não revela nem o servidor nem a versão. A troca de chaves ainda permite perceber que
+  é um Dropbear, então isso oculta a versão, não o software.
 - Credenciais no armazenamento criptografado por credencial por padrão (descriptografadas apenas após você desbloquear).
 - O daemon SSH não faz chamadas de rede próprias, sem telemetria, sem analytics. O atualizador
   incremental (VDLU) vem **ligado por padrão**: no boot e quando a WebUI é aberta, ele baixa seu feed assinado do

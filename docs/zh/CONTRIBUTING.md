@@ -35,13 +35,13 @@
 ## 仓库布局
 
 ```
-module/     the installable KernelSU / APatch / Magisk module (scripts, WebUI, config, installer)
-patches/    the patch set applied on top of upstream Dropbear (the only changes to the SSH server)
-build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
-scripts/    build and maintenance helpers
-tools/      tests and developer tools
-.github/    CI workflows and issue/PR templates
-docs/       documentation (mirrored to the wiki)
+module/     可安装的 KernelSU / APatch / Magisk 模块（脚本、WebUI、配置、安装程序）
+patches/    应用在上游 Dropbear 之上的补丁集（对 SSH 服务器的全部改动）
+build/      脚本解包上游源码以供构建的位置（不提交）
+scripts/    构建和维护辅助脚本
+tools/      测试和开发者工具
+.github/    CI 工作流以及 issue/PR 模板
+docs/       文档（同步到 wiki）
 ```
 
 ## 构建
@@ -50,7 +50,7 @@ docs/       documentation (mirrored to the wiki)
 `module/bin/` 下，CI 只按 `module/bin/PROVENANCE.json` 核对它们。要在本地构建，你需要 Android NDK：
 
 ```sh
-scripts/build.sh            # fetches the tracked upstream, applies patches, builds all four ABIs
+scripts/build.sh            # 获取所跟踪的上游版本，应用补丁，构建全部四种 ABI
 ```
 
 补丁集被有意保持最小且可审计：一个中性/可配置的身份字符串、用于 `authorized_keys` 和密码文件的由配置驱动的路
@@ -60,8 +60,9 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 - 每个 PR 一处逻辑改动；描述动机和安全影响。
 - 匹配现有的 shell 风格（POSIX `sh` / Android `mksh`；不使用 bashisms）。
-- 每个文件都带有一个简短的 SPDX 头，请保留它。
-- 对任何真实、对用户可见的改动，请更新 [`CHANGELOG.md`](../../CHANGELOG.md)。
+- 每个文件都带有包含 SPDX 行的项目横幅，请保留它，并将其复制到新文件中。
+- 如果修改了 WebUI 或启动逻辑，请运行 `python3 tools/webui-test.py` 和 `sh tools/rollback-test.sh`，并为你修复的问题添加一个用例。
+- 对任何真实、对用户可见的改动，在 [`CHANGELOG.md`](../../CHANGELOG.md) 的 `[Unreleased]` 下进行更新。
 - 提交 PR 即表示你同意按项目的 [Apache-2.0](../../LICENSE) 许可证授权你的贡献。
 
 ## 翻译
