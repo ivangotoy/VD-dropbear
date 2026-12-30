@@ -563,6 +563,7 @@ vddb_wait_up() {
 # only once the copy is complete, and the source is removed only after that.
 vddb_copy_secrets() { # from to
     mkdir -p "$1" "$2" 2>/dev/null && chmod 700 "$1" "$2" 2>/dev/null || return 1
+    rm -f "$2"/*.new 2>/dev/null   # left by a switch that was killed: never renamed into place
     for _f in "$1"/hostkey_* "$1"/authorized_keys "$1"/passwd; do
         [ -f "$_f" ] || continue
         case "$_f" in *.bak|*.new) continue ;; esac
@@ -580,8 +581,17 @@ vddb_copy_secrets() { # from to
     done
     for _t in "$2"/*.new; do
         [ -f "$_t" ] || continue
-        mv "$_t" "${_t%.new}" || return 1
+        mv "$_t" "${_t%.new}" 2>/dev/null || { vddb_undo_copy "$1" "$2"; return 1; }
     done
+}
+# A switch that failed: take the copies back out of the target, or readable secrets would stay
+# on DE storage while the config still names the encrypted one. The source has every one of them.
+vddb_undo_copy() { # from to
+    for _f in "$1"/hostkey_* "$1"/authorized_keys "$1"/passwd; do
+        [ -f "$_f" ] && rm -f "$2/${_f##*/}" 2>/dev/null
+    done
+    rm -f "$2"/*.new 2>/dev/null
+    return 0
 }
 # With BFU off nothing belongs on DE storage, but switching it off used to leave the
 # secrets there, readable before unlock. Move such leftovers to encrypted storage.
@@ -597,7 +607,9 @@ vddb_clear_de_leftovers() {
 vddb_drop_secrets() {
     for _f in "$1"/hostkey_* "$1"/authorized_keys "$1"/passwd; do
         case "$_f" in *.bak) continue ;; esac
+        [ -e "$_f" ] || continue
         rm -f "$_f" 2>/dev/null
+        [ ! -e "$_f" ] || vddb_log "could not remove $_f after moving the secrets"
     done
     # copies set aside may stay on encrypted storage, never on DE
     [ "$1" = "$VDDB_DE_SECRET" ] && rm -f "$1"/*.bak 2>/dev/null
@@ -660,6 +672,7 @@ vddb_escape_freezer() {
 # The log only grows, so keep its tail. Rewritten in place: an open session that still
 # holds the file keeps appending to it.
 vddb_trim_log() {
+    [ -f "$VDDB_LOG" ] || return 0
     _sz="$(wc -c < "$VDDB_LOG" 2>/dev/null | tr -dc '0-9')"
     [ "${_sz:-0}" -gt "$VDDB_LOG_MAX" ] || return 0
     # never from an empty copy: on a full disk the tail is lost and the log would be wiped
@@ -841,7 +854,7 @@ vddb_install_config() { # new-file
         vddb_copy_secrets "$_from" "$_to" || return 3
     fi
     mv "$1" "$VDDB_CONFIG" 2>/dev/null || {
-        [ "$_from" != "$_to" ] && [ "$_to" = "$VDDB_DE_SECRET" ] && vddb_drop_secrets "$_to"
+        [ "$_from" = "$_to" ] || vddb_undo_copy "$_from" "$_to"
         return 1
     }
     [ "$_from" = "$_to" ] || vddb_drop_secrets "$_from"
