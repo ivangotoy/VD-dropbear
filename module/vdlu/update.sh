@@ -184,13 +184,21 @@ holder_alive() { # pid: 0 = the process that took the lock still runs
 	now=$(proc_start "$1")
 	[ -z "$now" ] || [ "$now" = "$st" ]    # a start that cannot be read is no proof that it left
 }
+# 0 = <dir> was last changed over two minutes ago. fork: by its time stamp first, the find of toybox has -mmin only
+# from Android 8 on, and without an answer a lock with no pid would be held for good.
+lock_old() { # dir
+	local m n
+	m=$(stat -c %Y "$1" 2>/dev/null); n=$(date +%s 2>/dev/null)
+	if isnum "$m" && isnum "$n"; then [ $((n - m)) -ge 120 ]; return; fi
+	[ -n "$(find "$1" -maxdepth 0 -mmin +2 2>/dev/null)" ]
+}
 # A lock judged stale is taken by renaming it: of several callers that judged the same one, a single rename succeeds.
 # What was renamed must still be the lock that was judged (its pid, or no pid and old): a fresh one is given back.
 lock_takeover() { # the pid read from the stale lock, empty when it had none
 	local old="$VDLU_DIR/lock.d.stale.$$"
 	rm -rf "$old" 2>/dev/null
 	mv "$VDLU_DIR/lock.d" "$old" 2>/dev/null || return 1
-	if [ "$(cat "$old/pid" 2>/dev/null)" != "$1" ] || { [ -z "$1" ] && [ -z "$(find "$old" -maxdepth 0 -mmin +2 2>/dev/null)" ]; }; then
+	if [ "$(cat "$old/pid" 2>/dev/null)" != "$1" ] || { [ -z "$1" ] && ! lock_old "$old"; }; then
 		[ -e "$VDLU_DIR/lock.d" ] || mv "$old" "$VDLU_DIR/lock.d" 2>/dev/null
 		rm -rf "$old" 2>/dev/null
 		return 1
@@ -203,20 +211,21 @@ lock_takeover() { # the pid read from the stale lock, empty when it had none
 # an acquirer mid-write: held.
 lock_held() {
 	local opid oboot nboot
+	LOCK_PID=""
 	[ -d "$VDLU_DIR/lock.d" ] || return 1
+	opid=$(cat "$VDLU_DIR/lock.d/pid" 2>/dev/null); LOCK_PID=$opid    # the pid this verdict is about, for lock_takeover
 	oboot=$(cat "$VDLU_DIR/lock.d/boot" 2>/dev/null)
 	nboot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
 	[ -n "$oboot" ] && [ -n "$nboot" ] && [ "$oboot" != "$nboot" ] && return 1
-	opid=$(cat "$VDLU_DIR/lock.d/pid" 2>/dev/null)
 	if [ -n "$opid" ]; then holder_alive "$opid"; return; fi
-	[ -z "$(find "$VDLU_DIR/lock.d" -maxdepth 0 -mmin +2 2>/dev/null)" ]
+	! lock_old "$VDLU_DIR/lock.d"
 }
 acquire_lock_try() {   # non-blocking: 0 = acquired, 1 = busy (NO exit). The patient boot retry backs off on 1.
 	local st boot
 	st=$(proc_start $$); boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)    # read first: nothing slow between the mkdir and the pid
 	if ! mkdir "$VDLU_DIR/lock.d" 2>/dev/null; then
 		lock_held && return 1
-		lock_takeover "$(cat "$VDLU_DIR/lock.d/pid" 2>/dev/null)" || return 1
+		lock_takeover "$LOCK_PID" || return 1    # fork: not read again here, it may be a new holder's by now
 	fi
 	# The pid goes in first: a lock with no pid reads as "someone is taking it" for two minutes, so a run killed
 	# right here must leave as little of that as possible. Without the other two files a reader goes by the pid alone.
@@ -938,8 +947,12 @@ swap_staged() {
 		[ "$st" = staged ] || continue
 		sf="$STAGED/$path.vdlu-new"; live="$MODULE_DIR/$path"
 		contained "$live" "$MODULE_DIR" || { echo "VDLU: staged path escapes module dir: $path" >&2; return 1; }
+		# fork: a run that died after the rename below and before set_st left the entry staged with its file
+		# already moved in: the live file holding the target sha means the swap is done, record it
+		if [ ! -e "$sf" ] && [ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ]; then set_st "$path" applied; continue; fi
 		[ "$(sha256f "$sf")" = "$sha" ] || { rm -f "$sf"; set_st "$path" pending; echo "VDLU: staged verify failed, will fetch again: $path" >&2; return 1; }
-		backup_live "$path"
+		# fork: as apply_live, never swap without a backup: a failed post-swap check restores from it
+		backup_live "$path" || { echo "VDLU: backup failed, refusing to swap: $path" >&2; return 1; }
 		mkdir -p "$(dirname "$live")" 2>/dev/null
 		chmod "$mode" "$sf" 2>/dev/null
 		relabel_as "$sf" "$live"      # before the rename: the file is never live with the wrong mode or label
