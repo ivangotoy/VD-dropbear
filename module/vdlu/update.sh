@@ -74,6 +74,13 @@ need_awk() { # verb
 	die "$e"
 }
 
+ca_store() { # the certificates of the system, one after the other
+	local d
+	for d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts /etc/security/cacerts; do
+		[ -d "$d" ] && cat "$d"/* 2>/dev/null
+	done
+}
+
 init_tools() { # verb
 	bundled_bins_on_path
 	case "$1" in check|run|resume|boot) need_awk "$1" ;; esac
@@ -96,11 +103,10 @@ init_tools() { # verb
 	CACERT=$(cfg ca_cert "")
 	if [ -z "$CACERT" ]; then
 		_cab="$VDLU_DIR/.ca-bundle.pem"
-		for _d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts /etc/security/cacerts; do
-			[ -d "$_d" ] && cat "$_d"/* 2>/dev/null
-		done > "$_cab.$$" 2>/dev/null
-		# renamed into place: a curl of another run reading it meanwhile sees the old one or the new one, never half
-		if [ -s "$_cab.$$" ] && mv -f "$_cab.$$" "$_cab" 2>/dev/null; then CACERT="$_cab"; else rm -f "$_cab.$$"; [ -s "$_cab" ] && CACERT="$_cab"; fi
+		ca_store > "$_cab.$$" 2>/dev/null
+		# renamed into place: a curl of another run reading it meanwhile sees the old one or the new one, never half.
+		# Its length is compared: on a full disk it is cut, and the old one stays
+		if [ -s "$_cab.$$" ] && [ "$(ca_store | wc -c)" -eq "$(wc -c <"$_cab.$$")" ] && mv -f "$_cab.$$" "$_cab" 2>/dev/null; then CACERT="$_cab"; else rm -f "$_cab.$$"; [ -s "$_cab" ] && CACERT="$_cab"; fi
 	fi
 	# Diagnostic: log the resolved TLS trust + cert count, so a boot-time curl rc 77
 	# (empty store -> curl falls back to a baked-in CA path) is self-explaining in boot.log instead of a
@@ -169,7 +175,10 @@ init_paths() {
 	# Baseline seed (fix from:0): a fresh install ships the signed manifest of its own version as
 	# vdlu/baseline.json; seed current.json from it so the device is born "current" (no self-update,
 	# no re-fetch of what it already has). Only when current is absent, never overwrites real state.
-	[ -f "$CURRENT" ] || { [ -f "$MODULE_DIR/vdlu/baseline.json" ] && cp -f "$MODULE_DIR/vdlu/baseline.json" "$CURRENT" 2>/dev/null; }
+	[ -f "$CURRENT" ] || [ ! -f "$MODULE_DIR/vdlu/baseline.json" ] || {
+		cp -f "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" 2>/dev/null && cmp -s "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" \
+			&& mv -f "$CURRENT.$$" "$CURRENT" 2>/dev/null || rm -f "$CURRENT.$$"    # cut, it would never be seeded again
+	}
 	SOURCE=$(cfg source "")
 	TGTVER=0
 	FROMVER=0
@@ -654,7 +663,7 @@ write_journal() { # phase state current [error]
 		errj=(error=="")?"null":("\"" js(error) "\"")
 		printf "{\"schema\":1,\"module\":\"%s\",\"target\":%s,\"from\":%s,\"phase\":\"%s\",\"state\":\"%s\",\"total\":%d,\"done\":%d,\"current\":\"%s\",\"bytes\":%d,\"reboot_pending\":%s,\"cancelled\":%s,\"error\":%s,\"updated\":\"%s\",\"items\":[%s]}\n", \
 			module, (target==""?"0":target), (from==""?"0":from), phase, state, total+0, done+0, js(current), bytes+0, (rp?"true":"false"), (canceled=="1"?"true":"false"), errj, updated, items
-	}' "$src" >"$JOURNAL.tmp" 2>/dev/null && mv -f "$JOURNAL.tmp" "$JOURNAL"
+	}' "$src" >"$JOURNAL.tmp" 2>/dev/null && mv -f "$JOURNAL.tmp" "$JOURNAL" || { rm -f "$JOURNAL.tmp"; return 1; }
 }
 
 journal_state() { grep -o '"state":"[^"]*"' "$JOURNAL" 2>/dev/null | head -n1 | cut -d'"' -f4; }
@@ -672,10 +681,14 @@ heal_target() {
 	local t
 	[ -f "$TARGET" ] || { rm -f "$TARGET2"; return 0; }
 	# always read it whole: two copies cut at the same block are equal, and still damaged
-	if manifest_ok "$TARGET"; then cmp -s "$TARGET" "$TARGET2" 2>/dev/null || cp -f "$TARGET" "$TARGET2" 2>/dev/null; return 0; fi
+	if manifest_ok "$TARGET"; then
+		cmp -s "$TARGET" "$TARGET2" 2>/dev/null || { cp -f "$TARGET" "$TARGET2" 2>/dev/null && cmp -s "$TARGET" "$TARGET2"; } || rm -f "$TARGET2"
+		return 0
+	fi
 	if manifest_ok "$TARGET2" && cp -f "$TARGET2" "$TARGET.tmp" && cmp -s "$TARGET2" "$TARGET.tmp" && mv -f "$TARGET.tmp" "$TARGET"; then
 		echo "VDLU: target.json was damaged, restored from its copy" >&2; return 0
 	fi
+	rm -f "$TARGET.tmp"
 	# Both are gone. If the module already names that version, only the signed manifest of the SAME version can finish it.
 	t=$(journal_target)
 	isnum "$t" && [ "$t" -gt 0 ] && [ "$(installed_ver)" = "$t" ] || t=''
@@ -693,7 +706,7 @@ heal_target() {
 # A real forward in-flight transaction (target>=1 and >= installed) is left untouched.
 clear_stale_journal() {
 	local t tv iv
-	find "$MODULE_DIR" -type f -name '*.vdlu-tmp' -exec rm -f {} + 2>/dev/null    # left by a run that was cut off
+	find "$MODULE_DIR" "$ROLLBACK" -type f -name '*.vdlu-tmp' -exec rm -f {} + 2>/dev/null    # left by a run that was cut off
 	heal_target
 	if [ -f "$JOURNAL" ] && [ ! -f "$TARGET" ]; then    # a target that is there and readable is a real transaction
 		t=$(journal_target)
@@ -749,7 +762,7 @@ clear_stale_journal() {
 
 set_st() { # path newst
 	awk -F'\t' -v p="$1" -v ns="$2" 'BEGIN{OFS="\t"} { if($7==p)$2=ns; print }' "$PLAN" >"$PLAN.n" 2>/dev/null \
-		&& [ "$(wc -l <"$PLAN.n")" -eq "$(wc -l <"$PLAN")" ] && mv -f "$PLAN.n" "$PLAN"    # a full disk must not cut the plan short
+		&& [ "$(wc -l <"$PLAN.n")" -eq "$(wc -l <"$PLAN")" ] && mv -f "$PLAN.n" "$PLAN" || { rm -f "$PLAN.n"; return 1; }    # a full disk must not cut the plan short
 }
 
 # ---- blobs ----------------------------------------------------------------
@@ -761,8 +774,9 @@ seed_local() { # sha : populate blob from an unchanged local file (dedup/offline
 	p=$(grep -m1 "^$key$TAB" "$WORK/current.flat" | cut -f2)
 	[ -n "$p" ] || return 1
 	live="$MODULE_DIR/$p"
-	[ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ] && cp -f "$live" "$BLOBS/$sha" 2>/dev/null && cmp -s "$live" "$BLOBS/$sha" && return 0
-	return 1
+	[ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ] || return 1
+	cp -f "$live" "$BLOBS/$sha" 2>/dev/null && cmp -s "$live" "$BLOBS/$sha" && return 0
+	rm -f "$BLOBS/$sha"; return 1
 }
 
 dl_blob() { # sha enc size
@@ -824,7 +838,8 @@ backup_live() { # path
 	[ -e "$live" ] || return 0
 	mkdir -p "$(dirname "$rb")" 2>/dev/null
 	[ -e "$rb" ] && return 0
-	copy_whole "$live" "$rb.tmp" && mv -f "$rb.tmp" "$rb" 2>/dev/null    # whole or absent: a half-written backup would be restored as if good
+	copy_whole "$live" "$rb.vdlu-tmp" && mv -f "$rb.vdlu-tmp" "$rb" 2>/dev/null && return 0    # whole or absent: a half-written backup would be restored as if good
+	rm -rf "$rb.vdlu-tmp"; return 1    # the way back needs the room
 }
 
 apply_live() { # path sha mode
@@ -848,10 +863,23 @@ stage_file() { # path sha mode
 	contained "$sf" "$STAGED" || { echo "VDLU: staged path escapes staged dir: $1" >&2; return 1; }
 	if [ -f "$sf" ] && [ "$(sha256f "$sf")" = "$2" ]; then return 0; fi
 	mkdir -p "$(dirname "$sf")" 2>/dev/null
-	cp -f "$BLOBS/$2" "$sf.tmp" 2>/dev/null || { echo "VDLU: stage write failed: $1" >&2; return 1; }
+	cp -f "$BLOBS/$2" "$sf.tmp" 2>/dev/null || { rm -f "$sf.tmp"; echo "VDLU: stage write failed: $1" >&2; return 1; }
 	chmod "$3" "$sf.tmp" 2>/dev/null
 	[ "$(sha256f "$sf.tmp")" = "$2" ] || { rm -f "$sf.tmp"; echo "VDLU: stage verify failed: $1" >&2; return 1; }
-	mv -f "$sf.tmp" "$sf" 2>/dev/null
+	mv -f "$sf.tmp" "$sf" 2>/dev/null || { rm -f "$sf.tmp"; return 1; }
+}
+
+# Free what the way back can do without: scratch files, the saved copies of earlier updates, and the downloads, also those
+# that wait for the reboot (they are loaded again: do_fetch looks for each).
+make_room() {
+	local class st mode enc sha size path d
+	rm -rf "$WORK"; mkdir -p "$WORK"
+	for d in "$ROLLBACK"/*; do [ "$d" = "$ROLLBACK/$TGTVER" ] || rm -rf "$d"; done
+	prune_blobs
+	while IFS="$TAB" read -r class st mode enc sha size path; do
+		[ "$st" != staged ] || set_st "$path" pending
+	done <"$PLAN"
+	rm -rf "$STAGED"; mkdir -p "$STAGED"
 }
 
 # Put back what an update replaced: the live file is the new one until the old one, whole, takes its place by rename.
@@ -860,20 +888,26 @@ put_back() { # path: 1 = the old file could not be put back (disk full), the liv
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1" tmp
 	[ -e "$rb" ] || { rm -f "$live"; return 0; }    # new in this version
 	tmp="$live.vdlu-tmp"
-	copy_whole "$rb" "$tmp" && relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
+	copy_whole "$rb" "$tmp" || { rm -f "$tmp"; make_room; copy_whole "$rb" "$tmp"; } \
+		&& relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
 	rm -f "$tmp"; echo "VDLU: cannot put the old file back (disk full?): $1" >&2
 	return 1
 }
 
 rollback_tx() {
-	local class st mode enc sha size path
+	local class st mode enc sha size path pass
 	rm -f "$SETTLED"    # or the next run takes a file that was put back for one the user changed, and keeps it
-	while IFS="$TAB" read -r class st mode enc sha size path; do
-		[ "$st" = applied ] || continue
-		# a file that stays the new, whole one is still applied
-		put_back "$path" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
-		set_st "$path" pending
-	done <"$PLAN"
+	# first what is new in this version: that only frees room. Then the old files, and once more those that did not fit:
+	# each one put back since has freed the room of its new one
+	for pass in new old again; do
+		while IFS="$TAB" read -r class st mode enc sha size path; do
+			[ "$st" = applied ] || continue
+			[ $pass != new ] || [ ! -e "$ROLLBACK/$TGTVER/$path" ] || continue
+			# a file that stays the new, whole one is still applied
+			put_back "$path" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
+			set_st "$path" pending
+		done <"$PLAN"
+	done
 }
 
 # ---- cancel ---------------------------------------------------------------
@@ -915,7 +949,7 @@ do_fetch() {
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ -f "$CANCEL" ] && handle_cancel fetch "$sha" ""
-		case "$st" in skipped|fetched|applied|staged) continue ;; esac
+		case "$st" in skipped|applied|staged) continue ;; fetched) [ ! -f "$BLOBS/$sha" ] || continue ;; esac    # make_room may have taken it
 		write_journal fetch FETCHING "$path"
 		if dl_blob "$sha" "$enc" "$size"; then set_st "$path" fetched
 		else write_journal fetch ERROR "$path" "fetch failed: $path"; return 1; fi
@@ -952,7 +986,8 @@ do_delete() {
 		[ -e "$f" ] || continue
 		contained "$f" "$MODULE_DIR" || { echo "VDLU: delete path escapes module dir: $p" >&2; continue; }
 		rb="$ROLLBACK/$TGTVER/$p"; mkdir -p "$(dirname "$rb")" 2>/dev/null
-		[ -e "$rb" ] || cp -af "$f" "$rb" 2>/dev/null
+		# whole or not at all
+		[ -e "$rb" ] || copy_whole "$f" "$rb" || { [ -d "$f" ] && diff -r "$f" "$rb" >/dev/null 2>&1; } || rm -rf "$rb"
 		rm -rf "$f"
 	done <"$PLANDEL"
 	return 0
@@ -1177,8 +1212,8 @@ do_diff() { # persist(0|1); rc: 2 fetch/parse, 3 verify/meta fail, 4 device AHEA
 	# Writing a `diff` phase here feeds the poller liveness (and the stale-but-alive lock arbiter) at once;
 	# it is transient, do_fetch/do_apply/commit overwrite it, so the state machine is unchanged.
 	[ "$persist" = 1 ] && write_journal diff DIFFING ""
-	dl_manifest || { echo "VDLU: manifest download failed" >&2; return 2; }
-	verify_manifest || return 3   # SIGNATURE first, before the O(n²) json_flatten: a hostile/unsigned manifest (e.g. 4 MiB of newlines = quadratic flatten) is rejected by one cheap linear sha256, never flattened
+	dl_manifest || { rm -f "$WORK/manifest.json"; echo "VDLU: manifest download failed" >&2; return 2; }
+	verify_manifest || { rm -f "$WORK/manifest.json"; return 3; }   # SIGNATURE first, before the O(n²) json_flatten: a hostile/unsigned manifest (e.g. 4 MiB of newlines = quadratic flatten) is rejected by one cheap linear sha256, never flattened
 	json_flatten "$WORK/manifest.json" >"$WORK/manifest.flat" 2>/dev/null || { echo "VDLU: manifest parse failed" >&2; return 2; }
 	grep -q "^schema$TAB" "$WORK/manifest.flat" || { echo "VDLU: not a valid manifest" >&2; return 2; }
 	TGTVER=$(flat_get version); isnum "$TGTVER" || TGTVER=0
@@ -1259,11 +1294,11 @@ follow_feed() {
 		&& echo "VDLU: the feed moved on to $TGTVER, following it" >&2
 	return 0
 }
-# A pending row still to be downloaded: one whose blob is cached needs no network.
+# A row still to be downloaded: one whose blob is cached needs no network.
 download_left() {
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
-		[ "$st" = pending ] && [ ! -f "$BLOBS/$sha" ] && return 0
+		case "$st" in pending|fetched) [ -f "$BLOBS/$sha" ] || return 0 ;; esac
 	done <"$PLAN"
 	return 1
 }

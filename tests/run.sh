@@ -6906,6 +6906,199 @@ t_vdlu_copy_from_live_cut() {
     wb_ends run 3 "$W/v2" "copy cut"
 }
 
+# A copy that does not fit is not left behind, cut, wherever the updater copies: each of its copies in turn is cut, with
+# the message and exit 1 of busybox and in silence as toybox does. After that run no file of the updater holds the cut
+# half (it takes the room others need, and at its real name it passes for the whole one); with room the update ends.
+t_vdlu_no_cut_copy_left() {
+    _cp=$(command -v cp) _r=0
+    cat > "$STUB/cp" <<EOS
+#!/bin/sh
+s= d=; for a; do s=\$d; d=\$a; done
+case "\$d" in \$(cat "$W/where" 2>/dev/null))
+    head -c \$((\$(wc -c < "\$s") / 2)) "\$s" > "\$d"; echo "\$d" >> "$W/cut"; "$_cp" "\$d" "$W/half.\$(wc -l < "$W/cut" | tr -d ' ')"
+    [ "\$(cat "$W/how")" = full ] || exit 0
+    echo "cp: write error: No space left on device" >&2; exit 1 ;;
+esac
+exec "$_cp" "\$@"
+EOS
+    chmod 755 "$STUB/cp"
+    for _c in "save run rollback/2/common/srv.sh" "stage run staged/sepolicy.rule" "deleted boot rollback/2/gone.txt" \
+        "live run blobs/" "bak run target.bak" "restore run target.json" "baseline run current.json" "manifest run .work/manifest.json" \
+        "record boot current.json" "plan run plan.tsv" "target run target.json"; do
+        set -- $_c
+        for how in full toybox; do
+            rm -f "$W/where" "$W/cut"; wb_start staged; echo $how > "$W/how"
+            case $1 in
+                deleted) rm -rf "$W/feed" "$W/v2/gone.txt"; vfeed "$W/v2" "$W/feed" 2 gone.txt; veng run >/dev/null 2>&1 ;;
+                live) "$_cp" "$W/v1/common/srv.sh" "$W/v2/common/copy.sh"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+                    _b=$W/feed/blobs/$(sha256sum "$W/v2/common/copy.sh" | cut -d' ' -f1); mv "$_b" "$W/blob" ;;
+                bak) veng run >/dev/null 2>&1; rm "$VD/target.bak" ;;
+                restore) veng run >/dev/null 2>&1; head -c 100 "$VD/target.bak" > "$VD/target.json" ;;
+                record) veng run >/dev/null 2>&1 ;;
+                baseline) mv "$VD/current.json" "$MD/vdlu/baseline.json" ;;
+            esac
+            echo "$VD/$3*" > "$W/where"; [ $1 != live ] || echo "$VD/blobs/${_b##*/}" > "$W/where"
+            wb_run $2; rm "$W/where"
+            [ -s "$W/cut" ] || { fail "$1, $how: nothing was cut"; return 1; }
+            _n=0
+            for _f in $(cat "$W/cut"); do
+                _n=$((_n + 1)); [ ! -e "$_f" ] || ! cmp -s "$_f" "$W/half.$_n" || { fail "$1, $how: ${_f#"$VD/"} is left, cut"; _r=1; }
+            done
+            wb_whole "$1, $how" || _r=1
+            [ $1 != live ] || mv "$W/blob" "$_b"
+            [ -e "$W/v2/gone.txt" ] || rm -f "$W/v1/gone.txt"
+            wb_run run; wb_run boot; wb_ends run 3 "$W/v2" "$1, $how" || _r=1
+        done
+    done
+    return $_r
+}
+# The same for what the updater writes with awk: the plan and the journal
+t_vdlu_no_cut_text_left() {
+    wb_start; _awk=$(command -v awk) _r=0
+    cat > "$STUB/awk" <<EOS
+#!/bin/sh
+case "\$(readlink /proc/\$\$/fd/1)" in "$VD/"*.n|"$VD/"*.tmp) if [ -e "$W/full" ]; then "$_awk" "\$@" | head -c 40; : > "$W/cut"; exit 2; fi ;; esac
+exec "$_awk" "\$@"
+EOS
+    chmod 755 "$STUB/awk"
+    : > "$W/full"; wb_run run; rm "$W/full"
+    [ -e "$W/cut" ] || { fail "nothing was cut"; return 1; }
+    for _f in plan.tsv.n journal.json.tmp; do [ ! -e "$VD/$_f" ] || { fail "$_f is left, cut"; _r=1; }; done
+    wb_whole "text cut" && wb_ends run 3 "$W/v2" "text cut" || _r=1
+    return $_r
+}
+# Every run writes the certificates of the system anew into one file. On a disk that is really full (a tmpfs of 1 MiB; cat is
+# built into mksh, no stand-in is asked) the new one is cut: the whole one from before stays, and no other file. Needs unshare
+# with user namespaces and mount (else SKIP).
+t_vdlu_ca_bundle_full_disk() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    vdlu_setup; mkdir "$W/ca"; echo "made up 1" > "$W/ca/1"
+    sed -i "s|/apex/com.android.conscrypt/cacerts|$W/ca|" "$MD/vdlu/update.sh"
+    cat > "$W/ondisk" <<'EOS'
+D=$W/disk; mount -t tmpfs -o size=1m none "$D" && cp -R "$W/vd" "$D/vd" || exit 99
+MODULE_DIR=$W/installed VDLU_DIR=$D/vd MODID=vddropbear; export MODULE_DIR VDLU_DIR MODID
+for size in 10 1400000 20; do
+    head -c $size /dev/zero | tr '\0' x > "$W/ca/2"
+    [ $size = 1400000 ] || cat "$W/ca/1" "$W/ca/2" > "$W/bundle"
+    sh "$W/installed/vdlu/update.sh" status > /dev/null 2>&1
+    cmp -s "$D/vd/.ca-bundle.pem" "$W/bundle" || echo "$size bytes: $(wc -c < "$D/vd/.ca-bundle.pem") in the file, it should be $(wc -c < "$W/bundle")"
+    [ "$(ls -A "$D/vd" | grep -c ca-bundle)" = 1 ] || echo "$size bytes: $(ls -A "$D/vd" | grep ca-bundle)"
+done
+EOS
+    out=$(W=$W unshare -Urm sh "$W/ondisk" 2>&1); rc=$?
+    [ "$rc" != 99 ] || { fail "mount"; return 1; }
+    [ -z "$out" ] || fail "$out"
+}
+# rb_disk <KiB> [<shell text> [<shell text>]]: v1 is installed and v2 in the feed on a disk that is really full (a tmpfs of 8 MiB in a user
+# and mount namespace of its own): other data leaves that much room at the moment the old webroot/z.js, the last file, is
+# saved, and it does not fit. Each file must be the old one again, what is new in v2 gone, no cut copy left; with room
+# the update ends. The texts run before and right after the update that fails ($D/vd is the updater's folder).
+rb_disk() {
+    cat > "$W/ondisk" <<'EOS'
+D=$W/disk; mount -t tmpfs -o size=8m none "$D" || exit 99
+cp -R "$W/installed" "$D/m" && cp -R "$W/vd" "$D/vd" && mkdir "$D/bin" || exit 99
+MODULE_DIR=$D/m VDLU_DIR=$D/vd MODID=vddropbear; export MODULE_DIR VDLU_DIR MODID
+state() { sed -n 's/^[^[]*"state":"\([A-Z_]*\)".*/\1/p' "$D/vd/journal.json"; }
+eval "$2"
+cat > "$D/bin/cp" <<EOT
+#!/bin/sh
+case "\$*" in *"$D/vd/rollback/2/webroot/z.js"*) [ -e "$D/other" ] || head -c \$(((\$(df -Pk "$D" | awk 'END { print \$4 }') - $1) * 1024)) /dev/zero > "$D/other" ;; esac
+exec "$(command -v cp)" "\$@"
+EOT
+chmod 755 "$D/bin/cp"
+PATH=$D/bin:$PATH sh "$D/m/vdlu/update.sh" run > "$W/run.out" 2>&1
+[ "$(state)" = ERROR ] && [ -e "$D/other" ] || echo "the update did not fail at webroot/z.js: $(state)"
+for f in $(cd "$W/v1" && find . -type f); do cmp -s "$D/m/$f" "$W/v1/$f" || echo "$f is not the old one"; done
+for f in $(cd "$W/v2" && find . -type f); do [ -e "$W/v1/$f" ] || [ ! -e "$D/m/$f" ] || echo "$f, new in this version, is still there"; done
+for f in $(find "$D/m" "$D/vd" -name '*tmp'); do echo "${f#"$D/"} is left"; done
+eval "$3"
+rm "$D/other"
+for i in 1 2 3; do [ "$(state)" = DONE ] || sh "$D/m/vdlu/update.sh" boot > "$W/run.out" 2>&1; done
+[ "$(state)" = DONE ] || echo "with room again: $(state), $(tail -n 1 "$W/run.out")"
+for f in $(cd "$W/v2" && find . -type f); do cmp -s "$D/m/$f" "$W/v2/$f" || echo "with room again: $f is not the new one"; done
+EOS
+    out=$(W=$W unshare -Urm sh "$W/ondisk" "$1" "$2" "$3" 2>&1); rc=$?
+    [ "$rc" != 99 ] || { fail "mount"; return 1; }
+    [ -z "$out" ] || fail "$out"
+}
+# rb_trees <file> <KiB in v1> <KiB in v2>...: these module files in both versions (0 = not in that one), installed and in the feed
+rb_trees() {
+    wb_start
+    while [ $# -ge 3 ]; do
+        for _v in 1 2; do
+            [ $_v = 1 ] && _z=$2 || _z=$3
+            rm -f "$W/v$_v/$1"; [ "$_z" = 0 ] || head -c $((_z * 1024)) /dev/zero | tr '\0' $_v > "$W/v$_v/$1"
+        done
+        shift 3
+    done
+    (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; cp "$W/feed/manifest.json" "$VD/current.json"
+    rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+}
+# An update replaced small files and then cannot save a big one: the room that was free before is there for the way back.
+# Needs unshare with user namespaces and mount (else SKIP), as the next one.
+t_vdlu_way_back_room_of_cut_save() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    rb_trees webroot/z.js 600 8; rb_disk 400
+}
+# With too little room for a big old file the way back frees what it can first: a file that is new in this version, wherever
+# it stands in the plan (and when that is enough, the downloads stay), the downloads, the files that wait for the reboot, the saved copies of earlier updates, and a
+# later file whose new one is bigger. In each case only the one that is named makes enough room.
+t_vdlu_way_back_frees_first() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    _r=0
+    rb_trees common/a.sh 900 4 common/c.sh 0 300 webroot/z.js 1200 8
+    rb_disk 700 "" '[ -n "$(ls "$D/vd/blobs")" ] || echo "the downloads are gone, and there was room without that"' || { fail "^ a new file"; _r=1; }
+    rb_trees common/a.sh 300 4 common/c.sh 200 210 webroot/z.js 600 8
+    rb_disk 250 || { fail "^ the downloads"; _r=1; }
+    rb_trees common/a.sh 900 4 sepolicy.rule 300 301 webroot/z.js 1200 8
+    rb_disk 350 || { fail "^ files for the reboot"; _r=1; }
+    rb_trees common/a.sh 300 4 webroot/z.js 600 8
+    rb_disk 100 'mkdir -p "$D/vd/rollback/1"; head -c 409600 /dev/zero > "$D/vd/rollback/1/old"' || { fail "^ earlier updates"; _r=1; }
+    rb_trees common/a.sh 900 4 common/c.sh 8 500 webroot/z.js 1200 8
+    rb_disk 50 || { fail "^ a later file"; _r=1; }
+    return $_r
+}
+
+# --- cases: a value the server cannot use that the save does not change ------------
+# A setting whose KEY comes alone stays as it is, byte for byte, also when the server cannot use it, and keeps no other
+# setting from being saved; the server goes on with its default. The same value sent as KEY=VALUE is refused as before.
+t_webui_save_untouched_unusable() {
+    r=0
+    while IFS='|' read -r k v o; do
+        cfg HOME_DIR=/data/one "$k='$v'"
+        expect_eq "$(webui_in "$(printf 'HOME_DIR=/data/two\nHIDE_IDENT\n%s' "$k")" set-config)" "ok" || { fail "$k=$v, untouched"; r=1; continue; }
+        expect_eq "$(val HOME_DIR)" /data/two && expect_has "$(cat "$DATA/config")" "$k='$v'" || { fail "$k=$v"; r=1; }
+        a=" $(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_build_args | tr '\n' ' ')"
+        case "$o" in no:*) expect_not "$a" " ${o#no:} " ;; *) expect_has "$a" " $o " ;; esac || { fail "$k=$v: argv"; r=1; }
+        s=$(cat "$DATA/config")
+        expect_eq "$(webui_in "$(printf 'HOME_DIR=/data/three\n%s=%s' "$k" "$v")" set-config)" "err: bad $k" && expect_eq "$(cat "$DATA/config")" "$s" || { fail "$k=$v, sent"; r=1; }
+    done <<'EOF'
+PORT|70000|-p 127.0.0.1:2222
+PORT|a[1]|-p 127.0.0.1:2222
+MAX_AUTH_TRIES|0|-T 3
+MAX_AUTH_TRIES|1e2|-T 3
+IDLE_TIMEOUT|10m|no:-I
+KEEPALIVE| 30 |no:-K
+RECEIVE_WINDOW|256k|no:-W
+IDENT_STRING|SSH-2.0-a b|-T 3
+LOGIN_SHELL|/made/up/shell|-T 3
+EOF
+    return $r
+}
+# HIDE_IDENT and IDENT_STRING are judged together as soon as the save changes one of them, by sending it or by leaving it
+# out (it gets its default, on); switched off, or with both untouched, the identity is not judged
+t_webui_save_pair_judged() {
+    r=0
+    for p in "0 HIDE_IDENT=1 bad" "0 - bad" "1 HIDE_IDENT=1 bad" "1 HIDE_IDENT=0 ok" "0 HIDE_IDENT ok" "1 HIDE_IDENT ok"; do
+        set -- $p; cfg PORT=2299 "HIDE_IDENT=$1" "IDENT_STRING='SSH-2.0-a b'"; s=$(cat "$DATA/config")
+        out=$(webui_in "$(printf 'PORT=2300\n%s\nIDENT_STRING' "$2")" set-config)
+        if [ $3 = ok ]; then expect_eq "$out" ok && expect_eq "$(val PORT) $(val IDENT_STRING)" "2300 SSH-2.0-a b"
+        else expect_eq "$out" "err: bad IDENT_STRING" && expect_eq "$(cat "$DATA/config")" "$s"; fi || { fail "$p"; r=1; }
+    done
+    return $r
+}
+
 # --- cases: Save on a page that is open for a while, values over lines, "%" in an answer (F20, F21, F22) ------
 # page_in <plain|decoding> < JS: page_run with a manager that hands an answer to the page as the real ones do, and
 # with the data folder mapped too. plain = evaluateJavascript (KernelSU after v3.3.2,
@@ -7156,18 +7349,21 @@ page(async () => {
 JS
 }
 # F20: a number written by hand that the server cannot use, in a setting the user did not touch, before or after the page was
-# opened: Save is refused and names it, nothing is written, no restart. Put right in the form, also to the value the
-# server used in its place, it is saved
+# opened: it keeps no other setting from being saved and stays as it is. Changed in the form to another one that cannot be
+# used it is refused by name, nothing is written, no restart. Put right, also to the value the server used in its
+# place, it is saved
 t_webui_page_save_untouched_bad_number() {
     cfg PORT=2299
     page_form <<'JS'
 page(async () => {
   await tab("settings");
-  for (const [k, v, good] of [["IDLE_TIMEOUT", "1.5", "0"], ["RECEIVE_WINDOW", "256k", ""], ["MAX_AUTH_TRIES", "abc", "3"]]) {
+  for (const [k, v, bad, good] of [["IDLE_TIMEOUT", "1.5", "2.5", "0"], ["RECEIVE_WINDOW", "256k", "128k", ""], ["MAX_AUTH_TRIES", "abc", "0", "3"], ["MAX_AUTH_TRIES", "0", "00", "3"]]) {
     byHand({ PORT: "2299", [k]: v }); if (k !== "IDLE_TIMEOUT") { await load(); await tab("settings"); }
-    await flip("GATEWAY_PORTS"); const was = config(), n = starts().length, r = await press("#btnSave");
-    check(k + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && !saved(r)); check(k + ": the config", config(), was); check(k + ": no restart", starts().length, n);
-    await load(); await tab("settings"); await type(fld(k), good); const g = await press("#btnSave");
+    await flip("GATEWAY_PORTS"); let n = starts().length, r = await press("#btnSave");
+    check(k + " " + v + ": saved (said: " + r.said + ")", [saved(r), worth("GATEWAY_PORTS"), worth(k)], [true, "1", v]); check(k + ": restarted", starts().length, n + 1);
+    await type(fld(k), bad); const was = config(); n = starts().length; r = await press("#btnSave");
+    check(k + " " + bad + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && !saved(r)); check(k + ": the config", config(), was); check(k + ": no restart", starts().length, n);
+    await type(fld(k), good); const g = await press("#btnSave");
     check(k + ": put right (said: " + g.said + ")", [saved(g), worth(k)], [true, good]);
   }
 });
@@ -8192,7 +8388,9 @@ t_change_unreadable_list t_change_comment_not_ascii t_change_no_copy_outside_sto
 t_port_leading_zero_octal_address t_port_leading_zero_running_server
 t_vdlu_way_back_one_does_not_fit t_vdlu_way_back_full_disk_and_power t_vdlu_swap_back_as_saved t_vdlu_way_back_version_not_read t_vdlu_way_back_settled_cut_off t_vdlu_target_restored_cut t_vdlu_copy_from_live_cut
 t_webui_page_save_waits_hand_edit t_webui_page_save_typing_and_broken_file t_webui_page_save_untouched_bad_number t_webui_page_save_lockout_hand_edit t_webui_page_save_no_last_line_end t_webui_page_save_bytes_kept t_webui_page_session_status t_webui_page_silent_failure t_webui_page_percent_error_output
-t_release_fetch_failed_in_a_row t_release_publish_reply_lost_late_read t_release_tag_wrong_says_delete t_release_notes_number_in_a_sentence"
+t_release_fetch_failed_in_a_row t_release_publish_reply_lost_late_read t_release_tag_wrong_says_delete t_release_notes_number_in_a_sentence
+t_vdlu_no_cut_copy_left t_vdlu_no_cut_text_left t_vdlu_ca_bundle_full_disk t_vdlu_way_back_room_of_cut_save t_vdlu_way_back_frees_first
+t_webui_save_untouched_unusable t_webui_save_pair_judged"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

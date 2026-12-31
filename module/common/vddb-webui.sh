@@ -31,7 +31,8 @@
 #   get-config             -> KEY<TAB>base64(value as written in the config) lines; CONFIG_BAD when the
 #                             shell cannot read the file (the values are the defaults then)
 #   set-config   < b64     -> write whitelisted KEY=VALUE pairs (values re-quoted); a KEY alone keeps the
-#                             value the config has at that moment, a key that is not named gets its default
+#                             value the config has at that moment, also one the server cannot use (only what
+#                             the save changes is judged), a key that is not named gets its default
 #   start | restart        -> (re)start the listener, then print status. Open sessions survive.
 #                             "err: disabled" / "err: start failed" when it is not up,
 #                             "err: previous settings restored" when it only starts without the last save
@@ -99,12 +100,21 @@ _keyline() {
 # (the dot keeps the line ends at the end of a value, which a command substitution drops)
 _sq() { _q="$(printf '%s.' "$1" | sed "s/'/'\\\\''/g")"; printf "'%s'" "${_q%.}"; }
 
-# why the server would not run with the settings now loaded as the user means them; nothing when it would
+# a KEY that came alone in the save ($_in): its value stays as it is and is not judged, the server goes on with its default
+_kept() { case "
+$_in
+" in *"
+$1
+"*) return 0 ;; esac; return 1; }
+
+# why the server would not run with what the save changes in the settings now loaded, as the user means it; nothing when
+# it would
 _refusal() {
     # a port the daemon cannot bind is refused here (empty = the 2222 default)
-    [ -z "$PORT" ] || { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || { echo "bad PORT"; return; }
+    _kept PORT || [ -z "$PORT" ] || { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || { echo "bad PORT"; return; }
     # and so is every other number vddb_load_config would replace by its default (empty = the default)
     for _k in MAX_AUTH_TRIES IDLE_TIMEOUT KEEPALIVE RECEIVE_WINDOW; do
+      ! _kept "$_k" || continue
       eval "_v=\$$_k"
       case "$_k:$_v" in
         *:) ;;
@@ -114,10 +124,10 @@ _refusal() {
       esac
     done
     # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
-    # refused here; empty = the neutral SSH-2.0-ssh
-    [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || { echo "bad IDENT_STRING"; return; }
+    # refused here, also when only one of the two is changed; empty = the neutral SSH-2.0-ssh
+    { _kept HIDE_IDENT && _kept IDENT_STRING; } || [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || { echo "bad IDENT_STRING"; return; }
     # a login shell no session could run is refused here (empty = the account's own shell)
-    ! vddb_shell_unusable "$LOGIN_SHELL" || echo "bad LOGIN_SHELL"
+    _kept LOGIN_SHELL || ! vddb_shell_unusable "$LOGIN_SHELL" || echo "bad LOGIN_SHELL"
 }
 
 case "$1" in
@@ -200,7 +210,7 @@ case "$1" in
     grep -q '^[A-Z]' "$_new" || { rm -f "$_new"; die "no valid keys"; }
     # a file the shell cannot read has no values to keep
     [ "$VDDB_CONFIG_BAD" = 0 ] || ! printf '%s\n' "$_in" | grep -q '^[A-Z0-9_][A-Z0-9_]*$' || { rm -f "$_new"; die "config unreadable"; }
-    # judged is what the config will hold, also where only one of two settings that belong together was sent
+    # judged is what was changed, with what the config will hold: only one of two settings that belong together may be sent
     _bad="$(_as_written "$_new"; _refusal)"
     [ -z "$_bad" ] || { rm -f "$_new"; die "$_bad"; }
     chmod 600 "$_new" 2>/dev/null
