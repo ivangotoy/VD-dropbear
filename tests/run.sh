@@ -6043,7 +6043,7 @@ t_full_disk_change_refused() {
     p=$(listener)
     refused 0 x del-key 1 "$(b64 "$KA")"
     refused 0 x del-pw root
-    refused 0 "$PW" set-pw system
+    refused 0 "$PW" set-pw tester
     refused 0 "$PW" set-pw root
     refused 0 "$PW" set-pw shell
     disk_left 0 sh "$WEBUI" restart > /dev/null 2>&1
@@ -6082,10 +6082,10 @@ t_change_fills_the_disk() {
     keys "$KB" "$(filler $((512 - ${#KA})))" "$KA"; refused 1 x del-key 1
     keys "$(filler $((510 - ${#KA} - ${#KB})))" "$KA"; fits authorized_keys "$KB" add-key
     expect_eq "$(listed "$KB")" 1 || r=1
-    n=$((512 - 14 - ${#PW} * 2))   # beside the two specs: "root:", "system:" and two line ends
-    { filler $n; echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; fits passwd "$PW" set-pw system
-    expect_eq "$(users)" "root system " || r=1
-    { filler $((n + 1)); echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; refused 1 "$PW" set-pw system
+    n=$((512 - 14 - ${#PW} * 2))   # beside the two specs: "root:", "tester:" and two line ends
+    { filler $n; echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; fits passwd "$PW" set-pw tester
+    expect_eq "$(users)" "root tester " || r=1
+    { filler $((n + 1)); echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; refused 1 "$PW" set-pw tester
     { filler $((506 - ${#PW})); echo; printf '%s:%s\n' root "$PW" shell "$PW"; } > "$CE/passwd"; fits passwd x del-pw shell
     return $r
 }
@@ -6150,7 +6150,7 @@ t_change_waits_and_reads_again() {
     hold_lock
     webui del-key 2 "$(b64 "$KB")" > "$W/a1" & p1=$!
     webui_in "$KD" add-key > "$W/a2" & p2=$!
-    webui_in "$PW" set-pw system > "$W/a3" & p3=$!
+    webui_in "$PW" set-pw tester > "$W/a3" & p3=$!
     webui del-pw shell > "$W/a4" & p4=$!
     sleep 1.5
     expect_eq "$(secrets)" "$s" || { fail "changed while another had the lock"; r=1; }
@@ -6164,7 +6164,7 @@ t_change_waits_and_reads_again() {
     expect_eq "$(cat "$CE/authorized_keys")" "$KB
 $KC
 ${KD% *} other@example" || r=1
-    expect_eq "$(users)" "extra root system " || r=1
+    expect_eq "$(users)" "extra root tester " || r=1
     return $r
 }
 # F58: two changes in the same moment: what was answered with ok is so afterwards, nothing else is lost
@@ -6194,8 +6194,8 @@ t_two_changes_same_moment() {
     expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(listed "$KB") $(listed "$KD")" "ok ok 1 1" || { fail "the same key added twice"; r=1; }
 
     accounts root shell
-    webui_in "$PW" set-pw system > "$W/a1" & webui del-pw root > "$W/a2"; wait $!
-    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(users)" "ok ok shell system " || { fail "set-pw beside del-pw"; r=1; }
+    webui_in "$PW" set-pw tester > "$W/a1" & webui del-pw root > "$W/a2"; wait $!
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(users)" "ok ok shell tester " || { fail "set-pw beside del-pw"; r=1; }
     return $r
 }
 # F58: a key or an account is changed while a save moves the store (START_IN_BFU), each of the two first: the store in
@@ -6207,10 +6207,10 @@ t_change_beside_store_switch() {
     wait_for '[ -e "$W/slow" ]' || { fail "the save did not get there"; return 1; }
     webui del-key 1 "$(b64 "$KA")" > "$W/a2" & p2=$!
     webui_in "$KD" add-key > "$W/a3" & p3=$!
-    webui_in "$PW" set-pw system > "$W/a4" & p4=$!
+    webui_in "$PW" set-pw tester > "$W/a4" & p4=$!
     wait $p1 $p2 $p3 $p4
     expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4" | tr '\n' ' ')" "ok ok ok ok " || r=1
-    expect_eq "$(listed "$KA") $(listed "$KB") $(listed "$KD") $(users)" "0 1 1 root shell system " || { fail "the save first: keys A B D and the accounts in use"; r=1; }
+    expect_eq "$(listed "$KA") $(listed "$KB") $(listed "$KD") $(users)" "0 1 1 root shell tester " || { fail "the save first: keys A B D and the accounts in use"; r=1; }
     [ -s "$DE/authorized_keys" ] && [ ! -e "$CE/authorized_keys" ] && [ ! -e "$CE/passwd" ] || { fail "the save first: a list is left in the old store"; r=1; }
 
     rm -f "$W/slow"; mkdir -p "$DE"; chmod 700 "$DE"; keys "$KA" "$KB"; accounts root shell
@@ -6297,12 +6297,12 @@ t_change_with_dead_lock() {
         for _i in 1 2 3 4; do
             [ -z "$2" ] || printf '%s\n' "$2" > "$DATA/state/start.lock"
             t0=$(date +%s)
-            case $_i in 1) out=$(webui del-key 1 "$(b64 "$KA")") ;; 2) out=$(webui_in "$KC" add-key) ;; 3) out=$(webui_in "$PW" set-pw system) ;; 4) out=$(webui del-pw root) ;; esac
+            case $_i in 1) out=$(webui del-key 1 "$(b64 "$KA")") ;; 2) out=$(webui_in "$KC" add-key) ;; 3) out=$(webui_in "$PW" set-pw tester) ;; 4) out=$(webui del-pw root) ;; esac
             t1=$(date +%s)
             expect_eq "$out" ok && [ $((t1 - t0)) -le 20 ] || { fail "$1, change $_i: $((t1 - t0)) s"; r=1; }
         done
         expect_eq "$(cat "$CE/authorized_keys") $(users)" "$KB
-$KC shell system " || { fail "$1"; r=1; }
+$KC shell tester " || { fail "$1"; r=1; }
     }
     four "a dead holder" "$d $b"
     four "an earlier boot" "$$ earlier-boot"
@@ -6317,9 +6317,9 @@ t_change_beside_start() {
     webui restart > "$W/a1" & p1=$!
     sleep 0.4
     webui del-key 1 "$(b64 "$KA")" > "$W/a2" & p2=$!
-    webui_in "$PW" set-pw system > "$W/a3"; wait $p1 $p2
+    webui_in "$PW" set-pw tester > "$W/a3"; wait $p1 $p2
     expect_has "$(cat "$W/a1")" "running=1" || r=1
-    expect_eq "$(cat "$W/a2" "$W/a3" | tr '\n' ' ')$(cat "$CE/authorized_keys") $(users)" "ok ok $KB root shell system " || r=1
+    expect_eq "$(cat "$W/a2" "$W/a3" | tr '\n' ' ')$(cat "$CE/authorized_keys") $(users)" "ok ok $KB root shell tester " || r=1
     # one server launched, by what the servers of this case recorded: fake_pids also sees one that a case before left behind
     wait_for '[ -s "$FAKE/started" ]'
     expect_eq "$(wc -l < "$FAKE/started" | tr -d ' ') $(cat "$FAKE/bind-failed" 2>/dev/null)" "1 " || { fail "servers launched"; r=1; }
@@ -6399,7 +6399,7 @@ t_change_no_copy_outside_store() {
     }
     inside del-key "$(webui del-key 1 "$(b64 "$KA")")"
     inside add-key "$(webui_in "$KC" add-key)"
-    inside set-pw "$(webui_in "$PW" set-pw system)"
+    inside set-pw "$(webui_in "$PW" set-pw tester)"
     inside del-pw "$(webui del-pw root)"
     return $r
 }
@@ -6452,7 +6452,7 @@ t_change_waits_long() {
     r=0; lock_waits 18; keys "$KA" "$KB"; accounts root shell; s=$(secrets); hold_lock
     webui del-key 1 "$(b64 "$KA")" > "$W/a1" & p1=$!
     webui_in "$KC" add-key > "$W/a2" & p2=$!
-    webui_in "$PW" set-pw system > "$W/a3" & p3=$!
+    webui_in "$PW" set-pw tester > "$W/a3" & p3=$!
     webui del-pw root > "$W/a4" & p4=$!
     _i=0; while [ $_i -lt 6 ] && ! wait_for 'waited 4 18 || [ -s "$W/a1" ] || [ -s "$W/a2" ] || [ -s "$W/a3" ] || [ -s "$W/a4" ]'; do _i=$((_i + 1)); done
     expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4")" "" || { fail "answered while another had the lock"; r=1; }
@@ -6461,7 +6461,7 @@ t_change_waits_long() {
     rm -f "$DATA/state/start.lock"; : > "$W/free"; wait $p1 $p2 $p3 $p4; kill "$HOLDER"
     expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4" | tr '\n' ' ')" "ok ok ok ok " || r=1
     expect_eq "$(cat "$CE/authorized_keys") $(users)" "$KB
-$KC shell system " || { fail "the lists afterwards"; r=1; }
+$KC shell tester " || { fail "the lists afterwards"; r=1; }
     return $r
 }
 # F58: a verb whose input has not come yet (add-key in a root shell, nothing typed) does not hold the lock: a restart
@@ -6469,7 +6469,7 @@ $KC shell system " || { fail "the lists afterwards"; r=1; }
 t_no_lock_before_input() {
     r=0; cfg ENABLED=0; keys "$KA"; accounts root   # with ENABLED=0 a restart takes the lock and starts no server
     printf '#!/bin/sh\n[ "$1" != -d ] || : > "%s/reads"\nexec "%s" "$@"\n' "$W" "$(command -v base64)" > "$STUB/base64"; chmod 755 "$STUB/base64"
-    for v in add-key "set-pw system" set-config; do
+    for v in add-key "set-pw tester" set-config; do
         rm -f "$W/in" "$W/reads"; mkfifo "$W/in"
         sh "$WEBUI" $v < "$W/in" > "$W/a1" & p1=$!
         exec 3> "$W/in"; wait_for '[ -e "$W/reads" ]'
@@ -6480,7 +6480,7 @@ t_no_lock_before_input() {
         exec 3>&-; wait $p1 $p2
         expect_eq "$(cat "$W/a1") $(head -n 1 "$W/a2")" "ok running=0" || { fail "$v and the restart"; r=1; }
     done
-    expect_eq "$(listed "$KC") $(users)" "1 root system " || r=1
+    expect_eq "$(listed "$KC") $(users)" "1 root tester " || r=1
     return $r
 }
 
@@ -10746,7 +10746,7 @@ t_action_listen_text() {
 
 # --- cases: the lists of the store in use, a field typed in while its answer is on the way (F46, F47) -----------
 # two_stores: a key and an account in the store for after the first unlock, others in the one for before it
-two_stores() { keys "$KA"; accounts root; ( CE=$DE; keys "$KC" "$KD"; accounts shell system ); }
+two_stores() { keys "$KA"; accounts root; ( CE=$DE; keys "$KC" "$KD"; accounts shell tester ); }
 # for the page's JS: both lists as they are shown (a key by its comment, a list without rows by its text), what each store
 # holds; byHandTo(0 or 1): both stores as at first and START_IN_BFU changed in the config by hand (a save on the page would
 # carry the secrets over, t_bfu_toggle_moves_secrets; a start clears the store before the unlock when it is not used);
@@ -10754,7 +10754,7 @@ two_stores() { keys "$KA"; accounts root; ( CE=$DE; keys "$KC" "$KD"; accounts s
 STORES_JS='
 const LISTS = `JSON.stringify(["#keyList","#pwList"].map(s=>[...document.querySelectorAll(s+" li")].map(e=>{const m=e.querySelector(".mono"); return m?m.textContent.split(" ").pop():e.textContent.trim();})))`;
 const lists = async () => JSON.parse(await ev(LISTS)), listsAre = l => LISTS + "===" + J(J(l));
-const IN_CE = [["one@example"], ["root"]], IN_DE = [["three@example", "four@example"], ["shell", "system"]];
+const IN_CE = [["one@example"], ["root"]], IN_DE = [["three@example", "four@example"], ["shell", "tester"]];
 const FILES = [CE, DATA + "/secret"].flatMap(d => ["authorized_keys", "passwd"].map(f => [d + "/" + f, read(d + "/" + f)]));
 const byHandTo = (bfu, more) => { FILES.forEach(([f, v]) => fs.writeFileSync(f, v, { mode: 0o600 })); byHand({ PORT: "2299", ...more, START_IN_BFU: bfu }); };
 const errors = r => r.toasts.filter(x => x.err).map(x => x.text);
@@ -10848,8 +10848,8 @@ t_webui_page_lists_typed_kept() {
     page_stores <<'JS'
 page(async () => {
   const key = "ssh-ed25519 AAAA half a key\n# and a note", pw = "typed password 1";
-  await tab("keys"); await type("#newKey", key, true); await tab("pw"); await ev(`(s=>{s.value="system"; s.dispatchEvent(new Event("change",{bubbles:true}));})(${el("#pwUser")})`); await fillPw(pw);
-  const now = async () => [await val("#newKey"), await val("#pwUser"), await val("#pwPass"), await val("#pwPass2"), await ev(el("#btnSetPw") + ".disabled")], typed = [key, "system", pw, pw, false];
+  await tab("keys"); await type("#newKey", key, true); await tab("pw"); await ev(`(s=>{s.value="shell"; s.dispatchEvent(new Event("change",{bubbles:true}));})(${el("#pwUser")})`); await fillPw(pw);
+  const now = async () => [await val("#newKey"), await val("#pwUser"), await val("#pwPass"), await val("#pwPass2"), await ev(el("#btnSetPw") + ".disabled")], typed = [key, "shell", pw, pw, false];
   check("the test typed", await now(), typed);
   await tab("settings"); byHandTo("1"); await flip("GATEWAY_PORTS"); await press("#btnSave"); check("saved, the other store: the lists", await lists(), IN_DE); check("saved, the other store", await now(), typed);
   await tab("status"); for (const [b, bfu] of [["#btnRestart", "0"], ["#btnStart", "1"]]) { byHandTo(bfu); await press(b); check(b, await now(), typed); }
