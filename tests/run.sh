@@ -4465,7 +4465,14 @@ t_preflight_fork_baseline() {
 # still does not fail for them. Needs bash, python3.
 t_preflight_fork_drift_named() {
     command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
-    pf_drift || return 1
+    mkdir -p "$W/pf/module/vdlu" "$W/pf/.forgejo"; : > "$W/pf/.forgejo/module-ci.sh"
+    printf 'version=v1.00\nversionCode=10000\n' > "$W/pf/module/module.prop"; echo fork > "$W/pf/module/a.sh"
+    echo '{"version":10000,"version_name":"v1.00","sig":"x","files":[{"path":"a.sh","sha256":"00"},{"path":"gone.sh","sha256":"00"}]}' > "$W/pf/module/vdlu/baseline.json"
+    out=$(pf_run "$W/pf")
+    expect_has "$out" "2 file(s) differ from upstream's baseline (the fork's release signs its own)
+     - a.sh
+     - gone.sh (missing)" || return 1
+    expect_has "$out" "baseline signed + versionCode, file hashes checked" && expect_not "$out" "baseline stale/unsigned"
 }
 # preflight [2] on the fork: a curl that is not the one PROVENANCE.json names, or is missing, stops the release build, so
 # it must stop here too. Needs bash, python3.
@@ -4478,16 +4485,6 @@ t_preflight_fork_curl() {
     out=$(pf_run "$W/pf"); expect_has "$out" "curl differs from .forgejo/vdlu/PROVENANCE.json" && expect_has "$out" "curl/x86/curl" || return 1
     rm "$W/pf/.forgejo/vdlu/curl/x86/curl"
     expect_has "$(pf_run "$W/pf")" "curl differs from .forgejo/vdlu/PROVENANCE.json"
-}
-pf_drift() {
-    mkdir -p "$W/pf/module/vdlu" "$W/pf/.forgejo"; : > "$W/pf/.forgejo/module-ci.sh"
-    printf 'version=v1.00\nversionCode=10000\n' > "$W/pf/module/module.prop"; echo fork > "$W/pf/module/a.sh"
-    echo '{"version":10000,"version_name":"v1.00","sig":"x","files":[{"path":"a.sh","sha256":"00"},{"path":"gone.sh","sha256":"00"}]}' > "$W/pf/module/vdlu/baseline.json"
-    out=$(pf_run "$W/pf")
-    expect_has "$out" "2 file(s) differ from upstream's baseline (the fork's release signs its own)
-     - a.sh
-     - gone.sh (missing)" || return 1
-    expect_has "$out" "baseline signed + versionCode, file hashes checked" && expect_not "$out" "baseline stale/unsigned"
 }
 # T5: preflight [8] flags a personal token handed to `gh release create` as GH_TOKEN (it looked at
 # `token:` inputs only); the upstream release.yml (GH_TOKEN: github.token) still passes.
