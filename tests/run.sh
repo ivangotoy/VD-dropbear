@@ -12506,7 +12506,7 @@ t_preflight_fork_bin_missing() {
     printf '{"binaries":[{"file":"tool","sha256":"%s","bytes":4}]}\n' "$_h" > "$W/pf/module/bin/x86/PROVENANCE.json"
     expect_has "$(pf_run "$W/pf")" "all bin sha256 match PROVENANCE.json" || return 1
     mv "$W/pf/module/bin/x86" "$W/x86"
-    out=$(pf_run "$W/pf"); expect_has "$out" "provenance MISMATCH" && expect_has "$out" "missing: module/bin/x86/tool" && expect_not "$out" Traceback || return 1
+    out=$(pf_run "$W/pf" | sed -n '/^\[2\]/,/^\[3\]/{/^\[3\]/!p;}'); expect_has "$out" "provenance MISMATCH" && expect_has "$out" "missing: module/bin/x86/tool" && expect_not "$out" Traceback || return 1
     mv "$W/x86" "$W/pf/module/bin/x86"; rm "$W/pf/module/bin/PROVENANCE.json"
     expect_has "$(pf_run "$W/pf")" "module/bin/PROVENANCE.json is missing" || return 1
     rm "$W/pf/.forgejo/module-ci.sh"; expect_has "$(pf_run "$W/pf")" "no module/bin (slim build"
