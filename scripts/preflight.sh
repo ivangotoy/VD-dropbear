@@ -54,8 +54,13 @@ case "$mp_c" in ''|*[!0-9]*) bad "versionCode not numeric" ;; esac
 echo "[2] committed binaries vs provenance"
 if [ -f module/bin/PROVENANCE.json ]; then
   python3 - <<'PY' && ok "all bin sha256 match PROVENANCE.json" || bad "provenance MISMATCH"
-import json,hashlib,sys
+import json,hashlib,os,sys
 d=json.load(open('module/bin/PROVENANCE.json'))
+want=[f'module/bin/{a}/{b}' for b,m in d['binaries'].items() for a in m['abi']]
+want+=sorted({f'module/bin/{a}/PROVENANCE.json' for m in d['binaries'].values() for a in m['abi']})
+gone=[p for p in want if not os.path.isfile(p)]
+for p in gone: print('     missing:',p)
+if gone: sys.exit(1)
 bad=[f'{a}/{b}' for b,m in d['binaries'].items() for a,i in m['abi'].items()
      if hashlib.sha256(open(f'module/bin/{a}/{b}','rb').read()).hexdigest()!=i['sha256']]
 # the copy beside each ABI's binaries must say the same
@@ -66,6 +71,7 @@ for a in sorted({a for m in d['binaries'].values() for a in m['abi']}):
 for x in bad: print('    ',x)
 sys.exit(1 if bad else 0)
 PY
+elif [ -f .forgejo/module-ci.sh ]; then bad "module/bin/PROVENANCE.json is missing, the release build stops without it"
 else info "no module/bin (slim build without committed bins)"; fi
 # Naming-provenance audit over EVERY bundled binary (module/bin/ AND module/vdlu/verify/ per-ABI):
 # each must be named in a PROVENANCE.json beside it. [2] hashes module/bin/ only, this

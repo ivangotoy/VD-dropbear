@@ -409,8 +409,8 @@
     hideBanner();
   }
 
-  // the engine writes its reason in English: the two it has are said in the user's language, any other as it came
-  function deferredWhy(c) { return !c || /^waiting for \w+ network$/.test(c) ? T('deferredSub') : c === 'module busy' ? T('deferredBusy') : c; }
+  // the engine writes its reason in English: those it has are said in the user's language, any other as it came
+  function deferredWhy(c) { return !c || /^waiting for \w+ network$/.test(c) ? T('deferredSub') : c === 'module busy' ? T('deferredBusy') : c === 'waiting for the reboot' ? T('st_PENDING_REBOOT') : c; }
   function isTerminal(st) { return st === 'DONE' || st === 'ERROR' || st === 'PENDING_REBOOT' || st === 'DEFERRED'; }
 
   function tick() {
@@ -511,6 +511,7 @@
     return check().then(function (r) {
       if (!ours()) return;
       if (r && r.ok !== false && !r.update) finishDone({ target: 0 });
+      else if (r && r.error === 'reboot') finishDeferred({ current: 'waiting for the reboot' });
       else finishError({ error: r && (r.error === 'offline' || r.error === 'busy') ? r.error : (hint || '') });
     }, function () { if (ours()) finishError({ error: hint || '' }); });
   }
@@ -880,6 +881,7 @@
     if (!box) return;
     box.hidden = false; box.className = 'vdlu-result';
     if (err) { box.classList.add('err'); box.innerHTML = '<b>' + esc(T('checkFail')) + '</b><br>' + esc(err && err.message ? err.message : err); return; }
+    if (r && r.error === 'reboot') { box.innerHTML = '<b>' + esc(T('st_PENDING_REBOOT')) + '</b>'; return; }   // a flashed version waits: nothing is checked before it runs
     if (r && r.ok === false) { box.classList.add('err'); box.innerHTML = '<b>' + esc(r.error === 'offline' ? T('offline') : r.error === 'busy' ? T('busy') : T('checkFail')) + '</b>'; return; }
     if (r.ahead) { box.classList.add('ok'); box.innerHTML = '<b>' + esc(T('ahead')) + '</b> · ' + esc(T('aheadSub')) + (r.from != null ? ' (v' + esc(r.from) + (r.to != null ? ' &gt; v' + esc(r.to) : '') + ')' : ''); return; }
     if (!r.update) { box.classList.add('ok'); box.innerHTML = '<b>' + esc(T('upToDate')) + '</b> · ' + esc(T('nothingNew')) + (r.from != null ? ' (v' + esc(r.from) + ')' : ''); return; }

@@ -202,6 +202,11 @@ drop_old_state() {
 	rm -f "$FLASHED" && [ ! -e "$FLASHED" ] || { echo "VDLU: cannot remove $FLASHED" >&2; return 1; }
 }
 
+# A flashed version waits for the reboot: the managers (Magisk, KernelSU, APatch) put it in modules_update/<id> and leave
+# the file "update" in the running tree. The reboot replaces this tree whole, and its module.prop is the flashed one
+# already: an update now would only make a mix of two versions of it. A mark without a flashed tree says nothing.
+flash_waits() { [ -e "$MODULE_DIR/update" ] && [ -d "${MODULE_DIR%/*}_update/${MODULE_DIR##*/}" ]; }
+
 # ---- lock -----------------------------------------------------------------
 # mkdir-based lock (portable: toybox `flock` only takes the fd-form and its fd handling is
 # unreliable on Android, so flock is NOT used). mkdir is atomic; stale-lock recovery by PID.
@@ -1300,14 +1305,20 @@ plan_from_flat() {
 # TARGET marks an active transaction, so it lands LAST and whole: a power cut before it leaves no transaction, never
 # one whose plan is missing or cut short (which would finish as DONE over old files).
 persist_plan() { # manifest
+	local new=1
+	[ "$1" != "$TARGET" ] || new=
 	# saved copies of an earlier update to this version are of the tree it found, not of this one
-	[ "$1" = "$TARGET" ] || { rm -f "$TARGET2" "$TARGET"; rm -rf "${ROLLBACK:?}/${TGTVER:?}"; }
-	rm -f "$SETTLED"
-	cp -f "$WORK/plan.work" "$PLAN.tmp" && cmp -s "$WORK/plan.work" "$PLAN.tmp" \
+	[ -z "$new" ] || [ -f "$TARGET" ] || rm -rf "${ROLLBACK:?}/${TGTVER:?}"
+	# All of it is written beside the old plan first: a full disk must not cost an update that waits for the reboot.
+	if cp -f "$WORK/plan.work" "$PLAN.tmp" && cmp -s "$WORK/plan.work" "$PLAN.tmp" \
 		&& cp -f "$WORK/plan.del" "$PLANDEL.tmp" && cmp -s "$WORK/plan.del" "$PLANDEL.tmp" && wc -l <"$PLAN.tmp" >"$PLANCOUNT.tmp" \
-		&& mv -f "$PLAN.tmp" "$PLAN" && mv -f "$PLANDEL.tmp" "$PLANDEL" && mv -f "$PLANCOUNT.tmp" "$PLANCOUNT" \
-		&& { [ "$1" = "$TARGET" ] || { cp -f "$1" "$TARGET.tmp" && cmp -s "$1" "$TARGET.tmp" && cp -f "$1" "$TARGET2.tmp" && cmp -s "$1" "$TARGET2.tmp" && sync 2>/dev/null && mv -f "$TARGET2.tmp" "$TARGET2" && mv -f "$TARGET.tmp" "$TARGET"; }; } \
-		|| { rm -f "$PLAN.tmp" "$PLANDEL.tmp" "$PLANCOUNT.tmp" "$TARGET2.tmp" "$TARGET.tmp"; echo "VDLU: cannot write the plan (disk full?)" >&2; return 1; }
+		&& { [ -z "$new" ] || { cp -f "$1" "$TARGET.tmp" && cmp -s "$1" "$TARGET.tmp" && cp -f "$1" "$TARGET2.tmp" && cmp -s "$1" "$TARGET2.tmp" && sync 2>/dev/null; }; }; then
+		[ -z "$new" ] || { rm -f "$TARGET2" "$TARGET"; rm -rf "${ROLLBACK:?}/${TGTVER:?}"; }
+		rm -f "$SETTLED"
+		mv -f "$PLAN.tmp" "$PLAN" && mv -f "$PLANDEL.tmp" "$PLANDEL" && mv -f "$PLANCOUNT.tmp" "$PLANCOUNT" \
+			&& { [ -z "$new" ] || { sync 2>/dev/null; mv -f "$TARGET2.tmp" "$TARGET2" && mv -f "$TARGET.tmp" "$TARGET"; }; } && return 0
+	fi
+	rm -f "$PLAN.tmp" "$PLANDEL.tmp" "$PLANCOUNT.tmp" "$TARGET2.tmp" "$TARGET.tmp"; echo "VDLU: cannot write the plan (disk full?)" >&2; return 1
 }
 rebuild_plan() {
 	mkdir -p "$WORK"
@@ -1362,6 +1373,7 @@ cmd_check() {
 	# Non-blocking: a busy lock or an offline/failed check must still return parseable JSON on stdout
 	# (exit 0), so the WebUI never JSON.parses an empty string (then it maps the error to a toast).
 	if ! acquire_lock_try; then printf '{"ok":false,"error":"busy"}\n'; return 0; fi
+	if flash_waits; then release_lock; printf '{"ok":false,"error":"reboot"}\n'; return 0; fi
 	do_diff 0 || { _dr=$?; release_lock; case "$_dr" in
 		4) printf '{"update":false,"ahead":true,"from":%s,"to":%s}\n' "$FROMVER" "$TGTVER" ;;
 		5) printf '{"update":false,"from":%s,"to":%s}\n' "$FROMVER" "$TGTVER" ;;
@@ -1376,7 +1388,7 @@ cmd_check() {
 		local p
 		while IFS= read -r p; do [ -n "$p" ] && [ -e "$MODULE_DIR/$p" ] && del=$((del + 1)); done <"$WORK/plan.del"
 	fi
-	fetchc=$(awk -F'\t' '$2=="pending" && !($5 in s){s[$5]=1; print $5}' "$WORK/plan.work" | while IFS= read -r h; do [ -f "$BLOBS/$h" ] || echo x; done | wc -l | tr -d ' ')
+	fetchc=$(awk -F'\t' '$2=="pending" && !($5 in s){s[$5]=1; print $5}' "$WORK/plan.work" | while IFS= read -r h; do [ "$(sha256f "$BLOBS/$h")" = "$h" ] || echo x; done | wc -l | tr -d ' ')
 	upd=false; { [ "$pend" -gt 0 ] || [ "$del" -gt 0 ]; } && upd=true
 	rb=false; [ "$reb" -gt 0 ] && rb=true
 	printf '{"update":%s,"from":%s,"to":%s,"fetch":%s,"reboot":%s}\n' "$upd" "$FROMVER" "$TGTVER" "$fetchc" "$rb"
@@ -1424,6 +1436,12 @@ close_perms() {
 
 run_locked() {
 	close_perms
+	if flash_waits; then
+		echo "VDLU: a flashed version waits for the reboot, nothing is updated before it" >&2
+		FROMVER=$(installed_ver); TGTVER=$FROMVER; mkdir -p "$WORK"
+		write_journal diff DEFERRED "waiting for the reboot"
+		release_lock; return 0
+	fi
 	clear_stale_journal || { release_lock; return 1; }    # self-heal a stale target<=0 / downgrade plan before resuming it (not only at boot)
 	if [ -f "$TARGET" ]; then
 		local s
@@ -1450,7 +1468,7 @@ run_locked() {
 
 cmd_resume() {
 	acquire_lock
-	if [ -f "$TARGET" ]; then run_locked; return $?; fi    # the plan may be stale: `run` knows how to start over
+	if [ -f "$TARGET" ] || flash_waits; then run_locked; return $?; fi    # the plan may be stale: `run` knows how to start over
 	TGTVER=$FROMVER; write_journal diff DONE ""    # nothing (left) to resume: a terminal answer for the poller, never a success claim
 	release_lock
 	echo '{"state":"idle"}'
@@ -1477,6 +1495,7 @@ awake_secs() {
 boot_attempt() {
 	local rc
 	NOFETCH=0
+	! flash_waits || return 0
 	clear_stale_journal || return 1    # self-heal a leftover target<=0 journal before any resume/diff
 	if [ -f "$TARGET" ]; then
 		follow_feed

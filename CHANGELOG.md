@@ -175,6 +175,10 @@ module (`module.prop`) and on GitHub Releases.
 - **An update that fails no longer deletes or mixes files.** It could delete a file it had never changed, put back files of an
   older version after a flash, or leave files of two versions on a full disk with nothing to finish it from. With no room at
   all it may still be half done until there is some, and then ends by itself.
+- **Between a flash and its reboot the updater waits.** It used to update the module that was about to be replaced, which
+  then ran as a mix of two versions until the reboot. The page says "Awaiting reboot".
+- **A full disk no longer costs an update that waits for the reboot** when a newer version is out by then, and the check
+  counts a download that was damaged on the phone as one to load again.
 - **After a flash the updater starts from what was flashed.** An update from before the reboot, half done or complete, was
   taken for part of the flashed version: files stayed old or missing, or old ones came back.
 
