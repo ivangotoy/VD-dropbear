@@ -180,7 +180,7 @@ VD Dropbear đi kèm engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpda
 
 - **Bật theo mặc định:** nó kiểm tra feed đã ký và cài đặt những gì đã thay đổi, khi khởi động (chạy nền, không bao giờ làm nghẽn khởi động) và khi bạn mở WebUI. Cả hai công tắc đều nằm trong thẻ **Cập nhật**.
 - **LIVE** (không khởi động lại): các tệp được thay thế tại chỗ. Là no-op khi không có feed nào tiếp cận được.
-- **Trạng thái** trong `/data/adb/vddropbear/vdlu/`, bên ngoài mô-đun, nên nó sống sót qua một lần reflash.
+- **Trạng thái** trong `/data/adb/vddropbear/vdlu/`, bên ngoài mô-đun: cài đặt và các tệp đã tải sống sót qua một lần reflash, bản cập nhật đang dở thì không.
 - **WebUI:** một bảng **Cập nhật** với toast tiến trình và nút hủy, chính sách mạng và chế độ im lặng.
 
 ## Tài liệu

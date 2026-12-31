@@ -168,6 +168,15 @@ module (`module.prop`) and on GitHub Releases.
   last entries could lie under the keyboard or beyond the edge.
 - **Changing the language while the Updates tab is saving or reading its settings keeps what you typed.** The fields
   could go back to the old values, and a switch whose save had failed could show the wrong state for a while.
+- **At boot the updater waits for the network in every case.** An update that was already begun, a connection lost in the
+  middle, a network `net_policy` does not allow, a clock not set yet: each ended the search until the next boot. It now
+  tries again within `boot_retry_minutes`, and leaves alone what you started or cancelled meanwhile.
+- **A download that was damaged on the phone is loaded again.** Before, every later update failed because of it.
+- **An update that fails no longer deletes or mixes files.** It could delete a file it had never changed, put back files of an
+  older version after a flash, or leave files of two versions on a full disk with nothing to finish it from. With no room at
+  all it may still be half done until there is some, and then ends by itself.
+- **After a flash the updater starts from what was flashed.** An update from before the reboot, half done or complete, was
+  taken for part of the flashed version: files stayed old or missing, or old ones came back.
 
 ## [v1.21] (2026-12-22)
 

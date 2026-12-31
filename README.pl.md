@@ -177,7 +177,7 @@ VD Dropbear dostarcza silnik **[VDLiveUpdate](https://github.com/VD171/VDLiveUpd
 
 - **Domyślnie włączone:** silnik sprawdza podpisany kanał i instaluje to, co się zmieniło, przy rozruchu (w tle, nigdy go nie blokując) oraz przy otwarciu WebUI. Oba przełączniki są na karcie **Aktualizacje**.
 - **LIVE** (bez restartu): pliki są podmieniane na miejscu. No-op, gdy żaden kanał nie jest osiągalny.
-- **Stan** w `/data/adb/vddropbear/vdlu/`, poza modułem, więc przetrwa reflash.
+- **Stan** w `/data/adb/vddropbear/vdlu/`, poza modułem: ustawienia i pobrane pliki przetrwają reflash, rozpoczęta aktualizacja nie.
 - **WebUI:** panel **Aktualizacje** z powiadomieniem o postępie i anulowaniem, polityką sieci i trybem cichym.
 
 ## Dokumentacja

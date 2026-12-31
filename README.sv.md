@@ -182,7 +182,7 @@ VD Dropbear levererar motorn **[VDLiveUpdate](https://github.com/VD171/VDLiveUpd
 
 - **På som standard:** motorn kontrollerar den signerade feeden och installerar det som ändrats vid uppstart (i bakgrunden, utan att någonsin blockera den) och när du öppnar WebUI:et. Båda reglagen finns på fliken **Uppdateringar**.
 - **LIVE** (ingen omstart): filerna ersätts på plats. En no-op när ingen feed går att nå.
-- **Tillstånd** i `/data/adb/vddropbear/vdlu/`, utanför modulen, så att det överlever en omflashning.
+- **Tillstånd** i `/data/adb/vddropbear/vdlu/`, utanför modulen: inställningar och nedladdningar överlever en omflashning, en påbörjad uppdatering gör det inte.
 - **WebUI:** en panel **Uppdateringar** med en förloppstoast och en avbrytknapp, en nätverkspolicy och ett tyst läge.
 
 ## Dokumentation

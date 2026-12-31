@@ -182,7 +182,7 @@ VD Dropbear menyertakan mesin **[VDLiveUpdate](https://github.com/VD171/VDLiveUp
 
 - **Aktif secara default:** mesin ini memeriksa feed yang ditandatangani dan memasang yang berubah, saat boot (di latar, tidak pernah menghambatnya) dan saat Anda membuka WebUI. Kedua sakelarnya ada di tab **Pembaruan**.
 - **LIVE** (tanpa reboot): berkas diganti di tempat. No-op bila tidak ada feed yang terjangkau.
-- **Status** di `/data/adb/vddropbear/vdlu/`, di luar modul, sehingga bertahan dari reflash.
+- **Status** di `/data/adb/vddropbear/vdlu/`, di luar modul: pengaturan dan unduhan bertahan dari reflash, pembaruan yang sedang berjalan tidak.
 - **WebUI:** panel **Pembaruan** dengan toast kemajuan dan batal, kebijakan jaringan, dan mode senyap.
 
 ## Dokumentasi

@@ -184,7 +184,7 @@ VD Dropbear, **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (VDLU)** mo
 
 - **Varsayılan olarak açık:** önyüklemede (arka planda, önyüklemeyi asla takmadan) ve WebUI'yi açtığınızda imzalı beslemeyi denetler ve değişenleri kurar. Her iki seçenek de **Güncellemeler** sekmesindedir.
 - **LIVE** (yeniden başlatma yok): dosyalar yerinde değiştirilir. Erişilebilir bir besleme yoksa bir no-op.
-- **Durum** `/data/adb/vddropbear/vdlu/` içinde, modülün dışında, böylece bir reflash'ı atlatır.
+- **Durum** `/data/adb/vddropbear/vdlu/`, modülün dışında: ayarlar ve indirilenler bir reflash'ı atlatır, yarım kalan güncelleme atlatmaz.
 - **WebUI:** ilerleme toast'ı, iptali, ağ politikası ve sessiz modu olan bir **Güncellemeler** paneli.
 
 ## Belgeler

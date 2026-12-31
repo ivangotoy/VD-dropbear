@@ -135,7 +135,7 @@ Tab **Pembaruan** menyimpan pengaturannya sendiri di `/data/adb/vddropbear/vdlu/
 | `auto_on_webui_open` | `1` | Periksa pembaruan, dan pasang, saat WebUI dibuka. |
 | `auto_on_reboot` | `1` | Sama, pada setiap boot, bahkan ketika daemon dinonaktifkan. Dengan `0`, pembaruan yang sudah menunggu reboot tetap diselesaikan. |
 | `silent_update` | `0` | Jangan tampilkan bilah mulai ulang. |
-| `boot_retry_interval` | `30` | Jeda detik antarpercobaan saat perangkat boot tanpa koneksi. |
+| `boot_retry_interval` | `30` | Jeda detik antarpercobaan saat boot bila tidak ada jaringan, tidak ada yang diizinkan `net_policy`, atau koneksi terputus. |
 | `boot_retry_minutes` | `1440` | Berapa lama terus mencoba. `0` menonaktifkan percobaan ulang. |
 | `net_policy` | `any` | Jaringan yang diizinkan untuk unduhan: `any`, `wifi`, atau `mobile`. Pemeriksaan kecil untuk versi baru berjalan di jaringan apa pun. |
 | `source` | feed publik | Tempat feed yang ditandatangani dibaca. |

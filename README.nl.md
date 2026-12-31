@@ -177,7 +177,7 @@ VD Dropbear levert de **[VDLiveUpdate](https://github.com/VD171/VDLiveUpdate) (V
 
 - **Standaard aan:** de engine controleert de ondertekende feed en installeert wat er is gewijzigd bij het opstarten (op de achtergrond, zonder de boot ooit te blokkeren) en wanneer je de WebUI opent. Beide schakelaars staan in het tabblad **Updates**.
 - **LIVE** (geen reboot): bestanden worden ter plekke vervangen. Een no-op wanneer geen enkele feed bereikbaar is.
-- **Status** in `/data/adb/vddropbear/vdlu/`, buiten de module, zodat die een reflash overleeft.
+- **Status** in `/data/adb/vddropbear/vdlu/`, buiten de module: instellingen en downloads overleven een reflash, een lopende update niet.
 - **WebUI:** een **Updates**-paneel met een voortgangstoast en annuleren, een netwerkbeleid en een stille modus.
 
 ## Documentatie

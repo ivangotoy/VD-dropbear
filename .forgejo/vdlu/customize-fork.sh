@@ -6,6 +6,8 @@
 # pubkey_dir=, and keeps its other keys; any pending flashless transaction, a curl adopted by an
 # earlier install (tools/) and current.json are dropped, current.json restarting from this zip's
 # signed baseline.json when it has one. blobs/ is kept (every blob is hash-checked before use).
+# Until the reboot the module of before still runs and may update itself with this state: vdlu/flashed in
+# the new tree makes the engine's first start in it drop that state once more (drop_old_state in update.sh).
 VDLU_DIR="${VDDB_ROOT:-}/data/adb/vddropbear/vdlu"
 if [ -f "$VDLU_DIR/config" ] && [ -f "$MODPATH/vdlu/config.default" ]; then
     _src=$(sed -n 's/^source=//p' "$MODPATH/vdlu/config.default" | head -n 1)
@@ -20,3 +22,4 @@ if [ -f "$VDLU_DIR/config" ] && [ -f "$MODPATH/vdlu/config.default" ]; then
     [ ! -f "$MODPATH/vdlu/baseline.json" ] || cp -f "$MODPATH/vdlu/baseline.json" "$VDLU_DIR/current.json"
     ui_print "- VDLU updater: feed $_src"
 fi
+[ ! -d "$MODPATH/vdlu" ] || touch "$MODPATH/vdlu/flashed"

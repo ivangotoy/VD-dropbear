@@ -171,18 +171,36 @@ init_paths() {
 	PLANDEL="$VDLU_DIR/plan.del"
 	PLANCOUNT="$VDLU_DIR/plan.count"
 	CANCEL="$VDLU_DIR/cancel"
+	FLASHED="$MODULE_DIR/vdlu/flashed"  # left by the installer: no engine has held the lock in this tree yet
 	mkdir -p "$VDLU_DIR" "$BLOBS" "$ROLLBACK" "$STAGED" "$WORK" 2>/dev/null
-	# Baseline seed (fix from:0): a fresh install ships the signed manifest of its own version as
-	# vdlu/baseline.json; seed current.json from it so the device is born "current" (no self-update,
-	# no re-fetch of what it already has). Only when current is absent, never overwrites real state.
-	[ -f "$CURRENT" ] || [ ! -f "$MODULE_DIR/vdlu/baseline.json" ] || {
-		cp -f "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" 2>/dev/null && cmp -s "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" \
-			&& mv -f "$CURRENT.$$" "$CURRENT" 2>/dev/null || rm -f "$CURRENT.$$"    # cut, it would never be seeded again
-	}
+	seed_current
 	SOURCE=$(cfg source "")
 	TGTVER=0
 	FROMVER=0
 	fromver_floor
+}
+# Baseline seed (fix from:0): a fresh install ships the signed manifest of its own version as
+# vdlu/baseline.json; seed current.json from it so the device is born "current" (no self-update,
+# no re-fetch of what it already has). Only when current is absent, never overwrites real state.
+seed_current() {
+	[ -f "$CURRENT" ] || [ ! -f "$MODULE_DIR/vdlu/baseline.json" ] || {
+		cp -f "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" 2>/dev/null && cmp -s "$MODULE_DIR/vdlu/baseline.json" "$CURRENT.$$" \
+			&& mv -f "$CURRENT.$$" "$CURRENT" 2>/dev/null || rm -f "$CURRENT.$$"    # cut, it would never be seeded again
+	}
+}
+# fork: until the reboot after a flash the old tree still runs, with the flashed module.prop in it, and may update itself:
+# record, begun update and saved copies are of that tree then. No version tells the two apart, so the first engine that
+# holds the lock in the flashed tree starts over from its baseline. Downloads and config stay. The mark goes last: cut off
+# anywhere, all of it is done again. 1 = the mark cannot be removed: every start would drop a begun update, so none begins.
+drop_old_state() {
+	[ -e "$FLASHED" ] || return 0
+	echo "VDLU: first start after a flash, dropping the state of the tree before it" >&2
+	rm -f "$JOURNAL" "$TARGET2" "$TARGET" "$PLAN" "$PLANDEL" "$PLANCOUNT" "$SETTLED" "$REPAIR" "$CURRENT"
+	rm -rf "$STAGED" "$ROLLBACK"; mkdir -p "$STAGED" "$ROLLBACK" 2>/dev/null
+	seed_current
+	BEGUN=0
+	sync 2>/dev/null
+	rm -f "$FLASHED" && [ ! -e "$FLASHED" ] || { echo "VDLU: cannot remove $FLASHED" >&2; return 1; }
 }
 
 # ---- lock -----------------------------------------------------------------
@@ -257,6 +275,7 @@ acquire_lock_try() {   # non-blocking: 0 = acquired, 1 = busy (NO exit). The pat
 	LOCKDIR="$VDLU_DIR/lock.d"
 	trap release_lock EXIT
 	trap 'release_lock; exit 130' INT TERM    # stop: working on without the lock would let a second run in
+	drop_old_state || { release_lock; return 1; }
 	return 0
 }
 acquire_lock() { acquire_lock_try || { echo "VDLU: busy (another run holds the lock)" >&2; exit 4; } }
@@ -381,6 +400,14 @@ fetch_offline() {
 	return 1
 }
 
+# fork: called where a fetch has just failed. NOFETCH=1 is why a boot run tries again later: the network, not an answer of the
+# server. At boot a transfer cut short (18), a clock not set yet (60) and certificates not readable yet (77) count too.
+note_nofetch() {
+	fetch_offline && NOFETCH=1
+	case "$FETCH_RC" in 18|60|77) NOFETCH=1 ;; esac
+	return 0
+}
+
 # Egress network CLASS for the default route to a public address: wifi | mobile | none | unknown. Kernel routing
 # lookup only (`ip route get` respects Android policy routing, per-network default tables, which
 # `route show default` on `main` misses), NO curl, NO packet, NO radio wake. The iface name classifies:
@@ -426,7 +453,7 @@ dl_manifest() {
 	FETCH_MAXTIME=25; FETCH_MAXBYTES=$((MAX_MANIFEST_BYTES + 1))    # one byte over still reads as "too large" below
 	fetch_url "${SOURCE%/}/manifest.json" "$WORK/manifest.json"; _mr=$?
 	FETCH_MAXTIME=; FETCH_MAXBYTES=
-	[ "$_mr" = 0 ] || return 1
+	[ "$_mr" = 0 ] || { note_nofetch; return 1; }
 	local sz; sz=$(wc -c <"$WORK/manifest.json" 2>/dev/null)
 	[ "${sz:-0}" -le "$MAX_MANIFEST_BYTES" ] || { echo "VDLU: manifest too large ($sz)" >&2; return 1; }
 }
@@ -669,11 +696,11 @@ write_journal() { # phase state current [error]
 journal_state() { grep -o '"state":"[^"]*"' "$JOURNAL" 2>/dev/null | head -n1 | cut -d'"' -f4; }
 journal_target() { grep -o '"target":-\{0,1\}[0-9]\{1,\}' "$JOURNAL" 2>/dev/null | head -n1 | cut -d: -f2; }
 
-manifest_ok() { # file: parses to the end and names a version
-	local v
-	[ -s "$1" ] && mkdir -p "$WORK" && json_flatten "$1" >"$WORK/ok.flat" 2>/dev/null || return 1
-	v=$(grep -m1 "^version$TAB" "$WORK/ok.flat" | cut -f2)
-	isnum "$v" && [ "$v" -gt 0 ]
+# No scratch file: on a full disk it would be cut, and a healthy target.json taken for a damaged one. The last line, which
+# no JSON gives (those have a tab), says that it was read whole.
+manifest_ok() { # file: parses to the end and names a version -> sets OKVER
+	OKVER=$({ json_flatten "$1" 2>/dev/null && echo whole; } | awk -F'\t' '$1=="version" && v==""{v=$2} {l=$0} END{if(l=="whole") print v}')
+	isnum "$OKVER" && [ "$OKVER" -gt 0 ]
 }
 # A target.json damaged by a power loss or a bad disk. Read as it is, its version is lost, and the transaction would be
 # dropped with half of the files in place while module.prop already says it is up to date.
@@ -745,7 +772,7 @@ clear_stale_journal() {
 			return 0
 		fi
 		iv=$(installed_ver)
-		tv=$(grep -m1 "^version$TAB" "$WORK/ok.flat" | cut -f2)    # heal_target has just read it
+		tv=$OKVER    # heal_target has just read it
 		if isnum "$tv" && isnum "$iv" && [ "$tv" -lt "$iv" ]; then
 			rm -f "$JOURNAL" "$PLAN" "$PLANDEL" "$TARGET2" "$TARGET" 2>/dev/null
 			echo "VDLU: cleared stale downgrade plan (target=$tv < installed=$iv)" >&2
@@ -803,6 +830,7 @@ dl_blob() { # sha enc size
 		fi
 		rm -f "$part" "$part.raw"
 	done
+	note_nofetch
 	echo "VDLU: blob fetch/verify failed after 3 tries: $sha" >&2
 	return 1
 }
@@ -842,10 +870,15 @@ backup_live() { # path
 	rm -rf "$rb.vdlu-tmp"; return 1    # the way back needs the room
 }
 
-apply_live() { # path sha mode
+apply_live() { # path sha mode -> sets ROW: what the plan records
 	local live="$MODULE_DIR/$1" tmp
+	ROW=applied
 	contained "$live" "$MODULE_DIR" || { echo "VDLU: path escapes module dir: $1" >&2; return 1; }
-	if [ -f "$live" ] && [ "$(sha256f "$live")" = "$2" ]; then chmod "$3" "$live" 2>/dev/null; return 0; fi
+	if [ -f "$live" ] && [ "$(sha256f "$live")" = "$2" ]; then
+		# with no saved copy nothing tells whether the file was there before: the way back must not take it for a new one
+		if [ -e "$ROLLBACK/$TGTVER/$1" ]; then chmod "$3" "$live" 2>/dev/null; else ROW=skipped; fi    # its mode: set_modes
+		return 0
+	fi
 	backup_live "$1" || { echo "VDLU: backup failed, refusing to overwrite: $1" >&2; return 1; }
 	mkdir -p "$(dirname "$live")" 2>/dev/null
 	tmp="$live.vdlu-tmp"
@@ -880,14 +913,15 @@ put_back() { # path: 1 = the old file could not be put back (disk full), the liv
 	return 1
 }
 
-rollback_tx() {
-	local class st mode enc sha size path pass
+rollback_tx() { # [path]: one that is in place though its row could not be written
+	local class st mode enc sha size path pass f
+	for f in manifest.json manifest.flat current.flat current.paths ok.flat plan.raw plan.work plan.del abi.keep; do rm -f "$WORK/$f"; done    # scratch: the way back needs the room
 	rm -f "$SETTLED"    # or the next run takes a file that was put back for one the user changed, and keeps it
 	# first what is new in this version: that only frees room. Then the old files, and once more those that did not fit:
 	# each one put back since has freed the room of its new one
 	for pass in new old again; do
 		while IFS="$TAB" read -r class st mode enc sha size path; do
-			[ "$st" = applied ] || continue
+			[ "$st" = applied ] || [ "$path" = "${1:-}" ] || continue
 			[ $pass != new ] || [ ! -e "$ROLLBACK/$TGTVER/$path" ] || continue
 			# a file that stays the new, whole one is still applied
 			put_back "$path" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
@@ -912,9 +946,9 @@ handle_cancel() { # phase sha path
 }
 
 # ---- phases ---------------------------------------------------------------
-load_target() { # 1 = not read whole (disk full): without its version the saved copies are not found, and a way back would delete
-	json_flatten "$TARGET" >"$WORK/manifest.flat" 2>/dev/null || return 1
-	TGTVER=$(flat_get version); isnum "$TGTVER" && [ "$TGTVER" -gt 0 ] || return 1
+load_target() { # 1 = not read whole: without its version the saved copies are not found, and a way back would delete
+	manifest_ok "$TARGET" || return 1
+	TGTVER=$OKVER
 	if [ -f "$CURRENT" ]; then
 		json_flatten "$CURRENT" >"$WORK/current.flat" 2>/dev/null
 		FROMVER=$(grep -m1 "^version$TAB" "$WORK/current.flat" | cut -f2)
@@ -929,13 +963,16 @@ do_fetch() {
 	# Resumable: the plan/target persist, so the next trigger on an allowed network finishes it.
 	case "$SOURCE" in http://*|https://*)   # only a network source is gated; file:// (local staging) never is
 		# only when a download is left: a transaction waiting for the reboot swap needs no network
-		download_left && ! net_allowed && { write_journal fetch DEFERRED "waiting for $(cfg net_policy any) network" ""; echo "VDLU: download deferred, net_policy=$(cfg net_policy any), egress=$(net_type)" >&2; return 1; } ;;
+		download_left && ! net_allowed && { NOFETCH=1; write_journal fetch DEFERRED "waiting for $(cfg net_policy any) network" ""; echo "VDLU: download deferred, net_policy=$(cfg net_policy any), egress=$(net_type)" >&2; return 1; } ;;
 	esac
 	write_journal fetch FETCHING ""
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ -f "$CANCEL" ] && handle_cancel fetch "$sha" ""
-		case "$st" in skipped|fetched|applied|staged) continue ;; esac
+		case "$st" in
+			skipped|applied|staged) continue ;;
+			fetched) [ "$(sha256f "$BLOBS/$sha")" != "$sha" ] || continue; set_st "$path" pending ;;    # damaged on the phone since: load it again
+		esac
 		write_journal fetch FETCHING "$path"
 		if dl_blob "$sha" "$enc" "$size"; then set_st "$path" fetched
 		else write_journal fetch ERROR "$path" "fetch failed: $path"; return 1; fi
@@ -953,11 +990,14 @@ do_apply() {
 		write_journal apply APPLYING "$path"
 		if [ "$class" = reboot ]; then
 			stage_file "$path" "$sha" "$mode" || { write_journal apply ERROR "$path" "stage failed: $path"; return 1; }
-			set_st "$path" staged
-		else
-			if apply_live "$path" "$sha" "$mode"; then set_st "$path" applied
-			else rollback_tx; write_journal apply ERROR "$path" "apply failed: $path (rolled back)"; return 1; fi
-		fi
+			set_st "$path" staged && continue
+			rm -f "$STAGED/$path.vdlu-new"; rollback_tx
+		elif apply_live "$path" "$sha" "$mode"; then
+			set_st "$path" "$ROW" && continue
+			# a file the plan does not know of would stay behind on a way back: it goes back with the others
+			if [ "$ROW" = applied ]; then rollback_tx "$path"; else rollback_tx; fi
+		else rollback_tx; fi
+		write_journal apply ERROR "$path" "apply failed: $path (rolled back)"; return 1
 	done <"$PLAN"
 	write_journal apply APPLIED_LIVE ""
 	return 0
@@ -1133,6 +1173,7 @@ apply_held() { local f; f=$(cfg apply_busy_file ""); [ -n "$f" ] && [ -e "$f" ];
 
 run_pipeline() { # allow_swap
 	local allow_swap="$1"
+	NOFETCH=0    # what follow_feed could not fetch is not why this one ends
 	WAS_SETTLED=0; settled && WAS_SETTLED=1    # read before the journal moves on
 	load_target || { TGTVER=$(journal_target); write_journal apply ERROR "" "cannot read the pending update (disk full?)"; return 1; }
 	do_fetch || return 1
@@ -1257,7 +1298,8 @@ plan_from_flat() {
 # TARGET marks an active transaction, so it lands LAST and whole: a power cut before it leaves no transaction, never
 # one whose plan is missing or cut short (which would finish as DONE over old files).
 persist_plan() { # manifest
-	[ "$1" = "$TARGET" ] || rm -f "$TARGET2" "$TARGET"
+	# saved copies of an earlier update to this version are of the tree it found, not of this one
+	[ "$1" = "$TARGET" ] || { rm -f "$TARGET2" "$TARGET"; rm -rf "${ROLLBACK:?}/${TGTVER:?}"; }
 	rm -f "$SETTLED"
 	cp -f "$WORK/plan.work" "$PLAN.tmp" && cmp -s "$WORK/plan.work" "$PLAN.tmp" \
 		&& cp -f "$WORK/plan.del" "$PLANDEL.tmp" && cmp -s "$WORK/plan.del" "$PLANDEL.tmp" && wc -l <"$PLAN.tmp" >"$PLANCOUNT.tmp" \
@@ -1293,11 +1335,11 @@ follow_feed() {
 		&& echo "VDLU: the feed moved on to $TGTVER, following it" >&2
 	return 0
 }
-# A pending row still to be downloaded: one whose blob is cached needs no network.
+# A row still to be downloaded: one whose blob is cached, and whole, needs no network.
 download_left() {
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
-		[ "$st" = pending ] && [ ! -f "$BLOBS/$sha" ] && return 0
+		case "$st" in pending|fetched) [ "$(sha256f "$BLOBS/$sha")" = "$sha" ] || return 0 ;; esac
 	done <"$PLAN"
 	return 1
 }
@@ -1422,66 +1464,93 @@ trim_boot_log() {
 	rm -f "$l.tmp"
 }
 
-cmd_boot() {
-	acquire_lock
-	trim_boot_log
-	local rc interval cap tries
-	close_perms
-	rm -f "$CANCEL" 2>/dev/null   # a cancel from an earlier session is not for this boot
-	clear_stale_journal || { release_lock; return 1; }    # self-heal a leftover target<=0 journal before any resume/diff
+# Seconds this boot without the time asleep (CLOCK_MONOTONIC); a phone that does not show them: with it.
+awake_secs() {
+	local n
+	n=$(head -n 3 /proc/timer_list 2>/dev/null | sed -n 's/^now at \([0-9]*\)[0-9]\{9\} nsecs$/\1/p')
+	isnum "$n" || n=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+	isnum "$n" && echo "$n" || echo 0
+}
+# One attempt of a boot, with the lock held. NOFETCH=1 after it: it ended because something could not be fetched.
+boot_attempt() {
+	local rc
+	NOFETCH=0
+	clear_stale_journal || return 1    # self-heal a leftover target<=0 journal before any resume/diff
 	if [ -f "$TARGET" ]; then
 		follow_feed
-		run_pipeline 1; rc=$?; release_lock; return "$rc"
+		run_pipeline 1; return
 	fi
 	# Nothing staged is left (a stale plan was just cleared, for one): with the option off, a boot never looks for a new
-	# version. A config without the key keeps the old behavior.
-	[ "$(cfg auto_on_reboot 1)" = 1 ] || { release_lock; return 0; }
-	# Patient, NON-HOLDING boot retry (device booted offline). While waiting it HOLDS NOTHING: no lock (a
-	# manual run/check stays unblocked) and no wakelock (the `sleep` freezes during deep-sleep, so ~zero
-	# battery, it just waits for the user to eventually connect; no hurry, no force, nothing pinned). Only
-	# when the network actually appears (cheap route probe `net_allowed`, reads the routing table, NO curl, NO
-	# radio wake) does it re-acquire the lock briefly and try a real fetch. Never retries a deterministic
-	# failure (bad manifest/sig/downgrade: fetch_offline gates on the transport exit). Bounded by
-	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). NOTE: in VD Dropbear `boot` runs from service.sh
-	# (late_start), detached and in the background, so neither a boot run nor this retry-loop can stall
-	# boot; it runs after zygote has started. fork: a reboot-class file (a .so, sepolicy.rule) it fetches is
-	# staged and swapped in by this same run (do_commit 1), after the root manager's post-fs-data work, so it
-	# takes effect at the next boot.
-	interval=$(cfg boot_retry_interval 30); isnum "$interval" || interval=30
-	[ "$interval" -ge 5 ] || interval=5
-	cap=$(cfg boot_retry_minutes 0); isnum "$cap" || cap=0
-	do_diff 1; rc=$?
-	if [ "$rc" != 0 ] && [ "$cap" -gt 0 ] && fetch_offline; then
-		rm -f "$JOURNAL" 2>/dev/null                   # this boot's own "offline": gone before the lock is, after it the journal may be another run's
-		release_lock                                   # hold NOTHING while waiting
-		# AWAKE-time budget: count attempts (cap*60/interval), NOT wall-clock. Each `sleep` freezes during
-		# deep-sleep (CLOCK_MONOTONIC), so N sleeps = N*interval of AWAKE time regardless of how long the
-		# device slept, the window is spent retrying, not burned down while suspended.
-		tries=$(( cap * 60 / interval )); [ "$tries" -ge 1 ] || tries=1; rc=1
-		while [ "$tries" -gt 0 ]; do
-			tries=$(( tries - 1 ))
-			sleep "$interval"                          # no lock, no wakelock; frozen during deep-sleep
-			net_allowed || continue                    # offline or a disallowed net (net_policy): wake nothing, hold nothing
-			acquire_lock_try || continue               # a manual run is working: back off, try later
-			if [ -f "$TARGET" ]; then release_lock; return 0; fi   # a run staged one meanwhile: defer to it
-			do_diff 1; rc=$?
-			[ "$rc" = 0 ] && break                     # got it: keep the lock, fall through to apply
-			rm -f "$JOURNAL" 2>/dev/null
-			release_lock                               # drop the lock before waiting again
-			fetch_offline || return "$rc"              # reachable now but a deterministic failure: stop
-		done
-		if [ "$rc" != 0 ]; then echo "VDLU: still offline, will retry next boot" >&2; return 0; fi
-	fi
-	[ "$rc" = 0 ] || { rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; release_lock; return "$rc"; }
+	# version, except to go on with an update this run waited for. A config without the key keeps the old behavior.
+	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ "$BEGUN" = 1 ] || return 0
+	# no journal is left of a look that found nothing: gone before the lock is, after it the journal may be another run's
+	do_diff 1 || { rc=$?; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
 	if ! work_to_do; then
 		write_current "$WORK/manifest.json"
 		write_journal diff DONE ""
 		rm -f "$PLAN" "$PLANDEL" "$TARGET2" "$TARGET"
 		prune_blobs
-		release_lock; return 0
+		return 0
 	fi
 	write_journal diff PLANNED ""
-	run_pipeline 1; rc=$?; release_lock; return "$rc"
+	run_pipeline 1
+}
+# The boot run is back from waiting, with the lock. 1 = a run of the user did something meanwhile, and that decides: it was
+# cancelled, it waits for the reboot, it is through, or it ended anywhere else than at a fetch.
+boot_goes_on() {
+	[ ! -f "$CANCEL" ] && ! grep -q '"cancelled":true' "$JOURNAL" 2>/dev/null || return 1
+	if [ -f "$TARGET" ]; then
+		BEGUN=1
+		case "$(journal_state)" in
+			DEFERRED) return 0 ;;
+			ERROR) grep -q '"phase":"fetch"' "$JOURNAL" 2>/dev/null; return ;;
+		esac
+		return 1
+	fi
+	case "$(journal_state)" in ''|DIFFING|ERROR) return 0 ;; esac    # nothing begun
+	return 1
+}
+cmd_boot() {
+	local rc interval cap t used=0
+	BEGUN=0    # 1 = this run waited with an update that was begun
+	acquire_lock
+	close_perms
+	rm -f "$CANCEL" 2>/dev/null   # a cancel from an earlier session is not for this boot
+	# Patient, NON-HOLDING boot retry (device booted offline, or lost the network while it loaded). While waiting it HOLDS
+	# NOTHING: no lock (a manual run/check stays unblocked) and no wakelock (the `sleep` freezes during deep-sleep, so ~zero
+	# battery, it just waits for the user to eventually connect; no hurry, no force, nothing pinned). Only
+	# when the network actually appears (cheap route probe `net_allowed`, reads the routing table, NO curl, NO
+	# radio wake) does it re-acquire the lock briefly and try a real fetch. Never retries a deterministic
+	# failure (bad manifest/sig/downgrade: NOFETCH says what failed). Bounded by
+	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). NOTE: in VD Dropbear `boot` runs from service.sh
+	# (late_start), detached and in the background, so neither a boot run nor this retry-loop can stall
+	# boot; it runs after zygote has started. fork: a reboot-class file (a .so, sepolicy.rule) it fetches is
+	# staged and swapped in by this same run (do_commit 1), after the root manager's post-fs-data work, so it
+	# takes effect at the next boot.
+	while :; do
+		trim_boot_log
+		t=$(awake_secs)
+		boot_attempt; rc=$?
+		used=$(( used + $(awake_secs) - t ))
+		[ "$NOFETCH" = 1 ] && [ ! -f "$CANCEL" ] || { release_lock; return "$rc"; }
+		release_lock                                   # hold NOTHING while waiting
+		while :; do
+			interval=$(cfg boot_retry_interval 30); isnum "$interval" || interval=30
+			[ "$interval" -ge 5 ] || interval=5
+			cap=$(cfg boot_retry_minutes 0); isnum "$cap" || cap=0
+			[ "$cap" -gt 0 ] || return "$rc"
+			# AWAKE-time budget: count the sleeps, NOT wall-clock. Each `sleep` freezes during
+			# deep-sleep (CLOCK_MONOTONIC), so N sleeps = N*interval of AWAKE time regardless of how long the
+			# device slept, the window is spent retrying, not burned down while suspended.
+			[ "$used" -lt $(( cap * 60 )) ] || { echo "VDLU: still offline, will retry next boot" >&2; return 0; }
+			sleep "$interval"                          # no lock, no wakelock; frozen during deep-sleep
+			used=$(( used + interval ))
+			net_allowed || continue                    # offline or a disallowed net (net_policy): wake nothing, hold nothing
+			acquire_lock_try && break                  # else a manual run is working: back off, try later
+		done
+		init_tools boot; init_paths                    # source, keys and certificates may be others by now
+		boot_goes_on || { release_lock; return 0; }
+	done
 }
 
 # A run killed before it had a plan leaves a journal that says DIFFING with target 0. `run`, `resume` and `boot` clear

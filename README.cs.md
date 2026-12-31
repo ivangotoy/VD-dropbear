@@ -178,7 +178,7 @@ VD Dropbear dodává engine **[VDLiveUpdate](https://github.com/VD171/VDLiveUpda
 
 - **Ve výchozím stavu zapnuto:** engine kontroluje podepsaný kanál a instaluje to, co se změnilo, při startu (na pozadí, nikdy jej neblokuje) a při otevření WebUI. Oba přepínače jsou na kartě **Aktualizace**.
 - **LIVE** (bez restartu): soubory se nahrazují na místě. No-op, když není dostupný žádný kanál.
-- **Stav** v `/data/adb/vddropbear/vdlu/`, mimo modul, takže přežije reflash.
+- **Stav** v `/data/adb/vddropbear/vdlu/`, mimo modul: nastavení a stažené soubory reflash přežijí, rozpracovaná aktualizace ne.
 - **WebUI:** panel **Aktualizace** s toastem průběhu a zrušením, síťovou politikou a tichým režimem.
 
 ## Dokumentace

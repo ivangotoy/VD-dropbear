@@ -184,7 +184,7 @@ full `.zip` stays valid as a fallback.
 - **On by default:** it checks the signed feed, and installs what changed, at boot (in the background,
   never stalling it) and when you open the WebUI. Both switches are in the **Updates** tab.
 - **LIVE** (no reboot): files are replaced in place. A no-op when no feed is reachable.
-- **State** in `/data/adb/vddropbear/vdlu/`, outside the module, so it survives a reflash.
+- **State** in `/data/adb/vddropbear/vdlu/`, outside the module: settings and downloads survive a reflash, an update in progress does not.
 - **WebUI:** an **Updates** panel with a progress toast and cancel, a network policy and a silent mode.
 
 ## Documentation

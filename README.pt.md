@@ -177,7 +177,7 @@ O VD Dropbear embarca o motor **[VDLiveUpdate](https://github.com/VD171/VDLiveUp
 
 - **Ligado por padrão:** ele verifica o feed assinado e instala o que mudou no boot (em segundo plano, sem nunca travá-lo) e quando você abre a WebUI. Os dois interruptores ficam na aba **Atualizações**.
 - **LIVE** (sem reboot): os arquivos são substituídos no lugar. Um no-op quando nenhum feed está acessível.
-- **Estado** em `/data/adb/vddropbear/vdlu/`, fora do módulo, para que sobreviva a um reflash.
+- **Estado** em `/data/adb/vddropbear/vdlu/`, fora do módulo: as configurações e os downloads sobrevivem a um reflash, uma atualização em andamento não.
 - **WebUI:** um painel **Atualizações** com um toast de progresso e cancelar, uma política de rede e um modo silencioso.
 
 ## Documentação
