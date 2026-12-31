@@ -11728,6 +11728,8 @@ fl_flash() {
      set_perm() { :; }; set_perm_recursive() { :; }; . "$NEW/customize.sh") > "$W/flash.out" 2>&1 || { fail "the flash: $(tail -n 2 "$W/flash.out")"; return 1; }
     rm -f "$NEW/customize.sh"; : > "$MD/update"; cp -af "$NEW/module.prop" "$MD/module.prop"
 }
+# fl_blind: the updater in the old tree is one from before the rule that it waits (flash_waits): it does not see the flash
+fl_blind() { rm -f "$MD/update"; }
 fl_reboot() { rm -rf "$MD"; mv "$ROOT/data/adb/modules_update/vddropbear" "$MD"; fl_newboot; }
 fl_newboot() {
     [ -d "$VD/lock.d" ] || return 0
@@ -11883,7 +11885,7 @@ t_vdlu_resumed_update_keeps_copies() {
 t_vdlu_flash_update_before_reboot() {
     fl_trees; _r=0
     for _k in check run boot; do
-        fl_phone; fl_flash 2 || return 1
+        fl_phone; fl_flash 2 || return 1; fl_blind
         wb_run run; fl_ends 3 "$_k: the old tree" || return 1
         fl_reboot; fl_is 2 "$_k: the reboot" || return 1
         if [ $_k = check ]; then expect_has "$(veng check 2>/dev/null)" '{"update":true,"from":2,"to":3,' || _r=1; wb_run run
@@ -11899,7 +11901,7 @@ t_vdlu_flash_update_before_reboot() {
 t_vdlu_flash_over_half_update() {
     fl_trees; _r=0
     for _k in "a.txt 1" "common/b.sh 0" "common/new.sh 1" "module.prop 0" "webroot/y.js 1" "webroot/y.js 0"; do
-        set -- $_k; fl_phone; fl_flash 2 || return 1; echo "auto_on_reboot=$2" >> "$VD/config"
+        set -- $_k; fl_phone; fl_flash 2 || return 1; fl_blind; echo "auto_on_reboot=$2" >> "$VD/config"
         fl_at "$1" cut; wb_run run; fl_met "$_k" || return 1
         fl_reboot; fl_is 2 "$_k: the reboot" || return 1; wb_run boot
         if [ "$2" = 0 ]; then
@@ -11917,7 +11919,7 @@ t_vdlu_flash_over_half_update() {
 t_vdlu_flash_waiting_for_reboot() {
     fl_trees rule; _r=0
     for _k in 1 0; do
-        fl_phone; fl_flash 2 || return 1; echo "auto_on_reboot=$_k" >> "$VD/config"
+        fl_phone; fl_flash 2 || return 1; fl_blind; echo "auto_on_reboot=$_k" >> "$VD/config"
         wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "the old tree: $(cat "$W/run.out")"; return 1; }
         fl_reboot; wb_run boot
         if [ $_k = 0 ]; then
@@ -11940,7 +11942,7 @@ fl_clean() {
     return $_w
 }
 # fl_dirty: version 2 flashed, the old tree half at 3 (a file staged, live files written and saved), then the reboot
-fl_dirty() { fl_phone; fl_flash 2 "${1:-}" || return 1; fl_at webroot/y.js cut; wb_run run; fl_met "half update" || return 1; [ -s "$VD/staged/a.rule.vdlu-new" ] && [ -s "$VD/rollback/3/a.txt" ] || { fail "fixture"; return 1; }; fl_reboot; }
+fl_dirty() { fl_phone; fl_flash 2 "${1:-}" || return 1; fl_blind; fl_at webroot/y.js cut; wb_run run; fl_met "half update" || return 1; [ -s "$VD/staged/a.rule.vdlu-new" ] && [ -s "$VD/rollback/3/a.txt" ] || { fail "fixture"; return 1; }; fl_reboot; }
 # U3/U4: the installer leaves the empty file vdlu/flashed in the flashed tree, not in the running one. The first of check,
 # run, resume and boot clears up and removes it; status and cancel take no lock and touch nothing, nor does a start that
 # finds the lock taken. The downloads and the config stay, and `check` answers as on a phone that never had another tree.
@@ -12016,7 +12018,7 @@ EOF
 t_vdlu_flash_without_baseline() {
     fl_trees abis; _r=0
     for _k in "whole boot" "whole run" "lost run"; do
-        set -- $_k; fl_phone; fl_flash 2 nobase || return 1; wb_run run; fl_ends 3 "$_k: the old tree" || return 1
+        set -- $_k; fl_phone; fl_flash 2 nobase || return 1; fl_blind; wb_run run; fl_ends 3 "$_k: the old tree" || return 1
         fl_reboot; rm "$MD/webroot/y.js"    # one more file that is not there
         out=$(veng check 2>/dev/null); expect_has "$out" '{"update":true,"from":2,"to":3,' || _r=1
         [ ! -e "$VD/current.json" ] || { fail "$_k: a record without a baseline"; _r=1; }
@@ -12034,7 +12036,7 @@ t_vdlu_flash_without_baseline() {
 t_vdlu_flash_over_old_engines() {
     fl_trees rule; _r=0
     for _k in "10 begun" "13 begun" "10 flash" "11 flash" "13 flash"; do
-        set -- $_k; fl_phone; [ $2 = begun ] || fl_flash 2 || return 1
+        set -- $_k; fl_phone; [ $2 = begun ] || { fl_flash 2 && fl_blind; } || return 1
         fl_at webroot/y.js cut; wb_run run; fl_met "$_k" || return 1
         [ $1 = 13 ] || rm -f "$VD/target.bak" "$VD/plan.count" "$VD/plan.settled" "$VD/lock.d/start"
         [ $1 = 10 ] && rm -f "$VD/lock.d/boot"
@@ -12441,6 +12443,75 @@ EOF
     return $_r
 }
 
+# A flashed version waits for the reboot, which replaces the whole tree: until then the updater leaves the old tree as it
+# is, whatever starts it, and says why. After the reboot the update goes through. The mark of a flash that is gone (no
+# modules_update/<id> beside it) stops nothing.
+t_vdlu_flash_waits_updater_waits() {
+    fl_trees; _r=0
+    for _k in check run resume boot; do
+        fl_phone; fl_flash 2 || return 1; rm -rf "$W/old"; cp -Rp "$MD" "$W/old"
+        if [ $_k = check ]; then expect_eq "$(veng check 2>/dev/null)" '{"ok":false,"error":"reboot"}' || _r=1
+        else wb_run $_k; fi
+        diff -r "$W/old" "$MD" > "$W/diff" || { fail "$_k: the running module was changed: $(head -n 3 "$W/diff")"; _r=1; }
+        [ ! -e "$VD/target.json" ] || { fail "$_k: an update is begun"; _r=1; }
+        case $_k in run|resume) expect_eq "$(wb_state)" DEFERRED && expect_has "$(cat "$VD/journal.json")" '"current":"waiting for the reboot"' || { fail "$_k: what it says"; _r=1; } ;; esac
+        fl_reboot; fl_is 2 "$_k: the reboot" || _r=1; wb_run boot; fl_ends 3 "$_k: after the reboot" || _r=1
+    done
+    fl_phone; : > "$MD/update"; wb_run run; fl_ends 3 "a mark without a flashed tree" || _r=1
+    return $_r
+}
+# The page then says that the reboot is awaited
+t_vdlu_page_flash_waits() {
+    upd_setup || return 1; mkdir -p "${MD%/*}_update/${MD##*/}"; : > "$MD/update"
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  await VDLU.startUpdate(); if (!await until(function () { return button(/^(OK|Close)$/i); })) return bye('no end: ' + line());
+  bye(line());
+})();
+JS
+)" "Download deferred · Awaiting reboot"
+}
+# An update waits for the reboot, the feed has a newer one, and there is no room for the plan of that: the waiting one
+# stays whole and the boot installs it, offline too. With room the newer one takes its place.
+t_vdlu_newer_feed_no_room_keeps_waiting() {
+    fl_trees rule; _r=0; _cp=$(PATH=${PATH#*:}; command -v cp)
+    for _k in plan.tsv plan.del target.json target.bak; do
+        fl_phone; wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "$(cat "$W/run.out")"; return 1; }
+        fl_feed 4; rm -f "$W/at"
+        printf '#!/bin/sh\nfor d; do :; done\n[ "$d" != "%s" ] || { : > "%s"; printf x > "$d"; exit 1; }\nexec "%s" "$@"\n' "$VD/$_k.tmp" "$W/at" "$_cp" > "$W/cp.new"
+        chmod 755 "$W/cp.new"; "$_cp" -p "$W/cp.new" "$STUB/cp"; wb_run run; rm "$STUB/cp"
+        [ -e "$W/at" ] || { fail "$_k: not reached: $(tail -n 2 "$W/run.out")"; return 1; }
+        expect_eq "$(wb_state)" PENDING_REBOOT && cmp -s "$VD/target.json" "$W/f3/manifest.json" || { fail "$_k: the waiting update is forgotten"; _r=1; continue; }
+        [ -z "$(ls "$VD"/*.tmp 2>/dev/null)" ] || { fail "$_k: left behind: $(ls "$VD"/*.tmp)"; _r=1; }
+        if [ $_k = target.json ]; then wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT && wb_run boot && fl_ends 4 "$_k, with room" || _r=1
+        else mv "$W/feed" "$W/feed.off"; wb_run boot; fl_ends 3 "$_k, the boot" || _r=1; rm -rf "$W/feed.off"; fi
+    done
+    return $_r
+}
+# `check` tells how many files are still to be loaded: one that was damaged on the phone counts, a whole one does not
+t_vdlu_check_counts_damaged_download() {
+    fl_trees; fl_phone; echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"; wb_run run; rm "$W/busy"
+    expect_eq "$(wb_state)" DEFERRED && expect_has "$(veng check 2>/dev/null)" '"fetch":0,' || return 1
+    _b=$VD/blobs/$(fl_blob 3 a.txt); head -c 3 "$_b" > "$W/half"; cat "$W/half" > "$_b"
+    expect_has "$(veng check 2>/dev/null)" '"fetch":1,' || return 1
+    rm "$_b"; expect_has "$(veng check 2>/dev/null)" '"fetch":1,'
+}
+# preflight [2] on the fork: the release build stops without module/bin/PROVENANCE.json or the folder of an ABI named in
+# it, so preflight does too, and names what is missing. Elsewhere no bin/ is a slim build. Needs bash, python3.
+t_preflight_fork_bin_missing() {
+    command -v bash >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 77
+    mkdir -p "$W/pf/module/bin/x86" "$W/pf/.forgejo"; : > "$W/pf/.forgejo/module-ci.sh"; echo ELF > "$W/pf/module/bin/x86/tool"
+    _h=$(sha256sum < "$W/pf/module/bin/x86/tool" | cut -d' ' -f1)
+    printf '{"binaries":{"tool":{"abi":{"x86":{"sha256":"%s"}}}}}\n' "$_h" > "$W/pf/module/bin/PROVENANCE.json"
+    printf '{"binaries":[{"file":"tool","sha256":"%s","bytes":4}]}\n' "$_h" > "$W/pf/module/bin/x86/PROVENANCE.json"
+    expect_has "$(pf_run "$W/pf")" "all bin sha256 match PROVENANCE.json" || return 1
+    mv "$W/pf/module/bin/x86" "$W/x86"
+    out=$(pf_run "$W/pf"); expect_has "$out" "provenance MISMATCH" && expect_has "$out" "missing: module/bin/x86/tool" && expect_not "$out" Traceback || return 1
+    mv "$W/x86" "$W/pf/module/bin/x86"; rm "$W/pf/module/bin/PROVENANCE.json"
+    expect_has "$(pf_run "$W/pf")" "module/bin/PROVENANCE.json is missing" || return 1
+    rm "$W/pf/.forgejo/module-ci.sh"; expect_has "$(pf_run "$W/pf")" "no module/bin (slim build"
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -12479,7 +12550,7 @@ t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_re
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
