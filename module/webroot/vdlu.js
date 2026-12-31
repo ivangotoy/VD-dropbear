@@ -479,8 +479,7 @@
         if (!live()) return;
         if (alive) { staleTicks = 0; return; }
         if (goneRaw && goneRaw !== raw) return onJournal(parseJournal(lastRaw = goneRaw), live);   // it ended properly after this read
-        if (followed) return endQuietly();
-        if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
+        if (j.state === 'DIFFING') { if (followed) return endQuietly(); stopPoll(); return explainDiff(); }
         stopPoll(); running = false; cancelRequested = false;
         renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
       });
