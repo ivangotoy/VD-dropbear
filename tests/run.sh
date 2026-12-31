@@ -7854,6 +7854,31 @@ page(async () => {
 });
 JS
 }
+# After an update without a flash the store can still hold a line for system, which the next start takes out: it is no way
+# to log in. A save, the last key and the last other account ask for the second tap; the line itself goes without one
+t_webui_page_lockout_not_by_system() {
+    r=0
+    for u in system u0_system; do
+        keys "$KA"; accounts "$u"; cfg PORT=2299 PASSWORD_AUTH=1 PUBKEY_AUTH=1
+        page_form <<'JS' || { fail "beside a key: $u"; r=1; }
+page(async () => {
+  const warned = [{ text: EN.err_lockout, err: true }], K = () => read(CE + "/authorized_keys");
+  await tab("settings"); await flip("PUBKEY_AUTH"); const was = config(), a = await press("#btnSave"); check("key login off: the warning", a.toasts, warned); check("the config", config(), was);
+  await flip("PUBKEY_AUTH"); await tab("keys"); const k = K(), b = await press("#keyList button"); check("the last key: the warning", b.toasts, warned); check("the key", K(), k);
+  await tab("pw"); const c = await press("#pwList button"); check("the account itself: no warning", c.toasts, [{ text: EN.toast_account_removed, err: false }]);
+});
+JS
+        rm -f "$CE/authorized_keys"; accounts root "$u"
+        page_form <<'JS' || { fail "beside root: $u"; r=1; }
+page(async () => {
+  const warned = [{ text: EN.err_lockout, err: true }], P = () => read(CE + "/passwd"), of = u => `#pwList [data-u="${u}"]`, other = P().split("\n")[1].split(":")[0];
+  await tab("pw"); const p = P(), a = await press(of("root")); check("root: the warning", a.toasts, warned); check("root stays", P(), p);
+  const b = await press(of(other)); check("the other one: no warning", b.toasts, [{ text: EN.toast_account_removed, err: false }]); check("root is left", P(), p.split("\n")[0] + "\n");
+});
+JS
+    done
+    return $r
+}
 # F21: a config written by hand whose last line has no line end (printf, some editors): after a save each setting of it holds
 # and so does the one changed in the form, also one that is named in a line of another value
 t_webui_page_save_no_last_line_end() {
@@ -13962,7 +13987,7 @@ t_release_fetch_failed_once t_release_fetch_failed_after_push_refused t_release_
 t_change_unreadable_list t_change_comment_not_ascii t_change_no_copy_outside_store t_full_disk_store_of_pages t_change_ended_while_waiting t_change_waits_long t_no_lock_before_input
 t_port_leading_zero_octal_address t_port_leading_zero_running_server
 t_vdlu_way_back_one_does_not_fit t_vdlu_way_back_full_disk_and_power t_vdlu_swap_back_as_saved t_vdlu_way_back_version_not_read t_vdlu_way_back_settled_cut_off t_vdlu_target_restored_cut t_vdlu_copy_from_live_cut
-t_webui_page_save_waits_hand_edit t_webui_page_save_typing_and_broken_file t_webui_page_save_untouched_bad_number t_webui_page_save_lockout_hand_edit t_webui_page_save_no_last_line_end t_webui_page_save_bytes_kept t_webui_page_session_status t_webui_page_silent_failure t_webui_page_percent_error_output
+t_webui_page_save_waits_hand_edit t_webui_page_save_typing_and_broken_file t_webui_page_save_untouched_bad_number t_webui_page_save_lockout_hand_edit t_webui_page_lockout_not_by_system t_webui_page_save_no_last_line_end t_webui_page_save_bytes_kept t_webui_page_session_status t_webui_page_silent_failure t_webui_page_percent_error_output
 t_release_fetch_failed_in_a_row t_release_publish_reply_lost_late_read t_release_tag_wrong_says_delete t_release_notes_number_in_a_sentence
 t_vdlu_no_cut_copy_left t_vdlu_no_cut_text_left t_vdlu_ca_bundle_full_disk t_vdlu_way_back_room_of_cut_save t_vdlu_way_back_frees_first
 t_webui_save_untouched_unusable t_webui_save_pair_judged
