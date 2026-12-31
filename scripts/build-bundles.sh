@@ -53,20 +53,20 @@ ABIS="${ABIS:-arm64-v8a armeabi-v7a x86 x86_64}"
 : "${SOURCE_DATE_EPOCH:=1735689600}"; export SOURCE_DATE_EPOCH   # 2025-01-01 UTC, fixed
 REPRO_FLAGS="-ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=/ndk -Wl,--build-id=none"
 
-ZLIB_VERSION="${ZLIB_VERSION:-1.3.1}"
-RSYNC_VERSION="${RSYNC_VERSION:-3.5.2}"
-OPENSSH_VERSION="${OPENSSH_VERSION:-9.9p2}"
-OPENSSH_TAG="V_$(echo "$OPENSSH_VERSION" | sed 's/\./_/g; s/p/_P/')"  # 9.9p2 -> V_9_9_P2
+ZLIB_VERSION="${ZLIB_VERSION:-1.4}"
+RSYNC_VERSION="${RSYNC_VERSION:-3.5.3}"
+OPENSSH_VERSION="${OPENSSH_VERSION:-10.7p1}"
+OPENSSH_TAG="V_$(echo "$OPENSSH_VERSION" | sed 's/\./_/g; s/p/_P/')"  # 10.7p1 -> V_10_7_P1
 # sha256 of each source tarball for the versions above; fetch() refuses any other bytes before they
 # are extracted (a changed version needs its own pin). The release tarballs carry upstream's detached
-# signatures (zlib: Mark Adler, rsync 3.5.2: Zen Dodd, key C0E1054505704F757D925AB26A64E8AA2EFBCF5D listed on
+# signatures (zlib: Mark Adler, rsync 3.5.3: Zen Dodd, key C0E1054505704F757D925AB26A64E8AA2EFBCF5D listed on
 # rsync.samba.org/download.html, OpenSSH: Damien Miller) and were checked against
 # them when pinned; GitHub's generated archive of the OpenSSH tag (the fallback) has no signature,
 # and GitHub may regenerate its bytes. Either OpenSSH pin is accepted for the one cached openssh.tar.gz.
-ZLIB_SHA256="${ZLIB_SHA256:-9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23}"
-RSYNC_SHA256="${RSYNC_SHA256:-a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8}"
-OPENSSH_SHA256="${OPENSSH_SHA256:-91aadb603e08cc285eddf965e1199d02585fa94d994d6cae5b41e1721e215673}"
-OPENSSH_GH_SHA256="${OPENSSH_GH_SHA256:-082dffcf651b9db762ddbe56ca25cc75a0355a7bea41960b47f3c139974c5e3e}"
+ZLIB_SHA256="${ZLIB_SHA256:-02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584}"
+RSYNC_SHA256="${RSYNC_SHA256:-5e7bf581746e89bceb8f07ee0737e8e507ce8502a939354a24da1411c4dc8446}"
+OPENSSH_SHA256="${OPENSSH_SHA256:-16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460}"
+OPENSSH_GH_SHA256="${OPENSSH_GH_SHA256:-4623c1801019ccf1b6bcb85970eb774dbd76c39800af15aafa01dc377864acf0}"
 
 WORK="$ROOT/build/bundles"
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$(uname | tr '[:upper:]' '[:lower:]')-x86_64/bin"

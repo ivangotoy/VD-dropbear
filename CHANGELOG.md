@@ -101,9 +101,9 @@ module (`module.prop`) and on GitHub Releases.
 
 ### Fork build (Forgejo)
 
-- **The binaries are the ones of this fork's v1.21.** `rsync` is 3.5.2, as in upstream's v1.22. Upstream's newer
-  `scp` and `sftp-server`, with the security fixes of their release, and its faster password check are not in
-  this build: `scp` and `sftp-server` are OpenSSH 9.9p2 with zlib 1.3.1.
+- **`scp`, `sftp-server`, `rsync` and the server are built anew.** `scp` and `sftp-server` are OpenSSH 10.7p1 (was
+  9.9p2) with zlib 1.4 (was 1.3.1), `rsync` is 3.5.3 (was 3.5.2), each with the fixes of its releases, the security
+  fixes included. The server is still Dropbear 2026.95, with upstream's password check that does about half the work.
 - **"Wi-Fi only" and "mobile only" look below a VPN** at the real network. Before, any VPN, and any interface
   name the updater did not know, counted as Wi-Fi, and an update could load over mobile data. When the network
   below a VPN cannot be told, the updater waits.

@@ -8,8 +8,8 @@
       "source": "https://github.com/mkj/dropbear",
       "version": "DROPBEAR_2026.95",
       "license": "MIT-style",
-      "sha256": "8096b2ced2630e29154273c91c327f7e159a4b2d973034f7cc47c2aac22e4ca9",
-      "bytes": 233012,
+      "sha256": "71237601f88602be112931a36f2f32f164de6a867bddd78f62dae3c7e1eeae3f",
+      "bytes": 232868,
       "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear",
       "toolchain": "Android NDK r30 (16248370), API 24",
       "reproduce": "NDK=r30 bash scripts/build.sh"
@@ -28,10 +28,10 @@
     {
       "file": "sftp-server",
       "source": "https://github.com/openssh/openssh-portable",
-      "version": "9.9p2",
+      "version": "10.7p1",
       "license": "BSD-style",
-      "sha256": "3f12f2e1457734d742024b696aacba05be0235444ccc857e83828f7868a0c2b2",
-      "bytes": 137920,
+      "sha256": "66b92fc48ad4a16720516e48840c8af46aa9192948ad9e80f49fe32cdc342fbf",
+      "bytes": 143576,
       "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
       "toolchain": "Android NDK r30 (16248370), API 28",
       "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
@@ -39,10 +39,10 @@
     {
       "file": "scp",
       "source": "https://github.com/openssh/openssh-portable",
-      "version": "9.9p2",
+      "version": "10.7p1",
       "license": "BSD-style",
-      "sha256": "e19025ea6285b892a6184074b4928b4763c87ac3e8e1dab71226dae61f8c7f48",
-      "bytes": 187472,
+      "sha256": "73c396b9cdc8128ab5c7cdae46669bde15bc4cc82f9116eacfd1892cc55a757c",
+      "bytes": 195620,
       "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
       "toolchain": "Android NDK r30 (16248370), API 28",
       "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
@@ -50,10 +50,10 @@
     {
       "file": "rsync",
       "source": "https://github.com/RsyncProject/rsync",
-      "version": "3.5.2",
+      "version": "3.5.3",
       "license": "GPL-3.0-or-later",
-      "sha256": "1c9a1e6b735f2c6d69d224c98afa612ec3951ba69a3d6a18b3e3c4c1a56386c1",
-      "bytes": 584060,
+      "sha256": "8a1a8fc17d35d20983e73f0a480a372eef732908b5075097259fb2b8968d933b",
+      "bytes": 654412,
       "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
       "toolchain": "Android NDK r30 (16248370), API 28",
       "reproduce": "NDK=r30 bash scripts/build-bundles.sh"

@@ -22,9 +22,9 @@
   },
   "upstream": {
     "dropbear": "https://github.com/mkj/dropbear (DROPBEAR_2026.95)",
-    "openssh": "https://github.com/openssh/openssh-portable (9.9p2)",
-    "rsync": "https://github.com/RsyncProject/rsync (3.5.2)",
-    "zlib": "https://github.com/madler/zlib (1.3.1, static dep for OpenSSH; not shipped standalone)"
+    "openssh": "https://github.com/openssh/openssh-portable (10.7p1)",
+    "rsync": "https://github.com/RsyncProject/rsync (3.5.3)",
+    "zlib": "https://github.com/madler/zlib (1.4, static dep for OpenSSH; not shipped standalone)"
   },
   "binaries": {
     "vddropbear": {
@@ -35,20 +35,20 @@
       "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "329d5c809f39e5cda38b9db1f055c45e02dd27ef9d98bf52b5adb7cd321eb832",
-          "bytes": 273040
+          "sha256": "f8fe17f4cc8de2b09c67eeeb2bfb4018026bb7b61d81fa5ec581b5053503b0b7",
+          "bytes": 272928
         },
         "armeabi-v7a": {
-          "sha256": "8096b2ced2630e29154273c91c327f7e159a4b2d973034f7cc47c2aac22e4ca9",
-          "bytes": 233012
+          "sha256": "71237601f88602be112931a36f2f32f164de6a867bddd78f62dae3c7e1eeae3f",
+          "bytes": 232868
         },
         "x86": {
-          "sha256": "94c9436282bc277e0b45de43e6411d71ebf617086c8e53e29f25bad9419b8292",
-          "bytes": 301200
+          "sha256": "d039b6e58be675e71351233cc59a061d541616689ef44476ef050fd1148c51f9",
+          "bytes": 301252
         },
         "x86_64": {
-          "sha256": "e1eca0a25f77d253a27fe1949bd212a1fc8d4895c5b1f016cae9bf323d534266",
-          "bytes": 281328
+          "sha256": "b37b367f923d0a275796cbb395aaef542ff2f2cb4a77c09a8513ddb8ab577ac6",
+          "bytes": 281376
         }
       }
     },
@@ -79,76 +79,76 @@
     },
     "sftp-server": {
       "upstream": "openssh/openssh-portable",
-      "version": "9.9p2",
+      "version": "10.7p1",
       "license": "BSD-style",
       "api": 28,
       "note": "built --without-openssl (builtin crypto), pw_gecos null-coalesce patch; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "7d2ff88be485e22329c3b7093b3117c2ac2935b3b2ef2287f30ee897d6e471d9",
-          "bytes": 150256
+          "sha256": "1ccde18c5d496de04a5d296ae930dd9d45039f50a2f4c6dfdc0093bdc5571b77",
+          "bytes": 155328
         },
         "armeabi-v7a": {
-          "sha256": "3f12f2e1457734d742024b696aacba05be0235444ccc857e83828f7868a0c2b2",
-          "bytes": 137920
+          "sha256": "66b92fc48ad4a16720516e48840c8af46aa9192948ad9e80f49fe32cdc342fbf",
+          "bytes": 143576
         },
         "x86": {
-          "sha256": "ce9b3391ae4592c5a3ff489faf7cc6b5ca22b8099c8c723603a51b46d73d96af",
-          "bytes": 148224
+          "sha256": "330964ef7480d012e8d001db6ceadde58b2d922fe31e05bb6ddcf88c2d246b4c",
+          "bytes": 154280
         },
         "x86_64": {
-          "sha256": "042446285d833c4672a451f7cb9325104216b61de41d5a3ab18f8456a7138aff",
-          "bytes": 148344
+          "sha256": "e0173a907dbb799e170facde6405ac13c59160fd690ded360f08a87b6ad51e0b",
+          "bytes": 153720
         }
       }
     },
     "scp": {
       "upstream": "openssh/openssh-portable",
-      "version": "9.9p2",
+      "version": "10.7p1",
       "license": "BSD-style",
       "api": 28,
       "note": "built --without-openssl; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "580cbd5170d5f78342a7f0198d3243d57fe0aafbe15bd10758f9495934a28ae4",
-          "bytes": 197784
+          "sha256": "484f30fad49e7711b99c751dea789fc4243a902a2f5cea949348dada9d53cd3f",
+          "bytes": 204840
         },
         "armeabi-v7a": {
-          "sha256": "e19025ea6285b892a6184074b4928b4763c87ac3e8e1dab71226dae61f8c7f48",
-          "bytes": 187472
+          "sha256": "73c396b9cdc8128ab5c7cdae46669bde15bc4cc82f9116eacfd1892cc55a757c",
+          "bytes": 195620
         },
         "x86": {
-          "sha256": "0172e3bc151854e861bcb1508c5a4fbdb55509f5ac6152d8a0e37b25f20d9ba6",
-          "bytes": 206372
+          "sha256": "8db64795e5fd5ec82cc9dc4461f64a8a0a24f45ee702609167aa180f01c045e0",
+          "bytes": 215252
         },
         "x86_64": {
-          "sha256": "89b21ed9551635cb7310a6b1bc0c1f3b637f5ddc538a1e712a682da433b19849",
-          "bytes": 200464
+          "sha256": "cafd3a520017207de29d986d5326fafd95ad1fab5ecf2062aafa043b8550af09",
+          "bytes": 208048
         }
       }
     },
     "rsync": {
       "upstream": "RsyncProject/rsync",
-      "version": "3.5.2",
+      "version": "3.5.3",
       "license": "GPL-3.0-or-later",
       "api": 28,
-      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork with NDK r30 at 3.5.2",
+      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork with NDK r30 at 3.5.3",
       "abi": {
         "arm64-v8a": {
-          "sha256": "ef98492314dbb3facc3e3821eed6e169e543064af2a07d5168ba542b7f995e36",
-          "bytes": 579672
+          "sha256": "17685ea86eb8b7a066ea9c449f73168d54717707231b77461dbda1bce9c39c5d",
+          "bytes": 647128
         },
         "armeabi-v7a": {
-          "sha256": "1c9a1e6b735f2c6d69d224c98afa612ec3951ba69a3d6a18b3e3c4c1a56386c1",
-          "bytes": 584060
+          "sha256": "8a1a8fc17d35d20983e73f0a480a372eef732908b5075097259fb2b8968d933b",
+          "bytes": 654412
         },
         "x86": {
-          "sha256": "a08ed9ab470be5e486e7fdcb25474e6aefae619f8e27b5edc1615a6abe804d7d",
-          "bytes": 568400
+          "sha256": "2cb3f64a9ae268c8813f506a39af69b5057047a3afd90b2b52a60e596a84a09e",
+          "bytes": 635680
         },
         "x86_64": {
-          "sha256": "b7cba6016e250e7e1828f0a5fd09477a9cfe9425de155a08a7d3343b54d73b92",
-          "bytes": 589376
+          "sha256": "821bfd4ce9ba63a3e7557bec3d8aa70c0198c8dcd2f44c9f07aea1266d23ef3c",
+          "bytes": 654512
         }
       }
     }
