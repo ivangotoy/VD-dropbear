@@ -95,7 +95,7 @@
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
   var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
-  var srcEdits = {}, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
+  var srcEdits = {}, bootCr = false, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
   // queue), so every call has a deadline. The long jobs run detached: 60 s only covers a stuck bridge.
@@ -166,27 +166,34 @@
   // ---- config (key=value, §5): changes only the touched keys, preserves everything else ----------
   // Absent (a legit empty config) and unreadable (a bridge failure) are different answers: writing on top of
   // an unreadable one would drop every key it holds, `source` and `profile` included.
+  // The managers hand the output over line by line and lose a Windows line end on the way. For the boot it is part
+  // of the value, so the shell says after the end mark whether the auto_on_reboot line that counts has one.
   function readConfigRaw() {
     var F = q(C.vdluDir + '/config');
-    return ex('if [ -e ' + F + ' ]; then cat ' + F + ' && echo && echo __VDLU_END__; else echo __VDLU_END__; fi').then(function (raw) {
+    return ex('if [ -e ' + F + ' ]; then cat ' + F + ' && echo && echo __VDLU_END__ && { grep "^auto_on_reboot=" ' + F + ' | tail -n 1 | grep -q "$(printf "\\r")" && echo CR; true; }; else echo __VDLU_END__; fi').then(function (raw) {
       raw = String(raw || '').replace(/\r/g, '');
       var end = raw.lastIndexOf('__VDLU_END__');
       if (end < 0) throw new Error('config unreadable');
+      bootCr = raw.indexOf('CR', end) > 0;
       return raw.slice(0, end).replace(/\n+$/, '');
     });
   }
   function parseConfig(raw) {
-    var order = [], map = {};
+    var order = [], map = {}, boot = [];
     raw.split('\n').forEach(function (ln) {
+      if (ln.indexOf('auto_on_reboot=') === 0) boot.push(ln.slice(15));
       if (!ln || /^\s*#/.test(ln)) return;
       var i = ln.indexOf('='); if (i < 0) return;
       var k = ln.slice(0, i).trim(), v = ln.slice(i + 1).trim();
       if (!k) return; if (order.indexOf(k) < 0) order.push(k); map[k] = v;
     });
+    // This one as the boot reads it, blanks included: service.sh starts the updater when any line begins with
+    // auto_on_reboot=1, and update.sh goes on when the last value is 1, or empty (its default is 1).
+    map.auto_on_reboot = boot.some(function (v) { return v[0] === '1'; }) && /^1?$/.test(boot[boot.length - 1]) ? '1' : '0';
     return { order: order, map: map };
   }
   function readConfig() {
-    return readConfigRaw().then(function (raw) { cfgCache = parseConfig(raw); return cfgCache; },
+    return readConfigRaw().then(function (raw) { cfgCache = parseConfig(raw); if (bootCr) cfgCache.map.auto_on_reboot = '0'; return cfgCache; },
       function () { return cfgCache || { order: [], map: {} }; });
   }
   // One write at a time, each on a FRESH read, so two quick toggles never overwrite one another. The new
@@ -363,10 +370,14 @@
   }
   function finishCancelled(j) {
     stopPoll(); running = false; cancelRequested = false;
-    var total = Number(j && j.total) || 0, done = Number(j && j.done) || 0;
+    // `done` counts what is downloaded, staged or unchanged too: only the list of files says what is in place.
+    // Without a readable list that is not known, and no number is given.
+    var total = Number(j && j.total) || 0, items = j && j.items;
+    var known = Array.isArray(items) && items.length && items.every(function (i) { return i && i.st; });
+    var inPlace = known ? items.filter(function (i) { return i.st === 'applied'; }).length + '/' + (total || '?') : '';
     renderToast(j || {}, {
       kind: 'warn',
-      line: function () { return '<b>' + esc(T('cancelled')) + '</b> · ' + done + '/' + (total || '?') + ' ' + esc(T('applied')) + ' · ' + esc(T('resumable')); },   // function so applyI18n re-resolves T() on a language switch
+      line: function () { return '<b>' + esc(T('cancelled')) + '</b>' + (inPlace && ' · ' + inPlace + ' ' + esc(T('applied'))) + ' · ' + esc(T('resumable')); },   // function so applyI18n re-resolves T() on a language switch
       buttons: [
         { id: 'resume', cls: 'pri', on: function () { resume(); } },
         { id: 'close', cls: 'ghost', on: hideToast }
@@ -448,12 +459,17 @@
     var sig = j.state + '|' + (j.phase || '') + '|' + (j.done || 0) + '|' + (j.total || 0) + '|' + (j.current || '');
     if (sig === lastSig) staleTicks++; else { staleTicks = 0; lastSig = sig; }
     if (staleTicks >= (j.state === 'DIFFING' ? 5 : 20)) {
+      var raw = lastRaw;
       return engineRunning().then(function (alive) {
         if (!live()) return;
         if (alive) { staleTicks = 0; return; }
-        if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
-        stopPoll(); running = false; cancelRequested = false;
-        renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
+        return readJournal().then(function (last) {   // gone: read again, it may have ended properly after this read
+          if (!live()) return;
+          if (last === undefined || lastRaw !== raw) return onJournal(last, live);
+          if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
+          stopPoll(); running = false; cancelRequested = false;
+          renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
+        });
       });
     }
     if (cancelRequested) return;              // keep the "Cancelling" toast: the journal says `cancelled` once the engine stops
@@ -466,11 +482,17 @@
   }
   // Engines before 13 end a failed diff without saying why (and the engine is re-flash only, so a newer widget
   // meets them): `check` runs the same diff and does report the reason.
+  // The check can hang or be killed as well: after 15 polls the toast says that the run failed. An answer that comes
+  // later still replaces that message, but nothing else: not a toast the user closed, not a run started meanwhile.
   function explainDiff(hint) {
+    var given = null;
+    var late = setTimeout(function () { finishError({ error: hint || '' }); given = lastToast.opts; }, 15 * C.pollMs);
+    var ours = function () { clearTimeout(late); return !given || (lastToast.opts === given && !elToast.hidden); };
     return check().then(function (r) {
+      if (!ours()) return;
       if (r && r.ok !== false && !r.update) finishDone({ target: 0 });
       else finishError({ error: r && (r.error === 'offline' || r.error === 'busy') ? r.error : (hint || '') });
-    }, function () { finishError({ error: hint || '' }); });
+    }, function () { if (ours()) finishError({ error: hint || '' }); });
   }
 
   function startPoll() {

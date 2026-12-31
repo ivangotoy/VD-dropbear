@@ -132,6 +132,12 @@ module (`module.prop`) and on GitHub Releases.
   were joined into one.
 - **The WebUI shows an address or a log line with a `%` in it as it is**, also in APatch and KernelSU up to v3.3.2,
   where the status could stay empty.
+- **A cancelled update says how many files it really put in place.** Files that were only downloaded, or had not
+  changed, were counted as applied.
+- **An update that was killed always ends in a message**, also when the check for the reason gets no answer, and one
+  that ends in the moment the page looks is shown as applied, not as an error.
+- **The switch "On reboot" shows what the boot does.** Only `auto_on_reboot=1` starts the updater; with `true` or `yes`
+  written by hand the switch was on and no boot looked for updates.
 
 ## [v1.21] (2026-12-22)
 
