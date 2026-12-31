@@ -4165,12 +4165,14 @@ PY
 }
 # module-ci.sh build: whatever the build user started is killed after the build, failed or not.
 # setpriv and chown are stubs: the stub records a kill and never runs it (here the test user may
-# well be the build uid, and `kill -9 -1` would end this session). Needs bash and git (else SKIP).
+# well be the build uid, and `kill -9 -1` would end this session). The kill gets no environment, so the
+# stub logs beside itself. The script looks for processes the build user left: its copy has another
+# BUILD_UID (ci_copy), one no process here has. Needs bash and git (else SKIP).
 t_build_kills_build_user() {
     command -v bash >/dev/null 2>&1 && command -v git >/dev/null 2>&1 || return 77
     cat > "$STUB/setpriv" <<'EOF'
 #!/bin/sh
-case " $* " in *" kill "*) echo "kill-requested $*" >> "$SETPRIV_LOG"; exit 0 ;; esac
+case " $* " in *" kill "*) echo "kill-requested $*" >> "$0.log"; exit 0 ;; esac
 while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
 exec "$@"
 EOF
@@ -4179,16 +4181,16 @@ EOF
     [ "$(PATH="$STUB:$PATH" command -v setpriv)" = "$STUB/setpriv" ] || { fail "setpriv stub not first on PATH, not run"; return 1; }
     for _k in ok failed; do
         _b=$W/build-$_k; mkdir -p "$_b/.forgejo"
-        cp "$REPO/.forgejo/module-ci.sh" "$_b/.forgejo/"
+        ci_copy "$_b/.forgejo/module-ci.sh" || return 1
         if [ "$_k" = ok ]; then
             printf 'build() { echo zip > "$OUT/module.zip"; }\n' > "$_b/.forgejo/module-ci.conf"
         else
             printf 'build() { echo "stub build failed" >&2; return 1; }\n' > "$_b/.forgejo/module-ci.conf"
         fi
         (cd "$_b" && git init -q && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm t) > /dev/null 2>&1
-        : > "$_b/setpriv.log"
+        : > "$STUB/setpriv.log"
         _rc=0
-        (cd "$_b" && env PATH="$STUB:$PATH" SETPRIV_LOG="$_b/setpriv.log" SERVER_URL=https://forge.invalid \
+        (cd "$_b" && env $CI_NO_RUNNER PATH="$STUB:$PATH" SERVER_URL=https://forge.invalid \
             REPOSITORY=owner/repo BASE_SHA="$(git rev-parse HEAD)" bash .forgejo/module-ci.sh build "$_b") > "$_b/out.log" 2>&1 || _rc=$?
         if [ "$_k" = ok ]; then
             [ "$_rc" = 0 ] && [ -f "$_b/.ci-out/module.zip" ] || { fail "($_k) rc=$_rc: $(tail -n 2 "$_b/out.log" | tr '\n' ' ')"; return 1; }
@@ -4196,17 +4198,28 @@ EOF
             [ "$_rc" != 0 ] && grep -q "stub build failed" "$_b/out.log" || { fail "($_k) rc=$_rc: $(tail -n 2 "$_b/out.log" | tr '\n' ' ')"; return 1; }
         fi
         grep -q "unbound variable" "$_b/out.log" && { fail "($_k) unbound variable"; return 1; }
-        grep -q 'kill-requested .*--reuid=1000 .*kill -9 -1' "$_b/setpriv.log" || { fail "($_k) build user's processes not killed"; return 1; }
+        grep -q 'kill-requested .*--reuid=64999 .*kill -9 -1' "$STUB/setpriv.log" || { fail "($_k) build user's processes not killed"; return 1; }
     done
     return 0
 }
 
+# ci_copy <file>: module-ci.sh for a build test: its uid 1000 becomes 64999, and with $W/p there the
+# script looks at the made-up processes of that folder ($W/p/<pid>/status) instead of /proc
+ci_copy() {
+    grep -qx 'BUILD_UID=1000' "$REPO/.forgejo/module-ci.sh" || { fail "BUILD_UID=1000 not found in module-ci.sh"; return 1; }
+    sed 's/^BUILD_UID=1000$/BUILD_UID=64999/' "$REPO/.forgejo/module-ci.sh" > "$1"
+    [ ! -d "$W/p" ] || { sed "s|/proc/\\[0-9\\]|$W/p/[0-9]|" "$1" > "$W/copy" && cat "$W/copy" > "$1"; }
+}
+# the tests may themselves run in a runner: its names are not handed to the build under test
+CI_NO_RUNNER="-u GITHUB_ACTIONS -u FORGEJO_ACTIONS -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_OUTPUT -u GITHUB_STATE -u GITHUB_STEP_SUMMARY
+ -u FORGEJO_ENV -u FORGEJO_PATH -u FORGEJO_OUTPUT -u FORGEJO_STATE -u FORGEJO_STEP_SUMMARY"
 # ci_build_stubs: setpriv and chown stubs for module-ci.sh build, as in t_build_kills_build_user (the
-# kill is recorded, never run; setpriv runs its command as this user)
+# kill is never run: it is noted in $STUB/setpriv.kills, and what $STUB/setpriv.kill holds is done instead;
+# setpriv runs its command as this user)
 ci_build_stubs() {
     cat > "$STUB/setpriv" <<'EOF'
 #!/bin/sh
-case " $* " in *" kill "*) exit 0 ;; esac
+case " $* " in *" kill "*) echo kill >> "$0.kills"; [ ! -f "$0.kill" ] || . "$0.kill"; exit 0 ;; esac
 while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
 exec "$@"
 EOF
@@ -4214,14 +4227,14 @@ EOF
     chmod 755 "$STUB/setpriv" "$STUB/chown"
 }
 # ci_build <dir> <conf text>: module-ci.sh build on a commit of <dir> (a git work tree) that adds
-# .forgejo/module-ci.sh and a conf holding <conf text>; sets CR (rc), log in <dir>.log
+# .forgejo/module-ci.sh and a conf holding <conf text>; CI_ENV: more words for env(1); sets CR (rc), log in <dir>.log
 ci_build() {
-    mkdir -p "$1/.forgejo"; cp "$REPO/.forgejo/module-ci.sh" "$1/.forgejo/"
+    mkdir -p "$1/.forgejo"; ci_copy "$1/.forgejo/module-ci.sh" || return 1
     printf '%s\n' "$2" > "$1/.forgejo/module-ci.conf"
     (cd "$1" && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm ci) > /dev/null 2>&1 \
         || { fail "fixture commit"; return 1; }
     CR=0
-    (cd "$1" && env PATH="$STUB:$PATH" SERVER_URL=https://forge.invalid REPOSITORY=owner/repo \
+    (cd "$1" && env $CI_NO_RUNNER ${CI_ENV:-} PATH="$STUB:$PATH" SERVER_URL=https://forge.invalid REPOSITORY=owner/repo \
         BASE_SHA="$(git rev-parse HEAD)" bash .forgejo/module-ci.sh build "$1") > "$1.log" 2>&1 || CR=$?
 }
 # module-ci.sh build with an UPSTREAM_BRANCH upstream does not have (upstream renamed master to main):
@@ -4278,6 +4291,131 @@ ci_build_plain() {
     ci_build_stubs
     git init -q "$W/$1" || { fail "git init"; return 1; }
     ci_build "$W/$1" "build() { $2; }"
+}
+# ci_runner: the command files as forgejo-runner 13.3.0 makes them (act/runner/step.go: mode 0666, one folder,
+# GITHUB_* and FORGEJO_* name the same files), in $W/act; CI_ENV names them to ci_build
+ci_runner() {
+    rm -rf "$W/act"; mkdir -p "$W/act"; chmod 755 "$W/act"; CI_ENV="GITHUB_ACTIONS=true FORGEJO_ACTIONS=true"
+    for _f in ENV:envs.txt PATH:pathcmd.txt OUTPUT:outputcmd.txt STATE:statecmd.txt STEP_SUMMARY:SUMMARY.md; do
+        : > "$W/act/${_f#*:}"; chmod 666 "$W/act/${_f#*:}"
+        CI_ENV="$CI_ENV GITHUB_${_f%%:*}=$W/act/${_f#*:} FORGEJO_${_f%%:*}=$W/act/${_f#*:}"
+    done
+}
+# ci_stopped <name> <text>: the build of $W/<name> stopped with an error holding <text>, before root wrote desc
+ci_stopped() {
+    [ "$CR" != 0 ] || { fail "($1) exit 0"; return 1; }
+    grep '^ERROR: ' "$W/$1.log" | grep -qF -e "$2" || { fail "($1) no error with [$2]: $(tail -n 2 "$W/$1.log" | tr '\n' ' ')"; return 1; }
+    [ ! -e "$W/$1/.ci-out/desc" ] || fail "($1) root went on and wrote desc"
+}
+# ci_passed <name>: it ended well
+ci_passed() {
+    [ "$CR" = 0 ] && [ -f "$W/$1/.ci-out/desc" ] && grep -q 'build done' "$W/$1.log" \
+        || fail "($1) rc=$CR: $(tail -n 2 "$W/$1.log" | tr '\n' ' ')"
+}
+# ci_proc <pid> <state> <uid> <threads>: a made-up process in $W/p, the lines as in proc_pid_status(5)
+ci_proc() {
+    mkdir -p "$W/p/$1"
+    printf 'Name:\tmade-up\nUmask:\t0022\nState:\t%s\nTgid:\t%s\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\nGid:\t0\t0\t0\t0\nThreads:\t%s\n' \
+        "$2" "$1" "$1" "$3" "$3" "$3" "$3" "$4" > "$W/p/$1/status"
+}
+# The runner hands what its command files hold to the next step, which has the secrets, and makes them with
+# mode 0666: while the build user's code runs, others can neither read nor write any of them, and a good
+# build in a runner ends well. Needs bash and git, as all of these (else SKIP).
+t_build_command_files_closed() {
+    ci_runner
+    ci_build_plain b 'ls -l "'"$W"'/act" > "'"$W"'/seen"; echo zip > "$OUT/module.zip"' || return $?
+    ci_passed b || return 1
+    expect_eq "$(sed -n 's/^\(-[-rwx]*\).* \([^ ]*\)$/\2 \1/p' "$W/seen" | LC_ALL=C sort | tr '\n' ' ')" \
+        "SUMMARY.md -rw------- envs.txt -rw------- outputcmd.txt -rw------- pathcmd.txt -rw------- statecmd.txt -rw------- "
+}
+# A command file that is not what it was when the build user has ended stops the step: another content,
+# another mode, another file of the same content, none (another owner needs root and is not shown).
+t_build_command_files_changed_stops() {
+    _a=$W/act _n=0
+    for _c in "echo BASH_ENV=/x >> $_a/envs.txt" "echo /x >> $_a/pathcmd.txt" "echo a=b >> $_a/outputcmd.txt" "echo a=b >> $_a/statecmd.txt" \
+        "echo x >> $_a/SUMMARY.md" "chmod 644 $_a/envs.txt" "cp -p $_a/envs.txt $_a/n; mv -f $_a/n $_a/envs.txt" "rm -f $_a/pathcmd.txt"; do
+        _n=$((_n + 1)); ci_runner
+        ci_build_plain "c$_n" 'echo zip > "$OUT/module.zip"; '"$_c" || return $?
+        ci_stopped "c$_n" "command files" || { echo "    after: $_c"; return 1; }
+    done
+}
+# In a runner (either name says so) GITHUB_ENV and GITHUB_PATH must be there, and each command file must be a
+# regular file of this user in a folder only this user can write: else the step stops before build() runs.
+t_build_command_files_odd_stops() {
+    _a=$W/act _n=0
+    for _c in "CI_ENV='GITHUB_ACTIONS=true'" "CI_ENV='FORGEJO_ACTIONS=true'" 'CI_ENV="$CI_ENV GITHUB_ENV="' 'CI_ENV="$CI_ENV GITHUB_PATH="' \
+        'rm $_a/envs.txt' 'rm $_a/pathcmd.txt; mkdir $_a/pathcmd.txt' 'mv $_a/envs.txt $_a/real; ln -s real $_a/envs.txt' \
+        'CI_ENV="$CI_ENV GITHUB_OUTPUT=/proc/version"' 'chmod 775 $_a' 'chmod 757 $_a'; do
+        case "$_c" in */proc/version*) [ "$(id -u)" != 0 ] || continue ;; esac   # for root it is its own file
+        _n=$((_n + 1)); ci_runner; eval "$_c"; rm -f "$W/ran"
+        ci_build_plain "o$_n" ': > "'"$W"'/ran"; echo zip > "$OUT/module.zip"' || return $?
+        ci_stopped "o$_n" GITHUB_ || { echo "    with: $_c"; return 1; }
+        [ ! -e "$W/ran" ] || { fail "build() ran with: $_c"; return 1; }
+    done
+}
+# The kill runs as the build user, whose code can read its environment: only PATH is in it (the rest is the
+# stub's own shell), not the forge's automatic token of the step.
+t_build_kill_empty_env() {
+    ci_build_stubs; echo 'env > "$0.env"' > "$STUB/setpriv.kill"; CI_ENV="GITHUB_TOKEN=made-up FORGEJO_TOKEN=made-up"
+    ci_build_plain b 'echo zip > "$OUT/module.zip"' || return $?
+    ci_passed b || return 1
+    grep -q '_TOKEN=' "$STUB/setpriv.env" && { fail "the token of the step is in the environment of the kill"; return 1; }
+    expect_eq "$(sed 's/=.*//' "$STUB/setpriv.env" | grep -vxE 'PWD|OLDPWD|SHLVL|_' | LC_ALL=C sort | tr '\n' ' ')" "PATH "
+}
+# A process of the build user that outlives every kill stops the step before root touches .ci-out, within
+# seconds: a sleeping one, and one whose first thread has ended (State Z) while another thread runs on.
+t_build_survivor_stops() {
+    for _c in "S (sleeping):1" "Z (zombie):2"; do
+        _n=s${_c##*:}; rm -rf "$W/p"; ci_proc 1 "S (sleeping)" 0 1; ci_proc 70 "${_c%:*}" 64999 "${_c##*:}"
+        : > "$STUB/setpriv.kills"; _t=$(date +%s)
+        ci_build_plain "$_n" 'echo zip > "$OUT/module.zip"' || return $?
+        ci_stopped "$_n" 64999 || return 1
+        [ "$(wc -l < "$STUB/setpriv.kills")" -gt 1 ] || { fail "($_n) killed only once"; return 1; }
+        [ $(($(date +%s) - _t)) -le 15 ] || { fail "($_n) took more than 15 s"; return 1; }
+    done
+}
+# The build user's code ended the killer first: the kill is tried again until nothing is left, and the build passes.
+t_build_kill_tried_again() {
+    ci_proc 70 "R (running)" 64999 1
+    echo '[ "$(wc -l < "$0.kills")" -ge 3 ] || exit 137; rm -rf "'"$W"'/p/70"' > "$STUB/setpriv.kill"
+    ci_build_plain b 'echo zip > "$OUT/module.zip"' || return $?
+    [ ! -e "$W/p/70" ] || { fail "a process of the build user is left, killed $(wc -l < "$STUB/setpriv.kills") time(s), rc=$CR"; return 1; }
+    ci_passed b
+}
+# A kill that never ran to its end (no such program: 127, itself killed: 137) proves nothing, also when no
+# process is seen: one that forks all the time can slip through a look at /proc.
+t_build_kill_never_ran_stops() {
+    ci_proc 1 "S (sleeping)" 0 1
+    for _c in 127 137; do
+        echo "exit $_c" > "$STUB/setpriv.kill"
+        ci_build_plain "k$_c" 'echo zip > "$OUT/module.zip"' || return $?
+        ci_stopped "k$_c" 64999 || return 1
+    done
+}
+# What has ended does not stop a good build: a zombie (pid 1 of the job container does not collect it), a dead
+# process, one that is gone when it is looked at; nor do processes of others. The kill finds none (exit 1).
+t_build_zombies_pass() {
+    ci_proc 1 "S (sleeping)" 0 1; ci_proc 70 "Z (zombie)" 64999 1; ci_proc 71 "X (dead)" 64999 0; ci_proc 72 "R (running)" 6499 3
+    ci_proc 73 "S (sleeping)" 164999 1; mkdir "$W/p/74"; ln -s gone "$W/p/74/status"
+    echo 'exit 1' > "$STUB/setpriv.kill"
+    ci_build_plain b 'echo zip > "$OUT/module.zip"' || return $?
+    ci_passed b
+}
+# The errors behind the build keep their order: "build failed" first, also when the failed build left links or
+# wrote to a command file; then .ci-out, then the files in it, then the missing zip.
+t_build_checks_in_order() {
+    ci_runner
+    ci_build_plain q1 'echo x >> "'"$W"'/act/envs.txt"; rm -rf "$OUT"; ln -s "'"$W"'" "$OUT"; return 1' || return $?
+    [ "$CR" != 0 ] && grep -qx 'ERROR: build failed' "$W/q1.log" || { fail "(q1) rc=$CR: $(tail -n 2 "$W/q1.log" | tr '\n' ' ')"; return 1; }
+    ci_runner; mkdir "$W/e"; ln -s x "$W/e/desc"
+    ci_build_plain q2 'rm -rf "$OUT"; ln -s "'"$W"'/e" "$OUT"' || return $?
+    ci_stopped q2 ".ci-out is not a directory" || return 1
+    ci_runner
+    ci_build_plain q3 'ln -s x "$OUT/upstream-desc"' || return $?
+    ci_stopped q3 "upstream-desc is not a regular file" || return 1
+    ci_runner
+    ci_build_plain q4 ':' || return $?
+    ci_stopped q4 "build left no "
 }
 # The build step's results are read and written by root after the build user (who owned .ci-out)
 # is gone: a link it left there must stop the step, not turn into root's write or read of the
@@ -13832,7 +13970,8 @@ t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_l
 t_webui_scripts_open_nothing t_webui_page_links_stay_links
 t_set_pw_system_refused t_set_pw_names_like_system t_webui_page_offers_accounts t_system_line_listed_and_removed t_webui_page_system_line_removed t_system_line_taken_out t_system_line_at_the_edges t_no_system_line_not_written t_system_line_full_disk
 t_system_line_read_only t_system_line_store_moves t_system_line_starts_same_moment t_set_pw_beside_start t_set_pw_beside_start_system_line t_docs_no_system_password t_docs_system_why t_changelog_system_password
-t_vdlu_download_bound_by_signed_size t_vdlu_download_bound_by_signed_size_wget t_vdlu_every_feed_still_loads t_vdlu_every_feed_still_loads_wget t_vdlu_unpacked_size_still_checked t_vdlu_manifest_limit_stays t_vdlu_manifest_limit_stays_wget t_vdlu_cancel_ends_download t_vdlu_cancel_ends_download_wget t_vdlu_cancel_ends_download_of_newer t_vdlu_cancel_between_files t_vdlu_cancel_while_manifest_loads t_vdlu_killed_download_leaves_nothing t_vdlu_killed_download_leaves_nothing_wget t_vdlu_old_cancel_spares_new_download t_vdlu_slow_download_not_cut t_vdlu_slow_download_not_cut_wget t_vdlu_failed_download_answers t_vdlu_failed_download_answers_wget t_vdlu_unsigned_key_id_no_answer"
+t_vdlu_download_bound_by_signed_size t_vdlu_download_bound_by_signed_size_wget t_vdlu_every_feed_still_loads t_vdlu_every_feed_still_loads_wget t_vdlu_unpacked_size_still_checked t_vdlu_manifest_limit_stays t_vdlu_manifest_limit_stays_wget t_vdlu_cancel_ends_download t_vdlu_cancel_ends_download_wget t_vdlu_cancel_ends_download_of_newer t_vdlu_cancel_between_files t_vdlu_cancel_while_manifest_loads t_vdlu_killed_download_leaves_nothing t_vdlu_killed_download_leaves_nothing_wget t_vdlu_old_cancel_spares_new_download t_vdlu_slow_download_not_cut t_vdlu_slow_download_not_cut_wget t_vdlu_failed_download_answers t_vdlu_failed_download_answers_wget t_vdlu_unsigned_key_id_no_answer
+t_build_command_files_closed t_build_command_files_changed_stops t_build_command_files_odd_stops t_build_kill_empty_env t_build_survivor_stops t_build_kill_tried_again t_build_kill_never_ran_stops t_build_zombies_pass t_build_checks_in_order"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
