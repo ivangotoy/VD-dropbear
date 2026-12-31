@@ -132,7 +132,7 @@
       "version": "3.5.2",
       "license": "GPL-3.0-or-later",
       "api": 28,
-      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork with NDK r30 at 3.5.2 (upstream ships 3.4.1)",
+      "note": "--with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation; built by this fork with NDK r30 at 3.5.2",
       "abi": {
         "arm64-v8a": {
           "sha256": "ef98492314dbb3facc3e3821eed6e169e543064af2a07d5168ba542b7f995e36",
