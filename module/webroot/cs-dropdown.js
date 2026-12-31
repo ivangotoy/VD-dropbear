@@ -139,26 +139,29 @@ function csKey(e) {                                    // keyboard handling whil
 }
 // Place the panel against the trigger. <body> carries zoom:var(--ui-scale), so a CSS px inside it is not a
 // viewport px: k is MEASURED (the shift a 100px left produces), which holds for WebViews before and after
-// the standardized zoom change. The entrance animation is off meanwhile (its transform skews the rects).
+// the standardized zoom change. The visible part is the visual viewport: an open keyboard or a page enlarged by
+// hand leaves innerHeight as it was (an old WebView has only that one). The entrance animation is off meanwhile
+// (its transform skews the rects).
 function csPlace(panel, trig) {
     const st = panel.style, box = () => panel.getBoundingClientRect();
     st.animation = 'none'; st.left = st.top = '0px';
     const o = box(); st.left = '100px';
     const k = (box().left - o.left) / 100 || 1; st.left = '0px';
     const z = (window.getComputedStyle && parseFloat(getComputedStyle(document.body).zoom)) || 1;
-    const vw = window.innerWidth * k / z, vh = window.innerHeight * k / z;   // the viewport, in rect units
+    const vv = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: window.innerWidth, height: window.innerHeight };
+    const [vx, vy, vw, vh] = [vv.offsetLeft, vv.offsetTop, vv.width, vv.height].map((n) => n * k / z);   // the visible part, in rect units
     const r = trig.getBoundingClientRect();
     st.maxWidth = Math.min(vw * 0.86, 420 * k) / k + 'px';
     st.minWidth = Math.min(r.width, vw - 16) / k + 'px';
     st.boxSizing = 'border-box'; st.maxHeight = '';
-    let p = box(); const below = vh - r.bottom;
-    const room = Math.max(below, r.top) - 12;        // taller than the roomier side: shrink and scroll inside, or the last options leave the screen
-    if (p.height > room) { st.maxHeight = Math.max(room, 48 * k) / k + 'px'; p = box(); }
+    let p = box(); const below = vy + vh - r.bottom, above = r.top - vy;
+    const room = Math.min(Math.max(below, above, 60 * k) - 12, vh - 16);   // taller than the roomier side: shrink and scroll inside, or the last options leave the screen
+    if (p.height > room) { st.maxHeight = room / k + 'px'; p = box(); }
     const rtl = document.documentElement.getAttribute('dir') === 'rtl';
-    const left = Math.max(8, Math.min(rtl ? r.right - p.width : r.left, vw - p.width - 8));
-    const top = (below < p.height + 8 && r.top > below) ? r.top - p.height - 4 : r.bottom + 4;
+    const left = Math.max(vx + 8, Math.min(rtl ? r.right - p.width : r.left, vx + vw - p.width - 8));
+    const top = (below < p.height + 8 && above > below) ? r.top - p.height - 4 : r.bottom + 4;
     st.left = (left - o.left) / k + 'px';
-    st.top = (top - o.top) / k + 'px';
+    st.top = (Math.max(vy + 8, Math.min(top, vy + vh - p.height - 8)) - o.top) / k + 'px';
     st.animation = '';
 }
 function csOpen(sel, trig) {

@@ -95,7 +95,7 @@
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
   var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
-  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, followed = null, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
+  var srcEdits = {}, numEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, followed = null, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
   // queue), so every call has a deadline. The long jobs run detached: 60 s only covers a stuck bridge.
@@ -788,10 +788,10 @@
       var k = sw.getAttribute('data-cfg'), on = !sw.classList.contains('on'), tap = swTaps[k] = { on: on };
       paintSw(sw, on);
       var p = {}; p[k] = on ? '1' : '0';
-      // painted again on both ends: a config read that was in flight may have repainted the switch meanwhile.
+      // painted again on both ends, on the panel of now: a language switch may have built a new one meanwhile.
       // Only by the latest tap: an earlier write landing late must not paint over what the user asked since.
-      var end = function (y) { if (tap === swTaps[k]) { delete swTaps[k]; paintSw(sw, y); } };
-      writeConfig(p).then(function () { end(on); toastMsg(T('savedToast')); if (k === 'silent_update') refreshBanner(); }, function () { end(cfgCache ? truthy(cfgCache.map[k]) : !on); toastMsg(T('saveFail')); });
+      var end = function () { if (tap === swTaps[k]) { delete swTaps[k]; fillPanelFromConfig(cfgCache, true); } };
+      writeConfig(p).then(function () { end(); toastMsg(T('savedToast')); if (k === 'silent_update') refreshBanner(); }, function () { end(); toastMsg(T('saveFail')); });
     };
     [].forEach.call(panelEl.querySelectorAll('.vdlu-sw'), function (sw) {
       sw.addEventListener('click', function () { swToggle(sw); });
@@ -803,13 +803,15 @@
     });
     // numeric config fields (boot retry) save immediately on change, like the toggles; revert on bad input.
     [].forEach.call(panelEl.querySelectorAll('.vdlu-num[data-cfg]'), function (n) {
+      var k = n.getAttribute('data-cfg'), now = function () { return panelEl.querySelector('.vdlu-num[data-cfg=' + k + ']') || n; };   // a language switch builds new fields
+      n.addEventListener('input', function () { numEdits[k] = n.value; });
       n.addEventListener('change', function () {
-        var k = n.getAttribute('data-cfg'), v = String(n.value).trim();
+        var v = String(n.value).trim();
         var mn = parseInt(n.getAttribute('min') || '0', 10);
-        var back = function () { var c = (cfgCache || { map: {} }).map[k]; n.value = c != null ? c : (n.getAttribute('data-def') || ''); };   // the saved value, or what the engine assumes
+        var back = function () { var c = (cfgCache || { map: {} }).map[k]; delete numEdits[k]; now().value = c != null ? c : (n.getAttribute('data-def') || ''); };   // the saved value, or what the engine assumes
         if (!/^\d+$/.test(v) || parseInt(v, 10) < mn) { back(); return; }   // reject below the field's documented min, not just non-numeric
-        var p = {}; p[k] = v;
-        writeConfig(p).then(function () { toastMsg(T('savedToast')); }, function () { if (String(n.value).trim() === v) back(); toastMsg(T('saveFail')); });   // a number put in meanwhile is the newer one
+        var p = {}; p[k] = numEdits[k] = v;
+        writeConfig(p).then(function () { if (numEdits[k] === v) delete numEdits[k]; toastMsg(T('savedToast')); }, function () { if (String(now().value).trim() === v) back(); toastMsg(T('saveFail')); });   // a number put in meanwhile is the newer one
       });
     });
 
@@ -843,7 +845,7 @@
       }
     }
     [].forEach.call(panelEl.querySelectorAll('.vdlu-fld [data-cfg]'), function (f) {
-      var k = f.getAttribute('data-cfg'), v = k in srcEdits ? srcEdits[k] : m[k];
+      var k = f.getAttribute('data-cfg'), v = k in srcEdits ? srcEdits[k] : k in numEdits ? numEdits[k] : m[k];
       if (v == null) v = f.getAttribute('data-def');      // what the engine assumes when the key is absent
       if (v == null) return;
       if (f.tagName === 'SELECT' && v && ![].some.call(f.options, function (o) { return o.value === v; })) {
@@ -918,20 +920,17 @@
   // Only what the user edited is written: a field still at its placeholder (config not read yet, or unreadable)
   // must never overwrite the real `source` or `profile`.
   function doSaveSource() {
-    var p = {}, sent = srcEdits;
-    Object.keys(sent).forEach(function (k) { p[k] = String(sent[k]).trim(); });
-    srcEdits = {};
-    writeConfig(p).then(function () {
+    var p = {}, sent = {};
+    Object.keys(srcEdits).forEach(function (k) { sent[k] = srcEdits[k]; p[k] = String(sent[k]).trim(); });
+    writeConfig(p).then(function () {                     // until then they stay edits: a panel built meanwhile shows them
+      Object.keys(sent).forEach(function (k) { if (srcEdits[k] === sent[k]) delete srcEdits[k]; });
       var dirty = Object.keys(srcEdits).length > 0;       // edited again while saving
       panelEl.querySelector('[data-a=save]').hidden = !dirty;
       panelEl.querySelector('[data-a=saved]').hidden = dirty;
       srcGen++; clearCheck();                             // it was about the previous source or channel
       if (checking) showSearching();
       toastMsg(T('sourceSaved'));
-    }, function () {
-      Object.keys(sent).forEach(function (k) { if (!(k in srcEdits)) srcEdits[k] = sent[k]; });
-      toastMsg(T('saveFail'));
-    });
+    }, function () { toastMsg(T('saveFail')); });
   }
 
   // ---- host load entry ---------------------------------------------------------------------------

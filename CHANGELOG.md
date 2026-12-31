@@ -164,6 +164,10 @@ module (`module.prop`) and on GitHub Releases.
   lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
   and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
   renews them after an update, and uninstalling removes them. Such a session starts in `/` and uses full paths.
+- **A list opens whole inside the part of the page you see**, also with the keyboard open or the page enlarged. Its
+  last entries could lie under the keyboard or beyond the edge.
+- **Changing the language while the Updates tab is saving or reading its settings keeps what you typed.** The fields
+  could go back to the old values, and a switch whose save had failed could show the wrong state for a while.
 
 ## [v1.21] (2026-12-22)
 
