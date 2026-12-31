@@ -37,7 +37,7 @@ VD Dropbear distribuisce il **[Dropbear](https://github.com/mkj/dropbear) upstre
 ## Avvio rapido
 
 ```sh
-# una volta sola: un Android NDK (r27 o più recente compila, r29 riproduce i byte committati)
+# una volta sola: un Android NDK (r27 o più recente compila, r30 riproduce i byte committati)
 export NDK=/path/to/android-ndk
 
 # compila ogni ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -95,7 +95,7 @@ Con `HAVE_CRYPT` non definito (sempre, su bionic) e l'auth con password abilitat
 rigido. Poiché il nostro verificatore non chiama mai `crypt()`, la patch `0003` **rimuove questo
 guard**. (Lascia intatto il controllo "almeno un metodo di auth deve essere abilitato".)
 
-### 3. la trappola di libtomcrypt: PBKDF2 è *escluso* dalla compilazione
+### 3. la trappola di libtomcrypt: PBKDF2 è compilato *fuori*
 
 Dropbear incorpora un **libtomcrypt** ridotto, che *contiene davvero* PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). La correzione ovvia è chiamarlo. Non funziona, per due ragioni che si
@@ -116,24 +116,22 @@ Puoi vederlo tu stesso:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> solo un marcatore di dati, nessun pkcs_5_alg2
 
-# lo SHA-256, invece, è compilato per intero (Dropbear lo usa per i MAC di SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
-# -> definisce sha256_process
+# l'HMAC, invece, è compilato per intero (Dropbear lo usa per i MAC di SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
+# -> definisce hmac_memory
 ```
 
-**La nostra risposta:** costruire PBKDF2 noi stessi sulla primitiva che Dropbear *compila davvero*.
-Il suo SHA-256 (`sha256_init`, `sha256_process`, `sha256_done`) è presente e collegabile, quindi la
-patch `0003` implementa PBKDF2-HMAC-SHA256 direttamente (RFC 2898, un singolo blocco di output da 32
-byte, dato che `dkLen == hLen` per SHA-256). I due riempimenti dell'HMAC dipendono solo dalla
-password, quindi vengono elaborati una volta sola e il loro stato viene riutilizzato a ogni
-iterazione. Una password viene così verificata almeno due volte più in fretta che chiamando una
-funzione HMAC in un ciclo, con lo stesso risultato. Il risultato è PBKDF2 standard e quindi
-interoperabile: l'hash che la WebUI calcola con il **WebCrypto** `deriveBits` del browser è identico
-byte per byte a quello che calcola il server, verificato contro `hashlib.pbkdf2_hmac` di Python come
-terza implementazione indipendente.
+**La nostra risposta:** costruire PBKDF2 noi stessi sulle primitive che Dropbear *davvero* compila.
+`hmac_memory` e l'hash `sha256` registrato sono entrambi presenti e collegabili, quindi la patch `0003`
+implementa PBKDF2-HMAC-SHA256 direttamente (RFC 2898, un singolo blocco di output di 32 byte, dato che
+`dkLen == hLen` per SHA-256). Dichiariamo `hmac_memory` noi stessi (stesso problema di prototipo
+nascosto di sopra) e l'oggetto viene tirato da `libtomcrypt.a` al link. Il risultato è PBKDF2 standard e
+quindi interoperabile: l'hash che la WebUI calcola con il **WebCrypto** `deriveBits` del browser è
+identico byte per byte a quello che calcola il server, verificato contro `hashlib.pbkdf2_hmac` di Python
+come terza implementazione indipendente.
 
-> **In breve:** Android non ti dà alcun `crypt()`, e il PBKDF2 incorporato di Dropbear non
-> produce nulla in compilazione. L'auth con password qui è un PBKDF2-HMAC-SHA256 da zero sopra lo SHA-256 di libtomcrypt, con il
+> **In breve:** Android non ti dà alcun `crypt()`, e il PBKDF2 incorporato di Dropbear è compilato a
+> nulla. L'auth con password qui è un PBKDF2-HMAC-SHA256 da zero sopra l'HMAC di libtomcrypt, con il
 > guard di build di crypt() rimosso. Niente OpenSSL/`libcrypto`, niente offuscamento, niente shadow di
 > sistema.
 

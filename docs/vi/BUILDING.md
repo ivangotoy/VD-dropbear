@@ -37,7 +37,7 @@ VD Dropbear cung cấp **[Dropbear](https://github.com/mkj/dropbear) upstream** 
 ## Bắt đầu nhanh
 
 ```sh
-# một lần: một Android NDK (r27 trở lên build được, r29 tái tạo đúng các byte đã commit)
+# một lần: một Android NDK (r27 trở lên build được, r30 tái tạo đúng các byte đã commit)
 export NDK=/path/to/android-ndk
 
 # biên dịch mọi ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -92,7 +92,7 @@ Với `HAVE_CRYPT` không được định nghĩa (luôn luôn, trên bionic) v�
 `#error` cứng. Vì trình xác minh của chúng tôi không bao giờ gọi `crypt()`, bản vá `0003` **loại bỏ bộ bảo
 vệ này**. (Nó giữ nguyên kiểm tra "ít nhất một phương thức xác thực phải được bật".)
 
-### 3. cái bẫy libtomcrypt: PBKDF2 bị *loại khỏi* quá trình biên dịch
+### 3. cái bẫy libtomcrypt: PBKDF2 bị biên dịch *ra ngoài*
 
 Dropbear nhúng một **libtomcrypt** đã cắt gọt, vốn *thực sự* chứa PBKDF2 (`pkcs_5_alg2`,
 `src/misc/pkcs5/pkcs_5_2.c`). Cách sửa hiển nhiên là gọi nó. Nó không hoạt động, vì hai lý do cộng dồn:
@@ -100,9 +100,9 @@ Dropbear nhúng một **libtomcrypt** đã cắt gọt, vốn *thực sự* ch�
 - **Nguyên mẫu bị ẩn.** `pkcs_5_alg2` chỉ được khai báo bên trong `#ifdef LTC_PKCS_5` trong
   `tomcrypt_pkcs.h`. Các tệp nguồn *của chính* Dropbear không được biên dịch với `LTC_PKCS_5` được định
   nghĩa, nên khai báo bị vô hình và trình biên dịch báo lỗi *implicit function declaration*.
-- **Ký hiệu không tồn tại.** Tệ hơn, *thân* của `pkcs_5_alg2` cũng nằm sau `#ifdef LTC_PKCS_5`. Bản
+- **Biểu tượng không tồn tại.** Tệ hơn, *thân* của `pkcs_5_alg2` cũng nằm sau `#ifdef LTC_PKCS_5`. Bản
   build libtomcrypt của Dropbear không định nghĩa nó, nên `pkcs_5_2.o` biên dịch thành một **đối tượng
-  rỗng**: nó nằm trong `libtomcrypt.a`, nhưng không chứa ký hiệu `pkcs_5_alg2` nào. Việc liên kết thất
+  rỗng**: nó nằm trong `libtomcrypt.a`, nhưng không chứa biểu tượng `pkcs_5_alg2` nào. Việc liên kết thất
   bại với `undefined symbol: pkcs_5_alg2`.
 
 Bạn có thể tự thấy điều này:
@@ -112,22 +112,21 @@ Bạn có thể tự thấy điều này:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> chỉ một dấu dữ liệu, không có pkcs_5_alg2
 
-# SHA-256 thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
-# -> định nghĩa sha256_process
+# HMAC thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
+# -> định nghĩa hmac_memory
 ```
 
-**Câu trả lời của chúng tôi:** tự xây dựng PBKDF2 trên hàm nguyên thủy mà Dropbear *thực sự* biên dịch.
-SHA-256 của nó (`sha256_init`, `sha256_process`, `sha256_done`) hiện diện và có thể liên kết, nên
-bản vá `0003` triển khai PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất,
-vì `dkLen == hLen` với SHA-256). Hai phần đệm của HMAC chỉ phụ thuộc vào mật khẩu, nên chúng được
-băm một lần và trạng thái của chúng được dùng lại trong mỗi vòng lặp. Nhờ vậy, việc kiểm tra mật
-khẩu nhanh hơn ít nhất hai lần so với gọi một hàm HMAC trong vòng lặp, với cùng kết quả. Kết quả là
-PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính bằng **WebCrypto** `deriveBits` của trình
-duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm chứng đối chiếu với
-`hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
+**Câu trả lời của chúng tôi:** tự xây PBKDF2 trên các nguyên thủy mà Dropbear *thực sự* biên dịch.
+`hmac_memory` và hash `sha256` đã đăng ký đều hiện diện và có thể liên kết, nên patch `0003` triển khai
+PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất, vì `dkLen == hLen` với
+SHA-256). Chúng tôi tự khai báo `hmac_memory` (cùng vấn đề nguyên mẫu bị ẩn như trên) và đối tượng được
+kéo từ `libtomcrypt.a` khi liên kết. Kết quả là PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính
+bằng **WebCrypto** `deriveBits` của trình duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm
+chứng đối chiếu với `hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
 
-> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành không có gì. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên SHA-256 của libtomcrypt, với bộ bảo
+> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành số
+> không. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên HMAC của libtomcrypt, với bộ bảo
 > vệ build crypt() đã bị gỡ. Không OpenSSL/`libcrypto`, không làm rối, không shadow hệ thống.
 
 ---

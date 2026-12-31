@@ -37,7 +37,7 @@ VD Dropbear は **[Dropbear](https://github.com/mkj/dropbear) upstream**（[`UPS
 ## クイックスタート
 
 ```sh
-# 一度だけ: Android NDK（ビルドは r27 以降、r29 はコミット済みのバイトを再現）
+# 一度だけ: Android NDK（ビルドは r27 以降、r30 はコミット済みのバイトを再現）
 export NDK=/path/to/android-ndk
 
 # すべての ABI をビルド (arm64-v8a armeabi-v7a x86 x86_64)
@@ -86,13 +86,18 @@ Dropbear の標準パスワード経路は、Android ではそもそもビルド
 
 `HAVE_CRYPT` が未定義（bionic では常に）でパスワード認証が有効だと、これは強い `#error` です。私たちの検証器は `crypt()` を決して呼ばないので、パッチ `0003` は **このガードを削除します**。（「少なくとも一つの認証方式が有効でなければならない」という検査はそのまま残します。）
 
-### 3. libtomcrypt の罠: PBKDF2 はコンパイルから *除外* される
+### 3. libtomcrypt の罠: PBKDF2 がコンパイルで *外に* される
 
 Dropbear は切り詰めた **libtomcrypt** を埋め込んでおり、そこには PBKDF2 が *実際に* 含まれています
-（`pkcs_5_alg2`, `src/misc/pkcs5/pkcs_5_2.c`）。当然の修正はそれを呼ぶことです。それは動きません。重なり合う二つの理由からです:
+（`pkcs_5_alg2`, `src/misc/pkcs5/pkcs_5_2.c`）。当然の修正はそれを呼ぶことです。それは動きません。重な
+り合う二つの理由からです:
 
-- **プロトタイプが隠れている。** `pkcs_5_alg2` は `tomcrypt_pkcs.h` 内の `#ifdef LTC_PKCS_5` の中でしか宣言されません。Dropbear *自身の* ソースファイルは `LTC_PKCS_5` を定義してコンパイルされないため、宣言は不可視で、コンパイラは *implicit function declaration* で失敗します。
-- **シンボルが存在しない。** さらに悪いことに、`pkcs_5_alg2` の *本体* 自体も `#ifdef LTC_PKCS_5` の後ろにあります。Dropbear の libtomcrypt ビルドはそれを定義しないので、`pkcs_5_2.o` は **空のオブジェクト** にコンパイルされます。`libtomcrypt.a` の中にはありますが、`pkcs_5_alg2` シンボルを含みません。
+- **プロトタイプが隠れている。** `pkcs_5_alg2` は `tomcrypt_pkcs.h` 内の `#ifdef LTC_PKCS_5` の中でしか
+  宣言されません。Dropbear *自身の* ソースファイルは `LTC_PKCS_5` を定義してコンパイルされないため、宣
+  言は不可視で、コンパイラは *implicit function declaration* で失敗します。
+- **シンボルが存在しない。** さらに悪いことに、`pkcs_5_alg2` の *本体* 自体も `#ifdef LTC_PKCS_5` の後
+  ろにあります。Dropbear の libtomcrypt ビルドはそれを定義しないので、`pkcs_5_2.o` は **空のオブジェク
+  ト** にコンパイルされます。`libtomcrypt.a` の中にはありますが、`pkcs_5_alg2` シンボルを含みません。
   リンクは `undefined symbol: pkcs_5_alg2` で失敗します。
 
 自分で確認できます:
@@ -102,17 +107,23 @@ Dropbear は切り詰めた **libtomcrypt** を埋め込んでおり、そこに
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> データマーカーのみ、pkcs_5_alg2 なし
 
-# 対照的に SHA-256 は完全にコンパイルされている（Dropbear は SSH の MAC に使う）:
-llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
-# -> sha256_process を定義
+# 対照的に HMAC は完全にコンパイルされている（Dropbear は SSH の MAC に使う）:
+llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
+# -> hmac_memory を定義
 ```
 
-**私たちの答え:** Dropbear が *実際に* コンパイルするプリミティブの上に PBKDF2 を自分で構築することです。その SHA-256（`sha256_init`, `sha256_process`, `sha256_done`）は存在しリンク可能なので、パッチ `0003` は PBKDF2-HMAC-SHA256 を直接実装します（RFC 2898。SHA-256 では `dkLen == hLen` なので、32 バイトの出力ブロック一つ）。HMAC の 2 つのパッドはパスワードだけで決まるため、一度だけハッシュし、その状態を各反復で再利用します。これにより、HMAC 関数をループで呼び出す場合の 2 倍以上の速さで、同じ結果のままパスワードを検証できます。
-結果は標準の PBKDF2 であり、したがって相互運用可能です。WebUI がブラウザの **WebCrypto** `deriveBits` で計算するハッシュは、サーバーが計算するものとバイト単位で一致し、
+**私たちの答え:** Dropbear が *実際に* コンパイルするプリミティブの上に PBKDF2 を自分で構築することで
+す。`hmac_memory` と登録済みの `sha256` ハッシュはどちらも存在しリンク可能なので、パッチ `0003` は
+PBKDF2-HMAC-SHA256 を直接実装します（RFC 2898。SHA-256 では `dkLen == hLen` なので、32 バイトの出力ブ
+ロック一つ）。`hmac_memory` を自分で宣言し（上と同じ隠れプロトタイプの問題）、オブジェクトはリンク時に
+`libtomcrypt.a` から引き出されます。結果は標準の PBKDF2 であり、したがって相互運用可能です。WebUI がブ
+ラウザの **WebCrypto** `deriveBits` で計算するハッシュは、サーバーが計算するものとバイト単位で一致し、
 第三の独立実装として Python の `hashlib.pbkdf2_hmac` に対して検証されています。
 
-> **要するに:** Android は `crypt()` を何も与えず、Dropbear の埋め込み PBKDF2 は中身が空のままコンパイルされます。ここでのパスワード認証は libtomcrypt の SHA-256 の上にゼロから作った PBKDF2-HMAC-SHA256 で、
-> crypt() のビルドガードは除去されています。OpenSSL/`libcrypto` なし、難読化なし、システムの shadow なし。
+> **要するに:** Android は `crypt()` を何も与えず、Dropbear の埋め込み PBKDF2 は無に等しくコンパイルさ
+> れます。ここでのパスワード認証は libtomcrypt の HMAC の上にゼロから作った PBKDF2-HMAC-SHA256 で、
+> crypt() のビルドガードは除去されています。OpenSSL/`libcrypto` なし、難読化なし、システムの shadow な
+> し。
 
 ---
 

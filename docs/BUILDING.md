@@ -37,7 +37,7 @@ VD Dropbear ships **upstream [Dropbear](https://github.com/mkj/dropbear)** (the 
 ## Quick start
 
 ```sh
-# one-time: an Android NDK (r27 or newer builds, r29 reproduces the committed bytes)
+# one-time: an Android NDK (r27 or newer builds, r30 reproduces the committed bytes)
 export NDK=/path/to/android-ndk
 
 # build every ABI (arm64-v8a armeabi-v7a x86 x86_64)
@@ -115,23 +115,22 @@ You can see this for yourself:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> only a data marker, no pkcs_5_alg2
 
-# SHA-256, by contrast, is fully compiled (Dropbear uses it for SSH MACs):
-llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
-# -> defines sha256_process
+# HMAC, by contrast, is fully compiled (Dropbear uses it for SSH MACs):
+llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
+# -> defines hmac_memory
 ```
 
-**Our answer:** build PBKDF2 ourselves on the primitive Dropbear *does* compile. Its SHA-256
-(`sha256_init`, `sha256_process`, `sha256_done`) is present and linkable, so patch `0003` implements
+**Our answer:** build PBKDF2 ourselves on the primitives Dropbear *does* compile. `hmac_memory` and
+the registered `sha256` hash are both present and linkable, so patch `0003` implements
 PBKDF2-HMAC-SHA256 directly (RFC 2898, a single 32-byte output block, since `dkLen == hLen` for
-SHA-256). The two HMAC pads depend on the password alone, so they are hashed once and their state is
-reused in every iteration. That checks a password at least twice as fast as calling an HMAC function
-in a loop, with the same result. The result is standard PBKDF2 and therefore interoperable: the hash
-the WebUI computes with the browser's **WebCrypto** `deriveBits` is byte-identical to what the
-server computes, verified against Python's `hashlib.pbkdf2_hmac` as a third, independent
+SHA-256). We declare `hmac_memory` ourselves (same hidden-prototype issue as above) and the object is
+pulled from `libtomcrypt.a` at link time. The result is standard PBKDF2 and therefore interoperable:
+the hash the WebUI computes with the browser's **WebCrypto** `deriveBits` is byte-identical to what
+the server computes, verified against Python's `hashlib.pbkdf2_hmac` as a third, independent
 implementation.
 
 > **In short:** Android gives you no `crypt()`, and Dropbear's bundled PBKDF2 is compiled to nothing.
-> Password auth here is a from-scratch PBKDF2-HMAC-SHA256 over libtomcrypt's SHA-256, with the crypt()
+> Password auth here is a from-scratch PBKDF2-HMAC-SHA256 over libtomcrypt's HMAC, with the crypt()
 > build guard removed. No OpenSSL/`libcrypto`, no obfuscation, no system shadow.
 
 ---

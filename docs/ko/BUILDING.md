@@ -37,7 +37,7 @@ VD Dropbear는 **[Dropbear](https://github.com/mkj/dropbear) upstream**([`UPSTRE
 ## 빠른 시작
 
 ```sh
-# 한 번: Android NDK (빌드는 r27 이상, r29는 커밋된 바이트를 재현)
+# 한 번: Android NDK (빌드는 r27 이상, r30는 커밋된 바이트를 재현)
 export NDK=/path/to/android-ndk
 
 # 모든 ABI 빌드 (arm64-v8a armeabi-v7a x86 x86_64)
@@ -113,18 +113,20 @@ Dropbear는 다듬은 **libtomcrypt**를 임베드하며, 거기에는 PBKDF2가
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> 데이터 마커뿐, pkcs_5_alg2 없음
 
-# 반면 SHA-256은 완전히 컴파일됨 (Dropbear가 SSH의 MAC에 사용):
-llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
-# -> sha256_process를 정의
+# 반면 HMAC은 완전히 컴파일됨 (Dropbear가 SSH의 MAC에 사용):
+llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
+# -> hmac_memory를 정의
 ```
 
-**우리의 답:** Dropbear가 *실제로* 컴파일하는 프리미티브 위에 PBKDF2를 직접 구축하는 것입니다. 그 SHA-256(`sha256_init`, `sha256_process`, `sha256_done`)은 존재하고 링크할 수 있으므로, 패치 `0003`은 PBKDF2-HMAC-SHA256을 직접 구현합니다(RFC 2898, SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). HMAC의 두 패드는 비밀번호에만 의존하므로 한 번만 해시하고 그 상태를 매 반복에서 재사용합니다. 그래서 HMAC 함수를 루프에서 호출할 때보다 두 배 이상 빠르게, 같은 결과로 비밀번호를 확인합니다.
-결과는 표준 PBKDF2이며
+**우리의 답:** Dropbear가 *실제로* 컴파일하는 프리미티브 위에 PBKDF2를 직접 구축하는 것입니다. `hmac_memory`와
+등록된 `sha256` 해시는 둘 다 존재하고 링크 가능하므로, 패치 `0003`은 PBKDF2-HMAC-SHA256을 직접 구현합니다
+(RFC 2898, SHA-256에서는 `dkLen == hLen`이므로 32바이트 출력 블록 하나). `hmac_memory`를 직접 선언하고(위와
+동일한 숨겨진 프로토타입 문제), 오브젝트는 링크 시 `libtomcrypt.a`에서 끌어옵니다. 결과는 표준 PBKDF2이며
 따라서 상호 운용 가능합니다. WebUI가 브라우저의 **WebCrypto** `deriveBits`로 계산하는 해시는 서버가 계산하는
 것과 바이트 단위로 동일하며, 세 번째 독립 구현으로 Python의 `hashlib.pbkdf2_hmac`에 대해 검증되었습니다.
 
-> **요컨대:** Android는 `crypt()`를 전혀 주지 않고, Dropbear의 임베드된 PBKDF2는 빈 채로
-> 컴파일됩니다. 여기서의 비밀번호 인증은 libtomcrypt의 SHA-256 위에 처음부터 만든 PBKDF2-HMAC-SHA256이며,
+> **요컨대:** Android는 `crypt()`를 전혀 주지 않고, Dropbear의 임베드된 PBKDF2는 아무것도 아닌 것으로
+> 컴파일됩니다. 여기서의 비밀번호 인증은 libtomcrypt의 HMAC 위에 처음부터 만든 PBKDF2-HMAC-SHA256이며,
 > crypt() 빌드 가드는 제거되었습니다. OpenSSL/`libcrypto` 없음, 난독화 없음, 시스템 shadow 없음.
 
 ---
