@@ -10983,19 +10983,22 @@ upd_opened_no_run() {
 JS
     } | upd_seen)" "$(case $1 in check) printf 'nothing\nnothing' ;; unread) echo nothing ;; dead-check) printf 'Pending update\nPending update' ;; *) printf 'Pending update\nv2 applied · all verified' ;; esac)"
 }
-# the boot finds nothing new, or no network, and leaves no journal: a page opened before its first word says nothing red.
-# ("Up to date" is right too: the boot's last word can be read before the journal goes)
+# the boot finds nothing new, or no network, and leaves no journal: a page opened before its first word says nothing of it,
+# also when it reads the boot's last word before the journal goes (slow: that word stays for a while)
 upd_opened_idle_boot() {
     upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
     case $1 in none*) rm "$VD/journal.json" ;; esac
-    case $1 in *offline) printf '#!/bin/sh\nexit 6\n' > "$STUB/curl"; chmod 755 "$STUB/curl" ;; esac
+    case $1 in *offline*) printf '#!/bin/sh\nexit 6\n' > "$STUB/curl"; chmod 755 "$STUB/curl" ;; esac
+    case $1 in *slow) _r=$(PATH=${PATH#"$STUB:"}; command -v rm); printf '#!/bin/sh\ncase "$*" in *journal.json*) sleep 1 ;; esac\nexec "%s" "$@"\n' "$_r" > "$STUB/rm"; chmod 755 "$STUB/rm" ;; esac
     printf '#!/bin/sh\ncase "$*" in *vdlu-tmp*) : > "%s/reached"; while [ -e "%s/hold-find" ]; do sleep 0.05; done ;; esac\nexec "%s" "$@"\n' "$W" "$W" "$_f" > "$STUB/find"; chmod 755 "$STUB/find"
     expect_eq "$(upd_seen <<'JS'
 (async function () {
   hold('find'); engine('boot'); if (!await until(function () { return there(W + '/reached'); }) || !lockPid()) return bye('setup: no run');
   await VDLU.onWebUIOpen(); say(line()); await polls(3); go('find');
-  if (!await until(function () { return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
-  await polls(16); bye((line() || 'nothing is shown').replace(/^Up to date .*/, 'nothing is shown') + (RESUME ? ', offered: ' + RESUME : ''));
+  var end = '', look = function () { if (/^(Error|Up to date|Pending)/.test(line())) end = line(); };
+  if (!await until(function () { look(); return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
+  for (var i = 0; i < 16; i++) { await polls(1); look(); }
+  bye((end || line() || 'nothing is shown') + (RESUME ? ', offered: ' + RESUME : ''));
 })();
 JS
 )" "Starting…
@@ -11003,7 +11006,7 @@ nothing is shown"
 }
 t_vdlu_page_opened_idle_boot() {
     node -e "" >/dev/null 2>&1 || return 77
-    upd_each upd_opened_idle_boot done none done-offline none-offline
+    upd_each upd_opened_idle_boot done none done-offline none-offline done-offline-slow none-offline-slow
 }
 t_vdlu_page_opened_without_run() {
     node -e "" >/dev/null 2>&1 || return 77
