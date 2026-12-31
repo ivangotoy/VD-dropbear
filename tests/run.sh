@@ -11732,17 +11732,26 @@ t_vdlu_unchanged_file_survives_way_back() {
     wb_run run; fl_ends 3 "the third run" || _r=1
     return $_r
 }
-# U5: the updaters before this one wrote "applied" for such a file, with no saved copy. The way back of an update they have
-# begun leaves it too, with the record of the installed version and without one; what has a copy is the old one again.
-t_vdlu_way_back_keeps_unknown() {
+# U5: the way back leaves a file the record names with this very content, also when a row says "applied" and has no saved
+# copy (the updaters before this one wrote such rows); what has a copy is the old one again.
+t_vdlu_way_back_keeps_recorded() {
     fl_trees; _r=0
+    fl_phone; fl_at module.prop cut; wb_run run; fl_met "cut" || return 1; fl_newboot
+    awk -F'\t' 'BEGIN { OFS = FS } $7 == "gone.txt" { $2 = "applied" } { print }' "$VD/plan.tsv" > "$W/plan" && cat "$W/plan" > "$VD/plan.tsv"
+    fl_at webroot/z.js refuse; wb_run run; fl_met "second run" || return 1
+    cmp -s "$MD/gone.txt" "$W/v1/gone.txt" || { fail "gone.txt, the same in both versions, was removed"; _r=1; }
+    for _f in a.txt common/b.sh module.prop webroot/y.js webroot/z.js; do cmp -s "$MD/$_f" "$W/v1/$_f" || { fail "$_f is not the old one"; _r=1; }; done
+    return $_r
+}
+# U5: a file that is new in the version goes away with it, with a record and without one (a zip that is no release has no
+# baseline.json): the root manager would run a boot-completed.sh in the old version.
+t_vdlu_way_back_new_files_gone() {
+    fl_trees; printf '#!/bin/sh\necho 3\n' > "$W/v3/boot-completed.sh"; rm -rf "$W/f3"; vfeed "$W/v3" "$W/f3" 3; _r=0
     for _k in record "no record"; do
-        fl_phone; fl_at module.prop cut; wb_run run; fl_met "$_k" || return 1; fl_newboot
-        awk -F'\t' 'BEGIN { OFS = FS } $7 == "gone.txt" { $2 = "applied" } { print }' "$VD/plan.tsv" > "$W/plan" && cat "$W/plan" > "$VD/plan.tsv"
-        [ "$_k" = record ] || rm "$VD/current.json"
-        fl_at webroot/z.js refuse; wb_run run; fl_met "$_k, second run" || return 1
-        cmp -s "$MD/gone.txt" "$W/v1/gone.txt" || { fail "$_k: gone.txt, the same in both versions, was removed"; _r=1; }
-        for _f in a.txt common/b.sh module.prop webroot/y.js webroot/z.js; do cmp -s "$MD/$_f" "$W/v1/$_f" || { fail "$_k: $_f is not the old one"; _r=1; }; done
+        fl_phone; [ "$_k" = record ] || rm "$VD/current.json"
+        fl_at webroot/z.js damage; wb_run run; fl_met "$_k" || return 1
+        expect_has "$(cat "$VD/journal.json")" "rolled back" || { fail "$_k: no way back"; return 1; }
+        for _f in common/new.sh boot-completed.sh; do [ ! -e "$MD/$_f" ] || { fail "$_k: $_f of version 3 is in version 1"; _r=1; }; done
     done
     return $_r
 }
@@ -12226,6 +12235,21 @@ t_vdlu_boot_wait_is_quiet() {
     done
     return $_r
 }
+# U1: with auto_on_reboot=0 the boot run waits only for an update that is begun. The owner flashes meanwhile, the installer
+# drops that update: the boot run does not look for another one.
+t_vdlu_boot_wait_flash_option_off() {
+    fl_trees; wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1
+    sed -i 's/^net_policy=.*/net_policy=any/' "$VD/config"
+    mkdir "$W/newtree"; cp -R "$MD/vdlu" "$W/newtree/vdlu"; cp "$W/f2/manifest.json" "$W/newtree/vdlu/baseline.json"; cp "$VD/config" "$W/newtree/vdlu/config.default"
+    cat > "$W/flash" <<EOF
+MODPATH=$W/newtree VDDB_ROOT=$ROOT; ui_print() { :; }
+. "$REPO/.forgejo/vdlu/customize-fork.sh"
+cp "$W/v2/module.prop" "$MD/module.prop"; rm -f "$W/bad"; : > "$W/req"; : > "$W/flashed"
+EOF
+    echo 'echo wifi > "$W/net"; echo "28 blobs" > "$W/bad"' > "$W/s2"; echo 'sh "$W/flash"' > "$W/s4"
+    wt_boot || return 1; [ -e "$W/flashed" ] || { fail "not flashed: $(wt_waits) waits, $(tail -n 1 "$W/run.out")"; return 1; }
+    [ ! -s "$W/req" ] || { fail "it asked the feed: $(head -n 1 "$W/req")"; return 1; }
+}
 # U1: the boot run waits and meanwhile the user starts the update from the page. What came of it is the user's: an update
 # that waits for the reboot is not swapped into the running session, a cancelled one and one that failed in the module's
 # files are not taken up, a cancel is not run over; the boot run ends. With nothing begun before the boot, and with a begun one.
@@ -12358,7 +12382,7 @@ t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_re
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_unknown t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
