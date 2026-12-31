@@ -9465,7 +9465,7 @@ EOT
   var p = el(); body.appendChild(p); await VDLU.mountUpdatesPanel(p); var box = p.querySelector('[data-a=result]');
   p.querySelector('[data-a=check]').fire('click'); if (!await until(function () { return there(W + '/started'); }) || there(VD + '/lock.d')) return bye('setup: no check, or it has its lock already');
   p.querySelector('[data-a=run]').fire('click');
-  await until(function () { return box.text && !/Searching/.test(box.text); }, 15000); bye(box.text.trim().replace(/ v.*/, ''));
+  await until(function () { return box.text && !/Searching/.test(box.text); }, 15000); bye(box.text.trim().replace(/v1.*/, ''));
 })();
 JS
 )" "Update available"
