@@ -207,7 +207,7 @@ registro, as peças são:
    também está em `libc.a` e os dois colidiriam.
 6. **Proteger `pw_gecos` contra NULL em `pwcopy()`.** O `getpwuid()` da bionic retorna um `pw_gecos`
    `NULL` (o Android não mantém campo GECOS). Versões mais antigas do OpenSSH (a 10.0p1, por
-   exemplo) não o protegiam, então o `sftp-server` travava no instante em que uma sessão abria. A
+   exemplo) não o protegiam, então o `sftp-server` encerrava com falha no instante em que uma sessão abria. A
    10.7p1 usada aqui já tem a proteção: a compilação não muda nada nela e só verifica que ela está
    no código-fonte.
 

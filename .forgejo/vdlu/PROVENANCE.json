@@ -4,7 +4,7 @@
   "source": {
     "repository": "https://github.com/VD171/VDLiveUpdate",
     "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
-    "commit_state": "no longer on GitHub (seen 2026-12-31): the repository now starts at 5966ba1, whose curl build script pins other versions",
+    "commit_state": "no longer on GitHub (seen 2026-12-31): the repository now starts at d22bbe0, whose tools/curl/build.sh names the same versions; its newest commit then, 5966ba1, names curl 8.24.0 and Mbed TLS 3.6.8",
     "license": "Apache-2.0 (LICENSE in this directory, VDLiveUpdate's copy); curl: curl license; Mbed TLS: Apache-2.0 (curl/NOTICE)"
   },
   "files": {
