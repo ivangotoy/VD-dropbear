@@ -152,6 +152,13 @@ module (`module.prop`) and on GitHub Releases.
   closed the port for a moment for nothing.
 - **An address with `[ ]`, `*` or `?` in `LISTEN_ADDRESSES` is always read as written.** A file with a fitting name in
   the current folder could take its place.
+- **After a save, a start or a restart the WebUI lists the keys and password accounts of the storage in use.** With
+  `START_IN_BFU` changed by hand it could go on showing those of the other one, and offered to remove them.
+- **A key or password typed while the one before it is still being saved stays in its field.** It was wiped and never
+  added. A number in the Updates panel stays too, when saving the one before it fails.
+- **"Update now" shows its progress again after the message of an earlier update was closed with the x.** Only the end
+  was shown.
+- **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume".
 
 ## [v1.21] (2026-12-22)
 

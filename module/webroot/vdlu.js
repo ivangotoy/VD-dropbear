@@ -640,7 +640,7 @@
 
   function startUpdate() {
     if (running) { showToast(); return Promise.resolve(); }
-    running = true; cancelRequested = false; lastJournal = null;
+    running = true; cancelRequested = false; lastJournal = null; toastClosed = false;   // the x closed the message of an earlier run
     renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
     return prepare(doStartUpdate);
   }
@@ -795,7 +795,7 @@
         var back = function () { var c = (cfgCache || { map: {} }).map[k]; n.value = c != null ? c : (n.getAttribute('data-def') || ''); };   // the saved value, or what the engine assumes
         if (!/^\d+$/.test(v) || parseInt(v, 10) < mn) { back(); return; }   // reject below the field's documented min, not just non-numeric
         var p = {}; p[k] = v;
-        writeConfig(p).then(function () { toastMsg(T('savedToast')); }, function () { back(); toastMsg(T('saveFail')); });
+        writeConfig(p).then(function () { toastMsg(T('savedToast')); }, function () { if (String(n.value).trim() === v) back(); toastMsg(T('saveFail')); });   // a number put in meanwhile is the newer one
       });
     });
 
@@ -930,9 +930,11 @@
         var stale = staleTarget(j);
         lastJournal = (j && !stale) ? j : null;
         if (j && !isTerminal(j.state)) {
+          var raw = lastRaw;
           return engineRunning().then(function (alive) {
-            if (!alive) { offerResume(j, stale, cfg); return j; }
-            running = true; startPoll(); return j;        // a boot/previous-session run is still working: follow it
+            if (running) return j;                        // the user started one meanwhile: its message is not ours to touch
+            if (!alive && (!goneRaw || goneRaw === raw)) { offerResume(j, stale, cfg); return j; }
+            lastJournal = j; running = true; startPoll(); return j;   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
           });
         }
         if (!stale && j && j.state === 'PENDING_REBOOT') showBanner(j.target);

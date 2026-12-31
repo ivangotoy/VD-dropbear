@@ -172,7 +172,7 @@ function renderStatus(s){
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");
 }
 // Only the newest read may paint: an older one that answers late would show a state that is gone.
-let _statusSeq=0;
+let _statusSeq=0, _keysSeq=0, _pwSeq=0;
 async function refreshStatus(){
   const n=++_statusSeq; let s, err;
   try { s=parseKV(ok(await api("status"))); } catch(e){ s=null; err=e; }
@@ -212,16 +212,17 @@ async function saveConfig(){
   // the config may have been edited since it was read: the warning is about what the save leaves
   if(canLogin(CFG,LAST_KEYS,LAST_PW) && !confirmLockout("save",Object.assign(await loadConfig(null,true),changed),LAST_KEYS,LAST_PW)) return;
   const blob=Object.keys(sent).map(k=>k in changed?k+"="+changed[k]:k).join("\n");
-  ok(await apiIn("set-config",b64enc(blob)));
+  try{ ok(await apiIn("set-config",b64enc(blob))); }
+  catch(e){   // without a word from the backend the save may be done, and the secret store with it is another one
+    if(e.timeout||e.message.startsWith("err: command failed")) await Promise.all([loadKeys(),loadPw()]);
+    throw e;
+  }
   toast(t("toast_saving"));
   let err; try{ ok(await api("restart")); } catch(e){ err=e; }
-  // the secret store follows START_IN_BFU, so the lists are re-read too. A failure here must
-  // not take the place of what the restart said
-  try{
-    await refreshStatus();
-    await loadConfig(sent);
-    await loadKeys(); await loadPw();
-  } catch(e){ if(!err) err=e; }
+  // the secret store follows START_IN_BFU, so the lists are read again too, whatever became of the restart
+  await Promise.all([refreshStatus(),loadKeys(),loadPw()]);
+  // a failure here must not take the place of what the restart said
+  try{ await loadConfig(sent); } catch(e){ if(!err) err=e; }
   err=err||partialErr();
   if(err) throw err;
 }
@@ -242,8 +243,10 @@ function renderKeys(rows){
   $("#keyList").querySelectorAll("[data-del]").forEach(b=>b.onclick=guard(()=>delKey(b.dataset.del,b.dataset.b64),"keys"));
 }
 async function loadKeys(){
-  try{ LAST_KEYS=ok(await api("list-keys")).split("\n").filter(Boolean); }
-  catch(e){ LAST_KEYS=null; toast(e.message,true); }
+  const n=++_keysSeq; let rows, err;
+  try{ rows=ok(await api("list-keys")).split("\n").filter(Boolean); } catch(e){ rows=null; err=e; }
+  if(n!==_keysSeq) return;
+  LAST_KEYS=rows; if(err) toast(err.message,true);
   renderKeys(LAST_KEYS);
 }
 // true when somebody could still log in with this configuration and these credentials
@@ -284,11 +287,12 @@ function validKey(line){
   }
   return p===raw.length && n>1 && first===type && (type!=="ssh-ed25519"||raw.length===51);
 }
+// the box is emptied only while it still holds what was sent: text put in meanwhile is the next key
 async function addKey(){
-  const lines=$("#newKey").value.split("\n").map(l=>l.trim()).filter(l=>l&&l[0]!=="#");
+  const text=$("#newKey").value, lines=text.split("\n").map(l=>l.trim()).filter(l=>l&&l[0]!=="#");
   if(!lines.length){ toast(t("keys_paste"),true); return; }
   if(!lines.every(validKey)) throw new Error(t("keys_invalid"));
-  try{ for(const l of lines) ok(await apiIn("add-key",b64enc(l))); $("#newKey").value=""; toast(t("toast_key_added")); }
+  try{ for(const l of lines) ok(await apiIn("add-key",b64enc(l))); if($("#newKey").value===text) $("#newKey").value=""; toast(t("toast_key_added")); }
   finally{ await loadKeys(); }
 }
 
@@ -301,8 +305,10 @@ function renderPw(rows){
   $("#pwList").querySelectorAll("[data-u]").forEach(b=>b.onclick=guard(()=>delPw(b.dataset.u),"pw"));
 }
 async function loadPw(){
-  try{ LAST_PW=ok(await api("list-pw")).split("\n").filter(Boolean); }
-  catch(e){ LAST_PW=null; toast(e.message,true); }
+  const n=++_pwSeq; let rows, err;
+  try{ rows=ok(await api("list-pw")).split("\n").filter(Boolean); } catch(e){ rows=null; err=e; }
+  if(n!==_pwSeq) return;
+  LAST_PW=rows; if(err) toast(err.message,true);
   renderPw(LAST_PW);
 }
 async function delPw(user){
@@ -346,7 +352,8 @@ async function setPw(){
   try{
     const spec=await pbkdf2Spec(p,iter);
     ok(await apiIn("set-pw",b64enc(spec),user));
-    $("#pwPass").value=""; $("#pwPass2").value="";
+    if($("#pwPass").value===p) $("#pwPass").value="";   // as with a key: a password typed meanwhile is the next one
+    if($("#pwPass2").value===p2) $("#pwPass2").value="";
     toast(t("toast_pw_set",{user:user})); await loadPw();
   }finally{ updatePwMeter(); }
 }
@@ -401,7 +408,8 @@ function guard(fn,group,queue){
 const daemonAction=(verb,msg,queue)=>guard(async()=>{
   toast(t(msg)); $("#sMain").textContent="…";
   let err; try{ ok(await api(verb)); } catch(e){ err=e; }
-  await refreshStatus();
+  // a start reads the config anew, and with it which secret store is in use: the lists go with it
+  await Promise.all([refreshStatus(),...(verb==="stop"?[]:[loadKeys(),loadPw()])]);
   // a restart with the daemon switched off only stops it: say why nothing is running
   if(!err && verb==="restart" && LAST_STATUS && LAST_STATUS.enabled!=="1") err=new Error(t("err_disabled"));
   if(!err && verb!=="stop") err=partialErr();
