@@ -673,7 +673,7 @@ heal_target() {
 	[ -f "$TARGET" ] || { rm -f "$TARGET2"; return 0; }
 	# always read it whole: two copies cut at the same block are equal, and still damaged
 	if manifest_ok "$TARGET"; then cmp -s "$TARGET" "$TARGET2" 2>/dev/null || cp -f "$TARGET" "$TARGET2" 2>/dev/null; return 0; fi
-	if manifest_ok "$TARGET2" && cp -f "$TARGET2" "$TARGET.tmp" && mv -f "$TARGET.tmp" "$TARGET"; then
+	if manifest_ok "$TARGET2" && cp -f "$TARGET2" "$TARGET.tmp" && cmp -s "$TARGET2" "$TARGET.tmp" && mv -f "$TARGET.tmp" "$TARGET"; then
 		echo "VDLU: target.json was damaged, restored from its copy" >&2; return 0
 	fi
 	# Both are gone. If the module already names that version, only the signed manifest of the SAME version can finish it.
@@ -693,6 +693,7 @@ heal_target() {
 # A real forward in-flight transaction (target>=1 and >= installed) is left untouched.
 clear_stale_journal() {
 	local t tv iv
+	find "$MODULE_DIR" -type f -name '*.vdlu-tmp' -exec rm -f {} + 2>/dev/null    # left by a run that was cut off
 	heal_target
 	if [ -f "$JOURNAL" ] && [ ! -f "$TARGET" ]; then    # a target that is there and readable is a real transaction
 		t=$(journal_target)
@@ -760,7 +761,7 @@ seed_local() { # sha : populate blob from an unchanged local file (dedup/offline
 	p=$(grep -m1 "^$key$TAB" "$WORK/current.flat" | cut -f2)
 	[ -n "$p" ] || return 1
 	live="$MODULE_DIR/$p"
-	[ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ] && cp -f "$live" "$BLOBS/$sha" 2>/dev/null && return 0
+	[ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ] && cp -f "$live" "$BLOBS/$sha" 2>/dev/null && cmp -s "$live" "$BLOBS/$sha" && return 0
 	return 1
 }
 
@@ -812,12 +813,18 @@ contained() { # target base
 	case "$1/" in "$2"/*) return 0 ;; *) return 1 ;; esac
 }
 
+# 0 = <dst> is a whole copy of <src>, with its mode, owner and time. On a full disk the cp of toybox (Android 11 to 16)
+# leaves a cut file, says nothing and ends with 0: a copy is good only when it was compared.
+copy_whole() { # src dst
+	cp -af "$1" "$2" 2>/dev/null && { [ -L "$1" ] || cmp -s "$1" "$2"; }
+}
+
 backup_live() { # path
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1"
 	[ -e "$live" ] || return 0
 	mkdir -p "$(dirname "$rb")" 2>/dev/null
 	[ -e "$rb" ] && return 0
-	cp -af "$live" "$rb.tmp" 2>/dev/null && mv -f "$rb.tmp" "$rb" 2>/dev/null    # whole or absent: a half-written backup would be restored as if good
+	copy_whole "$live" "$rb.tmp" && mv -f "$rb.tmp" "$rb" 2>/dev/null    # whole or absent: a half-written backup would be restored as if good
 }
 
 apply_live() { # path sha mode
@@ -827,7 +834,7 @@ apply_live() { # path sha mode
 	backup_live "$1" || { echo "VDLU: backup failed, refusing to overwrite: $1" >&2; return 1; }
 	mkdir -p "$(dirname "$live")" 2>/dev/null
 	tmp="$live.vdlu-tmp"
-	cp -f "$BLOBS/$2" "$tmp" 2>/dev/null || { echo "VDLU: write failed: $1" >&2; return 1; }
+	cp -f "$BLOBS/$2" "$tmp" 2>/dev/null || { rm -f "$tmp"; echo "VDLU: write failed: $1" >&2; return 1; }    # the way back needs the room
 	chmod "$3" "$tmp" 2>/dev/null
 	[ "$(sha256f "$tmp")" = "$2" ] || { rm -f "$tmp"; echo "VDLU: tmp verify failed: $1" >&2; return 1; }
 	mv -f "$tmp" "$live" 2>/dev/null || { rm -f "$tmp"; echo "VDLU: rename failed: $1" >&2; return 1; }
@@ -847,12 +854,23 @@ stage_file() { # path sha mode
 	mv -f "$sf.tmp" "$sf" 2>/dev/null
 }
 
+# Put back what an update replaced: the live file is the new one until the old one, whole, takes its place by rename.
+# The saved copy stays: a way back that is cut off is made again, and without it the file would pass for a new one.
+put_back() { # path: 1 = the old file could not be put back (disk full), the live one is untouched
+	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1" tmp
+	[ -e "$rb" ] || { rm -f "$live"; return 0; }    # new in this version
+	tmp="$live.vdlu-tmp"
+	copy_whole "$rb" "$tmp" && relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
+	rm -f "$tmp"; echo "VDLU: cannot put the old file back (disk full?): $1" >&2
+	return 1
+}
+
 rollback_tx() {
-	local class st mode enc sha size path rb live
+	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ "$st" = applied ] || continue
-		rb="$ROLLBACK/$TGTVER/$path"; live="$MODULE_DIR/$path"
-		if [ -e "$rb" ]; then cp -af "$rb" "$live" 2>/dev/null; else rm -f "$live"; fi
+		# a file that stays the new, whole one is still applied
+		put_back "$path" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
 		set_st "$path" pending
 	done <"$PLAN"
 }
@@ -873,9 +891,9 @@ handle_cancel() { # phase sha path
 }
 
 # ---- phases ---------------------------------------------------------------
-load_target() {
-	json_flatten "$TARGET" >"$WORK/manifest.flat" 2>/dev/null
-	TGTVER=$(flat_get version); isnum "$TGTVER" || TGTVER=0
+load_target() { # 1 = not read whole (disk full): without its version the saved copies are not found, and a way back would delete
+	json_flatten "$TARGET" >"$WORK/manifest.flat" 2>/dev/null || return 1
+	TGTVER=$(flat_get version); isnum "$TGTVER" && [ "$TGTVER" -gt 0 ] || return 1
 	if [ -f "$CURRENT" ]; then
 		json_flatten "$CURRENT" >"$WORK/current.flat" 2>/dev/null
 		FROMVER=$(grep -m1 "^version$TAB" "$WORK/current.flat" | cut -f2)
@@ -960,7 +978,7 @@ relabel_as() { # file livepath
 
 swap_staged() {
 	sync 2>/dev/null
-	local class st mode enc sha size path sf live rb
+	local class st mode enc sha size path sf live
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ "$class" = reboot ] || continue
 		[ "$st" = staged ] || continue
@@ -980,11 +998,11 @@ swap_staged() {
 		if [ "$(sha256f "$live")" != "$sha" ]; then
 			# fork: the staged file is gone (moved in): put back the file it replaced and reset the entry, so
 			# the next boot stages and swaps it again: fetched when the cached blob still verifies (no
-			# download, so no network needed), else pending (downloaded again)
-			rb="$ROLLBACK/$TGTVER/$path"
-			if [ -e "$rb" ]; then cp -af "$rb" "$live" 2>/dev/null; else rm -f "$live"; fi
-			if [ -f "$BLOBS/$sha" ] && [ "$(sha256f "$BLOBS/$sha")" = "$sha" ]; then set_st "$path" fetched; else set_st "$path" pending; fi
-			echo "VDLU: post-swap verify failed: $path (restored, re-staged next boot)" >&2; return 1
+			# download, so no network needed), else pending (downloaded again). When the old file does not fit back
+			# and the new one reads whole now, it stays, applied
+			if ! put_back "$path" && [ "$(sha256f "$live")" = "$sha" ]; then set_st "$path" applied
+			elif [ -f "$BLOBS/$sha" ] && [ "$(sha256f "$BLOBS/$sha")" = "$sha" ]; then set_st "$path" fetched; else set_st "$path" pending; fi
+			echo "VDLU: post-swap verify failed: $path (finished at the next boot)" >&2; return 1
 		fi
 		set_st "$path" applied
 	done <"$PLAN"
@@ -1002,7 +1020,7 @@ prune_rollback() {
 }
 
 write_current() {
-	if cp -f "$1" "$CURRENT.tmp" 2>/dev/null; then sync 2>/dev/null; mv -f "$CURRENT.tmp" "$CURRENT" 2>/dev/null
+	if cp -f "$1" "$CURRENT.tmp" 2>/dev/null && cmp -s "$1" "$CURRENT.tmp"; then sync 2>/dev/null; mv -f "$CURRENT.tmp" "$CURRENT" 2>/dev/null
 	else rm -f "$CURRENT.tmp"; fi    # disk full: the old record, whole, is better than half of the new one
 	rm -f "$REPAIR" "$SETTLED"       # the files are in place either way, and that version must not be applied over itself again
 }
@@ -1081,7 +1099,7 @@ apply_held() { local f; f=$(cfg apply_busy_file ""); [ -n "$f" ] && [ -e "$f" ];
 run_pipeline() { # allow_swap
 	local allow_swap="$1"
 	WAS_SETTLED=0; settled && WAS_SETTLED=1    # read before the journal moves on
-	load_target
+	load_target || { TGTVER=$(journal_target); write_journal apply ERROR "" "cannot read the pending update (disk full?)"; return 1; }
 	do_fetch || return 1
 	if apply_held; then echo "VDLU: module busy (apply_busy_file present); deferring apply to the next trigger" >&2; write_journal apply DEFERRED "module busy"; return 0; fi
 	do_apply || return 1
@@ -1206,9 +1224,10 @@ plan_from_flat() {
 persist_plan() { # manifest
 	[ "$1" = "$TARGET" ] || rm -f "$TARGET2" "$TARGET"
 	rm -f "$SETTLED"
-	cp -f "$WORK/plan.work" "$PLAN.tmp" && cp -f "$WORK/plan.del" "$PLANDEL.tmp" && wc -l <"$PLAN.tmp" >"$PLANCOUNT.tmp" \
+	cp -f "$WORK/plan.work" "$PLAN.tmp" && cmp -s "$WORK/plan.work" "$PLAN.tmp" \
+		&& cp -f "$WORK/plan.del" "$PLANDEL.tmp" && cmp -s "$WORK/plan.del" "$PLANDEL.tmp" && wc -l <"$PLAN.tmp" >"$PLANCOUNT.tmp" \
 		&& mv -f "$PLAN.tmp" "$PLAN" && mv -f "$PLANDEL.tmp" "$PLANDEL" && mv -f "$PLANCOUNT.tmp" "$PLANCOUNT" \
-		&& { [ "$1" = "$TARGET" ] || { cp -f "$1" "$TARGET.tmp" && cp -f "$1" "$TARGET2.tmp" && sync 2>/dev/null && mv -f "$TARGET2.tmp" "$TARGET2" && mv -f "$TARGET.tmp" "$TARGET"; }; } \
+		&& { [ "$1" = "$TARGET" ] || { cp -f "$1" "$TARGET.tmp" && cmp -s "$1" "$TARGET.tmp" && cp -f "$1" "$TARGET2.tmp" && cmp -s "$1" "$TARGET2.tmp" && sync 2>/dev/null && mv -f "$TARGET2.tmp" "$TARGET2" && mv -f "$TARGET.tmp" "$TARGET"; }; } \
 		|| { rm -f "$PLAN.tmp" "$PLANDEL.tmp" "$PLANCOUNT.tmp" "$TARGET2.tmp" "$TARGET.tmp"; echo "VDLU: cannot write the plan (disk full?)" >&2; return 1; }
 }
 rebuild_plan() {

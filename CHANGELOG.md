@@ -123,6 +123,8 @@ module (`module.prop`) and on GitHub Releases.
   changed the list could come back and log in, and two saves that changed the BFU setting could empty both lists.
 - **A port written with a leading zero (`08022`) is no longer reported as not listening**, and the boot retry no
   longer restarts the server because of it.
+- **A full disk during an update no longer leaves a module file cut short**, the start script of the server
+  included. A file that cannot be put back stays the new, whole one, and a later run finishes the update.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
 
 ## [v1.21] (2026-12-22)
