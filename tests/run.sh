@@ -10581,6 +10581,404 @@ t_action_listen_text() {
     kill "$BLOCK"; return $r
 }
 
+# --- cases: the lists of the store in use, a field typed in while its answer is on the way (F46, F47) -----------
+# two_stores: a key and an account in the store for after the first unlock, others in the one for before it
+two_stores() { keys "$KA"; accounts root; ( CE=$DE; keys "$KC" "$KD"; accounts shell system ); }
+# for the page's JS: both lists as they are shown (a key by its comment, a list without rows by its text), what each store
+# holds; byHandTo(0 or 1): both stores as at first and START_IN_BFU changed in the config by hand (a save on the page would
+# carry the secrets over, t_bfu_toggle_moves_secrets; a start clears the store before the unlock when it is not used);
+# held(verb): the next answer to that verb waits: .ran = its command has ended, .go() = hand the answer over
+STORES_JS='
+const LISTS = `JSON.stringify(["#keyList","#pwList"].map(s=>[...document.querySelectorAll(s+" li")].map(e=>{const m=e.querySelector(".mono"); return m?m.textContent.split(" ").pop():e.textContent.trim();})))`;
+const lists = async () => JSON.parse(await ev(LISTS)), listsAre = l => LISTS + "===" + J(J(l));
+const IN_CE = [["one@example"], ["root"]], IN_DE = [["three@example", "four@example"], ["shell", "system"]];
+const FILES = [CE, DATA + "/secret"].flatMap(d => ["authorized_keys", "passwd"].map(f => [d + "/" + f, read(d + "/" + f)]));
+const byHandTo = (bfu, more) => { FILES.forEach(([f, v]) => fs.writeFileSync(f, v, { mode: 0o600 })); byHand({ PORT: "2299", ...more, START_IN_BFU: bfu }); };
+const errors = r => r.toasts.filter(x => x.err).map(x => x.text);
+const plain = r => r.toasts.map(x => x.text);
+const held = v => { const h = { ran: false }; HOLD[v] = { then: ok => { h.ran = true; h.go = ok; delete HOLD[v]; } }; return h; };
+'
+page_stores() { { printf '%s\n' "$STORES_JS"; cat; } | page_form; }
+
+# F46: START_IN_BFU is changed by hand while the page is open and then another setting is saved there: the lists show what the
+# store in use holds, both ways, also when the restart after it fails; and after the page itself switched the store
+t_webui_page_lists_after_save() {
+    two_stores; cfg PORT=2299
+    page_stores <<'JS'
+page(async () => {
+  check("opened", await lists(), IN_CE); await tab("settings"); const save = async () => { await flip("GATEWAY_PORTS"); return press("#btnSave"); };
+  byHandTo("1"); let r = await save(); check("1 by hand: said", plain(r), [EN.toast_saving]); check("1 by hand", await lists(), IN_DE);
+  await flip("START_IN_BFU"); r = await press("#btnSave"); check("off on the page: said", plain(r), [EN.toast_saving]);
+  check("off on the page: carried over and listed", [read(CE + "/authorized_keys") === FILES[2][1], await lists()], [true, IN_DE]);
+  byHandTo("0"); await save(); check("0 by hand", await lists(), IN_CE);
+  FAIL.restart = [1, "err: start failed\n"]; byHandTo("1"); r = await save(); delete FAIL.restart;
+  check("the restart failed: said", errors(r), [EN.err_start]); check("the restart failed", await lists(), IN_DE);
+});
+JS
+}
+# F46: the save is written, and the config cannot be read back after it: the lists are those of the store in use all the same
+t_webui_page_lists_after_save_unread_config() {
+    two_stores; cfg PORT=2299
+    page_stores <<'JS'
+page(async () => {
+  await tab("settings"); byHandTo("1"); await flip("GATEWAY_PORTS"); const h = held("restart"); await ev("__toasts.length=0"); await click("#btnSave"); await until(() => h.ran, "the restart");
+  FAIL["get-config"] = [1, ""]; h.go(); await quiet(); delete FAIL["get-config"];
+  check("the test saved, and the page says that something failed", [worth("GATEWAY_PORTS"), (await ev("__toasts")).some(x => x.err)], ["1", true]); check("the lists", await lists(), IN_DE);
+});
+JS
+}
+# F46: START_IN_BFU is changed by hand while the page is open. Restart and Start make the server take the other store, and
+# the lists show what it holds; nothing new is said
+t_webui_page_lists_after_restart() {
+    two_stores; cfg PORT=2299
+    page_stores <<'JS'
+page(async () => {
+  check("opened", await lists(), IN_CE); let bfu = "0";
+  for (const [b, msg] of [["#btnRestart", EN.toast_restarting], ["#btnStart", EN.toast_starting]]) for (let i = 0; i < 2; i++) {
+    bfu = bfu === "1" ? "0" : "1"; byHandTo(bfu); const r = await press(b);
+    check(b + ", START_IN_BFU=" + bfu + ": said", plain(r), [msg]);
+    check(b + ", START_IN_BFU=" + bfu + ": the server's store", argv().includes(" -r " + (bfu === "1" ? DATA + "/secret" : CE) + "/"));
+    check(b + ", START_IN_BFU=" + bfu, await lists(), bfu === "1" ? IN_DE : IN_CE);
+  }
+});
+JS
+}
+# F46: the same when the server does not come up, or is switched off in the config: the store in use is another one all the same
+t_webui_page_lists_after_failed_start() {
+    daemon_first "echo 'No listening ports available.' >&2; exit 1"
+    sed 's/^  sleep) .*/  sleep) exec sleep 0.02 ;;/' "$B/toybox" > "$W/toybox.new"; cat "$W/toybox.new" > "$B/toybox"    # nothing comes up here: no long wait for it
+    two_stores; cfg PORT=2299
+    page_stores <<'JS'
+page(async () => {
+  let bfu = "0";
+  for (const [b, on, msg] of [["#btnRestart", "1", EN.err_start], ["#btnStart", "1", EN.err_start], ["#btnRestart", "0", EN.err_disabled], ["#btnStart", "0", EN.err_disabled]]) {
+    bfu = bfu === "1" ? "0" : "1"; byHandTo(bfu, { ENABLED: on }); const r = await press(b), w = b + ", ENABLED=" + on + ", START_IN_BFU=" + bfu;
+    check(w + ": said", errors(r), [msg]); check(w, await lists(), bfu === "1" ? IN_DE : IN_CE);
+  }
+});
+JS
+}
+# F46: a list that cannot be read after a save, a restart or a start says so as when the page is opened: not empty, not the
+# rows of before; the other list is right, and the next time it can be read it is there again
+lists_unread() {
+    two_stores; cfg PORT=2299
+    { echo "const BUTTONS = '$1'.split(' ');"; cat <<'JS'
+page(async () => {
+  if (EN.status_unavailable === EN.keys_empty || EN.status_unavailable === EN.pw_empty) throw new Error("the sample texts are the same");
+  let bfu = "0"; await tab(BUTTONS[0] === "#btnSave" ? "settings" : "status");
+  const go = async b => { bfu = bfu === "1" ? "0" : "1"; byHandTo(bfu); if (b === "#btnSave") await flip("GATEWAY_PORTS"); return press(b); };
+  for (const b of BUTTONS) for (const [i, v] of ["list-keys", "list-pw"].entries()) {
+    FAIL[v] = [1, ""]; const r = await go(b); delete FAIL[v]; const want = (bfu === "1" ? IN_DE : IN_CE).slice(); want[i] = [EN.status_unavailable];
+    check(b + ", " + v + " failed", await lists(), want); check(b + ", " + v + " failed: an error is shown", errors(r).length > 0);
+    await go(b); check(b + ", " + v + " works again", await lists(), bfu === "1" ? IN_DE : IN_CE);
+  }
+});
+JS
+    } | page_stores
+}
+t_webui_page_lists_unread_after_save() { lists_unread "#btnSave"; }
+t_webui_page_lists_unread_after_restart() { lists_unread "#btnRestart #btnStart"; }
+# F46: text in the fields of the Keys tab and of the accounts that is not sent yet stays through a save after which another
+# store is in use, a restart and a start
+t_webui_page_lists_typed_kept() {
+    two_stores; cfg PORT=2299
+    page_stores <<'JS'
+page(async () => {
+  const key = "ssh-ed25519 AAAA half a key\n# and a note", pw = "typed password 1";
+  await tab("keys"); await type("#newKey", key, true); await tab("pw"); await ev(`(s=>{s.value="system"; s.dispatchEvent(new Event("change",{bubbles:true}));})(${el("#pwUser")})`); await fillPw(pw);
+  const now = async () => [await val("#newKey"), await val("#pwUser"), await val("#pwPass"), await val("#pwPass2"), await ev(el("#btnSetPw") + ".disabled")], typed = [key, "system", pw, pw, false];
+  check("the test typed", await now(), typed);
+  await tab("settings"); byHandTo("1"); await flip("GATEWAY_PORTS"); await press("#btnSave"); check("saved, the other store: the lists", await lists(), IN_DE); check("saved, the other store", await now(), typed);
+  await tab("status"); for (const [b, bfu] of [["#btnRestart", "0"], ["#btnStart", "1"]]) { byHandTo(bfu); await press(b); check(b, await now(), typed); }
+});
+JS
+}
+# F46: the lists are asked for when the page opens, and those answers come only after START_IN_BFU was changed by
+# hand and a save has read the lists again: the newer ones stay, also when the late answer is a failure, and through a change of the language
+lists_late() {
+    two_stores; cfg PORT=2299
+    { echo "const FAILED = $1;"; cat <<'JS'
+page(async () => {
+  const h = [held("list-keys"), held("list-pw")], n = CMDS.length; if (FAILED) FAIL["list-keys"] = FAIL["list-pw"] = [1, ""];
+  await send("Page.navigate", { url: "https://webui.example.com/index.html?late" }); await until(() => h.every(x => x.ran), "both reads"); delete FAIL["list-keys"]; delete FAIL["list-pw"];
+  await until(() => ["status", "get-config"].every(v => CMDS.slice(n).some(c => c.verb === v && c.done)), "the other answers"); await until('!!document.querySelector("#fields input") && !document.querySelector("#btnSave").disabled', "the form");
+  check("nothing listed yet", (await lists()).flat().some(x => IN_CE.flat().includes(x)), false);
+  await tab("settings"); byHandTo("1"); await flip("GATEWAY_PORTS"); await click("#btnSave"); await until(listsAre(IN_DE), "the lists after the save"); await until('!document.querySelector("#btnSave").disabled', "the end of the save");
+  h.forEach(x => x.go()); await quiet(); check("after the late answers", await lists(), IN_DE);
+  await language("de"); check("in another language", await lists(), IN_DE);
+});
+JS
+    } | page_stores
+}
+t_webui_page_lists_late_answer() { lists_late false; }
+t_webui_page_lists_late_failure() { lists_late true; }
+
+# F47: the next key is pasted while the first one is being added: in its place, or below it. The box keeps it, and the next
+# tap adds it
+t_webui_page_key_pasted_meanwhile() {
+    { printf 'const K = %s;\n' "[\"$KA\",\"$KB\",\"$KC\",\"$KD\"]"; cat <<'JS'
+page(async () => {
+  await tab("keys"); const stored = () => read(CE + "/authorized_keys").split("\n").filter(Boolean);
+  for (const [what, first, next, before, after] of [["in its place", K[0], K[1], K.slice(0, 1), K.slice(0, 2)], ["below it", K[2], K[2] + "\n" + K[3], K.slice(0, 3), K]]) {
+    await type("#newKey", first, true); await ev("__toasts.length=0"); const h = held("add-key"); await click("#btnAddKey"); await until(() => h.ran, "add-key");
+    await type("#newKey", next, true); h.go(); await until("__toasts.length>0", "an answer"); await quiet();
+    check(what + ": said", await ev("__toasts"), [{ text: EN.toast_key_added, err: false }]); check(what + ": stored", stored(), before); check(what + ": the box", await val("#newKey"), next);
+    await type("#newKey", next, true); await press("#btnAddKey"); check(what + ": the next tap", [stored(), await val("#newKey")], [after, ""]);
+  }
+});
+JS
+    } | page_stores
+}
+# F47, stays: "added" empties a box that was not touched, with all its lines; a key that is refused leaves it, by the page,
+# by the backend, in a paste whose first key was added, and what was typed in the meantime too
+t_webui_page_key_box_after_answer() {
+    { printf 'const K = %s;\n' "[\"$KA\",\"$KB\",\"$KC\"]"; cat <<'JS'
+page(async () => {
+  await tab("keys"); const add = async v => { await type("#newKey", v, true); return press("#btnAddKey"); }, n = () => read(CE + "/authorized_keys").split("\n").filter(Boolean).length;
+  let r = await add("# mine\n" + K[0] + "\n\n" + K[1] + "  \n"); check("two keys and a note", [plain(r)[0], n(), await val("#newKey")], [EN.toast_key_added, 2, ""]);
+  const half = K[2].slice(0, 40), twice = K[2] + "\nrestrict " + K[0];
+  r = await add(half); check("not a whole key", [errors(r), n(), await val("#newKey")], [[EN.keys_invalid], 2, half]);
+  r = await add(twice); check("the second one refused", [errors(r).length, n(), await val("#newKey")], [1, 3, twice]);
+  await type("#newKey", "restrict " + K[1], true); await ev("__toasts.length=0"); const h = held("add-key"); await click("#btnAddKey"); await until(() => h.ran, "add-key");
+  await type("#newKey", half, true); h.go(); await until("__toasts.length>0", "an answer"); await quiet(); check("refused, typed meanwhile", [(await ev("__toasts")).map(x => x.err), n(), await val("#newKey")], [[true], 3, half]);
+});
+JS
+    } | page_stores
+}
+# F47: the same for the password of an account: the next account and its password, typed while the first one is being stored,
+# stay and can be stored; a first field typed anew stays when the second one is not yet
+t_webui_page_pw_typed_meanwhile() {
+    page_stores <<'JS'
+page(async () => {
+  await tab("pw"); const one = "first password 1", two = "second password 2", three = "third password 3", off = () => ev(el("#btnSetPw") + ".disabled");
+  const user = u => ev(`(s=>{s.value=${J(u)}; s.dispatchEvent(new Event("change",{bubbles:true}));})(${el("#pwUser")})`);
+  const during = async (p, f) => { await fillPw(p); await ev("__toasts.length=0"); const h = held("set-pw"); await click("#btnSetPw"); await until(() => h.ran, "set-pw"); await f(); h.go(); await until("__toasts.length>0", "an answer"); await quiet(); };
+  await during(one, async () => { await user("shell"); await fillPw(two); });
+  check("the first one", [await ev("__toasts"), storedFor("root", one)], [[{ text: EN.toast_pw_set.replace("${user}", "root"), err: false }], true]);
+  check("the fields", [await val("#pwUser"), await val("#pwPass"), await val("#pwPass2"), await off()], ["shell", two, two, false]);
+  await fillPw(two); await ev("__toasts.length=0"); await click("#btnSetPw"); await until("__toasts.length>0", "an answer"); await quiet(); check("the second one", [storedFor("root", one), storedFor("shell", two)], [true, true]);
+  await during(one, () => type("#pwPass", three, true)); check("only the first field", [await val("#pwPass"), await off()], [three, true]);
+});
+JS
+}
+# F47, stays: fields nobody touched are empty after "Password set", the hint and the button are those of empty fields
+t_webui_page_pw_emptied() {
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); const p = "first password 1", r = await setPw(p); check("stored", [r.toasts.map(x => x.err), storedFor("root", p)], [[false], true]);
+  check("the fields", [await val("#pwPass"), await val("#pwPass2"), await shown("#pwHint"), await ev(el("#btnSetPw") + ".disabled")], ["", "", EN.pw_hint_min, true]);
+});
+JS
+}
+
+# --- cases: the update message closed with x, a page opened during a run (F26, F29) -----------------------------
+# for the case's JS. LOUD: the last progress shown, RESUME: the last message that offered "Resume" (the page reports each
+# message to onState once it is painted); over(): the updater has ended with that version and gave its lock back
+UPD_SEEN="var LOUD = '', RESUME = ''; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: function () { return null; }, setItem: function () {} } });
+VDLU.init({ onState: function (j, o) { if (shown() && !o.kind) LOUD = line(); if (button(/^Resume\$/)) RESUME = line(); } });
+var ENDED = /^(OK|Resume|Retry|Close)\$/i;
+function x() { shown().querySelector('[data-r=close]').fire('click'); }
+function engine(verb) { return shell(\"VDLU_DIR='\" + VD + \"' MODULE_DIR='\" + MD + \"' MODID=vddropbear sh '\" + MD + \"/vdlu/update.sh' \" + verb + ' >/dev/null 2>&1 &'); }
+function over(v) { return journal().target === v && /^(DONE|ERROR|PENDING_REBOOT)\$/.test(journal().state) && !there(VD + '/lock.d'); }
+function polls(n) { var p = POLLS; return until(function () { return POLLS - p >= n; }, 5000); }"
+upd_seen() { { printf '%s\n' "$UPD_SEEN"; cat; } | upd_page "$@"; }
+# upd_with_so: the feed's version 2 brings a file that is swapped in at the next boot too
+upd_with_so() { mkdir -p "$W/v2/app/zygisk"; echo so > "$W/v2/app/zygisk/x.so"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2; }
+
+# F26: closed with x the message stays closed through every step of the run, a change of the language too, and how the run
+# ended is shown again, whichever end that is. starting: closed before the updater has said a word
+upd_closed() {
+    upd_setup || return 1
+    case $1 in reboot) upd_with_so ;; deferred) vpolicy mobile ;; esac
+    out=$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  hold('manifest'); if (AT !== 'deferred') hold('blobs', sha('new1.txt'));
+  if (AT === 'error') fs.unlinkSync(W + '/feed/blobs/' + sha('new2.txt'));
+  VDLU.startUpdate(); if (AT !== 'starting' && !await until(function () { return /^Analyzing/.test(line()); })) return bye('setup: ' + line());
+  x(); LOUD = ''; await until(function () { return journal().state === 'DIFFING'; }); await polls(5); VDLU.applyI18n({}); go('manifest');
+  if (AT !== 'deferred') { if (!await until(function () { return /new1/.test(rd(VD + '/journal.json').split('"items"')[0]); })) return bye('setup: no download'); await polls(5); }
+  if (AT === 'cancelled') fs.writeFileSync(VD + '/cancel', '');
+  say(LOUD || line() ? 'back: ' + (LOUD || line()) : 'stays closed'); go('blobs');
+  await until(function () { return button(ENDED); }); if (LOUD) say('back: ' + LOUD); bye(line());
+})();
+JS
+    } | upd_seen)
+    case $1 in done|starting) _w='v2 applied · all verified' ;; reboot) _w='v2 applied (live)' ;; error) _w='Error · fetch failed' ;; cancelled) _w='Cancelled · ' ;; deferred) _w='Download deferred · ' ;; esac
+    case "$out" in "stays closed
+$_w"*) ;; *) fail "expected [stays closed, $_w...] got [$out]" ;; esac
+}
+t_vdlu_page_closed_stays_closed() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_closed done starting reboot error cancelled deferred
+}
+# F26: "Update now" during the run brings the closed message back, and no second run is started
+t_vdlu_page_closed_update_now() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  var p = el(), runs = 0; body.appendChild(p); await VDLU.mountUpdatesPanel(p); var now2 = p.querySelector('[data-a=run]');
+  ASK = function (cmd) { if (/update\.sh' (run|resume) /.test(cmd)) runs++; return null; };
+  hold('blobs', sha('new1.txt')); now2.fire('click'); if (!await until(function () { return /new1/.test(line()); })) return bye('setup: ' + line());
+  x(); say(line() || 'closed'); now2.fire('click'); await until(function () { return line(); }, 2000); await polls(3); say(line().split(' ')[0]);
+  go('blobs'); await until(function () { return button(ENDED); }); say(line()); bye(runs + ' run');
+})();
+JS
+)" "closed
+Downloading
+v2 applied · all verified
+1 run"
+}
+# F26: the message closed with x is that of a run that has ended, or the offer to go on with an earlier one: "Update now"
+# starts the next run, and its progress is shown
+upd_closed_end() {
+    upd_setup || return 1
+    if [ "$1" = offer ]; then
+        upd_page <<'JS' || return 1
+(async function () {
+  hold('blobs', sha('new1.txt')); VDLU.startUpdate(); await until(function () { return /new1/.test(line()); });
+  press(/^Cancel$/); await until(function () { return there(VD + '/cancel'); }); go('blobs'); await until(function () { return /^Cancelled/.test(line()); }); end();
+})();
+JS
+    fi
+    expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  var p = el(), f = W + '/feed/manifest.json'; body.appendChild(p); await VDLU.mountUpdatesPanel(p);
+  if (AT === 'offer') await VDLU.onWebUIOpen(); else { fs.renameSync(f, f + '.off'); p.querySelector('[data-a=run]').fire('click'); await until(function () { return button(ENDED); }); fs.renameSync(f + '.off', f); }
+  say(line().split(' ')[0]); if (!shown()) return end(); x(); say(line() || 'closed'); LOUD = '';
+  hold('blobs', sha('new2.txt')); p.querySelector('[data-a=run]').fire('click'); await until(function () { return /new2/.test(line()); }, 8000);
+  say(/^Downloading/.test(line()) ? 'Downloading' : 'journal: ' + journal().state + ', the page shows: ' + (line() || 'nothing')); go('blobs'); await until(function () { return button(ENDED); }); bye(line());
+})();
+JS
+    } | upd_seen)" "$([ "$1" = offer ] && echo Pending || echo Error)
+closed
+Downloading
+v2 applied · all verified"
+}
+t_vdlu_page_closed_end_update_now() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_closed_end verdict offer
+}
+
+# F29: a page opened during a run, closed and opened again during the same one, follows it and shows its end; "Resume" is
+# never offered. boot: the run of the boot, with "on open" switched on; user: the one this page's first visit started;
+# comparing: both visits before the version is known
+upd_opened() {
+    upd_setup || return 1; _at=Downloading; [ "$1" != comparing ] || _at=Analyzing
+    [ "$1" != boot ] || echo auto_on_webui_open=1 >> "$VD/config"
+    _js="var AT = '$1', STEP = /^$_at/;"
+    out=$({ echo "$_js"; cat <<'JS'
+(async function () {
+  hold(AT === 'comparing' ? 'manifest' : 'blobs');
+  if (AT === 'boot') { engine('boot'); await until(function () { return journal().state === 'FETCHING'; }); await VDLU.onWebUIOpen(); } else VDLU.startUpdate();
+  await until(function () { return STEP.test(line()); }, 8000); bye('first: ' + (STEP.test(line()) ? 'follows' : line()) + (RESUME && ', offered: ' + RESUME));
+})();
+JS
+    } | upd_seen
+    { echo "$_js"; cat <<'JS'
+(async function () {
+  await VDLU.onWebUIOpen(); await until(function () { return STEP.test(line()); }, 8000); await polls(25);
+  say('again: ' + (STEP.test(line()) ? 'follows' : line())); go('manifest'); go('blobs');
+  await until(function () { return button(ENDED); }); bye(line() + (RESUME && ', offered: ' + RESUME));
+})();
+JS
+    } | upd_seen)
+    expect_eq "$out" "first: follows
+again: follows
+v2 applied · all verified"
+}
+t_vdlu_page_opened_in_run() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened boot user comparing
+}
+# F29: the page is opened and reads that files are being downloaded; until it asks for the lock the run has ended. Its end is
+# shown, no "Pending update ... resumable"
+upd_opened_ended() {
+    upd_setup || return 1; [ "$1" != reboot ] || upd_with_so
+    out=$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  hold('blobs', sha('new1.txt')); if (AT === 'error') fs.unlinkSync(W + '/feed/blobs/' + sha('new2.txt')); engine('run');
+  if (!await until(function () { return journal().state === 'FETCHING' && journal().current === 'new1.txt'; })) return bye('setup: no download');
+  var met = false; ASK = function (cmd) { if (met || !/lock\.d/.test(cmd)) return null;
+    met = true; go('blobs'); return until(function () { return over(2); }).then(function () { return shell(cmd); }); };
+  await VDLU.onWebUIOpen(); await until(function () { return button(ENDED); }, 3000); say(met ? journal().state : 'never asked'); bye(line());
+})();
+JS
+    } | upd_seen)
+    case $1 in done) _w='DONE
+v2 applied · all verified' ;; error) _w='ERROR
+Error · fetch failed' ;; reboot) _w='PENDING_REBOOT
+v2 applied (live)' ;; esac
+    case "$out" in "$_w"*) ;; *) fail "expected [$_w] got [$out]" ;; esac
+}
+t_vdlu_page_opened_ended_same_moment() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_ended done error reboot
+}
+# F29: the page is opened when the run has its lock and has not written its first word: the journal is still that of the run
+# before (done, cancelled, failed) or there is none. The run is followed to its end, "Resume" is not offered for it
+upd_opened_early() {
+    upd_setup || return 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
+    case $1 in
+    none) rm "$VD/journal.json" ;;
+    cancelled) : > "$W/hold-blobs"; ( veng run >/dev/null 2>&1 & ); wait_for 'grep -q "\"state\":\"FETCHING\"" "$VD/journal.json"' || { fail "setup: no download"; return 1; }
+        : > "$VD/cancel"; rm "$W/hold-blobs"; wait_for '[ ! -e "$VD/lock.d" ]'; grep -q '"cancelled":true' "$VD/journal.json" || { fail "setup: not cancelled"; return 1; } ;;
+    failed) mv "$W/feed/blobs" "$W/feed/off"; veng run >/dev/null 2>&1; mv "$W/feed/off" "$W/feed/blobs"; grep -q '"state":"ERROR"' "$VD/journal.json" || { fail "setup: not failed"; return 1; } ;;
+    esac
+    printf '#!/bin/sh\ncase "$*" in *vdlu-tmp*) : > "%s/reached"; while [ -e "%s/hold-find" ]; do sleep 0.05; done ;; esac\nexec "%s" "$@"\n' "$W" "$W" "$_f" > "$STUB/find"; chmod 755 "$STUB/find"
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  hold('find'); engine('run'); if (!await until(function () { return there(W + '/reached'); }) || !lockPid()) return bye('setup: no run');
+  await VDLU.onWebUIOpen(); await polls(3); go('find');
+  if (!await until(function () { return over(2); })) return bye('setup: the run did not end');
+  await until(function () { return /^v2/.test(line()); }, 3000); bye((line() || 'nothing is shown') + (RESUME && ', offered: ' + RESUME));
+})();
+JS
+)" "v2 applied · all verified"
+}
+t_vdlu_page_opened_before_first_word() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_early done none cancelled failed
+}
+# F29: version 2 waits for the reboot and the user updates to version 3: all of it is downloaded while the journal still speaks of
+# version 2 (update.sh, supersede_pending). A page opened in that time follows the run and shows its end
+t_vdlu_page_opened_over_pending() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_with_so; veng run >/dev/null 2>&1
+    grep -q '"target":2,.*"state":"PENDING_REBOOT"' "$VD/journal.json" || { fail "setup: nothing waits"; return 1; }
+    vdlu_tree "$W/v3" 3; mkdir -p "$W/v3/app/zygisk"; echo so3 > "$W/v3/app/zygisk/x.so"; rm -rf "$W/feed"; vfeed "$W/v3" "$W/feed" 3; rm "$W/curl.log"
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  hold('blobs'); engine('run'); if (!await until(function () { return /blobs/.test(rd(W + '/curl.log')); })) return bye('setup: no download');
+  say(journal().state + ' v' + journal().target); await VDLU.onWebUIOpen(); go('blobs');
+  if (!await until(function () { return over(3); })) return bye('setup: the run did not end');
+  await until(function () { return /^v3/.test(line()); }, 3000); bye((/^v3 applied/.exec(line()) || [line() || 'nothing is shown'])[0] + (RESUME && ', offered: ' + RESUME));
+})();
+JS
+)" "PENDING_REBOOT v2
+v3 applied"
+}
+# F29, stays: a run that is dead is offered to go on with, and that works; a check that has the lock is no run: nothing is
+# shown for it, neither while it works nor after it
+upd_opened_no_run() {
+    upd_setup || return 1; [ "$1" = check ] || upd_die_at FETCHING 3
+    expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  if (AT === 'dead') {
+    engine('run'); if (!await until(function () { return there(W + '/reached'); })) return bye('setup: not killed');
+    await VDLU.onWebUIOpen(); say(line().replace(/ ·.*/, '')); press(/^Resume$/); await until(function () { return button(/^OK$/i); }); return bye(line());
+  }
+  hold('manifest'); engine('check'); if (!await until(function () { return there(W + '/curl.log') && lockPid(); })) return bye('setup: no check');
+  await VDLU.onWebUIOpen(); await wait(40 * POLL); say(line() || 'nothing'); go('manifest'); await until(function () { return !there(VD + '/lock.d'); }); await wait(40 * POLL); bye(line() || 'nothing');
+})();
+JS
+    } | upd_seen)" "$([ "$1" = check ] && printf 'nothing\nnothing' || printf 'Pending update\nv2 applied · all verified')"
+}
+t_vdlu_page_opened_without_run() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_no_run dead check
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -10615,7 +11013,8 @@ t_action_missing_edited_since t_status_listen_no_loopback_made_up t_status_liste
 t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
-t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text"
+t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
+t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
