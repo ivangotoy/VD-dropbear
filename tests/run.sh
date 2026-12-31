@@ -9450,6 +9450,60 @@ JS
     } | upd_page 80)" "asked
 v2 applied · all verified"
 }
+# "Check", then "Update now" before the updater of that check has its lock (a loaded phone): the wait before the start finds
+# no lock twice, yet the check lives and its answer is shown, not "Check failed".
+t_vdlu_page_check_slow_to_lock() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    cat > "$STUB/getprop" <<EOT
+#!/bin/sh
+case "\$(tr '\\0' ' ' < /proc/\$PPID/cmdline)" in *update.sh*check*) : > "$W/started"; sleep 0.6 ;; *update.sh*run*) sleep 0.6 ;; esac
+echo x86_64
+EOT
+    expect_eq "$(upd_page 100 <<'JS'
+(async function () {
+  var p = el(); body.appendChild(p); await VDLU.mountUpdatesPanel(p); var box = p.querySelector('[data-a=result]');
+  p.querySelector('[data-a=check]').fire('click'); if (!await until(function () { return there(W + '/started'); }) || there(VD + '/lock.d')) return bye('setup: no check, or it has its lock already');
+  p.querySelector('[data-a=run]').fire('click');
+  await until(function () { return box.text && !/Searching/.test(box.text); }, 15000); bye(box.text.trim().replace(/ v.*/, ''));
+})();
+JS
+)" "Update available"
+}
+
+# The updater was killed while it compared and a slow check is asked for the reason. No run is left that could stop:
+# Cancel ends the wait, and does not say "Cancelling" until the check answers.
+t_vdlu_page_cancel_while_reason_asked() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_die_at DIFFING 1
+    expect_eq "$(upd_page 100 <<'JS'
+(async function () {
+  hold('manifest'); VDLU.startUpdate(); if (!await until(function () { return there(W + '/reached') && /manifest/.test(rd(W + '/curl.log')); })) return bye('setup: no check');
+  if (!press(/^Cancel$/)) return bye('setup: no Cancel');
+  var ended = await until(function () { return button(/^(Resume|Retry)$/i); }, 30 * POLL); say(ended ? 'ended' : 'still there: ' + line());
+  go('manifest'); bye(there(VD + '/cancel') ? 'a cancel request left for the next run' : 'nothing left');
+})();
+JS
+)" "ended
+nothing left"
+}
+
+# "Update now" waits for the page's own check, then every command fails at once (root is gone): "Starting" has an end.
+t_vdlu_page_wait_ends_without_bridge() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page 30 <<'JS'
+(async function () {
+  var p = el(); body.appendChild(p); await VDLU.mountUpdatesPanel(p); hold('manifest');
+  p.querySelector('[data-a=check]').fire('click'); if (!await until(function () { return there(W + '/curl.log'); })) return bye('setup: no check'); await wait(200);
+  p.querySelector('[data-a=run]').fire('click'); await wait(500); if (!/^Starting/.test(line())) return bye('setup: ' + line());
+  ASK = function () { return Promise.reject('rc=1'); };
+  var ended = await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, 400 * POLL); go('manifest'); bye(ended ? 'ended' : 'still there: ' + line());
+})();
+JS
+)" "ended"
+}
+
 # F32, stays: while a run works, a poll is one command; the question for the lock comes with every 20th at most
 t_vdlu_page_one_command_per_poll() {
     node -e "" >/dev/null 2>&1 || return 77
@@ -10141,7 +10195,7 @@ t_release_address_late_says_on_main t_release_push_reply_lost_says_on_main t_rel
 t_vdlu_page_cancelled_bar_and_language t_vdlu_page_ended_for_reboot_same_moment t_vdlu_page_journal_gone_check_hangs t_vdlu_page_new_verdict_stays t_vdlu_page_boot_switch_failed_after_saved t_vdlu_page_boot_switch_line_end_dropped t_vdlu_page_config_line_ends_cleaned
 t_action_missing_edited_since t_status_listen_no_loopback_made_up t_status_listen_same_address_other_port t_listen_all_proc_net_unreadable t_listen_text_family_off_values t_session_env_name_without_value t_session_env_no_ssh_session
 t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old
-t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
+t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save"
 
 for c in $CASES; do run_case "$c"; done
