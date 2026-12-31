@@ -109,6 +109,26 @@ if [ "$MODE" = build ]; then
     fi
     mkdir -p "$WORK/.ci-home"
     chown -R "$BUILD_UID:$BUILD_UID" "$WORK" "$OUT"
+    # The runner makes its command files with mode 0666 and hands what they hold (variables, PATH entries) to
+    # the next step, which has the secrets: they are closed to the build user, and after him must be what they
+    # were. FORGEJO_* names the same files (forgejo-runner 13.3.0, act/runner/step.go).
+    CMD_FILES=() CMD_STATE=""
+    cmd_state() { stat -c '%n %d:%i %a %u:%g' -- "${CMD_FILES[@]}" && sha256sum -- "${CMD_FILES[@]}"; }
+    for v in GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STATE GITHUB_STEP_SUMMARY; do
+        f="${!v:-}"
+        if [ -z "$f" ]; then
+            case "$v:${GITHUB_ACTIONS:-}:${FORGEJO_ACTIONS:-}:" in
+                GITHUB_ENV*:true:*|GITHUB_PATH*:true:*) die "the runner names no $v: its command files cannot be closed to the build user" ;;
+            esac
+            continue
+        fi
+        [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || die "$v: $f is not a regular file of this user"
+        d="$(dirname -- "$f")"
+        [ -O "$d" ] && [ $((0$(stat -L -c %a -- "$d") & 022)) = 0 ] || die "$v: others can write in the folder of $f"
+        chmod 0600 -- "$f"
+        CMD_FILES+=("$f")
+    done
+    [ "${#CMD_FILES[@]}" = 0 ] || CMD_STATE="$(cmd_state)"
     log "building $BASE_SHA as uid $BUILD_UID"
     # The build user gets exactly the variables below. The signing secrets go by environment only,
     # never as argv (an `env -i NAME=value` argv is readable in /proc by other local users): take
@@ -132,9 +152,38 @@ if [ "$MODE" = build ]; then
         exec env ${drop[@]+"${drop[@]}"} setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups \
             bash "$WORK/.forgejo/module-ci.sh" build-user "$WORK"
     ) || build_rc=$?
-    # nothing the build user started outlives the build, whether it failed or not
-    setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups kill -9 -1 2>/dev/null || true
+    # nothing the build user started outlives the build, whether it failed or not. The kill runs as the build
+    # user: his code can read its environment (so it gets none) and can end it first. So it is tried until
+    # it ran to its end (not 126, 127 or ended by a signal) and /proc shows nothing of him that still runs:
+    # a look alone can miss a process that forks all the time.
+    build_left() {
+        local s l lines state
+        for s in /proc/[0-9]*/status; do
+            # one read of the whole file; a process that is gone by now does not count
+            mapfile -t lines 2>/dev/null < "$s" || continue
+            state=""
+            for l in "${lines[@]}"; do
+                case "$l" in
+                    State:*) state="${l#State:?}" ;;
+                    Uid:*) [[ "$l" =~ [[:space:]]$BUILD_UID([[:space:]]|$) ]] || break ;;
+                    # Z or X has ended (pid 1 of the job container collects no zombies), but a process whose
+                    # first thread ended while others run shows Z too
+                    Threads:*) [[ "$state" != [ZX]* ]] || [ "${l#Threads:?}" -gt 1 ] || break; return 0 ;;
+                esac
+            done
+        done
+        return 1
+    }
+    ended=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill_rc=0
+        env -i PATH="$PATH" setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups kill -9 -1 2>/dev/null || kill_rc=$?
+        [ "$kill_rc" -ge 126 ] || build_left || { ended=1; break; }
+        sleep 0.3
+    done
+    [ -n "$ended" ] || die "cannot end every process of the build user (uid $BUILD_UID, last kill: exit $kill_rc): nothing of this build is used"
     [ "${build_rc:-0}" = 0 ] || die "build failed"
+    [ -z "${CMD_STATE:-}" ] || [ "$(cmd_state 2>&1)" = "$CMD_STATE" ] || die "the runner's command files were changed during the build"
     # OUT belonged to the build user until the kill above: a link left in it would turn the read
     # and the write below into root's read or write of any file. Only a real directory and,
     # for each name, nothing or a regular file are used.
