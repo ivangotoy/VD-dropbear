@@ -9368,7 +9368,8 @@ v2 applied · all verified"
 
 # F32: the check that is to say what is true now is only slow: a loaded phone takes 90 polls for it (vdlu.js, pollCheckFile).
 # Until it has answered the page shows no error and offers nothing, then the answer. killed: the updater was killed while it
-# compared. followed: the page follows the run of a boot, which finds nothing new and drops its journal
+# compared. followed: the page is opened beside an update started in an earlier page, by an updater before 13: that one drops
+# its journal when it finds nothing new. (A run of the boot that finds nothing is passed over: t_vdlu_page_opened_idle_boot_diffing)
 upd_slow_check() {
     upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
     [ "$1" = followed ] || upd_die_at DIFFING 1
@@ -9376,10 +9377,10 @@ upd_slow_check() {
 (async function () {
   var asked = 0; ASK = function (cmd) { if (/update\.sh\S* check /.test(cmd)) { asked = now(); hold('manifest'); } return null; };
   if (AT === 'followed') {
-    hold('manifest'); shell("VDLU_DIR='" + VD + "' MODULE_DIR='" + MD + "' MODID=vddropbear sh '" + MD + "/vdlu/update.sh' boot >/dev/null 2>&1 &");
+    hold('manifest'); shell("VDLU_DIR='" + VD + "' MODULE_DIR='" + MD + "' MODID=vddropbear sh '" + MD + "/vdlu/update.sh' run >/dev/null 2>&1 &");
     await until(function () { return there(W + '/curl.log'); }); VDLU.onWebUIOpen();
     if (!await until(function () { return /^Analyzing/.test(line()); })) return bye('the run is not followed: ' + line());
-    go('manifest');
+    process.kill(Number(rd(VD + '/lock.d/pid')), 'SIGKILL'); fs.unlinkSync(VD + '/journal.json'); go('manifest');
   } else VDLU.startUpdate();
   if (!await until(function () { return asked; })) return bye('no check: ' + line());
   if (await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, 75 * POLL)) return bye('after ' + Math.round((now() - asked) / POLL) + ' polls, the check still runs: ' + line());
@@ -11035,6 +11036,27 @@ t_vdlu_page_opened_without_run() {
     node -e "" >/dev/null 2>&1 || return 77
     upd_each upd_opened_no_run dead check dead-check unread
 }
+# the same when the page is opened a moment later, while the boot asks the feed
+upd_opened_idle_diffing() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
+    case $1 in none*) rm "$VD/journal.json" ;; esac
+    case $1 in *offline*) printf '#!/bin/sh\nwhile [ -e "%s/hold-manifest" ]; do sleep 0.05; done\nexit 6\n' "$W" > "$STUB/curl"; chmod 755 "$STUB/curl" ;; esac
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  hold('manifest'); engine('boot'); if (!await until(function () { return journal().state === 'DIFFING' && lockPid(); })) return bye('setup: no run');
+  await VDLU.onWebUIOpen(); await polls(3); go('manifest');
+  var end = '', look = function () { if (/^(Error|Up to date|Pending|No response)/.test(line())) end = line(); };
+  if (!await until(function () { look(); return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
+  var p = POLLS; await until(function () { look(); return POLLS - p >= 16; }, 5000);
+  bye(end || line() || 'nothing is shown');
+})();
+JS
+)" "nothing is shown"
+}
+t_vdlu_page_opened_idle_boot_diffing() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_idle_diffing done none done-offline none-offline
+}
 # "Update now" pressed beside such a boot run gets its answer; cancelled again, nothing is started
 upd_now_beside_idle() {
     upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
@@ -12454,7 +12476,7 @@ t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost 
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
-t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
+t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
 t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
