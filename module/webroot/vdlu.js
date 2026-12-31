@@ -95,7 +95,7 @@
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
   var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
-  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
+  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, followed = null, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
   // queue), so every call has a deadline. The long jobs run detached: 60 s only covers a stuck bridge.
@@ -342,7 +342,7 @@
   }
 
   // ---- update cycle ------------------------------------------------------------------------------
-  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } pollGen++; ticking = false; baseRaw = null; }   // a new generation: whatever is still in flight is void
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } pollGen++; ticking = false; baseRaw = null; followed = null; }   // a new generation: whatever is still in flight is void
 
   function finishDone(j) {
     stopPoll(); running = false; cancelRequested = false; clearCheck();
@@ -440,6 +440,7 @@
       return engineRunning().then(function (alive) { 
         if (!live() || alive) return;
         var base = baseRaw; baseRaw = null;
+        if (followed && (!goneRaw || goneRaw === base)) return endQuietly();
         var last = goneRaw ? parseJournal(lastRaw = goneRaw) : j;   // gone: its last write may have landed after this read
         return (last && last.state === 'DONE' && lastRaw === base) ? (stopPoll(), explainDiff('busy')) : onJournal(last, live);   // an untouched old DONE is not this run's success
       });
@@ -452,11 +453,12 @@
       return engineRunning().then(function (alive) {
         if (!live()) return;
         if (alive) { emptyTicks = 0; return; }              // slow, not dead
+        if (followed) return endQuietly();
         if (lastJournal) { stopPoll(); return explainDiff(); }
         noAnswer();
       });
     }
-    emptyTicks = 0; lastJournal = j;
+    emptyTicks = 0; lastJournal = j; followed = null;
 
     if (j.state === 'ERROR' || j.error) { finishError(j); return; }
     if (j.state === 'DEFERRED') { finishDeferred(j); return; }
@@ -484,6 +486,13 @@
     renderToast(j, { buttons: progressButtons() });
   }
 
+  // The page was opened while a run of the boot had not written anything yet, and that run found nothing to do (it leaves
+  // no journal then): nobody asked for it, so the page goes on as if it had been opened a moment later.
+  function endQuietly() {
+    var go = followed;
+    stopPoll(); running = false; cancelRequested = false; hideToast(); toastClosed = false;
+    go();
+  }
   function noAnswer() {
     stopPoll(); running = false; cancelRequested = false;
     renderToast({}, { kind: 'err', line: function () { return '<b>' + esc(T('noResponse')) + '</b> · ' + esc(T('noResponseSub')); }, buttons: [{ id: 'close', cls: 'ghost', on: hideToast }] });
@@ -942,7 +951,9 @@
           if ((ended ? updating : alive) || (goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
             running = true; lastJournal = ended ? null : j;
             if (ended) { baseRaw = j ? raw : null; showStarting(); }
-            startPoll(); return j;
+            startPoll();
+            if (ended) followed = function () { autoOpen(cfg, !!j && j.state === 'DEFERRED'); };
+            return j;
           }
           if (j && !isTerminal(j.state)) offerResume(j, stale, cfg);
           else autoOpen(cfg, !!j && j.state === 'DEFERRED');   // a deferred one is downloaded already (fetch 0) and only waits for a trigger
