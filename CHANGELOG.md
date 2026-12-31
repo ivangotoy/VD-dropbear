@@ -138,6 +138,11 @@ module (`module.prop`) and on GitHub Releases.
   that ends in the moment the page looks is shown as applied, not as an error.
 - **The switch "On reboot" shows what the boot does.** Only `auto_on_reboot=1` starts the updater; with `true` or `yes`
   written by hand the switch was on and no boot looked for updates.
+- **The status and the Action button no longer list an address the server is not listening on** as one it listens on.
+  Action names it as missing, also when the server was already running.
+- **The status no longer says `all-interfaces` when IPv4 and IPv6 are both off**: it names what the server is bound to.
+- **A restart from an SSH session no longer passes that session's variables on to later logins** (`SSH_AUTH_SOCK`,
+  `SSH_ORIGINAL_COMMAND`, `SSH_TTY`, `TERM` and the like). One you set in `EXTRA_ENV` still reaches them.
 
 ## [v1.21] (2026-12-22)
 

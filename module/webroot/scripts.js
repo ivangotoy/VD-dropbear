@@ -166,7 +166,7 @@ function renderStatus(s){
   $("#sAbi").textContent=s.abi||"-"; $("#abiPill").textContent=s.abi||"-";
   $("#sStore").textContent=s.secret_dir||"-";
   $("#sFp").textContent=s.hostkey_fp||t("status_fp_none");
-  $("#sListen").textContent=(run&&s.listen)||"-";   // configured binds, shown while running
+  $("#sListen").textContent=(run&&s.listen)||"-";   // where it listens, shown while running
   $("#sLog").textContent=(!run&&s.last_log)||"-";   // log text: never markup
   $("#sMiss").textContent=s.listen_missing||"-"; $("#sMissRow").hidden=!s.listen_missing;
   $("#verLine").textContent=t("brand_sub")+(s.version?" · "+s.version:"");

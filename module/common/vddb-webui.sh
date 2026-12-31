@@ -146,10 +146,15 @@ case "$1" in
     echo "secret_dir=$(vddb_secret_dir)"
     echo "password_auth=$PASSWORD_AUTH"
     echo "pubkey_auth=$PUBKEY_AUTH"
-    echo "listen_missing=$([ "$_run" = 1 ] && vddb_missing_binds)"
+    # listen: while stopped the configured binds, else without those that are missing (all, when nobody can tell)
+    if [ "$_run" = 1 ]; then
+      _lm="$(vddb_missing_binds)" && _ln="$_lm" || _ln=
+      _ln="$(vddb_listen_summary "$_ln")"
+    else _lm=""; _ln="$(vddb_listen_summary)"; fi
+    echo "listen_missing=$_lm"
     echo "version=$(grep '^version=' "$MODDIR/module.prop" 2>/dev/null | cut -d= -f2)"
-    # the configured binds; Action prints those the daemon runs with (one line: a hand-edited value may hold CR/LF)
-    echo "listen=$(vddb_listen_summary | tr '\r\n' '  ')"
+    # one line: a hand-edited value may hold CR/LF
+    echo "listen=$(printf '%s' "$_ln" | tr '\r\n' '  ')"
     # host-key fingerprint (informational; empty if not generated yet)
     _hk="$(vddb_hostkey_path)"
     if [ -s "$_hk" ]; then

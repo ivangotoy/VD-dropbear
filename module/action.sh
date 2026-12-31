@@ -34,21 +34,26 @@ MODDIR=$(cd "${0%/*}" && pwd)
 vddb_load_config
 
 # Port and binds come from the daemon's own arguments (-p addr:port): the config may have been edited
-# since it was started. The config is the fallback when they cannot be read.
+# since it was started. The config is the fallback when they cannot be read. One the daemon does not hold is named
+# only as missing.
 _report() {
-    _pid="$(vddb_pid)" _ports="" _listen=""
+    _pid="$(vddb_pid)" _ports="" _listen="" _binds=""
     for _f in "${VDDB_ROOT:-}/proc/$_pid/cmdline" "/proc/$_pid/cmdline"; do
-        [ -z "$_listen" ] && [ -r "$_f" ] || continue
-        set -f   # an IPv6 bind holds [ ]
-        for _b in $(tr '\0' '\n' 2>/dev/null < "$_f" | sed -n '/^-p$/{n;p;}'); do
-            _listen="${_listen:+$_listen, }$_b"
-            case ", $_ports, " in *", ${_b##*:}, "*) ;; *) _ports="${_ports:+$_ports, }${_b##*:}" ;; esac
-        done
-        set +f
+        [ -z "$_binds" ] && [ -r "$_f" ] || continue
+        _binds="$(tr '\0' '\n' 2>/dev/null < "$_f" | sed -n '/^-p$/{n;p;}')"
     done
+    _miss="$(LISTEN_ADDRESSES="${_binds:-$LISTEN_ADDRESSES}"; vddb_missing_binds)" || _miss=""
+    set -f   # an IPv6 bind holds [ ]
+    for _b in $_binds; do
+        case ",$_miss," in *",$_b,"*) continue ;; esac
+        _listen="${_listen:+$_listen, }$_b"
+        case ", $_ports, " in *", ${_b##*:}, "*) ;; *) _ports="${_ports:+$_ports, }${_b##*:}" ;; esac
+    done
+    set +f
+    [ -z "$_miss" ] || echo "It could not listen on $_miss: that address is not on the device right now."
     echo "  pid    : $_pid"
     echo "  port   : ${_ports:-$PORT}"
-    echo "  listen : ${_listen:-$(vddb_listen_summary)}"
+    echo "  listen : ${_listen:-$(vddb_listen_summary "$_miss")}"
     echo "  mode   : $([ "$START_IN_BFU" = 1 ] && echo 'BFU (secrets on DE storage)' || echo 'AFU (secrets on CE storage)')"
     # the host-key fingerprint, to compare with the one an SSH client shows at its first connection
     _fp="$("$VDDB_KEYGEN" -y -f "$(vddb_hostkey_path)" 2>/dev/null | grep -i fingerprint | sed 's/^[^:]*: *//')"
@@ -77,7 +82,6 @@ case "$_rc" in
     0|3)
         [ "$_rc" = 3 ] && echo "The new port or addresses could not start: listening on the previous ones again."
         echo "VD Dropbear is running."
-        [ -z "$VDDB_MISSING" ] || echo "It could not listen on $VDDB_MISSING: that address is not on the device right now."
         _report
         exit 0 ;;
 esac

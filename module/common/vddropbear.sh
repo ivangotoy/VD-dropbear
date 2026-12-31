@@ -330,6 +330,8 @@ vddb_unset_dropped_env() {
 vddb_export_env() {
     _sdir="$(vddb_secret_dir)"
     vddb_unset_dropped_env
+    # the server sets these for one session only: those of the session that starts it must not reach later logins (-e)
+    unset TERM DISPLAY SSH_TTY SSH_CONNECTION SSH_CLIENT SSH_ORIGINAL_COMMAND SSH_PUBKEYINFO SSH_AUTH_SOCK
     export HOME="${HOME_DIR:-$MODDIR}"
     # Session HOME + starting dir come from DROPBEAR_HOME (dropbear patch 0004): an
     # absolute HOME_DIR overrides root's passwd home (/); blank keeps /. Absolute only.
@@ -491,7 +493,8 @@ _vddb_kill() {
 # The IPv4 addresses of LISTEN_ADDRESSES the listener does not hold, as addr:port. One
 # address can be absent (Wi-Fi down, tethering off) while the rest is up and the daemon
 # runs. An address is served as well when the listener holds 0.0.0.0 on the same port: its own
-# bind fails then, and no restart changes that. IPv6 entries are not checked.
+# bind fails then, and no restart changes that. IPv6 entries are not checked. Returns 1 when no socket of the
+# listener can be read (/proc/net): the list then says nothing.
 vddb_missing_binds() {
     _p="$(vddb_pid)"; [ -n "$_p" ] || return 0
     _held=" $(_vddb_held "$_p" | tr '\n' ' ')"
@@ -505,6 +508,7 @@ vddb_missing_binds() {
         _miss="$_miss${_miss:+,}$_ba:$_bp"
     done
     echo "$_miss"
+    [ "$_held" != " " ]
 }
 # True when one of those addresses is on the device now, so a restart can bind it.
 _vddb_addr_present() { # addr:port,addr:port
@@ -678,17 +682,28 @@ vddb_drop_secrets() {
     return 0
 }
 
-# A short human summary of where the daemon listens, for logs and the manager.
-vddb_listen_summary() {
-    _ls=""
-    if [ "$LISTEN_ALL" = "1" ]; then
+# A short human summary of where the daemon listens, for logs and the manager. Without an argument: what the config
+# names. With one, for a daemon that runs: only what vddb_build_args binds, without the addresses in the argument
+# (those of vddb_missing_binds); empty when none is left.
+vddb_listen_summary() { # [addr:port,addr:port]
+    _ls="" _la="$LISTEN_ADDRESSES"
+    if [ -n "${1:-}" ]; then
+        _la=""; set -f   # an IPv6 bind holds [ ]
+        for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
+            case ",$1," in *",$_b,"*|*",$_b:$PORT,"*) ;; *) _la="${_la:+$_la,}$_b" ;; esac
+        done
+        set +f
+    fi
+    if [ "$#" -gt 0 ] && [ "$LISTEN_IPV4" != "1" ] && [ "$LISTEN_IPV6" != "1" ]; then
+        :
+    elif [ "$LISTEN_ALL" = "1" ]; then
         _ls="all-interfaces"
     elif [ "$LISTEN_LOOPBACK" = "1" ]; then
         _ls="loopback"
     fi
-    [ -n "$LISTEN_ADDRESSES" ] && _ls="${_ls:+$_ls,}$LISTEN_ADDRESSES"
-    [ -n "$_ls" ] || _ls="loopback"
-    printf '%s port %s' "$_ls" "$PORT"
+    [ -n "$_la" ] && _ls="${_ls:+$_ls,}$_la"
+    [ -n "$_ls" ] || [ -n "$LISTEN_ADDRESSES" ] || _ls="loopback"
+    [ -z "$_ls" ] || printf '%s port %s' "$_ls" "$PORT"
 }
 
 # --- freezer isolation -----------------------------------------------------
@@ -762,7 +777,7 @@ vddb_spawn() {
     set +f
     # The whole command line is fixed before the environment is touched.
     ( vddb_export_env; exec "$@" ) </dev/null >>"$VDDB_LOG" 2>&1 &
-    vddb_log "spawned daemon (port $PORT, listen $(vddb_listen_summary), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU))"
+    vddb_log "spawned daemon (port $PORT, listen $(vddb_listen_summary ""), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU))"
 }
 
 # Expose the bundled file-transfer tools at a stable, ABI-correct path so the SFTP
