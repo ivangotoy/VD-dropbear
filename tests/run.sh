@@ -7063,6 +7063,624 @@ const old = ["err_number", "err_tries", "pw_hint_max", "status_last_log", "statu
 console.log(L.length + " languages" + L.map(f => { const x = t(f); return en.filter(k => !x[k] && !old.includes(k)).map(k => " " + f + ":" + k).join(""); }).join(""));' "$MOD/webroot/lang")" "22 languages"
 }
 
+# --- the release against a forge that fails ---------------------------------------
+# forge_run <name>: release_run with the real curl and the real git against a forge on the loopback, so what
+# fails is an answer or a connection, however the step asks. The forge starts without a release, or with those in
+# $W/releases.json (forge_notes, forge_keep), creates the tag when a draft is published, shows a draft and takes
+# a push only with the token, and serves the repo with git http-backend. FAULTS, one per line, the first that
+# fits is used up:
+#   <when> <skip> <count> <kind> <method> <regex on the path>
+# when: any, or public = once the release is published; skip: so many fitting requests are answered well first;
+# count: a number or all. Kinds: 404, 502, 503 (an error page, nothing done), old (update.json as it was before),
+# othertag (another commit), cut (half of the right answer, then the connection ends), reset (done, but the
+# connection is reset without an answer), hang (no answer at all), down (done and answered, then the next
+# connection is refused: the forge listens again half a second after that try), resetdown (reset, then down).
+# With a hang in FAULTS curl and git wait 1 s instead of their own bound once the release is public;
+# forge_seconds counts the real bounds. sleep is cut to 0.6 s and noted.
+# Leaves $F/http: "<method> <path> <kind or status> <curl's --max-time, - for git>" for each request.
+# Fails when a token is in an argv, in a child's environment or in the log, or a temp file is left.
+# 77 without what release_setup needs, curl and git http-backend.
+forge_setup() {
+    command -v curl >/dev/null 2>&1 && [ -x "$(git --exec-path 2>/dev/null)/git-http-backend" ] || return 77
+    release_setup || return $?
+    cat > "$W/forge.py" <<'PY'
+import http.server, json, os, re, socket, struct, subprocess, sys, threading, time
+F, ROOT, TOKEN = sys.argv[1:4]
+GITDIR, STATE = ROOT + "/owner/repo.git", F + "/releases.json"
+API, lock, up = "/api/v1/repos/owner/repo", threading.RLock(), threading.Event()
+rels = json.load(open(STATE)) if os.path.exists(STATE) else []
+faults = [l.strip().split(None, 5) for l in open(F + "/faults") if l.strip()]
+for f in faults:
+    f[1] = int(f[1]); f[2] = 10**9 if f[2] == "all" else int(f[2])
+
+def git(*a):
+    return subprocess.run(["git", "--git-dir=" + GITDIR, *a], capture_output=True)
+
+def listen(port=0):
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port)); s.listen(64)
+    return s
+
+def down():
+    global sock
+    if os.path.exists(F + "/tried"):
+        os.remove(F + "/tried")
+    up.clear(); sock.shutdown(socket.SHUT_RDWR); sock.close()
+    def back():
+        global sock
+        end = time.time() + 20
+        while not os.path.exists(F + "/tried") and time.time() < end:
+            time.sleep(0.02)
+        time.sleep(0.5); sock = listen(PORT); up.set()
+    threading.Thread(target=back, daemon=True).start()
+
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def body(self):
+        if "chunked" in self.headers.get("Transfer-Encoding", ""):
+            b = b""
+            while True:
+                n = int(self.rfile.readline().split(b";")[0], 16)
+                b += self.rfile.read(n); self.rfile.readline()
+                if n == 0:
+                    return b
+        return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+    def fault(self):
+        for f in faults:
+            if f[0] == "public" and not os.path.exists(F + "/public") or f[2] < 1:
+                continue
+            if f[4] != self.command or not re.search(f[5], self.path):
+                continue
+            if f[1] > 0:
+                f[1] -= 1
+                return None
+            f[2] -= 1
+            return f[3]
+    def answer(self, kind, body):
+        """(status, headers, body) of a forge that is well; kind only for a wrong value"""
+        m, (p, _, q) = self.command, self.path.partition("?")
+        js = lambda c, v: (c, {"Content-Type": "application/json"}, json.dumps(v).encode() + b"\n")
+        gone = js(404, {"message": "The target couldn't be found."})
+        auth = self.headers.get("Authorization") == "token " + TOKEN
+        if p.startswith("/owner/repo.git/"):
+            env = {"PATH": os.environ["PATH"], "GIT_PROJECT_ROOT": ROOT, "GIT_HTTP_EXPORT_ALL": "1", "PATH_INFO": p, "QUERY_STRING": q,
+                   "REQUEST_METHOD": m, "CONTENT_TYPE": self.headers.get("Content-Type", ""), "CONTENT_LENGTH": str(len(body)),
+                   "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", ""), "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""),
+                   "REMOTE_ADDR": "127.0.0.1"}
+            if auth:
+                env["REMOTE_USER"] = "owner"
+            head, _, out = subprocess.run(["git", "http-backend"], input=body, capture_output=True, env=env).stdout.partition(b"\r\n\r\n")
+            h = dict(l.split(": ", 1) for l in head.decode().split("\r\n") if l)
+            return int(h.pop("Status", "200").split()[0]), h, out
+        if p.startswith(API):
+            p = p[len(API):]
+            if m != "GET" and not auth:
+                return js(401, {"message": "token is required"})
+            if p == "/releases" and m == "POST":
+                r = json.loads(body); r.update(id=len(rels) + 7, assets={}); rels.append(r)
+                return js(201, {"id": r["id"], "draft": r["draft"], "tag_name": r["tag_name"]})
+            if p == "/releases":
+                n = int((re.search(r"limit=(\d+)", q) or [0, 30])[1])
+                return js(200, [{k: r[k] for k in ("id", "tag_name", "draft", "body")} for r in reversed(rels) if auth or not r["draft"]
+                                if not ("draft=false" in q and r["draft"])][:n])
+            g = re.fullmatch(r"/tags/([^/]+)", p)
+            if g:
+                sha = git("rev-parse", "-q", "--verify", "refs/tags/" + g[1] + "^{commit}").stdout.decode().strip()
+                if kind == "othertag":
+                    sha = "f" * 40
+                return js(200, {"name": g[1], "commit": {"sha": sha}}) if sha else gone
+            g = re.fullmatch(r"/releases/tags/([^/]+)", p)
+            r = next((r for r in rels if (g and r["tag_name"] == g[1]) or re.match("/releases/%s(/|$)" % r["id"], p)), None)
+            if r is None or (r["draft"] and not auth):
+                return gone
+            if "/assets" in p and m == "POST":
+                name = re.search(r"name=([^&]+)", q)[1]
+                bound = b"--" + re.search(r"boundary=(\S+)", self.headers["Content-Type"])[1].encode()
+                data = body.split(bound)[1].split(b"\r\n\r\n", 1)[1][:-2]
+                open(F + "/asset.zip", "wb").write(data); r["assets"]["9"] = name
+                return js(201, {"id": 9, "name": name})
+            if "/assets/" in p:
+                return js(200, {"id": 9, "browser_download_url": "http://127.0.0.1:%d/attachments/9" % PORT})
+            if m == "DELETE":
+                rels.remove(r)
+                return 204, {}, b""
+            if m == "PATCH":
+                r.update(json.loads(body))
+                if not r["draft"]:
+                    git("update-ref", "refs/tags/" + r["tag_name"], r["target_commitish"]); open(F + "/public", "w").close()
+            return js(200, {"id": r["id"], "draft": r["draft"], "tag_name": r["tag_name"]})
+        g = re.fullmatch(r"/owner/repo/releases/download/([^/]+)/([^/]+)", p)
+        if p == "/attachments/9" or g and any(r["tag_name"] == g[1] and not r["draft"] and g[2] in r["assets"].values() for r in rels):
+            return 200, {"Content-Type": "application/zip"}, open(F + "/asset.zip", "rb").read()
+        g = re.fullmatch(r"/owner/repo/raw/branch/main/(.+)", p)
+        if g:
+            r = git("show", ("main~1:" if kind == "old" else "main:") + g[1])
+            if kind == "old" and r.returncode:
+                return 200, {}, b'{"versionCode": 1}\n'
+            if r.returncode == 0:
+                return 200, {}, r.stdout
+        return gone
+    def do(self):
+        body = self.body()
+        bound = self.headers.get("X-Bound", "-")
+        with lock:
+            k = self.fault()
+            if k in ("404", "502", "503"):
+                st, h, out = int(k), {"Content-Type": "text/html"}, b"<html><body><h1>%s</h1></body></html>\n" % k.encode()
+            elif k != "hang":
+                st, h, out = self.answer(k, body)
+                json.dump(rels, open(STATE + ".new", "w")); os.replace(STATE + ".new", STATE)
+            with open(F + "/http", "a") as f:
+                f.write("%s %s %s %s\n" % (self.command, self.path, k or st, bound))
+            if k in ("down", "resetdown"):
+                down()
+        self.close_connection = True
+        if k == "hang":
+            self.connection.settimeout(5)
+            try: self.connection.recv(1)
+            except OSError: pass
+            return
+        if k in ("reset", "resetdown"):
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            return
+        self.send_response(st)
+        for n, v in h.items():
+            self.send_header(n, v)
+        if st != 204:
+            self.send_header("Content-Length", str(len(out)))
+        self.send_header("Connection", "close"); self.end_headers()
+        self.wfile.write(out[:len(out) // 2] if k == "cut" else out)
+    do_GET = do_POST = do_PATCH = do_DELETE = do_PUT = do_HEAD = do
+
+def serve(c, a):
+    try: H(c, a, None)
+    except OSError: pass
+    finally: c.close()
+
+def watch():   # an interrupted suite removes its folder: end with it
+    while os.path.isdir(F):
+        time.sleep(1)
+    os._exit(0)
+
+sock = listen(); PORT = sock.getsockname()[1]; up.set()
+threading.Thread(target=watch, daemon=True).start()
+with open(F + "/port.new", "w") as f:
+    f.write(str(PORT))
+os.replace(F + "/port.new", F + "/port")
+while True:
+    up.wait()
+    try: c, a = sock.accept()
+    except OSError:
+        time.sleep(0.01); continue
+    threading.Thread(target=serve, args=(c, a), daemon=True).start()
+PY
+}
+forge_run() {
+    _fb=$W/$1/fbin _fs=$W/$1/forge-state _hang=0
+    mkdir -p "$_fb" "$_fs"; printf '%s\n' "${FAULTS:-}" > "$_fs/faults"; : > "$_fs/http"
+    [ ! -f "$W/releases.json" ] || mv "$W/releases.json" "$_fs/"
+    case "${FAULTS:-}" in *hang*) _hang=1 ;; esac
+    cat > "$_fb/curl" <<EOF
+#!/bin/sh
+printf 'curl %s\\n' "\$*" >> "$_fs/argv"
+env | grep -qF -e "$RTOKEN" -e "$ATOKEN" && echo curl >> "$_fs/envleak"
+b=none p="" i=\$#
+while [ "\$i" -gt 0 ]; do
+    a=\$1; shift; i=\$((i - 1))
+    case "\$p" in -m|--max-time) b=\$a; [ $_hang = 0 ] || [ ! -e "$_fs/public" ] || a=1 ;; esac
+    p=\$a; set -- "\$@" "\$a"
+done
+: > "$_fs/tried"
+exec "$(command -v curl)" -q -H "X-Bound: \$b" "\$@"
+EOF
+    cat > "$_fb/git" <<EOF
+#!/bin/sh
+printf 'git %s\\n' "\$*" >> "$_fs/argv"
+case " \$* " in *" fetch "*|*" pull "*|*" clone "*|*" ls-remote "*|*" push "*)
+    : > "$_fs/tried"; echo "\${GIT_HTTP_LOW_SPEED_LIMIT:-0} \${GIT_HTTP_LOW_SPEED_TIME:-0}" >> "$_fs/lowspeed"
+    [ $_hang = 0 ] || [ ! -e "$_fs/public" ] || { GIT_HTTP_LOW_SPEED_TIME=1; export GIT_HTTP_LOW_SPEED_TIME; } ;;
+esac
+exec "$W/$1/bin/git" "\$@"
+EOF
+    cat > "$_fb/sleep" <<EOF
+#!/bin/sh
+echo "sleep \$*" >> "$_fs/sleeps"
+case "\$1" in 0|0.*|.*) exec "$(command -v sleep)" "\$1" ;; esac
+exec "$(command -v sleep)" 0.6
+EOF
+    chmod 755 "$_fb"/*
+    python3 -I "$W/forge.py" "$_fs" "$W/$1/forge" "$RTOKEN" > "$_fs/server.log" 2>&1 & _fp=$!
+    wait_for '[ -s "$_fs/port" ]' || { fail "the forge did not start: $(tail -n 1 "$_fs/server.log")"; return 1; }
+    # bash reads BASH_ENV first: the step finds the forge's address and the commands above, before release_run's
+    printf 'PATH="%s:$PATH" SERVER_URL=http://127.0.0.1:%s; export no_proxy=127.0.0.1 NO_PROXY=127.0.0.1\n' \
+        "$_fb" "$(cat "$_fs/port")" > "$_fs/bashenv"
+    _frc=0; BASH_ENV=$_fs/bashenv release_run "$1" || _frc=1
+    kill "$_fp" 2>/dev/null; wait "$_fp" 2>/dev/null
+    [ "$_frc" = 0 ] || return 1
+    [ ! -s "$_fs/server.log" ] || { fail "($1) the forge stumbled: $(tail -n 1 "$_fs/server.log")"; return 1; }
+    [ ! -s "$_fs/envleak" ] || { fail "($1) a token in the environment of: $(sort -u "$_fs/envleak" | tr '\n' ' ')"; return 1; }
+    grep -qF -e "$RTOKEN" -e "$ATOKEN" "$_fs/argv" "$RD/out.log" && { fail "($1) a token in an argv or in the log"; return 1; }
+    [ -z "$(ls -A "$RD/tmp")" ] || { fail "($1) temp files left (token/key dir)"; return 1; }
+}
+forge_keep() { cp "$F/releases.json" "$W/"; }   # the next forge_run finds the releases of this one
+fgit() { git --git-dir="$RD/forge/owner/repo.git" "$@" 2>/dev/null; }
+# what phones are offered: the versionCode of update.json and of the feed on main
+fvc() { fgit show main:.forgejo/update.json | sed -n 's/.*"versionCode": *\([0-9]*\).*/\1/p'; }
+ffeed() { fgit show main:.forgejo/vdlu-feed/manifest.json | sed -n 's/.*"version":\([0-9]*\),.*/\1/p'; }
+fdelete() { fgit show main:.forgejo/vdlu-feed/manifest.json | sed -n 's/.*"delete":\[\([^]]*\)\].*/\1/p'; }
+flog() { grep -e '^ERROR' -e '^fatal' -e 'Error: ' -e 'failure' -e 'recovery' "$RD/out.log" | tail -n 3 | cut -c1-200 | tr '\n' ' '; }
+# forge_out <label> <versionCode>: the release is public and phones are offered it
+forge_out() {
+    [ "$RR" = 0 ] && [ -e "$F/public" ] && [ "$(fvc)" = "$2" ] && [ "$(ffeed)" = "$2" ] && return 0
+    fail "($1) rc $RR, public: $([ -e "$F/public" ] && echo yes || echo no), expected $2 on main, there: update.json $(fvc), feed $(ffeed): $(flog)"
+}
+# forge_nothing <label>: the run ended with an error and left nothing on the forge: no draft, no tag, no push
+forge_nothing() {
+    [ "$RR" != 0 ] || { fail "($1) exit 0, versionCode $(fvc) went out"; return 1; }
+    [ -z "$(grep '^[A-Z]* /api/' "$F/http" | grep -v '^GET ')" ] && [ -z "$(fgit tag)" ] && ! grep -q 'git-receive-pack' "$F/http" \
+        || { fail "($1) rc $RR, but the forge was written to: $(grep -v '^GET ' "$F/http" | tr '\n' ' ')"; return 1; }
+}
+# forge_once <label>: each POST, PATCH and DELETE of the API reached the forge once at most
+forge_once() {
+    _d=$(grep '^\(POST\|PATCH\|DELETE\|PUT\) /api/' "$F/http" | cut -d' ' -f1,2 | sort | uniq -d)
+    [ -z "$_d" ] || fail "($1) sent more than once: $_d"
+}
+forge_met() { grep -q "$2" "$F/http" || fail "($1) the fault was not met: $2"; }
+# forge_seconds: how long the step would have waited: the pauses, and the bound of every request without an answer
+forge_seconds() {
+    _ls=$(awk '$1 < 1 || $2 < 1 { bad = 1 } $2 > m { m = $2 } END { print bad ? 999999 : m + 0 }' "$F/lowspeed")
+    { cat "$F/sleeps" 2>/dev/null; awk -v g="$_ls" '$3 == "hang" || $3 ~ /^reset/ { print "wait", $4 == "-" ? g : $4 == "none" ? 999999 : $4 }' "$F/http"
+      echo "backoff $(grep -c '^GET ' "$F/http")"; } | awk '{ t += $2 } END { print t + 0 }'
+}
+# forge_way_out <label>: a run that ended after the publish says what is public, how update.json and the feed get
+# in line (the content to commit, or a new dispatch), and never to delete the release
+forge_way_out() {
+    [ "$RR" != 0 ] || { fail "($1) exit 0"; return 1; }
+    [ -e "$F/public" ] || { fail "($1) not published: $(flog)"; return 1; }
+    _l=$(grep -iE 'delete (the |this |that )?(published |public )?(release|tag)' "$RD/out.log" | grep -viE "(not|never|n't) delete")
+    [ -z "$_l" ] || { fail "($1) tells to delete a good release: $_l"; return 1; }
+    grep -qi 'publi[cs]' "$RD/out.log" || { fail "($1) does not say what is public: $(flog)"; return 1; }
+    grep -qF "\"versionCode\": $RVC" "$RD/out.log" && grep -qi -e '\.forgejo/vdlu-feed' -e 'dispatch' "$RD/out.log" \
+        || { fail "($1) names no way to bring update.json and the feed in line: $(flog)"; return 1; }
+}
+FETCH='info/refs.service=git-upload-pack' PUSH='info/refs.service=git-receive-pack' ANONZIP='^/owner/repo/releases/download/'
+
+# F15: one fetch of main that fails after the publish (the forge answers 502, refuses or resets the
+# connection, or never answers) is made again: phones are offered the release that is public.
+t_release_fetch_failed_once() {
+    forge_setup || return $?
+    _bad=0
+    for _k in 502 down reset hang; do
+        case "$_k" in down) FAULTS="public 0 1 down GET $ANONZIP" ;; *) FAULTS="public 0 1 $_k GET $FETCH" ;; esac
+        forge_run "f-$_k" || return 1
+        forge_met "$_k" " $_k " || return 1
+        forge_out "$_k" "$RVC" || _bad=1
+    done
+    return $_bad
+}
+# F15: two events at once: another commit lands on main just before the push, or the push lands and its reply is
+# lost, and the fetch after it fails: the other commit stays, and there is one commit for the release, not two.
+t_release_fetch_failed_after_push_refused() {
+    forge_setup || return $?
+    _bad=0
+    for _k in foreign lost; do
+        FAULTS="public 1 1 502 GET $FETCH" PUSH_RACE=$_k forge_run "$_k" || return 1
+        forge_met "$_k" ' 502 ' || return 1
+        forge_out "$_k" "$RVC" || { _bad=1; continue; }
+        expect_eq "$(fgit log --format=%s main | grep -c '^update.json: ')" 1 || _bad=1
+        [ "$_k" = lost ] || expect_eq "$(fgit show main:race.txt)" foreign || _bad=1
+    done
+    return $_bad
+}
+# F15, stays: a push the forge refuses four times goes through at the fifth; refused five times, the run
+# ends with the recovery in the log.
+t_release_push_refused_to_the_limit() {
+    forge_setup || return $?
+    FAULTS="public 0 4 503 GET $PUSH" forge_run four || return 1
+    forge_out four "$RVC" || return 1
+    expect_eq "$(grep -c "$PUSH 503 " "$F/http")" 4 || return 1
+    FAULTS="public 0 5 503 GET $PUSH" forge_run five || return 1
+    forge_way_out five || return 1
+    expect_eq "$(fvc)" ""
+}
+# F15, stays: a fetch that never works again (502), or a repo that is really gone (404), ends the run after a bounded
+# time, for the 404 with no long wait; the log has the recovery; the next dispatch releases one versionCode higher.
+t_release_fetch_never_works() {
+    forge_setup || return $?
+    for _k in 502 404; do
+        FAULTS="public 0 all $_k GET $FETCH" forge_run "never-$_k" || return 1
+        forge_way_out "$_k" || return 1
+        expect_eq "$(fvc)" "" || return 1
+        _w=600; [ "$_k" = 502 ] || _w=60
+        [ "$(forge_seconds)" -le "$_w" ] || { fail "($_k) waited $(forge_seconds) s"; return 1; }
+        forge_keep; FAULTS="" RUN_NO=8 forge_run "again-$_k" || return 1
+        forge_out "again after $_k" "$((RVC + 1))" || return 1
+    done
+}
+
+# F16: the first read after the publish (the tag) meets one 503 with its page, a refused connection, an
+# answer cut in the middle, a reset or no answer: it is read again, and nothing of the failed answer is taken.
+t_release_read_failed_once() {
+    forge_setup || return $?
+    _bad=0
+    for _k in 503 down cut reset hang; do
+        case "$_k" in down) FAULTS='any 0 1 down PATCH /releases/' ;; *) FAULTS="public 0 1 $_k GET /api/.*/tags/" ;; esac
+        forge_run "r-$_k" || return 1
+        forge_met "$_k" " $_k " || return 1
+        forge_out "$_k" "$RVC" && forge_once "$_k" || _bad=1
+    done
+    return $_bad
+}
+# F16: two events at once: the forge publishes, the reply is lost, and the read that clears it up fails once.
+t_release_publish_reply_lost_read_failed() {
+    forge_setup || return $?
+    _bad=0
+    for _k in 503 down cut; do
+        FAULTS='any 0 1 resetdown PATCH /releases/'
+        [ "$_k" = down ] || FAULTS="any 0 1 reset PATCH /releases/
+public 0 1 $_k GET /api/.*/releases/"
+        forge_run "l-$_k" || return 1
+        forge_met "$_k" "$_k " || return 1
+        grep -q '^DELETE ' "$F/http" && { fail "($_k) the published release was deleted"; return 1; }
+        forge_out "$_k" "$RVC" && forge_once "$_k" || _bad=1
+    done
+    return $_bad
+}
+# F16: the forge answers 503 for good once the release is public: to the read of the tag, to the download without
+# a token, or to all of the API after a lost publish reply. The release is good: the log never tells to delete it.
+t_release_good_release_not_condemned() {
+    forge_setup || return $?
+    _bad=0
+    for _k in tag download reply; do
+        case "$_k" in
+            tag) FAULTS='public 0 all 503 GET /api/' ;;
+            download) FAULTS="public 0 all 503 GET $ANONZIP" ;;
+            reply) FAULTS='any 0 1 reset PATCH /releases/
+public 0 all 503 GET /api/' ;;
+        esac
+        forge_run "g-$_k" || return 1
+        grep -q '^DELETE ' "$F/http" && { fail "($_k) the published release was deleted"; return 1; }
+        forge_way_out "$_k" || _bad=1
+    done
+    return $_bad
+}
+# F16, stays: a tag that is really missing (404) or is at another commit ends the run with no long wait and
+# with main as it was.
+t_release_tag_really_wrong() {
+    forge_setup || return $?
+    for _k in 404 othertag; do
+        FAULTS="public 0 all $_k GET /api/.*/tags/" forge_run "$_k" || return 1
+        forge_met "$_k" " $_k " || return 1
+        [ "$RR" != 0 ] || { fail "($_k) exit 0"; return 1; }
+        expect_eq "$(fvc)$(fgit log --format=%s main)" seed || return 1
+        [ "$(forge_seconds)" -le 60 ] || { fail "($_k) waited $(forge_seconds) s"; return 1; }
+        forge_once "$_k" || return 1
+    done
+}
+# F16, stays: a POST, PATCH or DELETE that fails, or whose reply is lost, is never sent again; a draft goes only
+# after the forge has said that it is one.
+t_release_writes_sent_once() {
+    forge_setup || return $?
+    for _k in '503 POST /releases$' 'reset POST /releases$' 'reset POST /assets' '503 PATCH /releases/' 'hold PATCH /releases/'; do
+        FAULTS="any 0 all $_k
+any 0 all 503 DELETE /releases/"
+        # hold: the publish is refused and the state of the release cannot be read
+        case "$_k" in hold*) FAULTS='any 0 all 503 PATCH /releases/
+any 0 all 503 GET /api/.*/releases/[0-9]*$' ;; esac
+        forge_run "w-$(printf '%s' "$_k" | tr -cd 'a-zA-Z0-9')" || return 1
+        [ "$RR" != 0 ] && [ ! -e "$F/public" ] || { fail "($_k) rc $RR, or public"; return 1; }
+        forge_once "$_k" || return 1
+        case "$_k" in
+            *' /releases$'|hold*) _w=0 ;;
+            *) _w=1 ;;
+        esac
+        expect_eq "$(grep -c '^DELETE ' "$F/http")" "$_w" || { fail "($_k) DELETE requests"; return 1; }
+        expect_eq "$(fgit log --format=%s main)" seed || return 1
+    done
+}
+# F16, stays: the reads that already wait for a late value: the download without a token and update.json fail
+# four times, each time in another way, and are right at the fifth.
+t_release_late_answers() {
+    forge_setup || return $?
+    _u='^/owner/repo/raw/branch/main/'
+    FAULTS="public 0 1 503 GET $ANONZIP
+public 0 1 cut GET $ANONZIP
+public 0 1 reset GET $ANONZIP
+public 0 1 404 GET $ANONZIP
+public 0 1 503 GET $_u
+public 0 1 cut GET $_u
+public 0 2 old GET $_u" forge_run late || return 1
+    forge_out late "$RVC" || return 1
+    expect_eq "$(grep -c "$_u\|^GET /owner/repo/raw/" "$F/http")" 5
+}
+# F16, stays: a forge that answers nothing at all once the release is public (after a good or a lost publish
+# reply, or only to git): the step ends by itself within half of the job's timeout-minutes; a JSON read is
+# bounded by 60 s, a write and a zip transfer by 600 s.
+t_release_dead_forge_ends_in_time() {
+    forge_setup || return $?
+    _tm=$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$REPO/.forgejo/workflows/module-release.yml")
+    for _k in all reply git; do
+        case "$_k" in
+            all) FAULTS='public 0 all hang GET /' ;;
+            reply) FAULTS='any 0 1 reset PATCH /releases/
+public 0 all hang GET /' ;;
+            git) FAULTS='public 0 all hang GET /owner/repo.git/' ;;
+        esac
+        forge_run "h-$_k" || return 1
+        forge_met "$_k" ' hang ' || return 1
+        [ "$RR" != 0 ] || { fail "($_k) exit 0"; return 1; }
+        [ "$(forge_seconds)" -le $((_tm * 30)) ] || { fail "($_k) $(forge_seconds) s of $((_tm * 60))"; return 1; }
+        _l=$(awk '$2 ~ /^\/api\// && (($1 == "GET" && ($4 == "none" || $4 > 60)) || ($1 != "GET" && $4 != 600))' "$F/http")
+        [ -z "$_l" ] || { fail "($_k) time bounds: $_l"; return 1; }
+        forge_once "$_k" || return 1
+    done
+}
+
+# forge_notes <text> [text of the release before it]: the forge's newest published release has these notes, byte for byte
+forge_notes() {
+    python3 -I - "$W/releases.json" "$@" <<'PY'
+import json, sys
+json.dump([{"id": i, "tag_name": "v0-ci%d" % i, "draft": False, "assets": {}, "target_commitish": "main", "body": b}
+           for i, b in enumerate(reversed(sys.argv[2:]), 1)], open(sys.argv[1], "w"))
+PY
+}
+# F17: notes edited on the forge's page come back with CR LF line ends (a browser sends a textarea so,
+# https://html.spec.whatwg.org/multipage/form-elements.html#textarea-wrapping-transformation), with text the owner
+# wrote before and after: the number is found, and the next release is one higher.
+t_release_notes_edited() {
+    forge_setup || return $?
+    _num=$((RVC + 3)) _bad=0
+    for _k in before-after first-line mixed; do
+        case "$_k" in
+            before-after) forge_notes "$(printf 'Fixes the start at boot.\r\n\r\nBuilt by module-release #3 from 0123456789ab (fork main).\r\nversionCode %s\r\nsha256 x\r\n\r\nThanks to all testers.\r\n' "$_num")" ;;
+            first-line) forge_notes "$(printf 'versionCode %s\r\nsha256 x\r\n' "$_num")" ;;
+            mixed) forge_notes "$(printf 'Added by hand.\r\nBuilt by module-release #3.\nversionCode %s\r\nsha256 x\nMore text.' "$_num")" ;;
+        esac
+        forge_run "n-$_k" || return 1
+        forge_out "$_k" "$((_num + 1))" || _bad=1
+    done
+    return $_bad
+}
+# F17: notes that name two different numbers say nothing for sure: the run stops before anything is published,
+# whichever comes first and whatever the line ends.
+t_release_notes_two_numbers() {
+    forge_setup || return $?
+    _bad=0
+    for _k in low-first high-first crlf; do
+        case "$_k" in
+            low-first) forge_notes "$(printf 'versionCode %s\nsha256 x\nversionCode %s\n' "$((RVC + 3))" "$((RVC + 9))")" ;;
+            high-first) forge_notes "$(printf 'versionCode %s\nsha256 x\nversionCode %s\n' "$((RVC + 9))" "$((RVC + 3))")" ;;
+            crlf) forge_notes "$(printf 'versionCode %s\r\nsha256 x\r\nversionCode %s\r\n' "$((RVC + 3))" "$((RVC + 9))")" ;;
+        esac
+        forge_run "t-$_k" || return 1
+        forge_nothing "$_k" || _bad=1
+    done
+    return $_bad
+}
+# F17, stays: notes without a number stop the run before anything is published, also when they were edited, and
+# also when the release before has one.
+t_release_notes_no_number() {
+    forge_setup || return $?
+    _i=0
+    for _line in '' 'versionCode' 'versionCode soon' 'see the changelog'; do
+        _i=$((_i + 1))
+        forge_notes "$(printf 'Edited.\r\n%s\r\nsha256 x\r\n' "$_line")" "versionCode $RVC"
+        forge_run "z$_i" || return 1
+        forge_nothing "[$_line]" || return 1
+        grep '^ERROR' "$RD/out.log" | grep -q versionCode || { fail "[$_line] $(flog)"; return 1; }
+    done
+}
+# F17, stays: the same number twice is one number, and one on the last line without a line end counts.
+t_release_notes_same_number() {
+    forge_setup || return $?
+    forge_notes "$(printf 'versionCode %s\nsha256 x\nversionCode %s' "$((RVC + 3))" "$((RVC + 3))")"
+    forge_run twice || return 1
+    forge_out twice "$((RVC + 4))" || return 1
+    forge_notes "$(printf 'Added by hand.\r\nversionCode %s' "$((RVC + 3))")"
+    forge_run last || return 1
+    forge_out last "$((RVC + 4))"
+}
+# F17, stays: the versionCode never goes down or repeats: the notes one below, at and one above the number of
+# update.json on main, which is the one the build has too.
+t_release_notes_number_limits() {
+    forge_setup || return $?
+    _m=$RVC
+    for _k in -1 0 1; do
+        forge_notes "$(printf 'Built by module-release #3.\nversionCode %s\nsha256 x' "$((_m + _k))")"
+        SEED_UPDATE_JSON="{\"version\": \"v0-ci3\", \"versionCode\": $_m}" forge_run "m$_k" || return 1
+        [ "$_k" = 1 ] && _w=$((_m + 2)) || _w=$((_m + 1))
+        forge_out "notes at $_k" "$_w" || return 1
+    done
+}
+
+# forge_feed <dir> "<files>" "<delete[]>": a feed as main holds it, its manifest naming these paths
+forge_feed() {
+    rm -rf "$1"; mkdir -p "$1/.forgejo/vdlu-feed"
+    python3 -I - "$1/.forgejo/vdlu-feed/manifest.json" "$2" "$3" <<'PY'
+import json, sys
+json.dump({"schema": 1, "module": "vddropbear", "version": 1, "files": [{"path": p, "sha256": "0" * 64, "size": 1, "mode": "0644", "enc": "raw", "class": "live"}
+           for p in sys.argv[2].split()], "delete": sys.argv[3].split()}, open(sys.argv[1], "w"))
+PY
+}
+forge_build() { BUILD_EDIT=$1 VDLU_TEST_KEY=test-2026 build_zip "$W/out"; }
+# forge_kind <label> <path>: the run stopped before it published anything, and the error names the path and asks for another name
+forge_kind() {
+    forge_nothing "$1" || return 1
+    grep -F "$2" "$RD/out.log" | grep -qi 'name' || fail "($1) no line names $2 and asks for another name: $(flog)"
+}
+# F18: main's feed has webroot/help as a file, the release has it as a folder (one or two levels down): it stops
+# before anything is published. The folder under another name goes out with the versionCode the first try had.
+t_release_file_to_folder_stops() {
+    forge_setup || return $?
+    _bad=0; forge_feed "$W/s" 'action.sh webroot/help' ''
+    for _p in webroot/help webroot/help/en; do
+        forge_build "mkdir -p $_p; echo page > $_p/index.html" || return 1
+        SEED_DIR=$W/s forge_run "k-$(basename "$_p")" || return 1
+        forge_kind "$_p/index.html" webroot/help || _bad=1
+    done
+    forge_build 'mkdir webroot/guide; echo page > webroot/guide/index.html' || return 1
+    SEED_DIR=$W/s forge_run renamed || return 1
+    forge_out renamed "$RVC" && expect_eq "$(fdelete)" '"webroot/help"' || _bad=1
+    return $_bad
+}
+# F18: the other way round: webroot/help is a folder in main's feed and a file in the release.
+t_release_folder_to_file_stops() {
+    forge_setup || return $?
+    _bad=0; forge_build 'echo help > webroot/help' || return 1
+    for _p in webroot/help/index.html webroot/help/en/index.html; do
+        forge_feed "$W/s" "action.sh $_p" ''
+        SEED_DIR=$W/s forge_run "k-$(echo "$_p" | tr / -)" || return 1
+        forge_kind "$_p" webroot/help || _bad=1
+    done
+    return $_bad
+}
+# F19: the path was deleted by an earlier release (delete[] of the feed) and comes back as the other kind: a phone
+# would delete the new folder. The feed that counts is the one on main's tip, also when main moved after the dispatch.
+t_release_deleted_path_other_kind_stops() {
+    forge_setup || return $?
+    _bad=0; forge_build 'mkdir webroot/help; echo page > webroot/help/index.html' || return 1
+    forge_feed "$W/s" action.sh 'common/old.txt webroot/help'
+    SEED_DIR=$W/s forge_run back-as-folder || return 1
+    forge_kind back-as-folder webroot/help || _bad=1
+    forge_feed "$W/s0" action.sh ''
+    SEED_DIR=$W/s0 MAIN_AHEAD=$W/s forge_run tip || return 1
+    forge_kind tip webroot/help || _bad=1
+    forge_build 'echo help > webroot/help' || return 1
+    forge_feed "$W/s" action.sh 'webroot/help/en/index.html'
+    SEED_DIR=$W/s forge_run back-as-file || return 1
+    forge_kind back-as-file webroot/help || _bad=1
+    return $_bad
+}
+# F18, stays: names that only begin alike are no change of kind, whichever is the earlier one, in files and in delete[].
+t_release_alike_names_go_out() {
+    forge_setup || return $?
+    forge_build 'echo help > webroot/help' || return 1
+    forge_feed "$W/s" 'action.sh webroot/help.html webroot/helpers/x webroot/help-en/index.html' 'help/index.html webroot/hel/p webroot/help2/x'
+    SEED_DIR=$W/s forge_run file || return 1
+    forge_out file "$RVC" || return 1
+    expect_eq "$(fdelete)" '"help/index.html","webroot/hel/p","webroot/help-en/index.html","webroot/help.html","webroot/help2/x","webroot/helpers/x"' || return 1
+    forge_build 'echo page > webroot/help.html; mkdir webroot/helpers; echo x > webroot/helpers/x' || return 1
+    forge_feed "$W/s" 'action.sh webroot/help' 'webroot/helper'
+    SEED_DIR=$W/s forge_run folder || return 1
+    forge_out folder "$RVC" || return 1
+    expect_eq "$(fdelete)" '"webroot/help","webroot/helper"'
+}
+# F18 and F19, stay: a deleted file that comes back as a file leaves delete[]; a folder gains, loses or loses all of its
+# files; the rest of delete[] is carried on; the first release without a feed goes out with an empty one.
+t_release_delete_list_kept() {
+    forge_setup || return $?
+    forge_build 'echo back > common/back.txt; mkdir webroot/guide; echo new > webroot/guide/new.html; echo kept > webroot/guide/kept.html' || return 1
+    forge_run first || return 1
+    forge_out first "$RVC" || return 1
+    expect_eq "$(fdelete)" '' || return 1
+    forge_feed "$W/s" 'action.sh common/gone.txt extras/a extras/b/c webroot/guide/kept.html webroot/guide/old.html' \
+        'common/back.txt common/long-gone.txt webroot/guide/older.html'
+    SEED_DIR=$W/s forge_run next || return 1
+    forge_out next "$RVC" || return 1
+    expect_eq "$(fdelete)" '"common/gone.txt","common/long-gone.txt","extras/a","extras/b/c","webroot/guide/old.html","webroot/guide/older.html"'
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -7075,7 +7693,8 @@ t_change_waits_and_reads_again t_two_changes_same_moment t_change_beside_store_s
 t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_leading_zero_boot t_port_leading_zero_addresses t_port_edges_as_before
 t_vdlu_way_back_cut_copy t_vdlu_swap_back_cut_copy t_vdlu_way_back_from_cut_save t_vdlu_way_back_full_disk
 t_vdlu_way_back_power_any_step t_vdlu_way_back_as_saved t_vdlu_way_back_label t_vdlu_swap_damaged_full_disk t_vdlu_way_back_and_cancel
-t_webui_page_save_keeps_hand_edit t_webui_page_save_untouched_form t_webui_page_save_after_repaint t_webui_page_save_pair_hand_edit t_webui_page_save_one_refused t_webui_page_bfu_moves_secrets t_webui_page_save_never_read t_webui_page_typed_kept t_webui_page_save_rolled_back t_webui_page_multiline_kept t_webui_page_multiline_setting_lines t_webui_config_all_keys t_webui_page_special_characters t_webui_page_pasted_lines t_webui_page_percent_listen t_webui_page_percent_log t_webui_page_percent_save t_webui_page_percent_updater_source t_webui_page_percent_plain t_webui_page_percent_lists t_webui_page_listen_missing t_webui_status_root_shell t_webui_page_texts_in_every_language"
+t_webui_page_save_keeps_hand_edit t_webui_page_save_untouched_form t_webui_page_save_after_repaint t_webui_page_save_pair_hand_edit t_webui_page_save_one_refused t_webui_page_bfu_moves_secrets t_webui_page_save_never_read t_webui_page_typed_kept t_webui_page_save_rolled_back t_webui_page_multiline_kept t_webui_page_multiline_setting_lines t_webui_config_all_keys t_webui_page_special_characters t_webui_page_pasted_lines t_webui_page_percent_listen t_webui_page_percent_log t_webui_page_percent_save t_webui_page_percent_updater_source t_webui_page_percent_plain t_webui_page_percent_lists t_webui_page_listen_missing t_webui_status_root_shell t_webui_page_texts_in_every_language
+t_release_fetch_failed_once t_release_fetch_failed_after_push_refused t_release_push_refused_to_the_limit t_release_fetch_never_works t_release_read_failed_once t_release_publish_reply_lost_read_failed t_release_good_release_not_condemned t_release_tag_really_wrong t_release_writes_sent_once t_release_late_answers t_release_dead_forge_ends_in_time t_release_notes_edited t_release_notes_two_numbers t_release_notes_no_number t_release_notes_same_number t_release_notes_number_limits t_release_file_to_folder_stops t_release_folder_to_file_stops t_release_deleted_path_other_kind_stops t_release_alike_names_go_out t_release_delete_list_kept"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
