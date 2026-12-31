@@ -194,16 +194,14 @@ birkaç libc işlevini yanlış algılar. Betik düzeltmeyi kodlar, kayıt için
    `getpwent()`/`crypt()`'i koşulsuz çağırır (bionic'te ikisi de yok) ve `getrrsetbyname.c`, bionic'in
    açığa çıkarmadığı resolver iç yapılarını kullanır. İkisi de `sftp-server` veya `scp` tarafından
    kullanılmaz.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray`, (1)'deki işlevlerin ayna görüntüsüdür: bionic
-   onu API 28'te *bildirmez*, bu yüzden OpenSSH kendi compat'ını derler, ama **sembol** `libc.a` içinde
-   gerçekten vardır, bu yüzden ikisi bağlama anında çakışır. Yinelemeye izin vermek bionic'inkini alır,
-   ki bu sorun değildir.
+5. **`-Wl,--allow-multiple-definition`.** bionic'te API 28'de `reallocarray` yoktur, bu yüzden
+   OpenSSH kendi compat'ını derler ve onu kullanır. Seçenek yalnızca statik bağlamada önemlidir:
+   **sembol** `libc.a` içinde de vardır ve ikisi çakışırdı.
 6. **`pwcopy()` içinde `pw_gecos`'u NULL'a karşı korumak.** bionic'in `getpwuid()`'i `NULL` bir
-   `pw_gecos` döndürür (Android bir GECOS alanı tutmaz). OpenSSH'in `pwcopy()`'si `pw_passwd`'ı `NULL`'a
-   karşı korur ama `pw_gecos`'u korumaz, bu yüzden `sftp-server`, bir oturum açıldığı anda başlangıçta
-   `xstrdup(NULL)`'a ulaşır ve SIGSEGV verir. (`scp`, eski protokol üzerinden `pwcopy`'yi asla çağırmaz,
-   bu yüzden SFTP çalışmazken o çalışıyordu.) Derleme, `pw_gecos`'u `""`'ye birleştirmek için `pwcopy()`'yi
-   yamalar.
+   `pw_gecos` döndürür (Android bir GECOS alanı tutmaz). Daha eski OpenSSH sürümleri (örneğin
+   10.0p1) bunu korumuyordu, bu yüzden `sftp-server` bir oturum açıldığı anda çöküyordu. Burada
+   kullanılan 10.7p1 bu korumayı kendisi içerir: derleme orada hiçbir şeyi değiştirmez, yalnızca
+   korumanın kaynak kodda bulunduğunu denetler.
 
 Sabitlenmiş sürümler `scripts/build-bundles.sh`'in en üstündedir (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

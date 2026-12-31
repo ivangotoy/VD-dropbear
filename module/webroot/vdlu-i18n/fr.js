@@ -19,7 +19,7 @@ window.VDLU_I18N_FR = {
   checkBtn: 'Rechercher des mises à jour', updateNow: 'Mettre à jour', automation: 'Automatisation',
   onOpen: 'À l\'ouverture de la WebUI', onOpenSub: 'Exécute VDLU en arrière-plan (applique à chaud, prépare la <code>.so</code> pour le redémarrage).',
   onReboot: 'Au redémarrage', onRebootSub: 'Recherche et applique les mises à jour en arrière-plan au démarrage ; une <code>.so</code> ainsi préparée est remplacée au démarrage suivant.',
-  bootRetryEvery: 'Réessai au démarrage toutes les (s)', bootRetryUpTo: 'Réessai au démarrage jusqu\'à (min)', bootRetryHint: 'Si l\'appareil démarre hors ligne, continuer à réessayer la récupération du manifeste. 0 min = désactivé.',
+  bootRetryEvery: 'Réessai au démarrage toutes les (s)', bootRetryUpTo: 'Réessai au démarrage jusqu\'à (min)', bootRetryHint: 'S\'il n\'y a aucun réseau autorisé au démarrage, ou si la connexion est coupée, continuer à réessayer. 0 min = désactivé.',
   source: 'Source', saveSource: 'Enregistrer la source', savedDot: 'Enregistré.',
   netPolicy: 'Réseau', netAny: 'Wi-Fi + mobile', netWifi: 'Wi-Fi uniquement', netMobile: 'Mobile uniquement',
   savedToast: 'enregistré', saveFail: 'échec de l\'enregistrement', sourceSaved: 'source enregistrée',

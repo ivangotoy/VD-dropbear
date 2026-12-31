@@ -19,7 +19,7 @@ window.VDLU_I18N_DE = {
   checkBtn: 'Nach Updates suchen', updateNow: 'Jetzt aktualisieren', automation: 'Automatisierung',
   onOpen: 'Beim Öffnen der WebUI', onOpenSub: 'Führt VDLU im Hintergrund aus (wendet LIVE an, stellt die <code>.so</code> für den Neustart bereit).',
   onReboot: 'Beim Neustart', onRebootSub: 'Sucht beim Booten im Hintergrund nach Updates und wendet sie an; eine dabei bereitgestellte <code>.so</code> wird beim nächsten Booten ausgetauscht.',
-  bootRetryEvery: 'Boot-Wiederholung alle (s)', bootRetryUpTo: 'Boot-Wiederholung bis zu (Min.)', bootRetryHint: 'Wenn das Gerät offline startet, den Manifest-Abruf weiter wiederholen. 0 Min. = aus.',
+  bootRetryEvery: 'Boot-Wiederholung alle (s)', bootRetryUpTo: 'Boot-Wiederholung bis zu (Min.)', bootRetryHint: 'Wenn beim Booten kein erlaubtes Netz da ist oder die Verbindung abbricht, weiter versuchen. 0 Min. = aus.',
   source: 'Quelle', saveSource: 'Quelle speichern', savedDot: 'Gespeichert.',
   netPolicy: 'Netzwerk', netAny: 'WLAN + Mobilfunk', netWifi: 'Nur WLAN', netMobile: 'Nur Mobilfunk',
   savedToast: 'gespeichert', saveFail: 'Speichern fehlgeschlagen', sourceSaved: 'Quelle gespeichert',

@@ -62,7 +62,7 @@ Cho phép bất kỳ tổ hợp nào, các bind được chọn sẽ được g�
 | `LISTEN_IPV6` | `1` | Bao gồm các bind IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Các bind cụ thể bổ sung, phân tách bằng dấu phẩy: `addr` (dùng `PORT`) hoặc `addr:port`, IPv4 hoặc IPv6. |
 
-Khi khởi động, một địa chỉ chưa tồn tại (ví dụ Wi-Fi vẫn đang kết nối) sẽ được chính daemon gắn ngay khi nó xuất hiện, dù daemon đang chờ địa chỉ đó để khởi chạy hay đã chạy trên các địa chỉ khác. Sau khi khởi chạy bằng tay, trạng thái hiển thị những địa chỉ mà nó không lắng nghe được: hãy khởi động lại daemon khi các địa chỉ đó đã có.
+Khi khởi động, một địa chỉ chưa tồn tại (ví dụ Wi-Fi vẫn đang kết nối) sẽ được chính daemon gắn ngay khi nó xuất hiện, dù daemon đang chờ địa chỉ đó để khởi chạy hay đã chạy trên các địa chỉ khác. Sau khi khởi chạy bằng tay, trạng thái hiển thị những địa chỉ mà nó không lắng nghe được: hãy khởi động lại daemon khi các địa chỉ đó đã có. Chỉ địa chỉ IPv4 được kiểm tra: khi daemon đang chạy trên một địa chỉ khác, địa chỉ IPv6 còn thiếu không được hiển thị và cũng không được thử lại.
 
 > **SSH qua USB (không wifi, không ADB).** Bật **chia sẻ kết nối USB** trên điện thoại và thêm địa chỉ USB của nó (xem bằng `ip addr`, các phiên bản Android mới thay đổi địa chỉ này) vào `LISTEN_ADDRESSES`, với `LISTEN_ALL` tắt. Khi đó daemon chỉ truy cập được qua cáp, thường nhanh và ổn định hơn không dây cho các lần truyền lớn. Địa chỉ được bind khi daemon khởi động, nên hãy bật chia sẻ kết nối trước, rồi nhấn **Lưu và khởi động lại**.
 

@@ -63,7 +63,7 @@ hace el bind a loopback en lugar de a todas las interfaces.
 | `LISTEN_IPV6` | `1` | Incluye binds IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Binds específicos adicionales, separados por comas: `addr` (usa `PORT`) o `addr:port`, IPv4 o IPv6. |
 
-En el arranque, una dirección que todavía no existe (el Wi-Fi aún conectándose, por ejemplo) la enlaza el propio daemon en cuanto aparece, tanto si el daemon la esperaba para iniciarse como si ya estaba en ejecución en sus otras direcciones. Tras un inicio manual, el estado muestra las direcciones en las que no pudo escuchar: reinicia el daemon cuando existan.
+En el arranque, una dirección que todavía no existe (el Wi-Fi aún conectándose, por ejemplo) la enlaza el propio daemon en cuanto aparece, tanto si el daemon la esperaba para iniciarse como si ya estaba en ejecución en sus otras direcciones. Tras un inicio manual, el estado muestra las direcciones en las que no pudo escuchar: reinicia el daemon cuando existan. Solo se comprueban las direcciones IPv4: mientras el daemon está en ejecución en otra dirección, una IPv6 que falta ni se muestra ni se reintenta.
 
 > **SSH por USB (sin wifi, sin ADB).** Activa el **anclaje USB** del teléfono y añade su dirección USB (mírala con `ip addr`, las versiones más nuevas de Android la cambian) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` desactivado. El daemon queda accesible solo por el cable, lo que suele ser más rápido y estable que la conexión inalámbrica para transferencias grandes. El bind a la dirección se hace al iniciarse el daemon, así que activa primero el anclaje y luego pulsa **Guardar y reiniciar**.
 

@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # testi dell'interfaccia, un file per lingua
 │   │   ├── vdlu-i18n/     # testi del pannello Aggiornamenti, un file per lingua
 │   │   └── assets/        # logo
-│   ├── bin/<abi>/         # binari SSH committati (la CI li ricompila per dimostrarli riproducibili)
+│   ├── bin/<abi>/         # binari SSH committati (sha256 in bin/PROVENANCE.json)
 │   ├── vdlu/              # il motore dell'aggiornatore, il suo verificatore e la chiave attendibile
 │   ├── licenses/          # licenze dei binari inclusi
 │   ├── .vd/               # controllo di integrità eseguito quando si flasha lo zip

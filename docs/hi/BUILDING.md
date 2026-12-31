@@ -192,14 +192,13 @@ libc फ़ंक्शनों को ग़लत पहचानता ह�
    `getpwent()`/`crypt()` को कॉल करता है (bionic में कोई नहीं), और `getrrsetbyname.c` resolver की आंतरिक
    चीज़ों का उपयोग करता है जो bionic उजागर नहीं करता। इनमें से किसी का भी `sftp-server` या `scp` उपयोग नहीं
    करता।
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` (1) के फ़ंक्शनों का दर्पण-प्रतिबिंब है: bionic इसे
-   API 28 में *घोषित* नहीं करता, इसलिए OpenSSH अपना compat कंपाइल करता है, पर **प्रतीक** तो `libc.a` में मौजूद
-   है, इसलिए दोनों लिंक पर टकराते हैं। डुप्लिकेट की अनुमति देना bionic वाला लेता है, जो ठीक है।
-6. **`pwcopy()` में `pw_gecos` को NULL से बचाना।** bionic का `getpwuid()` एक `NULL` `pw_gecos` लौटाता है
-   (Android कोई GECOS फ़ील्ड नहीं रखता)। OpenSSH का `pwcopy()` `pw_passwd` को `NULL` से बचाता है पर
-   `pw_gecos` को नहीं, इसलिए `sftp-server` `xstrdup(NULL)` तक पहुँचता है और शुरुआत में, उसी क्षण जब कोई सत्र
-   खुलता है, SIGSEGV करता है। (`scp` विरासती प्रोटोकॉल पर `pwcopy` को कभी कॉल नहीं करता, इसीलिए वह काम करता था
-   जबकि SFTP नहीं।) बिल्ड `pwcopy()` को पैच करके NULL `pw_gecos` को `""` से बदल देता है।
+5. **`-Wl,--allow-multiple-definition`.** API 28 में bionic के पास `reallocarray` नहीं है, इसलिए
+   OpenSSH अपना compat कंपाइल करके वही इस्तेमाल करता है। यह विकल्प केवल स्टैटिक लिंक में मायने रखता
+   है: **प्रतीक** `libc.a` में भी है और दोनों टकरा जाते।
+6. **`pwcopy()` में `pw_gecos` को NULL से बचाना।** bionic का `getpwuid()` एक `NULL` `pw_gecos`
+   लौटाता है (Android कोई GECOS फ़ील्ड नहीं रखता)। पुराने OpenSSH (जैसे 10.0p1) इसे नहीं बचाते थे,
+   इसलिए सत्र खुलते ही `sftp-server` क्रैश हो जाता था। यहाँ इस्तेमाल होने वाले 10.7p1 में यह बचाव
+   पहले से है: बिल्ड उसमें कुछ नहीं बदलता, केवल जाँचता है कि वह सोर्स में मौजूद है।
 
 पिन किए गए संस्करण `scripts/build-bundles.sh` के शीर्ष पर हैं (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`)।

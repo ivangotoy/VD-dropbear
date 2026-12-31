@@ -186,14 +186,11 @@ Android에서 OpenSSH는 위의 crypt() 이야기만큼 까다롭습니다. 교�
 4. **compat 라이브러리에서 `xcrypt.o`와 `getrrsetbyname.o` 제외.** `xcrypt.c`는 무조건 `getpwent()`/`crypt()`를
    호출하고(bionic에는 둘 다 없음), `getrrsetbyname.c`는 bionic이 노출하지 않는 resolver 내부를 사용합니다. 둘 다
    `sftp-server`나 `scp`가 사용하지 않습니다.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray`는 (1)의 함수들의 거울상입니다. bionic은 API 28에서 그것을
-   *선언하지 않으므로* OpenSSH가 자체 compat를 컴파일하지만, **심볼**은 `libc.a`에 분명히 존재하므로 둘이 링크 시
-   충돌합니다. 중복을 허용하면 bionic 것을 취하며, 그것으로 괜찮습니다.
-6. **`pwcopy()`에서 `pw_gecos`를 NULL로부터 보호.** bionic의 `getpwuid()`는 `NULL`인 `pw_gecos`를 반환합니다
-   (Android는 GECOS 필드를 유지하지 않음). OpenSSH의 `pwcopy()`는 `pw_passwd`를 `NULL`로부터 보호하지만 `pw_gecos`는
-   보호하지 않으므로, `sftp-server`는 `xstrdup(NULL)`에 도달하여 세션이 열리는 순간 시작 시 SIGSEGV합니다.
-   (`scp`는 레거시 프로토콜에서 `pwcopy`를 결코 호출하지 않아, SFTP가 안 되는 동안 그것은 동작했습니다.) 빌드는
-   `pwcopy()`에 패치를 적용해 NULL인 `pw_gecos`를 `""`로 바꿉니다.
+5. **`-Wl,--allow-multiple-definition`.** API 28의 bionic에는 `reallocarray`가 없으므로 OpenSSH가 자체 compat를
+   컴파일해 사용합니다. 이 옵션은 정적 링크에서만 의미가 있습니다. **심볼**이 `libc.a`에도 있어 둘이 충돌하기 때문입니다.
+6. **`pwcopy()`에서 `pw_gecos`를 NULL로부터 보호.** bionic의 `getpwuid()`는 `NULL`인 `pw_gecos`를 반환합니다(Android는
+   GECOS 필드를 유지하지 않음). 이전 OpenSSH(예: 10.0p1)는 이를 보호하지 않아 세션이 열리는 순간 `sftp-server`가 비정상 종료되었습니다. 여기서
+   쓰는 10.7p1에는 이 보호가 이미 들어 있습니다. 빌드는 그 부분을 바꾸지 않고 소스에 있는지만 확인합니다.
 
 고정된 버전은 `scripts/build-bundles.sh` 상단에 있습니다(`ZLIB_VERSION`, `RSYNC_VERSION`, `OPENSSH_VERSION`).
 

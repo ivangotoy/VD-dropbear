@@ -181,14 +181,8 @@ OpenSSH บน Android จุกจิกพอๆ กับเรื่อง�
 4. **การทิ้ง `xcrypt.o` และ `getrrsetbyname.o`** จากไลบรารี compat `xcrypt.c` เรียก `getpwent()`/`crypt()`
    แบบไม่มีเงื่อนไข (bionic ไม่มีทั้งคู่) และ `getrrsetbyname.c` ใช้ภายในของ resolver ที่ bionic ไม่เปิดเผย
    ทั้งคู่ไม่ถูกใช้โดย `sftp-server` หรือ `scp`
-5. **`-Wl,--allow-multiple-definition`** `reallocarray` เป็นภาพสะท้อนของฟังก์ชันในข้อ (1): bionic ไม่ได้
-   *ประกาศ* มันใน API 28 ดังนั้น OpenSSH จึงคอมไพล์ compat ของตัวเอง แต่ **สัญลักษณ์** นั้นมีอยู่จริงใน
-   `libc.a` ดังนั้นทั้งคู่จึงชนกันตอนลิงก์ การอนุญาตให้ซ้ำจะเลือกของ bionic ซึ่งไม่เป็นไร
-6. **การป้องกัน `pw_gecos` จาก NULL ใน `pwcopy()`** `getpwuid()` ของ bionic คืนค่า `pw_gecos` เป็น `NULL`
-   (Android ไม่เก็บฟิลด์ GECOS) `pwcopy()` ของ OpenSSH ป้องกัน `pw_passwd` จาก `NULL` แต่ไม่ป้องกัน
-   `pw_gecos` ดังนั้น `sftp-server` จึงไปถึง `xstrdup(NULL)` และ SIGSEGV ตอนเริ่มต้น ในทันทีที่เซสชันเปิดขึ้น
-   (`scp` ผ่านโปรโตคอลเก่าไม่เคยเรียก `pwcopy` จึงเป็นเหตุผลที่มันทำงานได้ขณะที่ SFTP ไม่ได้) ขั้นตอนบิลด์จะแก้
-   `pwcopy()` ให้เปลี่ยน `pw_gecos` ที่เป็น NULL เป็น `""`
+5. **`-Wl,--allow-multiple-definition`** bionic ไม่มี `reallocarray` ใน API 28 ดังนั้น OpenSSH จึงคอมไพล์ compat ของตัวเองและใช้ตัวนั้น ตัวเลือกนี้มีผลเฉพาะตอนลิงก์แบบสแตติก เพราะ **สัญลักษณ์** นี้มีอยู่ใน `libc.a` ด้วย และทั้งคู่จะชนกัน
+6. **การป้องกัน `pw_gecos` จาก NULL ใน `pwcopy()`** `getpwuid()` ของ bionic คืนค่า `pw_gecos` เป็น `NULL` (Android ไม่เก็บฟิลด์ GECOS) OpenSSH รุ่นเก่ากว่า (เช่น 10.0p1) ไม่ได้ป้องกันค่านี้ `sftp-server` จึงล่มทันทีที่เซสชันเปิดขึ้น ส่วน 10.7p1 ที่ใช้ที่นี่มีการป้องกันอยู่แล้ว ขั้นตอนบิลด์ไม่ได้เปลี่ยนอะไรตรงนั้น เพียงตรวจสอบว่ามีอยู่ในซอร์ส
 
 เวอร์ชันที่ปักหมุดอยู่ด้านบนของ `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`)

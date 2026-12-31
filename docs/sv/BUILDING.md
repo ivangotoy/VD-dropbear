@@ -196,15 +196,13 @@ flera libc-funktioner vid korskompilering. Skriptet kodar fixen, för protokolle
 4. **Att släppa `xcrypt.o` och `getrrsetbyname.o`** från compat-biblioteket. `xcrypt.c` anropar
    `getpwent()`/`crypt()` ovillkorligt (bionic har ingetdera), och `getrrsetbyname.c` använder
    resolver-interna delar som bionic inte exponerar. Ingen av dem används av `sftp-server` eller `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` är spegelbilden av funktionerna i (1): bionic
-   *deklarerar* det inte i API 28, så OpenSSH kompilerar sin egen compat, men **symbolen** finns visst i
-   `libc.a`, så de två krockar vid länkning. Att tillåta dubbletten tar bionics, vilket är bra.
-6. **Att NULL-skydda `pw_gecos` i `pwcopy()`.** bionics `getpwuid()` returnerar ett `NULL`-`pw_gecos`
-   (Android håller inget GECOS-fält). OpenSSH:s `pwcopy()` skyddar `pw_passwd` mot `NULL` men inte
-   `pw_gecos`, så `sftp-server` når `xstrdup(NULL)` och gör en SIGSEGV vid start, i samma stund en
-   session öppnas. (`scp` över det äldre protokollet anropar aldrig `pwcopy`, vilket är varför det
-   fungerade medan SFTP inte gjorde det.) Bygget patchar `pwcopy()` för att ersätta ett `NULL` i `pw_gecos` med
-   `""`.
+5. **`-Wl,--allow-multiple-definition`.** bionic har ingen `reallocarray` i API 28, så OpenSSH
+   kompilerar sin egen compat och använder den. Flaggan spelar bara roll vid statisk länkning:
+   **symbolen** finns också i `libc.a` och de två skulle krocka.
+6. **Att NULL-skydda `pw_gecos` i `pwcopy()`.** bionics `getpwuid()` returnerar ett
+   `NULL`-`pw_gecos` (Android håller inget GECOS-fält). Äldre OpenSSH (till exempel 10.0p1) skyddade
+   det inte, så `sftp-server` kraschade i samma stund en session öppnades. Den 10.7p1 som används
+   här har skyddet självt: bygget ändrar inget där och kontrollerar bara att det finns i källkoden.
 
 De fästa versionerna ligger överst i `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

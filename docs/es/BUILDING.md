@@ -199,15 +199,14 @@ para que conste, las piezas son:
 4. **Descartar `xcrypt.o` y `getrrsetbyname.o`** de la biblioteca compat. `xcrypt.c` llama a
    `getpwent()`/`crypt()` incondicionalmente (bionic no tiene ninguno de los dos), y `getrrsetbyname.c`
    usa internos del resolver que bionic no expone. Ninguno de los dos lo usan `sftp-server` ni `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` es la imagen especular de las funciones en (1):
-   bionic no la *declara* en la API 28, así que OpenSSH compila su propio compat, pero el **símbolo** sí
-   existe en `libc.a`, así que los dos chocan en el enlace. Permitir el duplicado toma el de bionic, lo
-   cual está bien.
-6. **Proteger `pw_gecos` contra NULL en `pwcopy()`.** El `getpwuid()` de bionic devuelve un `pw_gecos`
-   `NULL` (Android no guarda campo GECOS). El `pwcopy()` de OpenSSH protege `pw_passwd` contra `NULL`
-   pero no `pw_gecos`, así que `sftp-server` llega a `xstrdup(NULL)` y da SIGSEGV al arrancar, en el
-   instante en que se abre una sesión. (`scp` sobre el protocolo legado nunca llama a `pwcopy`, por eso
-   funcionaba mientras SFTP no.) La compilación parchea `pwcopy()` para coalescer `pw_gecos` a `""`.
+5. **`-Wl,--allow-multiple-definition`.** bionic no tiene `reallocarray` en la API 28, así que
+   OpenSSH compila su propio compat y usa ese. La opción solo importa en un enlace estático: el
+   **símbolo** está también en `libc.a` y los dos chocarían.
+6. **Proteger `pw_gecos` contra NULL en `pwcopy()`.** El `getpwuid()` de bionic devuelve un
+   `pw_gecos` `NULL` (Android no guarda campo GECOS). Las versiones anteriores de OpenSSH (la
+   10.0p1, por ejemplo) no lo protegían, así que `sftp-server` se cerraba con un fallo en el
+   instante en que se abría una sesión. La 10.7p1 que se usa aquí ya trae la protección: la
+   compilación no cambia nada en ella y solo comprueba que está en el código fuente.
 
 Las versiones fijadas están en la parte superior de `scripts/build-bundles.sh` (`ZLIB_VERSION`,
 `RSYNC_VERSION`, `OPENSSH_VERSION`).

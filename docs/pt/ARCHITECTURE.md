@@ -47,7 +47,7 @@ dispositivo, tudo o que é específico é configuração de execução ou um seg
 - `patches/`: patches pequenos e auditáveis aplicados ao Dropbear upstream no momento da compilação.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: a compilação. `.github/workflows/release.yml`: um
   dispatch manual que recompila os binários, comprova que são iguais aos commitados, zipa a árvore e publica
-  a release.
+  a release. Essa é a release do upstream; as releases deste fork saem de `.forgejo/module-ci.sh` e `.forgejo/module-ci.conf`, os workflows do GitHub não rodam aqui.
 
 ## Ciclo de vida do daemon (instância única)
 
@@ -72,7 +72,7 @@ erro em nenhum dos lados, e `/proc/<pid>/wchan` mostra `do_freezer_trap` em vez 
 do fork, para que o daemon herde essa saída. É um no-op no boot (já está em `/`) e em plataformas sem o
 freezer, não "simplifique" o spawn de volta para um `setsid` pelado.
 
-Um início no boot que falha, ou que deixa um endereço de `LISTEN_ADDRESSES` sem vínculo, é tentado de novo em segundo plano, com intervalos cada vez maiores, até todos os endereços estarem vinculados ou alguém parar o daemon. Inícios e paradas nunca se sobrepõem: uma única trava põe em fila a nova tentativa do boot, o botão Action e a WebUI. O log do daemon é reduzido à sua parte mais recente quando passa de 1 MiB.
+Um início no boot que falha, ou que deixa um endereço de `LISTEN_ADDRESSES` sem vínculo, é tentado de novo em segundo plano, com intervalos cada vez maiores, até todos os endereços estarem vinculados ou alguém parar o daemon. Endereços IPv6 não são verificados. Inícios e paradas nunca se sobrepõem: uma única trava põe em fila a nova tentativa do boot, o botão Action e a WebUI. O log do daemon é reduzido à sua parte mais recente quando passa de 1 MiB.
 
 ## O cofre de segredos (CE vs DE, BFU vs AFU)
 

@@ -19,7 +19,7 @@ window.VDLU_I18N_ES = {
   checkBtn: 'Buscar actualizaciones', updateNow: 'Actualizar ahora', automation: 'Automatización',
   onOpen: 'Al abrir la WebUI', onOpenSub: 'Ejecuta VDLU en segundo plano (aplica LIVE, prepara la <code>.so</code> para el reinicio).',
   onReboot: 'Al reiniciar', onRebootSub: 'Busca y aplica actualizaciones en segundo plano al arrancar; una <code>.so</code> que deje preparada se sustituye en el siguiente arranque.',
-  bootRetryEvery: 'Reintento de arranque cada (s)', bootRetryUpTo: 'Reintento de arranque hasta (min)', bootRetryHint: 'Si el dispositivo arranca sin conexión, sigue reintentando la descarga del manifiesto. 0 min = desactivado.',
+  bootRetryEvery: 'Reintento de arranque cada (s)', bootRetryUpTo: 'Reintento de arranque hasta (min)', bootRetryHint: 'Si al arrancar no hay ninguna red permitida o se corta la conexión, sigue intentándolo. 0 min = desactivado.',
   source: 'Fuente', saveSource: 'Guardar fuente', savedDot: 'Guardado.',
   netPolicy: 'Red', netAny: 'Wi-Fi + móvil', netWifi: 'Solo Wi-Fi', netMobile: 'Solo móvil',
   savedToast: 'guardado', saveFail: 'error al guardar', sourceSaved: 'fuente guardada',

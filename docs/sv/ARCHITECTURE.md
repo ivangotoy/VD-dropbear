@@ -45,7 +45,7 @@ körtidskonfiguration eller en hemlighet.
   kopplar loss daemonen till sin egen session, så hanteraren hänger sig inte.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI:ets backend och sida.
 - `patches/`: små, granskningsbara patchar som appliceras på upstream Dropbear vid byggtid.
-- `scripts/build.sh`, `scripts/build-bundles.sh`: bygget. `.github/workflows/release.yml`: en manuell dispatch som bygger om binärerna, bevisar att de stämmer med de incheckade, zippar trädet och publicerar releasen.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: bygget. `.github/workflows/release.yml`: en manuell dispatch som bygger om binärerna, bevisar att de stämmer med de incheckade, zippar trädet och publicerar releasen. Det är upstreams release; den här forkens releaser kommer från `.forgejo/module-ci.sh` och `.forgejo/module-ci.conf`, GitHub-arbetsflödena körs inte här.
 
 ## Daemonens livscykel (en instans)
 
@@ -68,7 +68,7 @@ flyttar nu det spawnande skalet till root-cgroup (som freezern aldrig rör) för
 daemonen ärver denna exit. Det är en no-op vid uppstart (redan på `/`) och på plattformar utan
 freezer, "förenkla" inte spawnen tillbaka till ett naket `setsid`.
 
-En start vid uppstart som misslyckas, eller som lämnar en adress i `LISTEN_ADDRESSES` obunden, försöks igen i bakgrunden, allt mer sällan, tills varje adress är bunden eller någon stoppar daemonen. Starter och stopp överlappar aldrig: ett enda lås ställer det nya försöket vid uppstart, Action-knappen och WebUI:et i kö. Daemonens logg kortas till sin nyaste del när den passerar 1 MiB.
+En start vid uppstart som misslyckas, eller som lämnar en adress i `LISTEN_ADDRESSES` obunden, försöks igen i bakgrunden, allt mer sällan, tills varje adress är bunden eller någon stoppar daemonen. IPv6-adresser kontrolleras inte. Starter och stopp överlappar aldrig: ett enda lås ställer det nya försöket vid uppstart, Action-knappen och WebUI:et i kö. Daemonens logg kortas till sin nyaste del när den passerar 1 MiB.
 
 ## Hemlighetslagret (CE kontra DE, BFU kontra AFU)
 

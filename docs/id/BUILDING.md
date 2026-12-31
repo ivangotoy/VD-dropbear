@@ -198,16 +198,14 @@ libc saat kompilasi silang. Skrip mengkodekan perbaikannya, sebagai catatan, bag
 4. **Membuang `xcrypt.o` dan `getrrsetbyname.o`** dari pustaka compat. `xcrypt.c` memanggil
    `getpwent()`/`crypt()` tanpa syarat (bionic tidak punya keduanya), dan `getrrsetbyname.c` memakai
    internal resolver yang tidak diekspos bionic. Keduanya tidak dipakai oleh `sftp-server` atau `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` adalah bayangan cermin dari fungsi di (1):
-   bionic tidak *mendeklarasikannya* di API 28, jadi OpenSSH mengompilasi compat-nya sendiri, tetapi
-   **simbolnya** memang ada di `libc.a`, jadi keduanya bertabrakan saat penautan. Mengizinkan duplikat
-   mengambil milik bionic, yang mana tidak masalah.
+5. **`-Wl,--allow-multiple-definition`.** bionic tidak punya `reallocarray` di API 28, jadi OpenSSH
+   mengompilasi compat-nya sendiri dan memakainya. Opsi ini hanya penting untuk penautan statis:
+   **simbolnya** juga ada di `libc.a` dan keduanya akan bertabrakan.
 6. **Menjaga `pw_gecos` terhadap NULL di `pwcopy()`.** `getpwuid()` bionic mengembalikan `pw_gecos`
-   bernilai `NULL` (Android tidak menyimpan field GECOS). `pwcopy()` OpenSSH menjaga `pw_passwd`
-   terhadap `NULL` tetapi tidak `pw_gecos`, jadi `sftp-server` mencapai `xstrdup(NULL)` dan SIGSEGV saat
-   mulai, pada saat sesi dibuka. (`scp` lewat protokol lawas tidak pernah memanggil `pwcopy`, itulah
-   sebabnya ia bekerja sementara SFTP tidak.) Build menambal `pwcopy()` untuk menyatukan `pw_gecos`
-   menjadi `""`.
+   bernilai `NULL` (Android tidak menyimpan field GECOS). OpenSSH yang lebih lama (misalnya 10.0p1)
+   tidak menjaganya, sehingga `sftp-server` mogok begitu sesi dibuka. Versi 10.7p1 yang dipakai di
+   sini sudah punya penjagaan itu: build tidak mengubah apa pun di sana dan hanya memeriksa bahwa
+   penjagaan itu ada di kode sumber.
 
 Versi yang disematkan berada di bagian atas `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

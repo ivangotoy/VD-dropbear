@@ -27,7 +27,7 @@ window.VDLU_I18N_PT_BR = {
   pendingUpdate: 'Atualização pendente', notNow: 'Agora não', srcPlaceholder: 'https://…/<módulo>',
   ahead: 'Mais novo que o feed', aheadSub: 'sua versão está à frente da atualização publicada',
   bootRetryEvery: 'Repetir na inicialização a cada (s)', bootRetryUpTo: 'Repetir na inicialização até (min)',
-  bootRetryHint: 'Se o aparelho inicia offline, continua tentando buscar o manifesto. 0 min = desligado.',
+  bootRetryHint: 'Se no boot não houver rede permitida, ou a conexão cair, continua tentando. 0 min = desligado.',
   bootstrapping: 'Preparando o atualizador…', bootstrapSub: 'download único do buscador',
   bootstrapFail: 'Não foi possível preparar o atualizador',
   silentUpdate: 'Atualização silenciosa', silentUpdateSub: 'Aplica as atualizações em segundo plano sem mostrar a barra de reinício.',

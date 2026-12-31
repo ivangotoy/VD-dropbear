@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # texty rozhraní, jeden soubor na jazyk
 │   │   ├── vdlu-i18n/     # texty panelu Aktualizace, jeden soubor na jazyk
 │   │   └── assets/        # loga
-│   ├── bin/<abi>/         # commitnuté SSH binárky (CI je znovu sestavuje jako důkaz reprodukovatelnosti)
+│   ├── bin/<abi>/         # commitnuté binárky SSH (sha256 v bin/PROVENANCE.json)
 │   ├── vdlu/              # engine aktualizátoru, jeho ověřovač a důvěryhodný klíč
 │   ├── licenses/          # licence přibalených binárek
 │   ├── .vd/               # kontrola integrity spouštěná při flashování zipu

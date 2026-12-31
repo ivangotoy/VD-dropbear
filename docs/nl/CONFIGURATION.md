@@ -54,7 +54,7 @@ Elke combinatie is toegestaan, de gekozen binds worden samengevoegd. Als je alle
 | `LISTEN_IPV6` | `1` | Neem IPv6-binds op. |
 | `LISTEN_ADDRESSES` | `""` | Extra specifieke binds, door komma's gescheiden: `addr` (gebruikt `PORT`) of `addr:port`, IPv4 of IPv6. |
 
-Bij het opstarten bindt de daemon een adres dat nog niet bestaat (de wifi verbindt bijvoorbeeld nog) zelf zodra het verschijnt, of de daemon er nu op wachtte om te starten of al op zijn andere adressen draaide. Na een handmatige start toont de status de adressen waarop hij niet kon luisteren: herstart de daemon zodra ze bestaan.
+Bij het opstarten bindt de daemon een adres dat nog niet bestaat (de wifi verbindt bijvoorbeeld nog) zelf zodra het verschijnt, of de daemon er nu op wachtte om te starten of al op zijn andere adressen draaide. Na een handmatige start toont de status de adressen waarop hij niet kon luisteren: herstart de daemon zodra ze bestaan. Alleen IPv4-adressen worden gecontroleerd: zolang de daemon op een ander adres draait, wordt een ontbrekend IPv6-adres niet getoond en niet opnieuw geprobeerd.
 
 > **SSH via USB (zonder wifi, zonder ADB).** Zet **USB-tethering** op de telefoon aan en voeg het USB-adres (bekijk het met `ip addr`, nieuwere Android-versies wijzigen het) toe aan `LISTEN_ADDRESSES`, met `LISTEN_ALL` uit. De daemon is dan alleen via de kabel bereikbaar, wat voor grote overdrachten meestal sneller en stabieler is dan draadloos. Het adres wordt gebonden wanneer de daemon start, dus zet eerst tethering aan en kies dan **Opslaan en herstarten**.
 

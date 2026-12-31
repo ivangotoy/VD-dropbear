@@ -19,7 +19,7 @@ window.VDLU_I18N_TR = {
   checkBtn: 'Güncellemeleri denetle', updateNow: 'Şimdi güncelle', automation: 'Otomasyon',
   onOpen: 'WebUI açıldığında', onOpenSub: 'VDLU\'yu arka planda çalıştırır (canlı uygular, <code>.so</code> dosyasını yeniden başlatma için hazırlar).',
   onReboot: 'Yeniden başlatmada', onRebootSub: 'Açılışta güncellemeleri arka planda denetler ve uygular; hazırladığı <code>.so</code> dosyası bir sonraki açılışta değiştirilir.',
-  bootRetryEvery: 'Açılışta yeniden deneme aralığı (sn)', bootRetryUpTo: 'Açılışta yeniden deneme süresi (dk)', bootRetryHint: 'Cihaz çevrimdışı açılırsa manifest indirmeyi denemeye devam et. 0 dk = kapalı.',
+  bootRetryEvery: 'Açılışta yeniden deneme aralığı (sn)', bootRetryUpTo: 'Açılışta yeniden deneme süresi (dk)', bootRetryHint: 'Açılışta izin verilen bir ağ yoksa ya da bağlantı koparsa denemeye devam et. 0 dk = kapalı.',
   source: 'Kaynak', saveSource: 'Kaynağı kaydet', savedDot: 'Kaydedildi.',
   netPolicy: 'Ağ', netAny: 'Wi-Fi + mobil', netWifi: 'Yalnızca Wi-Fi', netMobile: 'Yalnızca mobil',
   savedToast: 'kaydedildi', saveFail: 'kaydedilemedi', sourceSaved: 'kaynak kaydedildi',

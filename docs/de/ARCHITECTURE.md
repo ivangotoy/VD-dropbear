@@ -49,7 +49,7 @@ verdrahtet, alles Spezifische ist Laufzeitkonfiguration oder ein Geheimnis.
 - `patches/`: kleine, prüfbare Patches, die zur Buildzeit auf das Upstream-Dropbear angewendet werden.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: der Build. `.github/workflows/release.yml`: ein
   manueller Dispatch, der die Binaries neu baut, beweist, dass sie mit den committeten übereinstimmen, den Baum
-  zippt und das Release veröffentlicht.
+  zippt und das Release veröffentlicht. Das ist das Release des Upstreams; die Releases dieses Forks kommen aus `.forgejo/module-ci.sh` und `.forgejo/module-ci.conf`, die GitHub-Workflows laufen hier nicht.
 
 ## Daemon-Lebenszyklus (eine einzige Instanz)
 
@@ -75,7 +75,7 @@ verschiebt die startende Shell nun vor dem Fork in die Root-cgroup (die der Free
 sodass der Daemon diesen Ausstieg erbt. Beim Booten ist es ein No-op (schon bei `/`) und auf
 Plattformen ohne Freezer, den Start nicht wieder auf ein nacktes `setsid` „vereinfachen“.
 
-Ein Start beim Booten, der fehlschlägt oder eine Adresse aus `LISTEN_ADDRESSES` ungebunden lässt, wird im Hintergrund in immer größeren Abständen wiederholt, bis jede Adresse gebunden ist oder jemand den Daemon stoppt. Starts und Stopps überschneiden sich nie: Eine einzige Sperre reiht den Boot-Neuversuch, die Action-Schaltfläche und die WebUI hintereinander. Das Daemon-Log wird auf seinen neuesten Teil gekürzt, sobald es 1 MiB überschreitet.
+Ein Start beim Booten, der fehlschlägt oder eine Adresse aus `LISTEN_ADDRESSES` ungebunden lässt, wird im Hintergrund in immer größeren Abständen wiederholt, bis jede Adresse gebunden ist oder jemand den Daemon stoppt. IPv6-Adressen werden nicht geprüft. Starts und Stopps überschneiden sich nie: Eine einzige Sperre reiht den Boot-Neuversuch, die Action-Schaltfläche und die WebUI hintereinander. Das Daemon-Log wird auf seinen neuesten Teil gekürzt, sobald es 1 MiB überschreitet.
 
 ## Der Geheimnisspeicher (CE vs. DE, BFU vs. AFU)
 

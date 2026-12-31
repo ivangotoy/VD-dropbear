@@ -45,7 +45,7 @@ satu perangkat, semua yang spesifik berupa konfigurasi runtime atau sebuah rahas
   membaca stdin dan melepaskan daemon ke sesinya sendiri, sehingga manajer tidak menggantung.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: backend dan halaman WebUI.
 - `patches/`: patch kecil yang dapat diaudit, diterapkan ke Dropbear upstream saat build.
-- `scripts/build.sh`, `scripts/build-bundles.sh`: proses build. `.github/workflows/release.yml`: sebuah dispatch manual yang membangun ulang biner, membuktikan bahwa hasilnya cocok dengan yang di-commit, mem-zip tree, dan mempublikasikan rilis.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: proses build. `.github/workflows/release.yml`: sebuah dispatch manual yang membangun ulang biner, membuktikan bahwa hasilnya cocok dengan yang di-commit, mem-zip tree, dan mempublikasikan rilis. Itu rilis upstream; rilis fork ini berasal dari `.forgejo/module-ci.sh` dan `.forgejo/module-ci.conf`, workflow GitHub tidak berjalan di sini.
 
 ## Siklus hidup daemon (instance tunggal)
 
@@ -70,7 +70,7 @@ tidak pernah disentuh freezer) sebelum fork, sehingga daemon mewarisi jalan kelu
 (sudah di `/`) dan pada platform tanpa freezer, jangan "sederhanakan" spawn kembali menjadi `setsid`
 telanjang.
 
-Start saat boot yang gagal, atau yang menyisakan satu alamat `LISTEN_ADDRESSES` belum terikat, dicoba lagi di latar belakang, makin lama makin jarang, sampai semua alamat terikat atau seseorang menghentikan daemon. Start dan stop tidak pernah tumpang tindih: satu kunci mengantrekan percobaan ulang saat boot, tombol Action, dan WebUI. Log daemon dipangkas menjadi bagian terbarunya begitu melewati 1 MiB.
+Start saat boot yang gagal, atau yang menyisakan satu alamat `LISTEN_ADDRESSES` belum terikat, dicoba lagi di latar belakang, makin lama makin jarang, sampai semua alamat terikat atau seseorang menghentikan daemon. Alamat IPv6 tidak diperiksa. Start dan stop tidak pernah tumpang tindih: satu kunci mengantrekan percobaan ulang saat boot, tombol Action, dan WebUI. Log daemon dipangkas menjadi bagian terbarunya begitu melewati 1 MiB.
 
 ## Penyimpanan rahasia (CE vs DE, BFU vs AFU)
 

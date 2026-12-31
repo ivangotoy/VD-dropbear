@@ -62,7 +62,7 @@ Dropbear her arayüz yerine loopback'e bağlanır.
 | `LISTEN_IPV6` | `1` | IPv6 bağlamalarını dahil et. |
 | `LISTEN_ADDRESSES` | `""` | Ek belirli bağlamalar, virgülle ayrılmış: `addr` (`PORT` kullanır) veya `addr:port`, IPv4 ya da IPv6. |
 
-Önyüklemede henüz var olmayan bir adresi (örneğin Wi-Fi hâlâ bağlanıyorsa), daemon başlamak için onu bekliyor olsa da diğer adreslerinde zaten çalışıyor olsa da, adres ortaya çıkar çıkmaz kendisi bağlar. Elle başlatmadan sonra durum, dinleyemediği adresleri gösterir: adresler var olduğunda daemon'u yeniden başlatın.
+Önyüklemede henüz var olmayan bir adresi (örneğin Wi-Fi hâlâ bağlanıyorsa), daemon başlamak için onu bekliyor olsa da diğer adreslerinde zaten çalışıyor olsa da, adres ortaya çıkar çıkmaz kendisi bağlar. Elle başlatmadan sonra durum, dinleyemediği adresleri gösterir: adresler var olduğunda daemon'u yeniden başlatın. Yalnızca IPv4 adresleri denetlenir: daemon başka bir adreste çalıştığı sürece eksik bir IPv6 adresi ne gösterilir ne de yeniden denenir.
 
 > **USB üzerinden SSH (wifi yok, ADB yok).** Telefonda **USB bağlantı paylaşımı**'nı açın ve USB adresini (`ip addr` ile görün, yeni Android sürümleri onu değiştirir) `LISTEN_ALL` kapalıyken `LISTEN_ADDRESSES`'e ekleyin. Daemon'a o zaman yalnızca kablo üzerinden ulaşılır, bu büyük aktarımlarda genelde kablosuzdan daha hızlı ve kararlıdır. Adres, daemon başlarken bağlanır, bu yüzden önce bağlantı paylaşımını açın, sonra **Kaydet ve yeniden başlat** düğmesine basın.
 

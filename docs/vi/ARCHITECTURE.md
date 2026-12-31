@@ -47,7 +47,7 @@ riêng biệt đều là cấu hình thời gian chạy hoặc một bí mật.
 - `patches/`: các bản vá nhỏ, có thể kiểm tra, được áp dụng lên Dropbear upstream khi build.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: quá trình build. `.github/workflows/release.yml`: một
   lần kích hoạt thủ công (dispatch) để build lại các tệp nhị phân, chứng minh chúng khớp với bản đã commit, nén cây
-  và công bố bản phát hành.
+  và công bố bản phát hành. Đó là bản phát hành của upstream; các bản phát hành của fork này được tạo bởi `.forgejo/module-ci.sh` và `.forgejo/module-ci.conf`, các workflow GitHub không chạy ở đây.
 
 ## Vòng đời của daemon (một thực thể duy nhất)
 
@@ -71,7 +71,7 @@ không có lỗi ở cả hai phía, và `/proc/<pid>/wchan` đọc ra `do_freez
 tới) trước khi fork, để daemon kế thừa lối thoát này. Nó là no-op khi khởi động (đã ở `/` rồi) và trên
 các nền tảng không có freezer, đừng "đơn giản hóa" việc spawn trở lại thành một `setsid` trần trụi.
 
-Lần khởi chạy khi khởi động máy bị thất bại, hoặc để lại một địa chỉ trong `LISTEN_ADDRESSES` chưa được gắn, sẽ được thử lại ở chế độ nền, thưa dần, cho đến khi mọi địa chỉ đều được gắn hoặc có người dừng daemon. Các lần khởi chạy và dừng không bao giờ chồng lên nhau: một khóa duy nhất xếp hàng việc thử lại khi khởi động, nút Action và WebUI. Nhật ký của daemon được cắt còn phần mới nhất khi vượt quá 1 MiB.
+Lần khởi chạy khi khởi động máy bị thất bại, hoặc để lại một địa chỉ trong `LISTEN_ADDRESSES` chưa được gắn, sẽ được thử lại ở chế độ nền, thưa dần, cho đến khi mọi địa chỉ đều được gắn hoặc có người dừng daemon. Địa chỉ IPv6 không được kiểm tra. Các lần khởi chạy và dừng không bao giờ chồng lên nhau: một khóa duy nhất xếp hàng việc thử lại khi khởi động, nút Action và WebUI. Nhật ký của daemon được cắt còn phần mới nhất khi vượt quá 1 MiB.
 
 ## Kho bí mật (CE so với DE, BFU so với AFU)
 

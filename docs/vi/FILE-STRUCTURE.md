@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # chuỗi giao diện, mỗi ngôn ngữ một tệp
 │   │   ├── vdlu-i18n/     # chuỗi của bảng Cập nhật, mỗi ngôn ngữ một tệp
 │   │   └── assets/        # logo
-│   ├── bin/<abi>/         # tệp nhị phân SSH đã commit (CI dựng lại để chứng minh khả năng tái tạo)
+│   ├── bin/<abi>/         # tệp nhị phân SSH đã commit (sha256 trong bin/PROVENANCE.json)
 │   ├── vdlu/              # engine cập nhật, bộ xác minh và khóa tin cậy của nó
 │   ├── licenses/          # giấy phép của các tệp nhị phân đóng gói kèm
 │   ├── .vd/               # kiểm tra tính toàn vẹn chạy khi flash tệp zip

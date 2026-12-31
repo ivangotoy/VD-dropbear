@@ -48,7 +48,7 @@ dispositivo concreto, todo lo específico es configuración en tiempo de ejecuci
 - `patches/`: parches pequeños y auditables aplicados a Dropbear upstream en tiempo de compilación.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: la compilación. `.github/workflows/release.yml`: un
   dispatch manual que reconstruye los binarios, demuestra que coinciden con los commiteados, empaqueta el árbol en
-  un zip y publica la release.
+  un zip y publica la release. Esa es la release del upstream; las releases de este fork salen de `.forgejo/module-ci.sh` y `.forgejo/module-ci.conf`, los workflows de GitHub no se ejecutan aquí.
 
 ## Ciclo de vida del daemon (una sola instancia)
 
@@ -74,7 +74,7 @@ mueve la shell que hace el spawn al cgroup raíz (que el freezer nunca toca) ant
 que el daemon hereda esa salida. Es un no-op en el arranque (ya está en `/`) y en plataformas sin
 freezer, no "simplifiques" el spawn de vuelta a un `setsid` pelado.
 
-Un inicio en el arranque que falla, o que deja sin enlazar una dirección de `LISTEN_ADDRESSES`, se reintenta en segundo plano, cada vez con menos frecuencia, hasta que todas las direcciones están enlazadas o alguien detiene el daemon. Los inicios y las paradas nunca se solapan: un único bloqueo pone en fila el reintento del arranque, el botón Action y la WebUI. El registro del daemon se recorta a su parte más reciente cuando supera 1 MiB.
+Un inicio en el arranque que falla, o que deja sin enlazar una dirección de `LISTEN_ADDRESSES`, se reintenta en segundo plano, cada vez con menos frecuencia, hasta que todas las direcciones están enlazadas o alguien detiene el daemon. Las direcciones IPv6 no se comprueban. Los inicios y las paradas nunca se solapan: un único bloqueo pone en fila el reintento del arranque, el botón Action y la WebUI. El registro del daemon se recorta a su parte más reciente cuando supera 1 MiB.
 
 ## El almacén de secretos (CE vs DE, BFU vs AFU)
 

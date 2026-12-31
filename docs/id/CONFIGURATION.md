@@ -63,7 +63,7 @@ Dropbear melakukan bind ke loopback alih-alih setiap antarmuka.
 | `LISTEN_IPV6` | `1` | Sertakan bind IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Bind spesifik tambahan, dipisah koma: `addr` (memakai `PORT`) atau `addr:port`, IPv4 atau IPv6. |
 
-Saat boot, alamat yang belum ada (misalnya Wi-Fi masih menyambung) diikat oleh daemon sendiri begitu alamat itu muncul, baik daemon sedang menunggunya untuk mulai maupun sudah berjalan di alamat lainnya. Setelah dimulai secara manual, status menampilkan alamat yang tidak bisa didengarkannya: mulai ulang daemon setelah alamat itu ada.
+Saat boot, alamat yang belum ada (misalnya Wi-Fi masih menyambung) diikat oleh daemon sendiri begitu alamat itu muncul, baik daemon sedang menunggunya untuk mulai maupun sudah berjalan di alamat lainnya. Setelah dimulai secara manual, status menampilkan alamat yang tidak bisa didengarkannya: mulai ulang daemon setelah alamat itu ada. Hanya alamat IPv4 yang diperiksa: selama daemon berjalan di alamat lain, alamat IPv6 yang belum ada tidak ditampilkan dan tidak dicoba lagi.
 
 > **SSH lewat USB (tanpa wifi, tanpa ADB).** Nyalakan **tethering USB** ponsel dan tambahkan alamat USB-nya (lihat dengan `ip addr`, versi Android yang lebih baru mengubahnya) ke `LISTEN_ADDRESSES`, dengan `LISTEN_ALL` mati. Daemon lalu hanya bisa dijangkau lewat kabel, yang biasanya lebih cepat dan stabil daripada nirkabel untuk transfer besar. Alamat itu di-bind saat daemon mulai, jadi nyalakan tethering lebih dulu, lalu tekan **Simpan & mulai ulang**.
 

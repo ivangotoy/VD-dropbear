@@ -191,15 +191,13 @@ hàm libc khi biên dịch chéo. Script đã tích hợp sẵn bản sửa, đ�
 4. **Loại bỏ `xcrypt.o` và `getrrsetbyname.o`** khỏi thư viện compat. `xcrypt.c` gọi
    `getpwent()`/`crypt()` vô điều kiện (bionic không có cái nào), và `getrrsetbyname.c` dùng nội bộ
    resolver mà bionic không phơi bày. Cả hai đều không được `sftp-server` hay `scp` dùng.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` là hình ảnh phản chiếu của các hàm ở (1): bionic
-   không *khai báo* nó ở API 28, nên OpenSSH biên dịch compat riêng, nhưng **ký hiệu** thì vẫn tồn tại
-   trong `libc.a`, nên hai cái va chạm khi liên kết. Cho phép bản trùng lặp sẽ lấy của bionic, điều đó
-   ổn.
+5. **`-Wl,--allow-multiple-definition`.** bionic không có `reallocarray` ở API 28, nên OpenSSH biên
+   dịch compat riêng và dùng bản đó. Tùy chọn này chỉ có ý nghĩa khi liên kết tĩnh: **ký hiệu** cũng
+   có trong `libc.a` và hai cái sẽ va chạm.
 6. **Bảo vệ `pw_gecos` khỏi NULL trong `pwcopy()`.** `getpwuid()` của bionic trả về `pw_gecos` bằng
-   `NULL` (Android không giữ trường GECOS). `pwcopy()` của OpenSSH bảo vệ `pw_passwd` khỏi `NULL` nhưng
-   không bảo vệ `pw_gecos`, nên `sftp-server` chạm tới `xstrdup(NULL)` và SIGSEGV lúc khởi động, ngay
-   khoảnh khắc một phiên mở ra. (`scp` qua giao thức cũ không bao giờ gọi `pwcopy`, đó là lý do nó hoạt
-   động trong khi SFTP thì không.) Bản build vá `pwcopy()` để gộp `pw_gecos` thành `""`.
+   `NULL` (Android không giữ trường GECOS). Các bản OpenSSH cũ hơn (ví dụ 10.0p1) không bảo vệ
+   trường này, nên `sftp-server` bị sập ngay khi một phiên mở ra. Bản 10.7p1 dùng ở đây đã có sẵn
+   phần bảo vệ: bản build không thay đổi gì ở đó mà chỉ kiểm tra rằng nó có trong mã nguồn.
 
 Các phiên bản được ghim nằm ở đầu `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

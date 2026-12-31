@@ -204,16 +204,14 @@ pour mémoire, les pièces sont :
    `getpwent()`/`crypt()` inconditionnellement (bionic n'a ni l'un ni l'autre), et `getrrsetbyname.c`
    utilise des internes du resolver que bionic n'expose pas. Aucun des deux n'est utilisé par
    `sftp-server` ou `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` est l'image miroir des fonctions en (1) :
-   bionic ne la *déclare* pas en API 28, donc OpenSSH compile son propre compat, mais le **symbole**
-   existe bien dans `libc.a`, donc les deux entrent en collision à l'édition de liens. Autoriser le
-   doublon prend celui de bionic, ce qui convient.
-6. **Protéger `pw_gecos` contre NULL dans `pwcopy()`.** Le `getpwuid()` de bionic renvoie un `pw_gecos`
-   `NULL` (Android ne garde pas de champ GECOS). Le `pwcopy()` d'OpenSSH protège `pw_passwd` contre
-   `NULL` mais pas `pw_gecos`, donc `sftp-server` atteint `xstrdup(NULL)` et fait un SIGSEGV au
-   démarrage, à l'instant où une session s'ouvre. (`scp` via le protocole legacy n'appelle jamais
-   `pwcopy`, c'est pourquoi il marchait tandis que SFTP non.) La compilation patche `pwcopy()` pour
-   coalescer `pw_gecos` à `""`.
+5. **`-Wl,--allow-multiple-definition`.** bionic n'a pas `reallocarray` en API 28, donc OpenSSH
+   compile son propre compat et l'utilise. L'option ne compte que pour une édition de liens
+   statique : le **symbole** est aussi dans `libc.a` et les deux entreraient en collision.
+6. **Protéger `pw_gecos` contre NULL dans `pwcopy()`.** Le `getpwuid()` de bionic renvoie un
+   `pw_gecos` `NULL` (Android ne garde pas de champ GECOS). Les versions plus anciennes d'OpenSSH
+   (la 10.0p1, par exemple) ne le protégeaient pas, donc `sftp-server` plantait à l'instant où une
+   session s'ouvrait. La 10.7p1 utilisée ici a elle-même cette protection : la compilation n'y
+   change rien et vérifie seulement qu'elle est dans le code source.
 
 Les versions figées sont en haut de `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # 界面文本，每种语言一个文件
 │   │   ├── vdlu-i18n/     # 更新面板的文本，每种语言一个文件
 │   │   └── assets/        # 徽标
-│   ├── bin/<abi>/         # 已提交的 SSH 二进制文件（CI 重新构建以证明可复现）
+│   ├── bin/<abi>/         # 已提交的 SSH 二进制文件（sha256 见 bin/PROVENANCE.json）
 │   ├── vdlu/              # 更新程序引擎、其校验器和受信任的密钥
 │   ├── licenses/          # 随附二进制文件的许可证
 │   ├── .vd/               # 刷入 zip 时运行的完整性检查

@@ -48,7 +48,7 @@ tout ce qui est spécifique est de la configuration à l'exécution ou un secret
 - `patches/` : de petits correctifs auditables appliqués à Dropbear upstream au moment de la compilation.
 - `scripts/build.sh`, `scripts/build-bundles.sh` : la compilation. `.github/workflows/release.yml` : un
   déclenchement manuel qui recompile les binaires, prouve qu'ils correspondent à ceux qui sont commités, zippe
-  l'arbre et publie la release.
+  l'arbre et publie la release. C'est la release de l'upstream ; celles de ce fork viennent de `.forgejo/module-ci.sh` et `.forgejo/module-ci.conf`, les workflows GitHub ne s'exécutent pas ici.
 
 ## Cycle de vie du démon (instance unique)
 
@@ -74,7 +74,7 @@ fait le spawn vers le cgroup racine (que le freezer ne touche jamais) avant le f
 démon hérite de cette sortie. C'est un no-op au démarrage (déjà sur `/`) et sur les plateformes sans
 freezer, ne "simplifiez" pas le spawn en un simple `setsid`.
 
-Un lancement au démarrage de l'appareil qui échoue, ou qui laisse une adresse de `LISTEN_ADDRESSES` non liée, est retenté en arrière-plan, de moins en moins souvent, jusqu'à ce que toutes les adresses soient liées ou que quelqu'un arrête le démon. Les démarrages et les arrêts ne se chevauchent jamais : un seul verrou met en file la nouvelle tentative du démarrage, le bouton Action et la WebUI. Le journal du démon est ramené à sa partie la plus récente dès qu'il dépasse 1 MiB.
+Un lancement au démarrage de l'appareil qui échoue, ou qui laisse une adresse de `LISTEN_ADDRESSES` non liée, est retenté en arrière-plan, de moins en moins souvent, jusqu'à ce que toutes les adresses soient liées ou que quelqu'un arrête le démon. Les adresses IPv6 ne sont pas vérifiées. Les démarrages et les arrêts ne se chevauchent jamais : un seul verrou met en file la nouvelle tentative du démarrage, le bouton Action et la WebUI. Le journal du démon est ramené à sa partie la plus récente dès qu'il dépasse 1 MiB.
 
 ## Le magasin de secrets (CE vs DE, BFU vs AFU)
 

@@ -45,7 +45,7 @@ kodlanmamıştır, özgül olan her şey çalışma zamanı yapılandırması ve
   ve daemon'u kendi oturumuna ayırır, böylece yönetici takılmaz.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: WebUI arka ucu ve sayfası.
 - `patches/`: derleme sırasında upstream Dropbear'a uygulanan küçük, denetlenebilir yamalar.
-- `scripts/build.sh`, `scripts/build-bundles.sh`: derleme. `.github/workflows/release.yml`: ikili dosyaları yeniden derleyen, commit edilenlerle eşleştiğini kanıtlayan, ağacı zip'leyen ve sürümü yayımlayan, elle tetiklenen bir dispatch.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: derleme. `.github/workflows/release.yml`: ikili dosyaları yeniden derleyen, commit edilenlerle eşleştiğini kanıtlayan, ağacı zip'leyen ve sürümü yayımlayan, elle tetiklenen bir dispatch. Bu, upstream'in sürümüdür; bu fork'un sürümleri `.forgejo/module-ci.sh` ve `.forgejo/module-ci.conf` ile çıkar, GitHub iş akışları burada çalışmaz.
 
 ## Daemon yaşam döngüsü (tek örnek)
 
@@ -71,7 +71,7 @@ kabuğu kök cgroup'una (freezer'ın asla dokunmadığı) taşır, böylece daem
 Önyüklemede bir no-op'tur (zaten `/` üzerindedir) ve freezer olmayan platformlarda da öyledir,
 başlatmayı tekrar çıplak bir `setsid`'e "sadeleştirmeyin".
 
-Önyüklemede başarısız olan ya da `LISTEN_ADDRESSES` içindeki bir adresi bağlanmamış bırakan bir başlatma, her adres bağlanana veya biri daemon'u durdurana kadar arka planda giderek seyrekleşen aralıklarla yeniden denenir. Başlatmalar ve durdurmalar asla çakışmaz: tek bir kilit, önyükleme yeniden denemesini, Action düğmesini ve WebUI'yi sıraya koyar. Daemon günlüğü 1 MiB'ı aştığında en yeni bölümüne kısaltılır.
+Önyüklemede başarısız olan ya da `LISTEN_ADDRESSES` içindeki bir adresi bağlanmamış bırakan bir başlatma, her adres bağlanana veya biri daemon'u durdurana kadar arka planda giderek seyrekleşen aralıklarla yeniden denenir. IPv6 adresleri denetlenmez. Başlatmalar ve durdurmalar asla çakışmaz: tek bir kilit, önyükleme yeniden denemesini, Action düğmesini ve WebUI'yi sıraya koyar. Daemon günlüğü 1 MiB'ı aştığında en yeni bölümüne kısaltılır.
 
 ## Sır deposu (CE'ye karşı DE, BFU'ya karşı AFU)
 

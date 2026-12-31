@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # gränssnittstexter, en fil per språk
 │   │   ├── vdlu-i18n/     # texter för panelen Uppdateringar, en fil per språk
 │   │   └── assets/        # logotyper
-│   ├── bin/<abi>/         # incheckade SSH-binärer (CI bygger om för att bevisa reproducerbarhet)
+│   ├── bin/<abi>/         # incheckade SSH-binärer (sha256 i bin/PROVENANCE.json)
 │   ├── vdlu/              # uppdaterarens motor, dess verifierare och betrodda nyckel
 │   ├── licenses/          # licenser för de medföljande binärerna
 │   ├── .vd/               # integritetskontroll som körs när zip-filen flashas

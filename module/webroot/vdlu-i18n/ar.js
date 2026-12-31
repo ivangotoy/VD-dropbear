@@ -19,7 +19,7 @@ window.VDLU_I18N_AR = {
   checkBtn: 'التحقق من التحديثات', updateNow: 'تحديث الآن', automation: 'الأتمتة',
   onOpen: 'عند فتح WebUI', onOpenSub: 'يشغّل VDLU في الخلفية (يطبّق مباشرةً، ويجهّز <code>.so</code> لإعادة التشغيل).',
   onReboot: 'عند إعادة التشغيل', onRebootSub: 'يبحث عن التحديثات ويطبّقها في الخلفية عند الإقلاع؛ وأي <code>.so</code> يجهّزه يُستبدَل عند الإقلاع التالي.',
-  bootRetryEvery: 'إعادة المحاولة عند الإقلاع كل (ث)', bootRetryUpTo: 'إعادة المحاولة عند الإقلاع حتى (د)', bootRetryHint: 'إذا أقلع الجهاز دون اتصال، تابع محاولة تنزيل البيان. 0 دقيقة = إيقاف.',
+  bootRetryEvery: 'إعادة المحاولة عند الإقلاع كل (ث)', bootRetryUpTo: 'إعادة المحاولة عند الإقلاع حتى (د)', bootRetryHint: 'إذا لم تتوفر عند الإقلاع شبكة مسموح بها، أو انقطع الاتصال، تستمر المحاولة. 0 دقيقة = إيقاف.',
   source: 'المصدر', saveSource: 'حفظ المصدر', savedDot: 'تم الحفظ.',
   netPolicy: 'الشبكة', netAny: 'Wi-Fi + بيانات الجوال', netWifi: 'Wi-Fi فقط', netMobile: 'بيانات الجوال فقط',
   savedToast: 'تم الحفظ', saveFail: 'فشل الحفظ', sourceSaved: 'تم حفظ المصدر',

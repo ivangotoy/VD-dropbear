@@ -63,7 +63,7 @@ leerst, bindet VD Dropbear an Loopback statt an jede Schnittstelle.
 | `LISTEN_IPV6` | `1` | IPv6-Bindungen einbeziehen. |
 | `LISTEN_ADDRESSES` | `""` | Zusätzliche konkrete Bindungen, durch Kommas getrennt: `addr` (nutzt `PORT`) oder `addr:port`, IPv4 oder IPv6. |
 
-Beim Booten bindet der Daemon eine Adresse, die es noch nicht gibt (etwa weil das WLAN noch verbindet), von selbst, sobald sie erscheint, egal ob er zum Starten auf sie gewartet hat oder schon auf seinen anderen Adressen lief. Nach einem Start von Hand zeigt der Status die Adressen, auf denen er nicht lauschen konnte: Starte den Daemon neu, sobald es sie gibt.
+Beim Booten bindet der Daemon eine Adresse, die es noch nicht gibt (etwa weil das WLAN noch verbindet), von selbst, sobald sie erscheint, egal ob er zum Starten auf sie gewartet hat oder schon auf seinen anderen Adressen lief. Nach einem Start von Hand zeigt der Status die Adressen, auf denen er nicht lauschen konnte: Starte den Daemon neu, sobald es sie gibt. Geprüft werden nur IPv4-Adressen: Solange der Daemon auf einer anderen Adresse läuft, wird eine fehlende IPv6-Adresse weder angezeigt noch erneut versucht.
 
 > **SSH über USB (ohne WLAN, ohne ADB).** Schalte am Telefon **USB-Tethering** ein und füge seine USB-Adresse (mit `ip addr` ablesbar, neuere Android-Versionen ändern sie) zu `LISTEN_ADDRESSES` hinzu, mit `LISTEN_ALL` aus. Der Daemon ist dann nur über das Kabel erreichbar, was bei großen Übertragungen meist schneller und stabiler ist als drahtlos. Die Adresse wird beim Start des Daemons gebunden, schalte also zuerst das Tethering ein und wähle dann **Speichern & neu starten**.
 

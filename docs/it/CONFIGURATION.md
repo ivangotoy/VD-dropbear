@@ -64,7 +64,7 @@ il bind su loopback anziché su ogni interfaccia.
 | `LISTEN_IPV6` | `1` | Includi i bind IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Bind specifici aggiuntivi, separati da virgola: `addr` (usa `PORT`) o `addr:port`, IPv4 o IPv6. |
 
-All'avvio, un indirizzo che non esiste ancora (il Wi-Fi ancora in connessione, per esempio) viene associato dal daemon stesso appena compare, sia che il daemon lo stesse aspettando per avviarsi sia che fosse già in esecuzione sugli altri indirizzi. Dopo un avvio manuale, lo stato mostra gli indirizzi su cui non ha potuto ascoltare: riavvia il daemon quando esistono.
+All'avvio, un indirizzo che non esiste ancora (il Wi-Fi ancora in connessione, per esempio) viene associato dal daemon stesso appena compare, sia che il daemon lo stesse aspettando per avviarsi sia che fosse già in esecuzione sugli altri indirizzi. Dopo un avvio manuale, lo stato mostra gli indirizzi su cui non ha potuto ascoltare: riavvia il daemon quando esistono. Vengono controllati solo gli indirizzi IPv4: finché il daemon è in esecuzione su un altro indirizzo, un IPv6 mancante non viene né mostrato né ritentato.
 
 > **SSH via USB (senza wifi, senza ADB).** Attiva il **tethering USB** del telefono e aggiungi il suo indirizzo USB (lo vedi con `ip addr`, le versioni più recenti di Android lo cambiano) a `LISTEN_ADDRESSES`, con `LISTEN_ALL` disattivato. Il daemon è così raggiungibile solo tramite il cavo, di norma più veloce e stabile del wireless per i trasferimenti grandi. Il bind sull'indirizzo avviene all'avvio del daemon, quindi attiva prima il tethering e poi premi **Salva e riavvia**.
 

@@ -164,12 +164,8 @@ libc 函数。脚本把修复编码其中；以作记录，各部分是：
 4. **从 compat 库中丢弃 `xcrypt.o` 和 `getrrsetbyname.o`。** `xcrypt.c` 无条件调用 `getpwent()`/`crypt()`
    （bionic 两者都没有），而 `getrrsetbyname.c` 使用 bionic 不暴露的 resolver 内部。两者都不被 `sftp-server`
    或 `scp` 使用。
-5. **`-Wl,--allow-multiple-definition`。** `reallocarray` 是 (1) 中函数的镜像：bionic 在 API 28 不*声明*它，
-   所以 OpenSSH 编译自己的 compat，但 **符号** 确实存在于 `libc.a` 中，所以两者在链接时冲突。允许重复会取
-   bionic 的那个，这没问题。
-6. **在 `pwcopy()` 中对 `pw_gecos` 做 NULL 保护。** bionic 的 `getpwuid()` 返回一个 `NULL` 的 `pw_gecos`
-   （Android 不保留 GECOS 字段）。OpenSSH 的 `pwcopy()` 对 `pw_passwd` 做 `NULL` 保护却不对 `pw_gecos`，所以 `sftp-server` 到达 `xstrdup(NULL)` 并在启动时、会话打开的那一刻 SIGSEGV。（`scp` 在旧式协议下从不调用
-   `pwcopy`，这就是为什么它能用而 SFTP 不能。）构建对 `pwcopy()` 打补丁，把为 NULL 的 `pw_gecos` 改为 `""`。
+5. **`-Wl,--allow-multiple-definition`。** bionic 在 API 28 没有 `reallocarray`，所以 OpenSSH 编译并使用自己的 compat。这个选项只在静态链接时有意义：**符号** 在 `libc.a` 中也存在，两者会冲突。
+6. **在 `pwcopy()` 中对 `pw_gecos` 做 NULL 保护。** bionic 的 `getpwuid()` 返回一个 `NULL` 的 `pw_gecos`（Android 不保留 GECOS 字段）。较旧的 OpenSSH（例如 10.0p1）没有对它做保护，所以会话一打开 `sftp-server` 就崩溃。这里使用的 10.7p1 本身已带有该保护：构建不会改动它，只检查源码中确有这处保护。
 
 固定的版本位于 `scripts/build-bundles.sh` 的顶部（`ZLIB_VERSION`、`RSYNC_VERSION`、`OPENSSH_VERSION`）。
 

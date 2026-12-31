@@ -195,14 +195,13 @@ OpenSSH на Android такий самий примхливий, як істор
 4. **Відкидання `xcrypt.o` і `getrrsetbyname.o`** з бібліотеки compat. `xcrypt.c` безумовно викликає
    `getpwent()`/`crypt()` (bionic не має жодного), а `getrrsetbyname.c` використовує внутрішні частини
    резолвера, які bionic не експонує. Жодне з них не використовує `sftp-server` чи `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` це дзеркальне відображення функцій з (1):
-   bionic не *оголошує* її в API 28, тож OpenSSH компілює власний compat, але **символ** таки є в
-   `libc.a`, тож обидва стикаються при лінкуванні. Дозвіл дубліката бере варіант bionic, що нормально.
-6. **Захист `pw_gecos` від NULL у `pwcopy()`.** `getpwuid()` bionic повертає `NULL`-овий `pw_gecos`
-   (Android не веде поле GECOS). `pwcopy()` OpenSSH захищає `pw_passwd` від `NULL`, але не `pw_gecos`,
-   тож `sftp-server` доходить до `xstrdup(NULL)` і дає SIGSEGV при старті, у ту мить, коли відкривається
-   сесія. (`scp` через застарілий протокол ніколи не викликає `pwcopy`, тому він працював, поки SFTP
-   ні.) Збірка патчить `pwcopy()`, щоб звести `pw_gecos` до `""`.
+5. **`-Wl,--allow-multiple-definition`.** У bionic на API 28 немає `reallocarray`, тож OpenSSH
+   компілює власний compat і використовує його. Параметр важливий лише при статичному лінкуванні:
+   **символ** є і в `libc.a`, і вони зіткнулися б.
+6. **Захист `pw_gecos` від NULL у `pwcopy()`.** `getpwuid()` bionic повертає `NULL` у `pw_gecos`
+   (Android не веде поле GECOS). Старіші OpenSSH (наприклад, 10.0p1) його не захищали, тож
+   `sftp-server` падав у ту мить, коли відкривалася сесія. У використаній тут 10.7p1 захист уже є:
+   збірка нічого в ній не змінює і лише перевіряє, що він є у вихідному коді.
 
 Закріплені версії є вгорі `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

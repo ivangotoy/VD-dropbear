@@ -41,7 +41,7 @@ VD Dropbear 是一个 KernelSU / APatch / Magisk 模块，仅运行一个 Dropbe
 - `module/action.sh`：管理器的 **Action** 按钮：启动守护进程，若已在运行则报告其状态。它从不读取 stdin，并将守护进程分离到自己的会话中，因此管理器不会卡住。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUI 的后端和页面。
 - `patches/`：在构建时应用到上游 Dropbear 上的小而可审计的补丁。
-- `scripts/build.sh`、`scripts/build-bundles.sh`：构建。`.github/workflows/release.yml`：一个手动触发的工作流，它会重新构建二进制文件，证明它们与已提交的一致，将代码树打包成 zip 并发布该版本。
+- `scripts/build.sh`、`scripts/build-bundles.sh`：构建。`.github/workflows/release.yml`：一个手动触发的工作流，它会重新构建二进制文件，证明它们与已提交的一致，将代码树打包成 zip 并发布该版本。这是上游的发布；本 fork 的发布由 `.forgejo/module-ci.sh` 和 `.forgejo/module-ci.conf` 生成，GitHub 工作流在这里不运行。
 
 ## 守护进程生命周期（单实例）
 
@@ -51,7 +51,7 @@ VD Dropbear 是一个 KernelSU / APatch / Magisk 模块，仅运行一个 Dropbe
 
 `setsid` 从不覆盖 cgroups，而那个缺口是一次真正的回归：Action 按钮和 WebUI 都运行在管理器应用内，因此从任一者启动的守护进程都会继承该应用的 freezer cgroup（`/apps/uid_<uid>/pid_<pid>`）。Android 的 `CachedAppOptimizer` 一旦缓存该应用就会冻结那个 cgroup，守护进程也随之被冻结，而它仍然持有自己的监听套接字。由于 backlog 存在于内核中，TCP 连接会继续完成，但没有任何东西调用 `accept()`，于是客户端卡在 "Connection established ... Local version string"，两端都没有错误，`/proc/<pid>/wchan` 读到的是 `do_freezer_trap` 而不是 `do_select`。现在 `vddb_escape_freezer` 会在 fork 之前，把执行生成的 shell 移动到根 cgroup（freezer 从不触碰它），让守护进程继承这次脱离。它在开机时是 no-op（已经在 `/`），在没有 freezer 的平台上也是如此，不要把生成“简化”回裸的 `setsid`。
 
-开机时的启动如果失败，或者留下 `LISTEN_ADDRESSES` 中的某个地址没有绑定，就会在后台重试，间隔越来越长，直到所有地址都已绑定，或者有人停止守护进程。启动和停止绝不会重叠：一把锁让开机重试、Action 按钮和 WebUI 依次进行。守护进程日志超过 1 MiB 后，只保留最新的部分。
+开机时的启动如果失败，或者留下 `LISTEN_ADDRESSES` 中的某个地址没有绑定，就会在后台重试，间隔越来越长，直到所有地址都已绑定，或者有人停止守护进程。不检查 IPv6 地址。启动和停止绝不会重叠：一把锁让开机重试、Action 按钮和 WebUI 依次进行。守护进程日志超过 1 MiB 后，只保留最新的部分。
 
 ## 机密存储（CE 与 DE，BFU 与 AFU）
 

@@ -45,7 +45,7 @@ tutto ciò che è specifico è configurazione di runtime o un segreto.
   e distacca il daemon nella sua sessione, così il manager non si blocca.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: il backend e la pagina della WebUI.
 - `patches/`: piccole patch verificabili applicate a Dropbear upstream in fase di build.
-- `scripts/build.sh`, `scripts/build-bundles.sh`: la build. `.github/workflows/release.yml`: un dispatch manuale che ricompila i binari, dimostra che corrispondono a quelli committati, comprime l'albero e pubblica la release.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: la build. `.github/workflows/release.yml`: un dispatch manuale che ricompila i binari, dimostra che corrispondono a quelli committati, comprime l'albero e pubblica la release. Questa è la release dell'upstream; le release di questo fork escono da `.forgejo/module-ci.sh` e `.forgejo/module-ci.conf`, i workflow di GitHub qui non vengono eseguiti.
 
 ## Ciclo di vita del daemon (istanza singola)
 
@@ -71,7 +71,7 @@ la shell che fa lo spawn nel cgroup root (che il freezer non tocca mai) prima de
 eredita questa uscita. È un no-op al boot (già su `/`) e sulle piattaforme senza freezer, non
 "semplificare" lo spawn riportandolo a un `setsid` nudo.
 
-Un avvio al boot che fallisce, o che lascia non associato un indirizzo di `LISTEN_ADDRESSES`, viene ritentato in background, sempre meno spesso, finché tutti gli indirizzi non sono associati o qualcuno non ferma il daemon. Avvii e arresti non si sovrappongono mai: un unico blocco mette in fila il nuovo tentativo del boot, il pulsante Action e la WebUI. Il log del daemon viene ridotto alla sua parte più recente quando supera 1 MiB.
+Un avvio al boot che fallisce, o che lascia non associato un indirizzo di `LISTEN_ADDRESSES`, viene ritentato in background, sempre meno spesso, finché tutti gli indirizzi non sono associati o qualcuno non ferma il daemon. Gli indirizzi IPv6 non vengono controllati. Avvii e arresti non si sovrappongono mai: un unico blocco mette in fila il nuovo tentativo del boot, il pulsante Action e la WebUI. Il log del daemon viene ridotto alla sua parte più recente quando supera 1 MiB.
 
 ## L'archivio dei segreti (CE vs DE, BFU vs AFU)
 

@@ -62,7 +62,7 @@ Dropbear faz bind no loopback em vez de em todas as interfaces.
 | `LISTEN_IPV6` | `1` | Inclui binds IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Binds específicos adicionais, separados por vírgula: `addr` (usa `PORT`) ou `addr:port`, IPv4 ou IPv6. |
 
-No boot, um endereço que ainda não existe (o Wi-Fi ainda conectando, por exemplo) é vinculado pelo próprio daemon assim que aparece, esteja o daemon esperando por ele para iniciar ou já em execução nos outros endereços. Depois de um início manual, o status mostra os endereços em que ele não conseguiu escutar: reinicie o daemon quando eles existirem.
+No boot, um endereço que ainda não existe (o Wi-Fi ainda conectando, por exemplo) é vinculado pelo próprio daemon assim que aparece, esteja o daemon esperando por ele para iniciar ou já em execução nos outros endereços. Depois de um início manual, o status mostra os endereços em que ele não conseguiu escutar: reinicie o daemon quando eles existirem. Só os endereços IPv4 são verificados: enquanto o daemon está em execução em outro endereço, um IPv6 ausente não é mostrado nem tentado de novo.
 
 > **SSH por USB (sem wifi, sem ADB).** Ative o **tethering USB** no telefone e adicione o endereço USB dele (veja-o com `ip addr`, versões mais novas do Android o mudam) em `LISTEN_ADDRESSES`, com `LISTEN_ALL` desligado. O daemon fica acessível só pelo cabo, o que costuma ser mais rápido e estável que sem fio para transferências grandes. O bind no endereço é feito quando o daemon inicia, então ative o tethering primeiro e depois use **Salvar e reiniciar**.
 

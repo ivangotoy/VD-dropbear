@@ -39,7 +39,7 @@ VD Dropbearは、ちょうど1つのDropbear SSHデーモンを実行するKerne
 - `module/action.sh`：マネージャーの **Action** ボタン。デーモンを起動し、すでに動作中ならその状態を報告します。stdinを一切読まず、デーモンを自身のセッションへ切り離すため、マネージャーがハングしません。
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`：WebUIのバックエンドとページ。
 - `patches/`：ビルド時にupstreamのDropbearへ適用される、小さく監査可能なパッチ。
-- `scripts/build.sh`、`scripts/build-bundles.sh`：ビルド。`.github/workflows/release.yml`：バイナリを再ビルドし、コミット済みのものと一致することを証明し、ツリーを zip にまとめてリリースを公開する手動実行のワークフロー。
+- `scripts/build.sh`、`scripts/build-bundles.sh`：ビルド。`.github/workflows/release.yml`：バイナリを再ビルドし、コミット済みのものと一致することを証明し、ツリーを zip にまとめてリリースを公開する手動実行のワークフロー。これはupstreamのリリースです。このforkのリリースは `.forgejo/module-ci.sh` と `.forgejo/module-ci.conf` から作られ、GitHubワークフローはここでは動きません。
 
 ## デーモンのライフサイクル（単一インスタンス）
 
@@ -47,7 +47,7 @@ VD Dropbearは、ちょうど1つのDropbear SSHデーモンを実行するKerne
 
 `setsid` は cgroups を一度もカバーしておらず、その隙間は実際のリグレッションでした。Actionボタンと WebUI はマネージャーアプリ内で動くため、どちらから起動したデーモンもアプリの freezer cgroup（`/apps/uid_<uid>/pid_<pid>`）を継承していました。Androidの `CachedAppOptimizer` はアプリをキャッシュするとその cgroup をフリーズし、デーモンはリッスン中のソケットを保持したまま一緒にフリーズされます。バックログはカーネルに存在するため TCP の接続は完了し続けますが、`accept()` を呼ぶものがないため、クライアントは "Connection established ... Local version string" でハングし、どちらの側にもエラーが出ず、`/proc/<pid>/wchan` は `do_select` ではなく `do_freezer_trap` を示します。いまや `vddb_escape_freezer` は fork の前に、起動を行うシェルをルート cgroup（freezer が決して触れない）へ移し、デーモンがこの退出を継承するようにします。これはブート時には no-op であり（すでに `/` にいる）、freezer のないプラットフォームでも同様です。起動を素の `setsid` へ「単純化」してはいけません。
 
-端末の起動時の起動が失敗した場合、または `LISTEN_ADDRESSES` のアドレスがバインドされないまま残った場合は、すべてのアドレスがバインドされるか誰かがデーモンを停止するまで、間隔を広げながらバックグラウンドで再試行されます。起動と停止が重なることはありません。1つのロックが、起動時の再試行、Actionボタン、WebUIを順番に並べます。デーモンのログは1 MiBを超えると最新の部分だけに切り詰められます。
+端末の起動時の起動が失敗した場合、または `LISTEN_ADDRESSES` のアドレスがバインドされないまま残った場合は、すべてのアドレスがバインドされるか誰かがデーモンを停止するまで、間隔を広げながらバックグラウンドで再試行されます。IPv6 アドレスは確認されません。起動と停止が重なることはありません。1つのロックが、起動時の再試行、Actionボタン、WebUIを順番に並べます。デーモンのログは1 MiBを超えると最新の部分だけに切り詰められます。
 
 ## シークレットストア（CE対DE、BFU対AFU）
 

@@ -33,7 +33,7 @@
 Settings live in `/data/adb/vddropbear/config` (seeded from `module/common/config.default` at
 install, or at boot if it is missing). The **WebUI** edits this file for you, you can also edit it by
 hand. It is sourced as shell, so
-use `KEY=value` with no spaces around `=`. Settings are not secret and live on device-encrypted
+use `KEY=value` with no spaces around `=`, and quote a value with spaces or `;`. Settings are not secret and live on device-encrypted
 storage, secrets (host keys, authorized keys, password hashes) live in the secret store, never here.
 
 Apply changes by restarting the daemon (the WebUI's **Save & restart** does this). A hand-edited

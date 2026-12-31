@@ -19,7 +19,7 @@ window.VDLU_I18N_IT = {
   checkBtn: 'Controlla aggiornamenti', updateNow: 'Aggiorna ora', automation: 'Automazione',
   onOpen: 'All\'apertura della WebUI', onOpenSub: 'Esegue VDLU in background (applica a caldo, prepara la <code>.so</code> per il riavvio).',
   onReboot: 'Al riavvio', onRebootSub: 'Cerca e applica gli aggiornamenti in background all\'avvio; una <code>.so</code> così preparata viene sostituita all\'avvio successivo.',
-  bootRetryEvery: 'Nuovo tentativo all\'avvio ogni (s)', bootRetryUpTo: 'Nuovo tentativo all\'avvio fino a (min)', bootRetryHint: 'Se il dispositivo si avvia offline, continua a ritentare il download del manifesto. 0 min = disattivato.',
+  bootRetryEvery: 'Nuovo tentativo all\'avvio ogni (s)', bootRetryUpTo: 'Nuovo tentativo all\'avvio fino a (min)', bootRetryHint: 'Se all\'avvio non c\'è una rete consentita, o la connessione si interrompe, continua a riprovare. 0 min = disattivato.',
   source: 'Sorgente', saveSource: 'Salva sorgente', savedDot: 'Salvato.',
   netPolicy: 'Rete', netAny: 'Wi-Fi + dati mobili', netWifi: 'Solo Wi-Fi', netMobile: 'Solo dati mobili',
   savedToast: 'salvato', saveFail: 'salvataggio non riuscito', sourceSaved: 'sorgente salvata',

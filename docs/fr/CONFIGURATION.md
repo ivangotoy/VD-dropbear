@@ -64,7 +64,7 @@ fait le bind sur loopback plutôt que sur chaque interface.
 | `LISTEN_IPV6` | `1` | Inclut les binds IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Binds spécifiques supplémentaires, séparés par des virgules : `addr` (utilise `PORT`) ou `addr:port`, IPv4 ou IPv6. |
 
-Au démarrage, une adresse qui n'existe pas encore (le Wi-Fi en cours de connexion, par exemple) est liée par le démon lui-même dès qu'elle apparaît, que le démon l'attende pour démarrer ou qu'il tourne déjà sur ses autres adresses. Après un démarrage manuel, l'état affiche les adresses sur lesquelles il n'a pas pu écouter : redémarrez le démon quand elles existent.
+Au démarrage, une adresse qui n'existe pas encore (le Wi-Fi en cours de connexion, par exemple) est liée par le démon lui-même dès qu'elle apparaît, que le démon l'attende pour démarrer ou qu'il tourne déjà sur ses autres adresses. Après un démarrage manuel, l'état affiche les adresses sur lesquelles il n'a pas pu écouter : redémarrez le démon quand elles existent. Seules les adresses IPv4 sont vérifiées : tant que le démon tourne sur une autre adresse, une adresse IPv6 absente n'est ni affichée ni retentée.
 
 > **SSH par USB (sans wifi, sans ADB).** Activez le **partage de connexion USB** du téléphone et ajoutez son adresse USB (affichez-la avec `ip addr`, les versions récentes d'Android la changent) à `LISTEN_ADDRESSES`, avec `LISTEN_ALL` désactivé. Le démon n'est alors accessible que par le câble, ce qui est souvent plus rapide et plus stable que le sans-fil pour les gros transferts. Le bind sur l'adresse se fait au démarrage du démon, activez donc d'abord le partage de connexion, puis **Enregistrer et redémarrer**.
 

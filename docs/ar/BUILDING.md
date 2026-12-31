@@ -186,14 +186,13 @@ Dropbear مع الـ NDK (يُضبط `HAVE_OPENPTY`، و`HAVE_PTY_H 1`)، لذا
 4. **إسقاط `xcrypt.o` و`getrrsetbyname.o`** من مكتبة compat. يستدعي `xcrypt.c` دالتَي
    `getpwent()`/`crypt()` دون شرط (bionic لا تملك أيًّا منهما)، ويستخدم `getrrsetbyname.c` بنى داخلية في
    الـ resolver لا تكشفها bionic. ولا يستخدم أيًّا منهما `sftp-server` ولا `scp`.
-5. **`-Wl,--allow-multiple-definition`.** إن `reallocarray` هو الصورة المرآتية للدوال في (1): لا
-   *تُصرّح* bionic عنه في API 28، فيُترجِم OpenSSH بديله الخاص، لكن **الرمز** موجود فعلًا في `libc.a`،
-   فيتصادمان عند الربط. والسماح بالتكرار يأخذ نسخة bionic، وهذا جيّد.
-6. **حماية `pw_gecos` من NULL في `pwcopy()`.** تُرجِع `getpwuid()` في bionic قيمة `pw_gecos` تساوي `NULL`
-   (لا يحتفظ Android بحقل GECOS). ويحمي `pwcopy()` في OpenSSH الحقل `pw_passwd` من `NULL` لكن ليس
-   `pw_gecos`، فيصل `sftp-server` إلى `xstrdup(NULL)` ويُحدِث SIGSEGV عند البدء، في اللحظة التي تُفتح فيها
-   جلسة. (`scp` عبر البروتوكول القديم لا يستدعي `pwcopy` أبدًا، ولهذا كان يعمل بينما لم يعمل SFTP.) يصحّح
-   البناء `pwcopy()` ليجعل قيمة `pw_gecos` الخالية `""`.
+5. **`-Wl,--allow-multiple-definition`.** لا يوجد `reallocarray` في bionic عند API 28، فيُترجِم
+   OpenSSH بديله الخاص ويستخدمه. لا يهمّ هذا الخيار إلا عند الربط الساكن، لأن **الرمز** موجود أيضًا
+   في `libc.a` فيتصادم الاثنان.
+6. **حماية `pw_gecos` من NULL في `pwcopy()`.** تُرجِع `getpwuid()` في bionic قيمة `pw_gecos` تساوي
+   `NULL` (لا يحتفظ Android بحقل GECOS). لم تكن إصدارات OpenSSH الأقدم (مثل 10.0p1) تحمي هذا الحقل،
+   فكان `sftp-server` ينهار لحظة فتح الجلسة. أما 10.7p1 المستخدَم هنا فيحتوي على الحماية بنفسه: لا
+   يغيّر البناء شيئًا فيه، بل يتحقق فقط من وجودها في المصدر.
 
 توجد الإصدارات المحدَّدة في أعلى `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

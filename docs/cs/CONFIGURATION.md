@@ -62,7 +62,7 @@ Povolena je libovolná kombinace, vybrané vazby se sloučí. Pokud vše vymaže
 | `LISTEN_IPV6` | `1` | Zahrnout vazby IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Další konkrétní vazby oddělené čárkami: `addr` (použije `PORT`) nebo `addr:port`, IPv4 nebo IPv6. |
 
-Při startu systému naváže démon adresu, která ještě neexistuje (například se Wi-Fi teprve připojuje), sám, jakmile se objeví, ať už na ni čekal se spuštěním, nebo už běžel na ostatních adresách. Po ručním spuštění ukazuje stav adresy, na kterých nemohl naslouchat: až budou existovat, restartujte démona.
+Při startu systému naváže démon adresu, která ještě neexistuje (například se Wi-Fi teprve připojuje), sám, jakmile se objeví, ať už na ni čekal se spuštěním, nebo už běžel na ostatních adresách. Po ručním spuštění ukazuje stav adresy, na kterých nemohl naslouchat: až budou existovat, restartujte démona. Kontrolují se jen adresy IPv4: dokud démon běží na jiné adrese, chybějící adresa IPv6 se neukáže ani se nezkouší znovu.
 
 > **SSH přes USB (bez wifi, bez ADB).** Zapněte v telefonu **USB tethering** a přidejte jeho USB adresu (zjistíte ji pomocí `ip addr`, novější verze Androidu ji mění) do `LISTEN_ADDRESSES` s vypnutým `LISTEN_ALL`. Démon je pak dostupný jen přes kabel, což bývá u velkých přenosů rychlejší a stabilnější než bezdrátově. Adresa se naváže při startu démona, takže nejdřív zapněte tethering a potom použijte **Uložit a restartovat**.
 

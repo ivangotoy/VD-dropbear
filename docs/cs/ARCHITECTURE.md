@@ -46,7 +46,7 @@ specifické je buď běhová konfigurace, nebo tajemství.
 - `patches/`: malé, auditovatelné záplaty aplikované na upstreamový Dropbear při sestavení.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: sestavení. `.github/workflows/release.yml`: ruční
   dispatch, který znovu sestaví binárky, prokáže, že se shodují s commitnutými, zazipuje strom a publikuje
-  vydání.
+  vydání. To je release upstreamu; releasy tohoto forku vznikají pomocí `.forgejo/module-ci.sh` a `.forgejo/module-ci.conf`, workflow GitHubu tu neběží.
 
 ## Životní cyklus démona (jediná instance)
 
@@ -69,7 +69,7 @@ shell do kořenové cgroup (které se freezer nikdy nedotkne), takže démon zd�
 jde o no-op (už je na `/`) i na platformách bez freezeru, nezjednodušujte spouštění zpět na holý
 `setsid`.
 
-Spuštění při startu systému, které selže nebo nechá některou adresu z `LISTEN_ADDRESSES` nenavázanou, se na pozadí opakuje stále méně často, dokud nejsou navázané všechny adresy nebo dokud někdo démona nezastaví. Spuštění a zastavení se nikdy nepřekrývají: jediný zámek řadí za sebe opakování při startu systému, tlačítko Action a WebUI. Log démona se zkrátí na nejnovější část, jakmile překročí 1 MiB.
+Spuštění při startu systému, které selže nebo nechá některou adresu z `LISTEN_ADDRESSES` nenavázanou, se na pozadí opakuje stále méně často, dokud nejsou navázané všechny adresy nebo dokud někdo démona nezastaví. Adresy IPv6 se nekontrolují. Spuštění a zastavení se nikdy nepřekrývají: jediný zámek řadí za sebe opakování při startu systému, tlačítko Action a WebUI. Log démona se zkrátí na nejnovější část, jakmile překročí 1 MiB.
 
 ## Úložiště tajemství (CE vs DE, BFU vs AFU)
 

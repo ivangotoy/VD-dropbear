@@ -63,7 +63,7 @@ Dropbear powiąże się z loopbackiem zamiast z każdym interfejsem.
 | `LISTEN_IPV6` | `1` | Uwzględnij powiązania IPv6. |
 | `LISTEN_ADDRESSES` | `""` | Dodatkowe konkretne powiązania, oddzielone przecinkami: `addr` (używa `PORT`) lub `addr:port`, IPv4 lub IPv6. |
 
-Przy rozruchu adres, który jeszcze nie istnieje (na przykład Wi-Fi dopiero się łączy), demon sam wiąże, gdy tylko się pojawi, niezależnie od tego, czy czekał na niego, żeby wystartować, czy już działał na pozostałych adresach. Po ręcznym uruchomieniu status pokazuje adresy, na których nie mógł nasłuchiwać: uruchom demona ponownie, gdy będą dostępne.
+Przy rozruchu adres, który jeszcze nie istnieje (na przykład Wi-Fi dopiero się łączy), demon sam wiąże, gdy tylko się pojawi, niezależnie od tego, czy czekał na niego, żeby wystartować, czy już działał na pozostałych adresach. Po ręcznym uruchomieniu status pokazuje adresy, na których nie mógł nasłuchiwać: uruchom demona ponownie, gdy będą dostępne. Sprawdzane są tylko adresy IPv4: dopóki demon działa na innym adresie, brakujący adres IPv6 nie jest ani pokazywany, ani ponawiany.
 
 > **SSH przez USB (bez wifi, bez ADB).** Włącz w telefonie **tethering USB** i dodaj jego adres USB (pokaże go `ip addr`, nowsze wersje Androida go zmieniają) do `LISTEN_ADDRESSES`, z wyłączonym `LISTEN_ALL`. Demon jest wtedy osiągalny tylko przez kabel, co przy dużych transferach jest zwykle szybsze i stabilniejsze niż bezprzewodowo. Adres jest wiązany przy starcie demona, więc najpierw włącz tethering, a potem użyj **Zapisz i uruchom ponownie**.
 

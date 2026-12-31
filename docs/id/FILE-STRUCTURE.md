@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # teks antarmuka, satu berkas per bahasa
 │   │   ├── vdlu-i18n/     # teks panel Pembaruan, satu berkas per bahasa
 │   │   └── assets/        # logo
-│   ├── bin/<abi>/         # biner SSH yang di-commit (CI membangun ulang untuk membuktikan bahwa biner dapat direproduksi)
+│   ├── bin/<abi>/         # biner SSH yang di-commit (sha256 di bin/PROVENANCE.json)
 │   ├── vdlu/              # mesin pembaru, verifikator, dan kunci tepercayanya
 │   ├── licenses/          # lisensi biner yang disertakan
 │   ├── .vd/               # pemeriksaan integritas yang dijalankan saat zip di-flash

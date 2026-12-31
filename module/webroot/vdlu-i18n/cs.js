@@ -19,7 +19,7 @@ window.VDLU_I18N_CS = {
   checkBtn: 'Zkontrolovat aktualizace', updateNow: 'Aktualizovat', automation: 'Automatizace',
   onOpen: 'Při otevření WebUI', onOpenSub: 'Spustí VDLU na pozadí (použije za běhu, připraví <code>.so</code> na restart).',
   onReboot: 'Při restartu', onRebootSub: 'Při startu na pozadí hledá a použije aktualizace; <code>.so</code>, kterou připraví, se vymění při dalším startu.',
-  bootRetryEvery: 'Opakování při startu každých (s)', bootRetryUpTo: 'Opakování při startu až (min)', bootRetryHint: 'Pokud se zařízení spustí offline, opakovat stahování manifestu. 0 min = vypnuto.',
+  bootRetryEvery: 'Opakování při startu každých (s)', bootRetryUpTo: 'Opakování při startu až (min)', bootRetryHint: 'Pokud při startu není žádná povolená síť nebo se spojení přeruší, zkoušet dál. 0 min = vypnuto.',
   source: 'Zdroj', saveSource: 'Uložit zdroj', savedDot: 'Uloženo.',
   netPolicy: 'Síť', netAny: 'Wi-Fi + mobilní data', netWifi: 'Jen Wi-Fi', netMobile: 'Jen mobilní data',
   savedToast: 'uloženo', saveFail: 'uložení selhalo', sourceSaved: 'zdroj uložen',

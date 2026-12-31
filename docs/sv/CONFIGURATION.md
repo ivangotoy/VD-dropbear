@@ -63,7 +63,7 @@ VD Dropbear till loopback i stället för till varje gränssnitt.
 | `LISTEN_IPV6` | `1` | Inkludera IPv6-bindningar. |
 | `LISTEN_ADDRESSES` | `""` | Extra specifika bindningar, kommaseparerade: `addr` (använder `PORT`) eller `addr:port`, IPv4 eller IPv6. |
 
-Vid uppstart binder daemonen själv en adress som inte finns ännu (Wi-Fi ansluter fortfarande, till exempel) så snart den dyker upp, oavsett om daemonen väntade på den för att starta eller redan kördes på sina andra adresser. Efter en manuell start visar statusen de adresser den inte kunde lyssna på: starta om daemonen när de finns.
+Vid uppstart binder daemonen själv en adress som inte finns ännu (Wi-Fi ansluter fortfarande, till exempel) så snart den dyker upp, oavsett om daemonen väntade på den för att starta eller redan kördes på sina andra adresser. Efter en manuell start visar statusen de adresser den inte kunde lyssna på: starta om daemonen när de finns. Bara IPv4-adresser kontrolleras: så länge daemonen körs på en annan adress varken visas en saknad IPv6-adress eller försöks igen.
 
 > **SSH över USB (utan wifi, utan ADB).** Slå på telefonens **USB-delning** och lägg till dess USB-adress (se den med `ip addr`, nyare Android-versioner ändrar den) i `LISTEN_ADDRESSES`, med `LISTEN_ALL` av. Daemonen nås då bara via kabeln, vilket för stora överföringar oftast är snabbare och stabilare än trådlöst. Adressen binds när daemonen startar, så slå på USB-delningen först och välj sedan **Spara och starta om**.
 

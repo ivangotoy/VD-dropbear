@@ -53,7 +53,7 @@ VD-dropbear/
 │   │   ├── lang/          # arayüz metinleri, dil başına bir dosya
 │   │   ├── vdlu-i18n/     # Güncellemeler panelinin metinleri, dil başına bir dosya
 │   │   └── assets/        # logolar
-│   ├── bin/<abi>/         # commit edilmiş SSH ikilileri (CI, yeniden üretilebilirliği kanıtlamak için yeniden derler)
+│   ├── bin/<abi>/         # commit edilmiş SSH ikili dosyaları (sha256: bin/PROVENANCE.json)
 │   ├── vdlu/              # güncelleyici motoru, doğrulayıcısı ve güvenilen anahtarı
 │   ├── licenses/          # paketlenen ikili dosyaların lisansları
 │   ├── .vd/               # zip flash'lanırken çalışan bütünlük denetimi

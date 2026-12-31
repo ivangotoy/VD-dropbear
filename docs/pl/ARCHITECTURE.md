@@ -47,7 +47,7 @@ jedno urządzenie, wszystko, co specyficzne, to konfiguracja uruchomieniowa lub 
 - `patches/`: małe, audytowalne łatki nakładane na oryginalny Dropbear w czasie budowania.
 - `scripts/build.sh`, `scripts/build-bundles.sh`: proces budowania. `.github/workflows/release.yml`:
   ręczny dispatch, który przebudowuje binarki, udowadnia, że są zgodne z commitowanymi, pakuje drzewo do zip
-  i publikuje wydanie.
+  i publikuje wydanie. To wydanie upstreamu; wydania tego forka powstają przez `.forgejo/module-ci.sh` i `.forgejo/module-ci.conf`, workflow GitHuba tu nie działają.
 
 ## Cykl życia demona (pojedyncza instancja)
 
@@ -72,7 +72,7 @@ nasłuchujący socket. Połączenia TCP nadal są nawiązywane, bo backlog żyje
 dotyka) przed forkiem, dzięki czemu demon dziedziczy to wyjście. Przy starcie to no-op (już jest na
 `/`) i na platformach bez freezera, nie "upraszczaj" uruchamiania z powrotem do gołego `setsid`.
 
-Start przy rozruchu, który się nie powiedzie albo zostawi niepowiązany adres z `LISTEN_ADDRESSES`, jest ponawiany w tle, coraz rzadziej, aż każdy adres zostanie powiązany albo ktoś zatrzyma demona. Uruchomienia i zatrzymania nigdy się nie nakładają: jedna blokada ustawia w kolejce ponawianie przy rozruchu, przycisk Action i WebUI. Log demona jest przycinany do najnowszej części, gdy przekroczy 1 MiB.
+Start przy rozruchu, który się nie powiedzie albo zostawi niepowiązany adres z `LISTEN_ADDRESSES`, jest ponawiany w tle, coraz rzadziej, aż każdy adres zostanie powiązany albo ktoś zatrzyma demona. Adresy IPv6 nie są sprawdzane. Uruchomienia i zatrzymania nigdy się nie nakładają: jedna blokada ustawia w kolejce ponawianie przy rozruchu, przycisk Action i WebUI. Log demona jest przycinany do najnowszej części, gdy przekroczy 1 MiB.
 
 ## Magazyn sekretów (CE a DE, BFU a AFU)
 

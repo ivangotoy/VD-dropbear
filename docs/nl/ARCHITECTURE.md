@@ -39,7 +39,7 @@ VD Dropbear is een KernelSU / APatch / Magisk-module die precies één Dropbear 
 - `module/action.sh`: de **Action**-knop van de manager: start de daemon, of meldt de status als die al draait. Die leest nooit stdin en maakt de daemon los in zijn eigen sessie, zodat de manager niet blijft hangen.
 - `module/common/vddb-webui.sh` + `module/webroot/index.html`: de WebUI-backend en de pagina.
 - `patches/`: kleine, controleerbare patches die bij het bouwen op upstream Dropbear worden toegepast.
-- `scripts/build.sh`, `scripts/build-bundles.sh`: de build. `.github/workflows/release.yml`: een handmatige dispatch die de binaries herbouwt, bewijst dat ze overeenkomen met de gecommitte, de tree zipt en de release publiceert.
+- `scripts/build.sh`, `scripts/build-bundles.sh`: de build. `.github/workflows/release.yml`: een handmatige dispatch die de binaries herbouwt, bewijst dat ze overeenkomen met de gecommitte, de tree zipt en de release publiceert. Dat is de release van upstream; de releases van deze fork komen uit `.forgejo/module-ci.sh` en `.forgejo/module-ci.conf`, de GitHub-workflows draaien hier niet.
 
 ## Levenscyclus van de daemon (één instantie)
 
@@ -47,7 +47,7 @@ VD Dropbear is een KernelSU / APatch / Magisk-module die precies één Dropbear 
 
 `setsid` dekte de cgroups nooit, en dat gat was een echte regressie: de Action-knop en de WebUI draaien binnen de manager-app, dus een daemon die vanuit een van beide werd gestart erfde de freezer cgroup van de app (`/apps/uid_<uid>/pid_<pid>`). Androids `CachedAppOptimizer` bevriest die cgroup zodra hij de app cachet, en de daemon wordt ermee bevroren terwijl die zijn luisterende socket nog vasthoudt. TCP-verbindingen blijven tot stand komen omdat de backlog in de kernel leeft, maar niets roept `accept()` aan, dus clients blijven hangen op "Connection established ... Local version string" zonder fout aan weerszijden, en `/proc/<pid>/wchan` toont `do_freezer_trap` in plaats van `do_select`. `vddb_escape_freezer` verplaatst nu de spawnende shell naar de root-cgroup (die de freezer nooit aanraakt) vóór de fork, zodat de daemon deze exit erft. Het is een no-op bij het opstarten (al op `/`) en op platforms zonder freezer, "vereenvoudig" de spawn niet terug naar een kale `setsid`.
 
-Een start bij het opstarten die mislukt, of die een adres uit `LISTEN_ADDRESSES` ongebonden laat, wordt op de achtergrond steeds minder vaak opnieuw geprobeerd, tot elk adres gebonden is of iemand de daemon stopt. Starts en stops overlappen nooit: één vergrendeling zet de nieuwe poging bij het opstarten, de Action-knop en de WebUI achter elkaar. Het daemonlogboek wordt ingekort tot het nieuwste deel zodra het groter is dan 1 MiB.
+Een start bij het opstarten die mislukt, of die een adres uit `LISTEN_ADDRESSES` ongebonden laat, wordt op de achtergrond steeds minder vaak opnieuw geprobeerd, tot elk adres gebonden is of iemand de daemon stopt. IPv6-adressen worden niet gecontroleerd. Starts en stops overlappen nooit: één vergrendeling zet de nieuwe poging bij het opstarten, de Action-knop en de WebUI achter elkaar. Het daemonlogboek wordt ingekort tot het nieuwste deel zodra het groter is dan 1 MiB.
 
 ## De geheimenopslag (CE versus DE, BFU versus AFU)
 

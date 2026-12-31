@@ -202,16 +202,14 @@ registro, as peças são:
    `getpwent()`/`crypt()` incondicionalmente (a bionic não tem nenhum dos dois), e
    `getrrsetbyname.c` usa internos do resolver que a bionic não expõe. Nenhum dos dois é usado pelo
    `sftp-server` ou pelo `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` é o espelho das funções em (1): a bionic não
-   a *declara* na API 28, então o OpenSSH compila o próprio compat, mas o **símbolo** de fato existe
-   em `libc.a`, então os dois colidem na ligação. Permitir a duplicata pega o da bionic, o que é
-   ok.
+5. **`-Wl,--allow-multiple-definition`.** A bionic não tem `reallocarray` na API 28, então o OpenSSH
+   compila o próprio compat e usa esse. A opção só importa em uma ligação estática: o **símbolo**
+   também está em `libc.a` e os dois colidiriam.
 6. **Proteger `pw_gecos` contra NULL em `pwcopy()`.** O `getpwuid()` da bionic retorna um `pw_gecos`
-   `NULL` (o Android não mantém campo GECOS). O `pwcopy()` do OpenSSH protege `pw_passwd` contra
-   `NULL` mas não `pw_gecos`, então o `sftp-server` chega a `xstrdup(NULL)` e dá SIGSEGV na
-   inicialização, no instante em que uma sessão abre. (O `scp` sobre o protocolo legado nunca chama
-   `pwcopy`, e é por isso que ele funcionava enquanto o SFTP não.) A compilação faz um patch no
-   `pwcopy()` para coalescer `pw_gecos` para `""`.
+   `NULL` (o Android não mantém campo GECOS). Versões mais antigas do OpenSSH (a 10.0p1, por
+   exemplo) não o protegiam, então o `sftp-server` travava no instante em que uma sessão abria. A
+   10.7p1 usada aqui já tem a proteção: a compilação não muda nada nela e só verifica que ela está
+   no código-fonte.
 
 As versões fixadas ficam no topo do `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

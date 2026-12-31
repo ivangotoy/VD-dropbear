@@ -19,7 +19,7 @@ window.VDLU_I18N_JA = {
   checkBtn: '更新を確認', updateNow: '今すぐ更新', automation: '自動化',
   onOpen: 'WebUI を開いたとき', onOpenSub: 'VDLU をバックグラウンドで実行します（ライブで適用し、再起動用に <code>.so</code> を準備します）。',
   onReboot: '再起動時', onRebootSub: '起動時にバックグラウンドで更新を確認して適用します。準備された <code>.so</code> は次回の起動時に入れ替わります。',
-  bootRetryEvery: '起動時の再試行間隔（秒）', bootRetryUpTo: '起動時の再試行上限（分）', bootRetryHint: 'デバイスがオフラインで起動した場合、マニフェストの取得を再試行し続けます。0 分 = オフ。',
+  bootRetryEvery: '起動時の再試行間隔（秒）', bootRetryUpTo: '起動時の再試行上限（分）', bootRetryHint: '起動時に許可されたネットワークがない場合や接続が切れた場合、再試行し続けます。0 分 = オフ。',
   source: 'ソース', saveSource: 'ソースを保存', savedDot: '保存しました。',
   netPolicy: 'ネットワーク', netAny: 'Wi-Fi + モバイル', netWifi: 'Wi-Fi のみ', netMobile: 'モバイルのみ',
   savedToast: '保存しました', saveFail: '保存に失敗しました', sourceSaved: 'ソースを保存しました',

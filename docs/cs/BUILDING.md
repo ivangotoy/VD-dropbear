@@ -192,14 +192,13 @@ kompilaci špatně detekuje několik funkcí libc. Skript opravu kóduje, pro po
 4. **Vyřazení `xcrypt.o` a `getrrsetbyname.o`** z knihovny compat. `xcrypt.c` volá `getpwent()`/`crypt()`
    bezpodmínečně (bionic nemá ani jedno) a `getrrsetbyname.c` používá vnitřnosti resolveru, které bionic
    nevystavuje. Ani jedno není používáno `sftp-server` ani `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` je zrcadlovým obrazem funkcí z (1): bionic jej
-   v API 28 *nedeklaruje*, takže OpenSSH kompiluje vlastní compat, ale **symbol** v `libc.a` existuje,
-   takže oba při linkování kolidují. Povolení duplikátu vezme ten z bionicu, což je v pořádku.
-6. **Ošetření `pw_gecos` proti NULL v `pwcopy()`.** `getpwuid()` bionicu vrací `NULL`-ové `pw_gecos`
-   (Android nevede pole GECOS). `pwcopy()` OpenSSH ošetřuje `pw_passwd` proti `NULL`, ale ne `pw_gecos`,
-   takže `sftp-server` dosáhne `xstrdup(NULL)` a udělá SIGSEGV při startu, v okamžiku, kdy se otevře
-   relace. (`scp` přes legacy protokol `pwcopy` nikdy nevolá, proto fungoval, zatímco SFTP ne.) Build
-   patchuje `pwcopy()`, aby sloučil `pw_gecos` na `""`.
+5. **`-Wl,--allow-multiple-definition`.** bionic v API 28 `reallocarray` nemá, takže OpenSSH
+   kompiluje vlastní compat a používá ho. Přepínač má význam jen při statickém linkování: **symbol**
+   je i v `libc.a` a oba by kolidovaly.
+6. **Ošetření `pw_gecos` proti NULL v `pwcopy()`.** `getpwuid()` bionicu vrací `NULL` v `pw_gecos`
+   (Android nevede pole GECOS). Starší OpenSSH (například 10.0p1) ho neošetřovalo, takže
+   `sftp-server` spadl v okamžiku, kdy se otevřela relace. Zde použité 10.7p1 má ošetření samo:
+   build v něm nic nemění, jen kontroluje, že ve zdrojovém kódu je.
 
 Připnuté verze jsou nahoře v `scripts/build-bundles.sh` (`ZLIB_VERSION`, `RSYNC_VERSION`,
 `OPENSSH_VERSION`).

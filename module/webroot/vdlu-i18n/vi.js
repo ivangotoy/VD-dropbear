@@ -19,7 +19,7 @@ window.VDLU_I18N_VI = {
   checkBtn: 'Kiểm tra cập nhật', updateNow: 'Cập nhật ngay', automation: 'Tự động hóa',
   onOpen: 'Khi mở WebUI', onOpenSub: 'Chạy VDLU ở nền (áp dụng trực tiếp, chuẩn bị <code>.so</code> cho lần khởi động lại).',
   onReboot: 'Khi khởi động lại', onRebootSub: 'Kiểm tra và áp dụng bản cập nhật ở nền khi khởi động; tệp <code>.so</code> được chuẩn bị sẽ được thay ở lần khởi động tiếp theo.',
-  bootRetryEvery: 'Thử lại khi khởi động mỗi (giây)', bootRetryUpTo: 'Thử lại khi khởi động tối đa (phút)', bootRetryHint: 'Nếu thiết bị khởi động khi ngoại tuyến, tiếp tục thử tải manifest. 0 phút = tắt.',
+  bootRetryEvery: 'Thử lại khi khởi động mỗi (giây)', bootRetryUpTo: 'Thử lại khi khởi động tối đa (phút)', bootRetryHint: 'Nếu khi khởi động không có mạng được phép, hoặc kết nối bị ngắt, tiếp tục thử. 0 phút = tắt.',
   source: 'Nguồn', saveSource: 'Lưu nguồn', savedDot: 'Đã lưu.',
   netPolicy: 'Mạng', netAny: 'Wi-Fi + di động', netWifi: 'Chỉ Wi-Fi', netMobile: 'Chỉ di động',
   savedToast: 'đã lưu', saveFail: 'lưu thất bại', sourceSaved: 'đã lưu nguồn',

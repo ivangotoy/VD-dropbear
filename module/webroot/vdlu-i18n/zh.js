@@ -19,7 +19,7 @@ window.VDLU_I18N_ZH = {
   checkBtn: '检查更新', updateNow: '立即更新', automation: '自动化',
   onOpen: '打开 WebUI 时', onOpenSub: '在后台运行 VDLU（实时应用，为重启准备 <code>.so</code>）。',
   onReboot: '重启时', onRebootSub: '开机时在后台检查并应用更新；其准备的 <code>.so</code> 会在下次开机时替换。',
-  bootRetryEvery: '启动重试间隔（秒）', bootRetryUpTo: '启动重试上限（分钟）', bootRetryHint: '如果设备离线启动，持续重试获取清单。0 分钟 = 关闭。',
+  bootRetryEvery: '启动重试间隔（秒）', bootRetryUpTo: '启动重试上限（分钟）', bootRetryHint: '如果启动时没有允许使用的网络，或连接中断，则持续重试。0 分钟 = 关闭。',
   source: '来源', saveSource: '保存来源', savedDot: '已保存。',
   netPolicy: '网络', netAny: 'Wi-Fi + 移动数据', netWifi: '仅 Wi-Fi', netMobile: '仅移动数据',
   savedToast: '已保存', saveFail: '保存失败', sourceSaved: '来源已保存',

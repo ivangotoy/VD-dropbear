@@ -168,16 +168,8 @@ Android 上の OpenSSH は上の crypt() の話と同じくらい扱いにくい
 4. **compat ライブラリから `xcrypt.o` と `getrrsetbyname.o` を除外。** `xcrypt.c` は無条件に
    `getpwent()`/`crypt()` を呼び（bionic にはどちらもない）、`getrrsetbyname.c` は bionic が公開しない
    resolver の内部を使います。どちらも `sftp-server` や `scp` は使いません。
-5. **`-Wl,--allow-multiple-definition`。** `reallocarray` は (1) の関数群の鏡像です。bionic は API 28
-   でそれを *宣言しない* ので OpenSSH は自前の compat をコンパイルしますが、**シンボル** は `libc.a` に
-   確かに存在するので、二つはリンク時に衝突します。重複を許すと bionic のものが採られ、それで問題ありま
-   せん。
-6. **`pwcopy()` で `pw_gecos` を NULL から守る。** bionic の `getpwuid()` は `NULL` の `pw_gecos` を返し
-   ます（Android は GECOS フィールドを保持しません）。OpenSSH の `pwcopy()` は `pw_passwd` を `NULL` か
-   ら守りますが `pw_gecos` は守らないので、`sftp-server` は `xstrdup(NULL)` に達し、セッションが開いた瞬
-   間、起動時に SIGSEGV します。（`scp` はレガシープロトコルでは `pwcopy` を決して呼ばないので、SFTP が
-   動かない一方で動いていました。）ビルドは `pwcopy()` にパッチを当てて `pw_gecos` を `""` へ畳み込みま
-   す。
+5. **`-Wl,--allow-multiple-definition`。** API 28 の bionic には `reallocarray` がないので、OpenSSH は自前の compat をコンパイルし、それを使います。このオプションが意味を持つのは静的リンクの場合だけです。**シンボル** は `libc.a` にもあり、二つが衝突するためです。
+6. **`pwcopy()` で `pw_gecos` を NULL から守る。** bionic の `getpwuid()` は `NULL` の `pw_gecos` を返します（Android は GECOS フィールドを保持しません）。古い OpenSSH（たとえば 10.0p1）はこれを保護していなかったため、セッションが開いた瞬間に `sftp-server` がクラッシュしていました。ここで使う 10.7p1 には保護が最初から入っています。ビルドはそこを何も変更せず、ソースに保護があることだけを確認します。
 
 ピン留めされたバージョンは `scripts/build-bundles.sh` の先頭にあります（`ZLIB_VERSION`,
 `RSYNC_VERSION`, `OPENSSH_VERSION`）。
