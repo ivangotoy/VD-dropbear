@@ -95,7 +95,7 @@
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
   var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
-  var srcEdits = {}, bootCr = false, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
+  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
   // queue), so every call has a deadline. The long jobs run detached: 60 s only covers a stuck bridge.
@@ -140,7 +140,7 @@
   // ---- journal JSON (robust parse: the engine's concurrent write may arrive half-written) -------
   function parseJournal(raw) {
     if (!raw) return null;
-    raw = raw.trim(); if (!raw) return null;
+    raw = raw.trim(); if (!raw || raw === '__VDLU_ABSENT__') return null;
     try { return JSON.parse(raw); } catch (e) { return undefined; } // undefined = unreadable now (keep last)
   }
   function readJournal() {
@@ -150,7 +150,7 @@
     var J = q(C.vdluDir + '/journal.json');
     return ex('if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi').then(function (raw) {
       lastRaw = String(raw).trim();
-      return lastRaw === '__VDLU_ABSENT__' ? null : parseJournal(raw);
+      return parseJournal(lastRaw);
     }, function () { return undefined; });
   }
   function engineRunning() {
@@ -158,23 +158,29 @@
     // after a reboot the same pid is some other process. Within one boot the number is reused too, so the start
     // time the engine wrote beside it must still be that process's (an older engine writes none). No pid yet = an acquirer mid-write, unless the lock
     // is over two minutes old: then it died there, which is also when the engine itself takes the lock back.
-    var L = C.vdluDir + '/lock.d';
+    // Gone: the same command reads the journal once more (goneRaw), the engine may have ended properly after the
+    // caller's read. A command of its own would be the third of one poll, too many for a slow phone (see tick).
+    var L = C.vdluDir + '/lock.d', J = q(C.vdluDir + '/journal.json');
     return ex('if [ -d ' + q(L) + ' ] && { p=$(cat ' + q(L + '/pid') + ' 2>/dev/null); if [ -n "$p" ]; then kill -0 "$p" 2>/dev/null && { s=$(cat ' + q(L + '/start') + ' 2>/dev/null); [ -z "$s" ] || { t=$(cat "/proc/$p/stat" 2>/dev/null); [ -z "$t" ] || { t=${t##*) }; set -- $t; [ "${20}" = "$s" ]; }; }; }; else [ -z "$(find ' + q(L) + ' -maxdepth 0 -mmin +2 2>/dev/null)" ]; fi; }'
-      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then echo R; else echo G; fi').then(function (o) { return String(o).trim() === 'R'; }, function () { return true; });   // no answer is not a death certificate: ask again later
+      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then echo R; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
+        o = String(o).trim(); goneRaw = o.slice(0, 2) === 'G\n' ? o.slice(2).trim() : '';
+        return o === 'R';
+      }, function () { return true; });   // no answer is not a death certificate: ask again later
   }
 
   // ---- config (key=value, §5): changes only the touched keys, preserves everything else ----------
   // Absent (a legit empty config) and unreadable (a bridge failure) are different answers: writing on top of
   // an unreadable one would drop every key it holds, `source` and `profile` included.
   // The managers hand the output over line by line and lose a Windows line end on the way. For the boot it is part
-  // of the value, so the shell says after the end mark whether the auto_on_reboot line that counts has one.
+  // of the value, so the shell says after the end mark whether the auto_on_reboot line that counts has one. It also says
+  // whether the installed updater is one that does not read auto_on_reboot itself (engine 11 and older; only a flash replaces it).
   function readConfigRaw() {
-    var F = q(C.vdluDir + '/config');
-    return ex('if [ -e ' + F + ' ]; then cat ' + F + ' && echo && echo __VDLU_END__ && { grep "^auto_on_reboot=" ' + F + ' | tail -n 1 | grep -q "$(printf "\\r")" && echo CR; true; }; else echo __VDLU_END__; fi').then(function (raw) {
+    var F = q(C.vdluDir + '/config'), U = q(C.moduleDir + '/vdlu/update.sh');
+    return ex('if [ -e ' + F + ' ]; then cat ' + F + ' && echo && echo __VDLU_END__ && { grep "^auto_on_reboot=" ' + F + ' | tail -n 1 | grep -q "$(printf "\\r")" && echo CR; [ ! -f ' + U + ' ] || grep -q "cfg auto_on_reboot" ' + U + ' || echo OLD; true; }; else echo __VDLU_END__; fi').then(function (raw) {
       raw = String(raw || '').replace(/\r/g, '');
       var end = raw.lastIndexOf('__VDLU_END__');
       if (end < 0) throw new Error('config unreadable');
-      bootCr = raw.indexOf('CR', end) > 0;
+      bootCr = raw.indexOf('CR', end) > 0; bootOld = raw.indexOf('OLD', end) > 0;
       return raw.slice(0, end).replace(/\n+$/, '');
     });
   }
@@ -188,12 +194,14 @@
       if (!k) return; if (order.indexOf(k) < 0) order.push(k); map[k] = v;
     });
     // This one as the boot reads it, blanks included: service.sh starts the updater when any line begins with
-    // auto_on_reboot=1, and update.sh goes on when the last value is 1, or empty (its default is 1).
-    map.auto_on_reboot = boot.some(function (v) { return v[0] === '1'; }) && /^1?$/.test(boot[boot.length - 1]) ? '1' : '0';
+    // auto_on_reboot=1, and update.sh goes on when the last value is 1, or empty (its default is 1). An old one always goes on.
+    map.auto_on_reboot = boot.some(function (v) { return v[0] === '1'; }) && (bootOld || /^1?$/.test(boot[boot.length - 1])) ? '1' : '0';
     return { order: order, map: map };
   }
   function readConfig() {
-    return readConfigRaw().then(function (raw) { cfgCache = parseConfig(raw); if (bootCr) cfgCache.map.auto_on_reboot = '0'; return cfgCache; },
+    var n = saves;
+    return readConfigRaw().then(function (raw) { if (n !== saves) return cfgCache;   // saved meanwhile: this answer is the older one
+      cfgCache = parseConfig(raw); if (bootCr && !bootOld) cfgCache.map.auto_on_reboot = '0'; return cfgCache; },
       function () { return cfgCache || { order: [], map: {} }; });
   }
   // One write at a time, each on a FRESH read, so two quick toggles never overwrite one another. The new
@@ -214,7 +222,7 @@
       var body = lines.join('\n') + '\n', F = C.vdluDir + '/config';
       // `$?` is the cat: on a full disk it leaves half a file, and that must never replace the config
       return ex('umask 077; cat > ' + q(F + '.tmp') + " << 'VDLUEOF'\n" + body + 'VDLUEOF\n[ $? = 0 ] && [ -s ' + q(F + '.tmp') + ' ] && mv -f ' + q(F + '.tmp') + ' ' + q(F) + ' || { rm -f ' + q(F + '.tmp') + '; false; }')
-        .then(function () { cfgCache = parseConfig(body); return cfgCache; });
+        .then(function () { saves++; cfgCache = parseConfig(body); if (panelEl) fillPanelFromConfig(cfgCache, true); return cfgCache; });   // a save can change what the boot reads from a line it did not touch
     });
     cfgQueue = job.then(function () {}, function () {});   // a failed write never blocks the next one
     return job;
@@ -429,8 +437,9 @@
       if (++baseTicks < 3) return;
       return engineRunning().then(function (alive) { 
         if (!live() || alive) return;
-        var base = baseRaw; baseRaw = null;   // gone: read again, its last write may have landed after this read
-        return readJournal().then(function (last) { if (live()) return (last && last.state === 'DONE' && lastRaw === base) ? (stopPoll(), explainDiff('busy')) : onJournal(last, live); });   // an untouched old DONE is not this run's success
+        var base = baseRaw; baseRaw = null;
+        var last = goneRaw ? parseJournal(lastRaw = goneRaw) : j;   // gone: its last write may have landed after this read
+        return (last && last.state === 'DONE' && lastRaw === base) ? (stopPoll(), explainDiff('busy')) : onJournal(last, live);   // an untouched old DONE is not this run's success
       });
     }
     baseRaw = null;
@@ -463,13 +472,10 @@
       return engineRunning().then(function (alive) {
         if (!live()) return;
         if (alive) { staleTicks = 0; return; }
-        return readJournal().then(function (last) {   // gone: read again, it may have ended properly after this read
-          if (!live()) return;
-          if (last === undefined || lastRaw !== raw) return onJournal(last, live);
-          if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
-          stopPoll(); running = false; cancelRequested = false;
-          renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
-        });
+        if (goneRaw && goneRaw !== raw) return onJournal(parseJournal(lastRaw = goneRaw), live);   // it ended properly after this read
+        if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
+        stopPoll(); running = false; cancelRequested = false;
+        renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
       });
     }
     if (cancelRequested) return;              // keep the "Cancelling" toast: the journal says `cancelled` once the engine stops
@@ -482,12 +488,12 @@
   }
   // Engines before 13 end a failed diff without saying why (and the engine is re-flash only, so a newer widget
   // meets them): `check` runs the same diff and does report the reason.
-  // The check can hang or be killed as well: after 15 polls the toast says that the run failed. An answer that comes
-  // later still replaces that message, but nothing else: not a toast the user closed, not a run started meanwhile.
+  // The check can hang or be killed as well: once it is overdue (pollCheckFile) the toast says that the run failed. An answer
+  // that comes later still replaces that message, but nothing else: not a toast the user closed, not a run started meanwhile.
   function explainDiff(hint) {
     var given = null;
-    var late = setTimeout(function () { finishError({ error: hint || '' }); given = lastToast.opts; }, 15 * C.pollMs);
-    var ours = function () { clearTimeout(late); return !given || (lastToast.opts === given && !elToast.hidden); };
+    checkLate = function () { checkLate = null; finishError({ error: hint || '' }); given = lastToast.opts; };
+    var ours = function () { checkLate = null; return !given || (lastToast.opts === given && !elToast.hidden); };
     return check().then(function (r) {
       if (!ours()) return;
       if (r && r.ok !== false && !r.update) finishDone({ target: 0 });
@@ -517,9 +523,19 @@
     });
   }
   // Toolchain first, then `go`, unless the user cancelled while it was being prepared (the engine never starts).
+  // A check of this page that has not answered yet may hold the engine's lock, and a run beside it would end without a
+  // word: wait until the lock is free. Twice in a row, as a check that has just started takes it a moment later.
   function prepare(go) {
-    var g = ++prepGen; preparing = true;
-    return ensureToolchain().then(function () {
+    var g = ++prepGen, gone = 0; preparing = true;
+    var free = function () {
+      if (g !== prepGen || !checkOpen) return;
+      return engineRunning().then(function (alive) {
+        gone = alive ? 0 : gone + 1;
+        if (gone > 1) { checkOpen = false; return; }          // that check was killed
+        return new Promise(function (r) { setTimeout(r, C.pollMs); }).then(free);
+      });
+    };
+    return ensureToolchain().then(free).then(function () {
       if (g !== prepGen) return;
       preparing = false; return go();
     }, function (err) {
@@ -680,27 +696,37 @@
       // a program of its own, like `run`: a job of the shell itself would keep the output open, and the host reads that to its end
       var job = envPrefix() + engine() + ' check >' + q(f + '.tmp') + ' 2>&1; mv -f ' + q(f + '.tmp') + ' ' + q(f);
       var cmd = 'rm -f ' + q(f) + ' ' + q(f + '.tmp') + ' 2>/dev/null; umask 022; (sh -c ' + q(job) + ' >/dev/null 2>&1 &) ; echo started';
-      return ex(cmd).then(function () { return pollCheckFile(f); });
+      return ex(cmd).then(function () { checkOpen = true; return pollCheckFile(f); });
     });
   }
 
   function pollCheckFile(f) {
-    return new Promise(function (resolve, reject) {
-      var tries = 0, lost = 0, max = 180;                          // pollMs=1000 => ~3 min: a loaded device takes 90 s; the engine check self-caps its fetch
+    // pollMs=1000: a loaded device takes 90 s, so a read that begins after 100 s and still finds no answer is overdue
+    // (checkLate); ~3 min => given up. The engine check self-caps its fetch.
+    var past = false, due = setTimeout(function () { past = true; }, 100 * C.pollMs), end = function () { clearTimeout(due); };
+    var answer = new Promise(function (resolve, reject) {
+      var tries = 0, lost = 0, max = 180;
       (function tick() {
+        var overdue = past;
+        var none = function () {
+          if (overdue && checkLate) checkLate();
+          if (!checkOpen || ++tries > max) reject(new Error(T('checkFail'))); else setTimeout(tick, C.pollMs);
+        };
         ex('cat ' + q(f) + ' 2>/dev/null').then(function (out) {
           var raw = String(out || '').trim(); lost = 0;
-          if (!raw) { if (++tries > max) reject(new Error(T('checkFail'))); else setTimeout(tick, C.pollMs); return; }
+          if (!raw) { none(); return; }
+          checkOpen = false;
           ex('rm -f ' + q(f) + ' 2>/dev/null').then(null, function () {});   // consume the one-shot result file
           var r; try { r = JSON.parse(lastJsonLine(raw)); } catch (e) { reject(new Error(raw || T('checkFail'))); return; }
           resolve(r);
         }, function (e) {
           lost = e === 'timeout' ? lost + 1 : 0;          // no file yet is an answer; four reads in a row without one: the bridge is gone
-          if (lost >= 4) reject(new Error(T('noResponse')));
-          else if (++tries > max) reject(new Error(T('checkFail'))); else setTimeout(tick, C.pollMs);
+          if (lost >= 4) { checkOpen = false; reject(new Error(T('noResponse'))); } else none();
         });
       })();
     });
+    answer.then(end, end);
+    return answer;
   }
 
   // ---- "Updates" tab/panel -----------------------------------------------------------------------
@@ -742,14 +768,14 @@
     panelEl.querySelector('[data-a=run]').addEventListener('click', function () { startUpdate(); });
     panelEl.querySelector('[data-a=save]').addEventListener('click', doSaveSource);
 
-    var swTaps = {};
     var swToggle = function (sw) {
-      var k = sw.getAttribute('data-cfg'), on = !sw.classList.contains('on'), tap = swTaps[k] = (swTaps[k] || 0) + 1;
+      var k = sw.getAttribute('data-cfg'), on = !sw.classList.contains('on'), tap = swTaps[k] = { on: on };
       paintSw(sw, on);
       var p = {}; p[k] = on ? '1' : '0';
       // painted again on both ends: a config read that was in flight may have repainted the switch meanwhile.
       // Only by the latest tap: an earlier write landing late must not paint over what the user asked since.
-      writeConfig(p).then(function () { if (tap === swTaps[k]) paintSw(sw, on); toastMsg(T('savedToast')); if (k === 'silent_update') refreshBanner(); }, function () { if (tap === swTaps[k]) paintSw(sw, cfgCache ? truthy(cfgCache.map[k]) : !on); toastMsg(T('saveFail')); });
+      var end = function (y) { if (tap === swTaps[k]) { delete swTaps[k]; paintSw(sw, y); } };
+      writeConfig(p).then(function () { end(on); toastMsg(T('savedToast')); if (k === 'silent_update') refreshBanner(); }, function () { end(cfgCache ? truthy(cfgCache.map[k]) : !on); toastMsg(T('saveFail')); });
     };
     [].forEach.call(panelEl.querySelectorAll('.vdlu-sw'), function (sw) {
       sw.addEventListener('click', function () { swToggle(sw); });
@@ -777,9 +803,14 @@
   }
   function paintSw(sw, on) { sw.classList.toggle('on', on); sw.classList.toggle('off', !on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); }
 
-  function fillPanelFromConfig(cfg) {
+  function fillPanelFromConfig(cfg, switchesOnly) {
     if (!panelEl) return;
     var m = (cfg || cfgCache || { map: {} }).map;
+    [].forEach.call(panelEl.querySelectorAll('.vdlu-sw[data-cfg]'), function (sw) {
+      var k = sw.getAttribute('data-cfg');
+      paintSw(sw, k in swTaps ? swTaps[k].on : truthy(m[k]));   // a tap that is being saved is newer than any config
+    });
+    if (switchesOnly) return;
     // profile: the UI offers `hardened` only. `trusted` (signature best-effort, for private file:///SSH
     // feeds) is NOT user-selectable - one click would downgrade a public root module to accept unsigned,
     // MITM-able manifests (RCE). If the shipped config IS already trusted (a private feed), surface the
@@ -795,9 +826,6 @@
         [].forEach.call(profSel.querySelectorAll('option[value=trusted]'), function (x) { x.parentNode.removeChild(x); });
       }
     }
-    [].forEach.call(panelEl.querySelectorAll('.vdlu-sw[data-cfg]'), function (sw) {
-      paintSw(sw, truthy(m[sw.getAttribute('data-cfg')]));
-    });
     [].forEach.call(panelEl.querySelectorAll('.vdlu-fld [data-cfg]'), function (f) {
       var k = f.getAttribute('data-cfg'), v = k in srcEdits ? srcEdits[k] : m[k];
       if (v == null) v = f.getAttribute('data-def');      // what the engine assumes when the key is absent
