@@ -198,7 +198,6 @@ drop_old_state() {
 	rm -f "$JOURNAL" "$TARGET2" "$TARGET" "$PLAN" "$PLANDEL" "$PLANCOUNT" "$SETTLED" "$REPAIR" "$CURRENT"
 	rm -rf "$STAGED" "$ROLLBACK"; mkdir -p "$STAGED" "$ROLLBACK" 2>/dev/null
 	seed_current
-	BEGUN=0
 	sync 2>/dev/null
 	rm -f "$FLASHED" && [ ! -e "$FLASHED" ] || { echo "VDLU: cannot remove $FLASHED" >&2; return 1; }
 }
@@ -904,13 +903,10 @@ stage_file() { # path sha mode
 
 # Put back what an update replaced: the live file is the new one until the old one, whole, takes its place by rename.
 # The saved copy stays: a way back that is cut off is made again, and without it the file would pass for a new one.
-# No saved copy: new in this version, or, in an update an earlier engine has begun, one that was there with this very content.
-was_there() { # path sha: the record says so, or there is none that could tell
-	[ ! -f "$CURRENT" ] || grep -qF "\"path\":\"$1\",\"sha256\":\"$2\"" "$CURRENT"
-}
-put_back() { # path sha ("" = it is new for certain): 1 = the old file could not be put back (disk full), the live one is untouched
+put_back() { # path sha: 1 = the old file could not be put back (disk full), the live one is untouched
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1" tmp
-	[ -e "$rb" ] || { [ -n "$2" ] && was_there "$1" "$2" || rm -f "$live"; return 0; }
+	# no saved copy: new in this version, unless the record has it with this very content (a row of an earlier engine)
+	[ -e "$rb" ] || { grep -qF "\"path\":\"$1\",\"sha256\":\"$2\"" "$CURRENT" 2>/dev/null || rm -f "$live"; return 0; }
 	tmp="$live.vdlu-tmp"
 	copy_whole "$rb" "$tmp" && relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
 	rm -f "$tmp"; echo "VDLU: cannot put the old file back (disk full?): $1" >&2
@@ -928,7 +924,7 @@ rollback_tx() { # [path]: one that is in place though its row could not be writt
 			[ "$st" = applied ] || [ "$path" = "${1:-}" ] || continue
 			[ $pass != new ] || [ ! -e "$ROLLBACK/$TGTVER/$path" ] || continue
 			# a file that stays the new, whole one is still applied
-			if [ "$path" = "${1:-}" ]; then put_back "$path" ""; else put_back "$path" "$sha"; fi || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
+			put_back "$path" "$sha" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
 			set_st "$path" pending
 		done <"$PLAN"
 	done
@@ -1485,8 +1481,8 @@ boot_attempt() {
 		run_pipeline 1; return
 	fi
 	# Nothing staged is left (a stale plan was just cleared, for one): with the option off, a boot never looks for a new
-	# version, except to go on with an update this run waited for. A config without the key keeps the old behavior.
-	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ "$BEGUN" = 1 ] || return 0
+	# version. A config without the key keeps the old behavior.
+	[ "$(cfg auto_on_reboot 1)" = 1 ] || return 0
 	# no journal is left of a look that found nothing: gone before the lock is, after it the journal may be another run's
 	do_diff 1 || { rc=$?; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
 	if ! work_to_do; then
@@ -1504,7 +1500,6 @@ boot_attempt() {
 boot_goes_on() {
 	[ ! -f "$CANCEL" ] && ! grep -q '"cancelled":true' "$JOURNAL" 2>/dev/null || return 1
 	if [ -f "$TARGET" ]; then
-		BEGUN=1
 		case "$(journal_state)" in
 			DEFERRED) return 0 ;;
 			ERROR) grep -q '"phase":"fetch"' "$JOURNAL" 2>/dev/null; return ;;
@@ -1516,7 +1511,6 @@ boot_goes_on() {
 }
 cmd_boot() {
 	local rc interval cap t used=0
-	BEGUN=0    # 1 = this run waited with an update that was begun
 	acquire_lock
 	close_perms
 	rm -f "$CANCEL" 2>/dev/null   # a cancel from an earlier session is not for this boot
