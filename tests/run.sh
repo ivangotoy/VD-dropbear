@@ -9156,6 +9156,241 @@ t_vdlu_page_open_switch() {
     upd_each upd_open_switch 1 true yes ON blanks twice 0 false 2 none
 }
 
+# --- the mode of a file, by the updater --------------------------------------------
+# vm_start [rule]: v1 is installed and has the modes of a phone: 0644 after the flash, doc.txt 0755. The feed is at v2:
+# a.txt and module.prop are changed (with "rule" z.rule too, swapped in at boot), the other files are not. v2 names 0755
+# for applet and common/b.sh (that one as v1 did) and 0644 for doc.txt. The feed has the blobs of the changed files only,
+# so an update that loads an unchanged one fails. module.prop (with "rule" z.rule) is the last file.
+VM_OLD='755 ./doc.txt ' VM_NEW='755 ./applet 755 ./common/b.sh '
+vm_start() {
+    rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/f1" "$W/v1" "$W/v2"; vdlu_setup
+    for _v in 1 2; do
+        vdlu_tree "$W/v$_v" $_v; echo 'echo applet' > "$W/v$_v/applet"; echo doc > "$W/v$_v/doc.txt"; echo same > "$W/v$_v/early.rule"
+        [ "$1" != rule ] || echo "rule $_v" > "$W/v$_v/z.rule"
+    done
+    (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    find "$MD" -type d -exec chmod 0755 {} +; find "$MD" -type f -exec chmod 0644 {} +
+    chmod 0755 "$MD/doc.txt" "$MD/vdlu/ed25519-mini"; vm_feeds
+}
+# vm_feeds: both manifests again from the trees, v1 as the installed one
+vm_feeds() {
+    rm -rf "$W/f1" "$W/feed"
+    vfeed "$W/v1" "$W/f1" 1; vm_name "$W/f1" doc.txt=0755; cp "$W/f1/manifest.json" "$VD/current.json"
+    vfeed "$W/v2" "$W/feed" 2; vm_name "$W/feed" applet=0755
+    for _b in "$W/f1/blobs/"*; do rm -f "$W/feed/blobs/${_b##*/}"; done
+}
+# vm_name <feed> <path>=<mode>...: what that manifest names for these files
+vm_name() {
+    _mf=$1/manifest.json; shift
+    for _p; do
+        sed -i "s|\"mode\":\"[0-7]*\",\"path\":\"${_p%=*}\"|\"mode\":\"${_p#*=}\",\"path\":\"${_p%=*}\"|" "$_mf"
+        grep -q "\"mode\":\"${_p#*=}\",\"path\":\"${_p%=*}\"" "$_mf" || fail "fixture: $_p"
+    done
+}
+# vm_modes: the module files that are not 0644
+vm_modes() { (cd "$MD" && find . -type f ! -path './vdlu/*' | LC_ALL=C sort | xargs stat -c '%a %n' | grep -v '^644 ' | tr '\n' ' '); }
+# vm_stamp <dir>: mode, time of the content and time of the last change of any kind (a chmod counts), of all in it
+vm_stamp() { find "$1" | LC_ALL=C sort | xargs stat -c '%n %a %y %z'; }
+# vm_through <when>: the update is through: no transaction open, exactly the files of v2, each with the mode v2 names
+vm_through() {
+    [ ! -e "$VD/target.json" ] || { fail "$1: still open: $(tail -n 2 "$W/run.out")"; return 1; }
+    expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v2")" || { fail "$1: not the files of v2"; return 1; }
+    expect_eq "$(vm_modes)" "$VM_NEW" || { fail "$1: the modes"; return 1; }
+}
+# vm_hook: $W/act = <what>:<path>, once, when that module file is moved into place: fail (the move is refused), cancel
+# (the user cancels right after it), damage (a.txt is damaged right after it, which the check at the end finds)
+vm_hook() {
+    MD=$W/installed VD=$W/vd
+    cat > "$W/mv" <<EOF
+#!/bin/sh
+for d; do :; done
+a=\$(cat "$W/act" 2>/dev/null)
+[ "\$d" = "$MD/\${a#*:}" ] && rm "$W/act" || a=
+case "\$a" in fail:*) echo "mv: cannot move to '\$d': No space left on device" >&2; exit 1 ;; esac
+"$(command -v mv)" "\$@" || exit 1
+case "\$a" in cancel:*) : > "$VD/cancel" ;; damage:*) echo x >> "$MD/a.txt" ;; esac
+exit 0
+EOF
+    chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"
+}
+
+# F42: a release that corrects only modes delivers them, more rights and less, also to a file that has had another mode
+# than its feed since the flash. None of these files is loaded, and the boot after it leaves the modes.
+t_vdlu_mode_only_change_delivered() {
+    vm_start; wb_run run; rc=$?
+    expect_eq "$rc" 0 && expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+    vm_through "after the update" || return 1
+    wb_run boot; vm_through "after the next boot"
+}
+# F42: the same when a file of the release waits for the reboot: after the boot the modes are there. A newer version that
+# replaces the waiting one brings its own modes, not those of the one that never came.
+t_vdlu_mode_with_file_for_reboot() {
+    vm_start rule; wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "$(cat "$W/run.out")"; return 1; }
+    wb_run boot; expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+    vm_through "after the boot" || return 1
+    vm_start rule; wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || return 1
+    cp -R "$W/v2" "$W/v3"; echo "rule 3" > "$W/v3/z.rule"; printf 'id=vddropbear\nversionCode=3\n' > "$W/v3/module.prop"
+    vfeed "$W/v3" "$W/feed" 3; vm_name "$W/feed" applet=0644 doc.txt=0600
+    wb_run run; wb_run boot
+    expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v3")" || { fail "v3: $(cat "$W/run.out")"; return 1; }
+    expect_eq "$(vm_modes)" '755 ./common/b.sh 600 ./doc.txt ' || fail "the modes of v3"
+}
+# F42: the power goes after any single step of the update (each cp, mv, rm, chmod and sync since it is a transaction, the
+# swap at boot and the last clearing up too): after the next boots the files and the modes are those of the release.
+t_vdlu_mode_power_any_step() {
+    vm_start rule; cp -Rp "$MD" "$W/snap-m"; cp -Rp "$VD" "$W/snap-d"
+    for _t in cp mv rm chmod sync; do
+        printf '#!/bin/sh\n"%s" "$@"; rc=$?\n[ ! -s "%s/left" ] || . "%s/tick"\nexit $rc\n' "$(command -v $_t)" "$W" "$W" > "$W/t-$_t"
+    done
+    chmod 755 "$W"/t-*; for _t in cp mv rm sync chmod; do cp -p "$W/t-$_t" "$STUB/$_t"; done
+    cat > "$W/tick" <<EOF
+if [ -e "$W/on" ] || [ -e "$VD/target.json" ]; then
+    : > "$W/on"; n=\$((\$(cat "$W/left") - 1)); echo \$n > "$W/left"
+    [ \$n -gt 0 ] || { : > "$W/left"; kill -9 \$PPID \$(cat "$VD/lock.d/pid" 2>/dev/null); }
+fi
+EOF
+    step=0
+    while :; do
+        step=$((step + 1)); [ "$step" -lt 200 ] || { fail "no end"; return 1; }
+        : > "$W/left"; rm -rf "$MD" "$VD" "$W/on"; cp -Rp "$W/snap-m" "$MD"; cp -Rp "$W/snap-d" "$VD"
+        echo $step > "$W/left"; wb_run boot
+        [ ! -s "$W/left" ] || break
+        wb_run boot; [ ! -e "$VD/target.json" ] || wb_run boot
+        vm_through "the power went after step $step" || return 1
+    done
+    : > "$W/left"; vm_through "never cut" || return 1
+    [ "$step" -gt 20 ] || fail "only $step steps seen"
+}
+# F42: an update that was cancelled (after its first file, and in the same moment as its last one), failed, or went back
+# after the check at the end, and then goes through at the next run: the modes are those of the release.
+t_vdlu_mode_after_second_try() {
+    vm_hook; _r=0
+    for _a in cancel:a.txt cancel:module.prop fail:module.prop damage:module.prop; do
+        vm_start; echo $_a > "$W/act"; wb_run run
+        [ ! -e "$W/act" ] || { fail "$_a: not reached: $(cat "$W/run.out")"; return 1; }
+        wb_run run; vm_through "$_a" || _r=1
+    done
+    return $_r
+}
+# Stays (F42): a mode that differs is by itself no reason for an update. The installed version in the feed, and an older
+# one: `check` says so, run and boot write nothing in the module (no file, no mode) and load nothing. On a phone as it was
+# flashed, and after an update of the engine when the modes were changed by hand.
+t_vdlu_mode_differs_up_to_date() {
+    for _k in flashed updated; do
+        vm_start; _i=1
+        if [ $_k = updated ]; then _i=2; wb_run run; expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+        else rm -rf "$W/feed"; cp -R "$W/f1" "$W/feed"; vm_name "$W/feed" applet=0755; fi
+        chmod 0755 "$MD/a.txt"; chmod 0600 "$MD/applet"; chmod 0700 "$MD/common/b.sh"; rm -f "$W/feed/blobs/"*
+        vm_stamp "$MD" > "$W/stamp"
+        for _v in $_i $((_i - 1)); do
+            sed -i "s|\"version\":[0-9]*|\"version\":$_v|" "$W/feed/manifest.json"; _e=; [ $_v = $_i ] || _e='"ahead":true,'
+            expect_eq "$(veng check 2>/dev/null)" "{\"update\":false,$_e\"from\":$_i,\"to\":$_v}" || { fail "$_k, feed $_v"; return 1; }
+            for _c in run boot boot; do
+                wb_run $_c
+                expect_eq "$(vm_stamp "$MD" | diff "$W/stamp" - | grep '^>')" "" || { fail "$_k, feed $_v, $_c: the module was written to"; return 1; }
+                [ ! -e "$VD/target.json" ] && expect_eq "$(ls -A "$VD/blobs")" "" || { fail "$_k, feed $_v, $_c: $(cat "$W/run.out")"; return 1; }
+            done
+        done
+    done
+}
+# Stays (F42): with the installed version in the feed, check, run and boot start as many processes for a module of over a
+# hundred files as for a small one, all modes being different. In a PID namespace of its own the numbers are given one after
+# the other from 1 on (https://lwn.net/Articles/531419), so the next one tells how many there were. Needs unshare with user
+# and PID namespaces (else SKIP).
+t_vdlu_mode_no_process_per_file() {
+    unshare -Urpf --mount-proc true 2>/dev/null || return 77
+    vm_start
+    many() { VDLU_DIR=$VD MODULE_DIR=$MD MODID=vddropbear unshare -Urpf --mount-proc sh -c 'sh "$MODULE_DIR/vdlu/update.sh" "$1" > "$2" 2>&1; sh -c "echo \$\$"; :' _ "$1" "$W/run.out"; }
+    counts() { for _c in check run boot; do echo "$_c $(many $_c)"; expect_has "$(cat "$W/run.out")" "up to date"; done; }
+    rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; many boot > /dev/null
+    _few=$(counts); mkdir "$W/v1/many"; _i=0
+    while [ $_i -lt 120 ]; do _i=$((_i + 1)); echo $_i > "$W/v1/many/$_i.sh"; done
+    cp -R "$W/v1/many" "$MD/many"; chmod 0644 "$MD/many/"*; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; cp "$W/feed/manifest.json" "$VD/current.json"
+    expect_eq "$(counts)" "$_few"
+}
+# Stays (F42): the numbers. Only modes and module.prop change: the release is offered, one file to load and no reboot,
+# also when the mode of a reboot file differs; the journal counts every file, and all but module.prop as done from the
+# start; module.prop is all that is loaded.
+t_vdlu_mode_numbers() {
+    vm_start; cp "$W/v1/a.txt" "$W/v2/a.txt"; vm_feeds; vm_name "$W/feed" early.rule=0755
+    _n=$(find "$W/v2" -type f | wc -l | tr -d ' ')
+    count() { sed -n 's/.*\("total":[0-9]*,"done":[0-9]*\),.*/\1/p' "$VD/journal.json"; }
+    expect_eq "$(ls "$W/feed/blobs")" "$(sha256sum "$W/v2/module.prop" | cut -d' ' -f1)" || { fail "fixture"; return 1; }
+    expect_eq "$(veng check 2>/dev/null)" '{"update":true,"from":1,"to":2,"fetch":1,"reboot":false}' || return 1
+    : > "$VD/cancel"; wb_run run
+    expect_has "$(cat "$VD/journal.json")" '"cancelled":true' && expect_eq "$(count)" "\"total\":$_n,\"done\":$((_n - 1))" || return 1
+    expect_eq "$(veng check 2>/dev/null)" '{"update":true,"from":1,"to":2,"fetch":1,"reboot":false}' || return 1
+    wb_run run
+    expect_eq "$(wb_state)" DONE && expect_eq "$(count)" "\"total\":$_n,\"done\":$_n" || { fail "$(cat "$W/run.out")"; return 1; }
+    expect_eq "$(veng check 2>/dev/null)" '{"update":false,"from":2,"to":2}'
+}
+# Stays (F42): as long as the update is not through, no file that is still the old one has a new mode: a download that
+# fails, a cancel after the first file, a file that cannot be written, a check at the end that fails, a swap at boot that fails.
+t_vdlu_mode_old_until_through() {
+    vm_hook; _r=0
+    for _a in download cancel:a.txt fail:module.prop damage:module.prop swap; do
+        if [ $_a = swap ]; then vm_start rule; else vm_start; fi
+        case $_a in
+            download) rm "$W/feed/blobs/$(sha256sum "$W/v2/module.prop" | cut -d' ' -f1)" ;;
+            swap) wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || return 1; wb_misread "$MD/z.rule" "$W/v2/z.rule"; : > "$W/misread" ;;
+            *) echo $_a > "$W/act" ;;
+        esac
+        if [ $_a = swap ]; then wb_run boot; else wb_run run; fi
+        [ ! -e "$W/act" ] && [ ! -e "$W/misread" ] && [ -e "$VD/target.json" ] || { fail "$_a: not reached: $(cat "$W/run.out")"; return 1; }
+        case $_a in cancel:*) expect_has "$(cat "$VD/journal.json")" '"cancelled":true' ;; *) expect_eq "$(wb_state)" ERROR ;; esac || { fail "$_a"; return 1; }
+        expect_eq "$(vm_modes)" "$VM_OLD" || { fail "$_a: the modes"; _r=1; }
+    done
+    return $_r
+}
+# Stays (F42): the modes an update leaves alone, though the release names 0755 for each: an unchanged reboot file, the
+# updater's own folder, what a symlink in the place of a file points to (outside the module and in it), a file the user
+# edited while the update waited for the reboot (its text stays too). A file the installer has pruned is not made.
+t_vdlu_mode_left_alone() {
+    vm_start rule
+    for _v in 1 2; do
+        for _f in customize.sh inner.txt link.txt notes.txt; do echo "$_f" > "$W/v$_v/$_f"; done
+        mkdir "$W/v$_v/vdlu"; cp "$MD/vdlu/config.default" "$W/v$_v/vdlu/config.default"
+    done
+    vm_feeds; vm_name "$W/feed" early.rule=0755 inner.txt=0755 link.txt=0755 notes.txt=0755 vdlu/config.default=0755
+    echo link.txt > "$W/outside.txt"; ln -s "$W/outside.txt" "$MD/link.txt"; echo inner.txt > "$MD/kept.txt"; ln -s kept.txt "$MD/inner.txt"
+    echo notes.txt > "$MD/notes.txt"; chmod 0600 "$W/outside.txt" "$MD/kept.txt" "$MD/notes.txt"
+    _s=$(vm_stamp "$MD/vdlu")
+    wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "$(cat "$W/run.out")"; return 1; }
+    echo "by hand" > "$MD/notes.txt"
+    wb_run boot; expect_eq "$(wb_state)" DONE && cmp -s "$MD/z.rule" "$W/v2/z.rule" || { fail "$(cat "$W/run.out")"; return 1; }
+    expect_eq "$(stat -c %a "$MD/early.rule")" 644 || { fail "early.rule"; return 1; }
+    expect_eq "$(vm_stamp "$MD/vdlu")" "$_s" || { fail "vdlu/"; return 1; }
+    [ -L "$MD/link.txt" ] && [ -L "$MD/inner.txt" ] || { fail "a symlink is gone"; return 1; }
+    expect_eq "$(stat -c %a "$W/outside.txt" "$MD/kept.txt" | tr '\n' ' ')" "600 600 " || { fail "behind a symlink"; return 1; }
+    expect_eq "$(cat "$MD/notes.txt") $(stat -c %a "$MD/notes.txt")" "by hand 600" || { fail "the edited file"; return 1; }
+    [ ! -e "$MD/customize.sh" ] || fail "the pruned file was made"
+}
+# Stays (F42): a mode that cannot be set does not fail the update (chmod says so, goes on with the next file and ends with 1:
+# https://github.com/landley/toybox/blob/0.8.11/toys/posix/chmod.c). And a feed that names write rights for group and
+# others does not bring them: after the next boot no file has them, nor a setuid, setgid or sticky bit.
+t_vdlu_mode_refused_or_too_open() {
+    vm_start
+    cat > "$W/chmod" <<EOF
+#!/bin/sh
+m= o= r=0
+for a; do
+    case "\$a" in -*) o="\$o \$a"; continue ;; esac
+    if [ -z "\$m" ]; then m=\$a; continue; fi
+    case "\$a" in applet|*/applet) echo "chmod: \$a: Operation not permitted" >&2; r=1 ;; *) "$(command -v chmod)" \$o "\$m" "\$a" || r=1 ;; esac
+done
+exit \$r
+EOF
+    chmod 755 "$W/chmod"; mv "$W/chmod" "$STUB/chmod"
+    wb_run run; rc=$?
+    expect_eq "$rc" 0 && expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v2")" || { fail "$(cat "$W/run.out")"; return 1; }
+    expect_eq "$(veng check 2>/dev/null)" '{"update":false,"from":2,"to":2}' || return 1
+    rm "$STUB/chmod"
+    vm_start; vm_name "$W/feed" a.txt=0666 applet=0777 common/b.sh=0775 doc.txt=0664
+    wb_run run; expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+    wb_run boot
+    expect_eq "$(find "$MD" -type f -perm /7022)" ""
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -9182,7 +9417,8 @@ t_vdlu_page_killed_check_hangs t_vdlu_page_killed_check_killed t_vdlu_page_ended
 t_vdlu_page_boot_switch_words t_vdlu_page_boot_switch_blanks_twice t_vdlu_page_boot_switch_failed_save t_vdlu_page_boot_switch_values t_vdlu_page_boot_switch_tap t_vdlu_page_open_switch
 t_status_listen_without_unbound t_action_listen_without_unbound t_listen_back_but_not_bound t_listen_text_all_families_off t_listen_text_loopback_families_off
 t_listen_text_all_bound t_listen_text_all_one_family t_listen_unjudged_named t_listen_proc_net_unreadable t_listen_text_stopped t_listen_bound_again t_action_listen_edited_since t_status_listen_quiet
-t_session_env_not_handed_on t_session_env_dropped_wish t_session_env_name_inside_value t_session_env_wish_reaches t_session_env_others_stay t_session_restart_answers"
+t_session_env_not_handed_on t_session_env_dropped_wish t_session_env_name_inside_value t_session_env_wish_reaches t_session_env_others_stay t_session_restart_answers
+t_vdlu_mode_only_change_delivered t_vdlu_mode_with_file_for_reboot t_vdlu_mode_power_any_step t_vdlu_mode_after_second_try t_vdlu_mode_differs_up_to_date t_vdlu_mode_no_process_per_file t_vdlu_mode_numbers t_vdlu_mode_old_until_through t_vdlu_mode_left_alone t_vdlu_mode_refused_or_too_open"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
