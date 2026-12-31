@@ -6610,6 +6610,459 @@ t_vdlu_way_back_and_cancel() {
     expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v3")" || fail "$(cat "$W/run.out")"
 }
 
+# --- cases: Save on a page that is open for a while, values over lines, "%" in an answer (F20, F21, F22) ------
+# page_in <plain|decoding> < JS: page_run with a manager that hands an answer to the page as the real ones do, and
+# with the data folder mapped too. plain = evaluateJavascript (KernelSU after v3.3.2,
+# https://github.com/tiann/KernelSU/blob/main/manager/app/src/main/java/me/weishu/kernelsu/ui/webui/WebViewInterface.kt);
+# decoding = loadUrl("javascript: ..."), where the browser decodes every %xx of the script before it runs (KernelSU
+# v3.3.2, same file at that tag; APatch,
+# https://github.com/bmax121/APatch/blob/main/app/src/main/java/me/bmax/apatch/ui/webui/WebViewInterface.kt).
+# Both join the lines of the output, without the last line end. Call manager() before anything else.
+page_in() {
+    { printf 'const BACK = "%s";\n' "$1"; cat <<'JS'; cat; } | page_run
+async function manager() {
+  await send("Page.setBypassCSP", { enabled: true });   // the app's own loadUrl is not bound by the page's policy
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ let n = 0; const J = JSON.stringify; window.ksu = { exec: (c, o, cb) => {
+    const k = "__answer" + (n++);
+    window[k] = (code, out, err) => { delete window[k]; const cut = s => s.replace(/\\n$/, "");
+      const js = "(function() { try { " + cb + "(" + code + ", " + J(cut(out)) + ", " + J(cut(err)) + "); } catch(e) { console.error(e); } })();";
+      if (${J(BACK)} === "decoding") location.href = "javascript: " + js; else (0, eval)(js); };
+    __mgr(J([c.split("/data/adb/vddropbear").join(${J(DATA)}), k])); } }; }` });
+  await load();
+}
+JS
+}
+# for the page's JS: what a setting is worth in the config file, over the shipped defaults, read by a plain shell; a
+# hand edit of that file over SSH; the settings as the form shows them; a switch
+FORM_JS='
+const { execFileSync } = require("child_process");
+const worth = k => execFileSync("sh", ["-c", ". \"$1\"; . \"$2\"; eval \"printf %s. \\\"\\$$3\\\"\"", "sh", MOD + "/common/config.default", DATA + "/config", k], { encoding: "utf8" }).slice(0, -1);
+const worths = o => Object.fromEntries(Object.keys(o).map(k => [k, worth(k)]));
+const quoted = v => "\x27" + v.replace(/\x27/g, "\x27\\\x27\x27") + "\x27";
+const byHand = o => fs.writeFileSync(DATA + "/config", Object.entries(o).map(([k, v]) => k + "=" + quoted(v) + "\n").join(""));
+const inForm = k => ev("(e=>e.type===\"checkbox\"?(e.checked?\"1\":\"0\"):e.value)(" + el(fld(k)) + ")");
+const form = async o => { const r = {}; for (const k in o) r[k] = await inForm(k); return r; };
+const flip = k => click(fld(k) + " + .track");
+const backend = v => execFileSync("sh", [MOD + "/common/vddb-webui.sh", v], { encoding: "utf8" });
+const saved = r => r.toasts.some(x => x.text === EN.toast_saving);
+'
+page_form() { { printf '%s\n' "$FORM_JS"; cat; } | page_run; }
+
+# F20: the config is changed over SSH while the page is open. Save writes what the user changed in the form (a setting
+# changed on both sides: what he typed) and nothing else, and the form then shows what the config holds
+t_webui_page_save_keeps_hand_edit() {
+    cfg PORT=2222 LISTEN_ALL=1 PASSWORD_AUTH=1 IDLE_TIMEOUT=600 HOME_DIR=/data/one
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  const hand = { PORT: "8022", LISTEN_ALL: "0", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300", KEEPALIVE: "15", HOME_DIR: "/data/two", EXTRA_ENV: "TERM=xterm", HOSTKEY_TYPE: "ecdsa" };
+  byHand(hand); await flip("ALLOW_LOCAL_FORWARD"); await type(fld("IDLE_TIMEOUT"), "900");
+  const want = { ...hand, ALLOW_LOCAL_FORWARD: "1", IDLE_TIMEOUT: "900" }, r = await press("#btnSave");
+  check("saved (said: " + r.said + ")", saved(r));
+  check("the config after the save", worths(want), want);
+  check("the form after the save", await form(want), want);
+  check("the server: password login off, the port of the hand edit (" + argv() + ")", [" -s ", " -p 127.0.0.1:8022 ", " -K 15 ", " -I 900 "].filter(a => !argv().includes(a)), []);
+});
+JS
+}
+# F20: Save with nothing changed in the form restarts the server and leaves every value of the config, after a restart
+# from the shell in between, and again after a second hand edit on the same page
+t_webui_page_save_untouched_form() {
+    cfg PORT=2299 PASSWORD_AUTH=1 LISTEN_ALL=1 IDLE_TIMEOUT=600
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  for (const hand of [{ PORT: "8022", PASSWORD_AUTH: "0", LISTEN_ALL: "0", IDLE_TIMEOUT: "300", GATEWAY_PORTS: "1", IDENT_STRING: "SSH-2.0-example" },
+                      { PORT: "8023", PASSWORD_AUTH: "0", LISTEN_ALL: "0", IDLE_TIMEOUT: "0", GATEWAY_PORTS: "0", IDENT_STRING: "" }]) {
+    byHand(hand); backend("restart"); const n = starts().length, r = await press("#btnSave"), w = "PORT " + hand.PORT + ": ";
+    check(w + "one restart (said: " + r.said + ")", [saved(r), starts().length], [true, n + 1]);
+    check(w + "the config", worths(hand), hand); check(w + "the form", await form(hand), hand);
+    check(w + "the server (" + argv() + ")", argv().includes(" -p 127.0.0.1:" + hand.PORT + " ") && argv().includes(" -s "));
+  }
+});
+JS
+}
+# F20: what is typed counts as changed, and the rest as not changed, also when the page was painted again in between
+# (another language, the status read again), and when the hand edit and the typing come while a save is restarting
+t_webui_page_save_after_repaint() {
+    cfg PORT=2299 PASSWORD_AUTH=1 IDLE_TIMEOUT=600
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); await type(fld("HOME_DIR"), "/data/typed"); await flip("PASS_ENV"); await language("de");
+  byHand({ PORT: "8022", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300" });
+  await tab("status"); await press("#btnRefresh"); await tab("settings"); await language("fr"); await press("#btnSave");
+  let want = { PORT: "8022", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300", HOME_DIR: "/data/typed", PASS_ENV: "0" };
+  check("typed before the repaint", worths(want), want); check("the form", await form(want), want);
+  let free; HOLD.restart = new Promise(x => free = x); const n = CMDS.length; await click("#btnSave");
+  await until(() => CMDS.slice(n).some(c => c.verb === "restart"), "restart");
+  want = { ...want, PORT: "8023", IDLE_TIMEOUT: "120" }; byHand(want); await type(fld("KEEPALIVE"), "45"); free(); await quiet(); delete HOLD.restart;
+  check("typed during the restart stays", await inForm("KEEPALIVE"), "45");
+  await press("#btnSave"); want.KEEPALIVE = "45";
+  check("typed and edited during the restart", worths(want), want); check("the form after it", await form(want), want);
+});
+JS
+}
+# F20: HIDE_IDENT=1 with an identity the server would not send is refused when one of the two comes from the form and
+# the other was written over SSH after the page was opened; the hand edit stays
+t_webui_page_save_pair_hand_edit() {
+    cfg PORT=2299 HIDE_IDENT=0
+    page_form <<'JS'
+page(async () => {
+  async function refused(what) {
+    const was = config(), n = starts().length, r = await press("#btnSave");
+    check(what + ": an error that names it (said: " + r.said + ")", names(r.said, "IDENT_STRING", EN) && !saved(r));
+    check(what + ": the config stays", config(), was); check(what + ": no restart", starts().length, n);
+  }
+  await tab("settings"); byHand({ PORT: "2299", HIDE_IDENT: "0", IDENT_STRING: "SSH-2.0-a b" });
+  await flip("HIDE_IDENT"); await refused("HIDE_IDENT switched on");
+  byHand({ PORT: "2299", HIDE_IDENT: "0", IDENT_STRING: "" }); await load(); await tab("settings");
+  byHand({ PORT: "2299", HIDE_IDENT: "1", IDENT_STRING: "" });
+  await type(fld("IDENT_STRING"), "SSH-2.0-a b"); await refused("IDENT_STRING typed");
+});
+JS
+}
+# Save refuses a pair of settings that do not go together, and a login shell that is none, when only one setting is
+# changed: the message names it, config and form stay, no restart; put right, it is saved
+t_webui_page_save_one_refused() {
+    cfg PORT=2299 HIDE_IDENT=0 "IDENT_STRING='SSH-2.0-a b'" HOME_DIR=/data/mine
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  async function refused(what, k, now) {
+    const was = config(), n = starts().length, r = await press("#btnSave");
+    check(what + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && !saved(r));
+    check(what + ": the config stays", config(), was); check(what + ": no restart", starts().length, n);
+    check(what + ": the form stays", await form(now), now);
+  }
+  async function taken(what, want) { const r = await press("#btnSave"); check(what + " (said: " + r.said + ")", [saved(r), worths(want)], [true, want]); }
+  await flip("HIDE_IDENT"); await refused("HIDE_IDENT on", "IDENT_STRING", { HIDE_IDENT: "1", IDENT_STRING: "SSH-2.0-a b" });
+  await type(fld("IDENT_STRING"), "SSH-2.0-example"); await taken("a good identity", { HIDE_IDENT: "1", IDENT_STRING: "SSH-2.0-example" });
+  const long = "SSH-2.0-" + "x".repeat(55);   // 63 bytes, the most patch 0001 sends
+  await type(fld("IDENT_STRING"), long + "x", true); await refused("64 bytes", "IDENT_STRING", { HIDE_IDENT: "1", IDENT_STRING: long + "x" });
+  await type(fld("IDENT_STRING"), long, true); await taken("63 bytes", { IDENT_STRING: long });
+  await type(fld("LOGIN_SHELL"), "/made/up/shell"); await refused("no such shell", "LOGIN_SHELL", { LOGIN_SHELL: "/made/up/shell" });
+  await type(fld("LOGIN_SHELL"), ""); await flip("HIDE_IDENT"); await type(fld("IDENT_STRING"), "any words");
+  await taken("not hidden: any identity", { HIDE_IDENT: "0", IDENT_STRING: "any words", LOGIN_SHELL: "", HOME_DIR: "/data/mine", PORT: "2299" });
+});
+JS
+}
+# START_IN_BFU changed on the page, alone, moves the secrets, both ways; a save of another setting in between leaves
+# them and the mode where they are
+t_webui_page_bfu_moves_secrets() {
+    k="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+    expect_eq "$(webui_in "$k" add-key)" ok || return 1
+    expect_eq "$(webui_in 'pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011' set-pw root)" ok || return 1
+    cfg PORT=2299 IDLE_TIMEOUT=600; webui restart >/dev/null
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); const DE = DATA + "/secret", names = ["authorized_keys", "hostkey_ed25519", "passwd"];
+  const holds = d => names.filter(f => fs.existsSync(d + "/" + f)), was = names.map(f => read(CE + "/" + f));
+  async function at(what, want, dir, other) {
+    const r = await press("#btnSave"); check(what + ": saved without an error", r.toasts, [{ text: EN.toast_saving, err: false }]);
+    check(what + ": config", worths(want), want); check(what + ": in the store", names.map(f => read(dir + "/" + f)), was); check(what + ": in the other store", holds(other), []);
+    check(what + ": the server's host key", argv().includes(" -r " + dir + "/hostkey_ed25519 "));
+    check(what + ": keys and accounts listed", await ev('["#keyList","#pwList"].map(s=>document.querySelectorAll(s+" li .mono").length)'), [1, 1]);
+  }
+  check("before", holds(CE), names);
+  await flip("START_IN_BFU"); await at("on", { START_IN_BFU: "1", PORT: "2299", IDLE_TIMEOUT: "600" }, DE, CE);
+  await type(fld("KEEPALIVE"), "30"); await at("another setting", { START_IN_BFU: "1", KEEPALIVE: "30", IDLE_TIMEOUT: "600" }, DE, CE);
+  await flip("START_IN_BFU"); await at("off", { START_IN_BFU: "0", PORT: "2299", KEEPALIVE: "30" }, CE, DE);
+});
+JS
+}
+# a config the page could not read, or not whole, is never saved over; once Reload has read it, Save works
+t_webui_page_save_never_read() {
+    cfg PORT=2299 IDLE_TIMEOUT=600 HOME_DIR=/data/mine
+    page_form <<'JS'
+page(async () => {
+  const was = config();
+  for (const [what, a] of [["failed", [1, ""]], ["cut short", [0, "ENABLED\tMQ==\nPORT\tMjI5OQ==\n"]]]) {
+    FAIL["get-config"] = a; const n = CMDS.length; await send("Page.navigate", { url: "https://webui.example.com/index.html?" + n });
+    for (const v of ["get-config", "status"]) await until(() => CMDS.slice(n).some(c => c.verb === v && c.done), v);
+    await until('!!localStorage.getItem("vddropbear_i18n_last")', "the language"); await sleep(500); await tab("settings"); await click("#btnSave"); await sleep(700);
+    check(what + ": no save, no restart", CMDS.slice(n).filter(c => ["set-config", "restart"].includes(c.verb)).length, 0); check(what + ": the config", config(), was);
+  }
+  delete FAIL["get-config"]; await click("#btnReload"); await until('!!document.querySelector("#fields input")', "the form"); await quiet();
+  await type(fld("KEEPALIVE"), "30"); const r = await press("#btnSave"), want = { PORT: "2299", IDLE_TIMEOUT: "600", HOME_DIR: "/data/mine", KEEPALIVE: "30" };
+  check("after Reload (said: " + r.said + ")", [saved(r), worths(want)], [true, want]);
+});
+JS
+}
+# what is typed and not saved stays through the buttons of the Status tab, another language and a save that failed;
+# Reload drops it and shows the config
+t_webui_page_typed_kept() {
+    cfg PORT=2299 IDLE_TIMEOUT=600 HOME_DIR=/data/mine
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); const typed = { HOME_DIR: "/data/typed", IDLE_TIMEOUT: "900", GATEWAY_PORTS: "1", HIDE_IDENT: "0" }, was = config();
+  await type(fld("HOME_DIR"), typed.HOME_DIR); await type(fld("IDLE_TIMEOUT"), typed.IDLE_TIMEOUT); await flip("GATEWAY_PORTS"); await flip("HIDE_IDENT");
+  await tab("status"); for (const b of ["#btnRefresh", "#btnStart", "#btnRestart", "#btnStop"]) { await press(b); check(b, await form(typed), typed); }
+  await language("de"); check("another language", await form(typed), typed);
+  await tab("settings"); FAIL["set-config"] = [1, "err: install failed\n"]; const r = await press("#btnSave"); delete FAIL["set-config"];
+  check("a save that failed", [r.toasts.some(x => x.err), config() === was, await form(typed)], [true, true, typed]);
+  await press("#btnReload"); const old = { HOME_DIR: "/data/mine", IDLE_TIMEOUT: "600", GATEWAY_PORTS: "0", HIDE_IDENT: "1" };
+  check("Reload", await form(old), old);
+});
+JS
+}
+# a saved port the server cannot have: the last one that worked is back, in the config and in the form, and the next
+# save of another setting does not bring the refused one back, nor what a roll back had set aside (config.failed)
+t_webui_page_save_rolled_back() {
+    daemon_first "for p in \$(cat '$FAKE/refuse' 2>/dev/null); do case \" \$* \" in *\":\$p \"*) echo 'No listening ports available.' >&2; exit 1 ;; esac; done"
+    cfg PORT=2299 IDLE_TIMEOUT=600; webui restart >/dev/null; next_daemon "" || { fail "no first start"; return 1; }
+    echo 2399 > "$FAKE/refuse"
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); await type(fld("PORT"), "2399"); await type(fld("KEEPALIVE"), "45"); const r = await press("#btnSave");
+  check("the page says so (said: " + r.said + ")", r.toasts.filter(x => x.err).map(x => x.text), [EN.err_restored]);
+  let want = { PORT: "2299", KEEPALIVE: "45", IDLE_TIMEOUT: "600" }; check("rolled back: config", worths(want), want); check("rolled back: form", await form(want), want);
+  fs.unlinkSync(FAKE + "/refuse"); fs.writeFileSync(DATA + "/config.failed", "PORT='2399'\nKEEPALIVE='45'\n");
+  await type(fld("IDLE_TIMEOUT"), "900"); await press("#btnSave"); want.IDLE_TIMEOUT = "900";
+  check("next save: config", worths(want), want); check("next save: form", await form(want), want);
+  check("next save: server (" + argv() + ")", argv().includes(" -p 127.0.0.1:2299 ")); check("nothing set aside", fs.existsSync(DATA + "/config.failed"), false);
+});
+JS
+}
+
+# F21: a value written by hand over lines, the closing quote on a line of its own, stays as it is when another setting
+# is saved, and the server gets the same addresses and environment; one that is changed in the form is saved as the
+# field shows it, and the other still stays
+t_webui_page_multiline_kept() {
+    cfg PORT=2299 LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES='192.0.2.5
+192.0.2.6
+'" "EXTRA_ENV='FOO=line one
+BAZ=line two;PORT=1'"
+    page_form <<'JS'
+page(async () => {
+  const two = { LISTEN_ADDRESSES: "192.0.2.5\n192.0.2.6\n", EXTRA_ENV: "FOO=line one\nBAZ=line two;PORT=1" };
+  const got = () => [argv().match(/ -p \S+/g), read(FAKE + "/env." + starts().pop()).split("\n").filter(l => /^(FOO|BAZ)=/.test(l)).sort()];
+  const binds = [[" -p 192.0.2.5:2299", " -p 192.0.2.6:2299"], ["BAZ=line two", "FOO=line one"]];
+  check("the test reads what was written", worths(two), two); backend("restart"); check("the server before", got(), binds);
+  await tab("settings"); await flip("ALLOW_LOCAL_FORWARD"); let r = await press("#btnSave");
+  check("saved (said: " + r.said + ")", [saved(r), worth("ALLOW_LOCAL_FORWARD")], [true, "1"]);
+  check("another setting saved: the values", worths(two), two); check("another setting saved: the server", got(), binds);
+  fs.writeFileSync(DATA + "/config", "PORT=2299\nLISTEN_LOOPBACK=0\nLISTEN_ADDRESSES=" + quoted(two.LISTEN_ADDRESSES) + "\nEXTRA_ENV=" + quoted(two.EXTRA_ENV) + "\n");
+  await load(); await tab("settings"); await click(fld("EXTRA_ENV")); await ev(`(e=>{e.focus(); e.setSelectionRange(e.value.length,e.value.length);})(${el(fld("EXTRA_ENV"))})`);
+  await send("Input.insertText", { text: ";QUX=3" }); const field = await inForm("EXTRA_ENV"); check("the test typed at the end", field.endsWith("PORT=1;QUX=3"));
+  await press("#btnSave"); check("changed in the form: as the field shows it", worth("EXTRA_ENV"), field);
+  check("the other value", worth("LISTEN_ADDRESSES"), two.LISTEN_ADDRESSES);
+});
+JS
+}
+# F21: no line of such a value becomes a setting, whatever stands in it, and quotes, "=", "%", backslash, an empty line
+# and letters outside ASCII in it stay: through another language, two saves on the same page, and when the value was
+# written while the page was open
+t_webui_page_multiline_setting_lines() {
+    cfg PORT=2299 IDLE_TIMEOUT=600
+    page_form <<'JS'
+page(async () => {
+  const lines = "FOO=it's \"a\" \\n 50% %41\nENABLED=0\nPORT=1\n\n# ж=ü\n  HIDE_IDENT=0 \nBAZ=x\\";
+  const base = { ENABLED: "1", PORT: "2299", HIDE_IDENT: "1", IDLE_TIMEOUT: "600" };
+  let want = { ...base, EXTRA_ENV: lines }; byHand(want); await load(); await tab("settings");
+  await language("de"); await type(fld("KEEPALIVE"), "30"); await press("#btnSave"); want.KEEPALIVE = "30"; check("first save", worths(want), want);
+  await type(fld("IDLE_TIMEOUT"), "900"); await press("#btnSave"); want.IDLE_TIMEOUT = "900"; check("second save", worths(want), want);
+  check("the server runs on its port (" + argv() + ")", [await ev(el("#dot") + ".className"), argv().includes(" -p 127.0.0.1:2299 ")], ["dot on", true]);
+  want = { ...base, EXTRA_ENV: "BAZ=1\n" + lines, HOME_DIR: "/data/a\nPASSWORD_AUTH=1" }; byHand(want);
+  await flip("GATEWAY_PORTS"); await press("#btnSave"); want.GATEWAY_PORTS = "1"; want.PASSWORD_AUTH = "0"; check("written while the page was open", worths(want), want);
+});
+JS
+}
+# set-config with all 24 settings in one call, none at its default: each one is stored as sent, whatever the order
+t_webui_config_all_keys() {
+    mkshell "$W/s/a b/bash"
+    cat > "$W/all" <<EOF
+ENABLED=0
+START_IN_BFU=1
+PORT=65535
+LISTEN_LOOPBACK=0
+LISTEN_ALL=1
+LISTEN_IPV4=0
+LISTEN_IPV6=0
+LISTEN_ADDRESSES=192.0.2.5:2200,[2001:db8::5]:22,[fe80::1%22]
+HIDE_IDENT=0
+IDENT_STRING=it's "any" words
+PASSWORD_AUTH=1
+PUBKEY_AUTH=0
+MAX_AUTH_TRIES=7
+LOGIN_SHELL=$W/s/a b/bash
+HOME_DIR=/data/50% \\n \$HOME \`x\` é ж
+EXTRA_ENV= A=PORT=1;ENABLED=1;B='q' "r" 
+PASS_ENV=0
+IDLE_TIMEOUT=0600
+KEEPALIVE=30
+ALLOW_LOCAL_FORWARD=1
+ALLOW_REMOTE_FORWARD=1
+GATEWAY_PORTS=1
+RECEIVE_WINDOW=65536
+HOSTKEY_TYPE=ecdsa
+EOF
+    for o in cat "sort -r"; do
+        rm -f "$DATA/config"
+        expect_eq "$(webui_in "$($o "$W/all")" set-config)" ok || { fail "$o"; return 1; }
+        n=0
+        while IFS= read -r l; do
+            expect_eq "$(val "${l%%=*}")" "${l#*=}" && expect_eq "$(. "$DATA/config"; eval "printf '%s' \"\$${l%%=*}\"")" "${l#*=}" || { fail "$o: ${l%%=*}"; return 1; }
+            n=$((n + 1))
+        done < "$W/all"
+        expect_eq "$n" 24 || return 1
+        expect_eq "$(mode_of "$DATA/config")" "-rw-------" || return 1
+    done
+}
+# quotes, blanks at both ends, "=", "%", backslash, "$" and letters outside ASCII typed on the page arrive in the config
+# as typed, are shown again after the page is opened anew, and stay when another setting is saved
+t_webui_page_special_characters() {
+    cfg PORT=2299
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  const want = { HOME_DIR: "/data/it's \"my\" dir\\n 50% %41 é", EXTRA_ENV: "  FOO=a=b 'c' \"d\";BAZ=$HOME `x` \\ ж€😀 %22  ", LISTEN_ADDRESSES: "[fe80::1%25]:2222, 192.0.2.5" };
+  for (const k in want) await type(fld(k), want[k], true);
+  check("the test typed", await form(want), want); await press("#btnSave"); check("saved", worths(want), want); check("the form", await form(want), want);
+  await load(); await tab("settings"); check("opened anew", await form(want), want);
+  await flip("GATEWAY_PORTS"); await press("#btnSave"); check("another setting saved", [worth("GATEWAY_PORTS"), worths(want)], ["1", want]);
+  await language("ar"); await press("#btnSave"); check("saved in another language", worths(want), want);
+});
+JS
+}
+# several lines pasted into one field are one value, as the field shows it: none of them becomes a setting
+t_webui_page_pasted_lines() {
+    cfg PORT=2299
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); await type(fld("EXTRA_ENV"), "FOO=1\nPORT=1\nENABLED=0\nBAZ=2", true); await type(fld("HOME_DIR"), "/data/x\r\nPASSWORD_AUTH=1", true);
+  const typed = { EXTRA_ENV: await inForm("EXTRA_ENV"), HOME_DIR: await inForm("HOME_DIR") }; check("something is in the field", typed.EXTRA_ENV.includes("ENABLED=0"));
+  const r = await press("#btnSave"), rest = { PORT: "2299", ENABLED: "1", PASSWORD_AUTH: "0" };
+  check("saved (said: " + r.said + ")", saved(r)); check("the values", worths(typed), typed); check("the settings named in them", worths(rest), rest);
+  check("the server (" + argv() + ")", argv().includes(" -p 127.0.0.1:2299 ") && argv().includes(" -s "));
+});
+JS
+}
+
+# Addresses and log lines with a "%" as the page must show them, on the manager named: %22 and %0a end the text of an
+# answer that is decoded, %25 and %41 become another letter, a lone % and letters outside ASCII must stay beside them
+PERCENT_JS='
+const ADDR = ["[fe80::1%22]:2222", "[fe80::1%0a]:2222", "[fe80::1%25wlan0]:2222,%2541,50%", "\u00e9\u0436\u20ac-%41%5c,%d0%b6,%e9,%"];
+const write = v => fs.writeFileSync(DATA + "/config", "PORT=2222\nLISTEN_ADDRESSES=\x27" + v + "\x27\n");
+const backend = v => require("child_process").execFileSync("sh", [MOD + "/common/vddb-webui.sh", v], { encoding: "utf8" });
+const known = () => until("[\"Running\",\"Stopped\"].includes(document.querySelector(\"#sMain\").textContent)", null, 4000);
+async function listens() {
+  for (const v of ADDR) { write(v); backend("restart"); await load(); await known();
+    check(BACK + ", " + v + ": state and addresses", [await shown("#sMain"), await shown("#sListen")], ["Running", "loopback," + v + " port 2222"]); }
+}
+async function logs() {
+  write("192.0.2.5"); backend("stop");
+  for (const v of ["A%22B", "A%0aB", "A%25B 50% %41", "\u00e9\u0436\u20ac-%5c %e9"]) {
+    const l = ["one 100%", "EXTRA_ENV: skipped \x27" + v + "\x27, not a name the shell can export", "three"]; fs.writeFileSync(DATA + "/state/daemon.log", l.join("\n") + "\n"); await load(); await known();
+    check(BACK + ", " + v + ": state and log", [await shown("#sMain"), await shown("#sLog")], ["Stopped", l.join(" | ")]); }
+}
+'
+page_percent() { { printf '%s\n' "$PERCENT_JS"; cat; } | page_in "$1"; }
+# F22: the Status tab on a manager that decodes: the addresses the server listens on
+t_webui_page_percent_listen() {
+    page_percent decoding <<'JS'
+page(async () => { await manager(); await listens(); });
+JS
+}
+# F22: the last lines of the log while the server is stopped, on the same manager
+t_webui_page_percent_log() {
+    page_percent decoding <<'JS'
+page(async () => { await manager(); await logs(); });
+JS
+}
+# F22: with such an address "Save & restart", Restart and Stop come to an end there and show the state
+t_webui_page_percent_save() {
+    cfg PORT=2222 "LISTEN_ADDRESSES='[fe80::1%22]:2222'"
+    page_percent decoding <<'JS'
+page(async () => {
+  await manager(); await tab("settings");
+  for (const [b, state] of [["#btnSave", "Running"], ["#btnRestart", "Running"], ["#btnStop", "Stopped"]]) {
+    if (b === "#btnSave") await click("[data-k=GATEWAY_PORTS] + .track"); else await tab("status");
+    const n = CMDS.length; await ev("__toasts.length=0"); await click(b); await until(() => CMDS.length > n, "a command");
+    const ends = await until(() => CMDS.slice(n).every(c => c.done), null, 20000) && await until('!document.querySelector("#btnSave").disabled', null, 15000);
+    check(b + ": comes to an end", ends); if (!ends) return;
+    await quiet(); check(b + ": state, no error", [await shown("#sMain"), (await ev("__toasts")).filter(x => x.err)], [state, []]);
+  }
+  check("saved", [conf("GATEWAY_PORTS"), conf("LISTEN_ADDRESSES")], ["1", "[fe80::1%22]:2222"]);
+});
+JS
+}
+# F22: the source address of the updater (Updates tab), text of the user too, is shown as its config has it on both
+# managers, and a switch moved there leaves it as it is
+t_webui_page_percent_updater_source() {
+    cp "$REPO"/module/webroot/vdlu.* "$MOD/webroot/" || return 1; mkdir -p "$DATA/vdlu"; r=0
+    for m in plain decoding; do
+        printf 'profile=hardened\nsource=https://192.0.2.1/my%%20feed/50%%25\nauto_on_webui_open=0\nsilent_update=0\n' > "$DATA/vdlu/config"
+        page_percent $m <<'JS'
+page(async () => {
+  await manager(); await tab("updates"); const src = "https://192.0.2.1/my%20feed/50%25", f = () => read(DATA + "/vdlu/config").split("\n");
+  await until('!!document.querySelector("[data-cfg=source]") && !!document.querySelector("[data-cfg=source]").value', null, 5000);
+  check(BACK + ": the field", await val("[data-cfg=source]"), src);
+  await click("[data-cfg=silent_update]"); await until(() => f().some(l => /^silent_update=(1|true)$/.test(l)), "the switch in the updater's config", 10000);
+  check(BACK + ": its config", f().filter(l => l.startsWith("source=")), ["source=" + src]);
+});
+JS
+        _rc=$?; [ "$_rc" != 77 ] || return 77; [ "$_rc" = 0 ] || r=1
+    done
+    return $r
+}
+# the same texts on a manager that does not decode: they must not be decoded a second time
+t_webui_page_percent_plain() {
+    page_percent plain <<'JS'
+page(async () => { await manager(); await listens(); await logs(); });
+JS
+}
+# the other texts of the user on a manager that decodes: settings, a key's comment, an account name edited by hand;
+# a save of another setting leaves the settings
+t_webui_page_percent_lists() {
+    mkdir -p "$CE"; k="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER"
+    printf '%s 50%%25 %%22 é%%\n' "$k" > "$CE/authorized_keys"; printf 'a%%22b%%:x\n' > "$CE/passwd"; chmod 600 "$CE"/*
+    cfg PORT=2222 "HOME_DIR='/data/%22 %0a 50% ж'" "EXTRA_ENV='FOO=%25;BAZ=%41é'"
+    page_percent decoding <<'JS'
+page(async () => {
+  await manager(); await tab("settings"); const want = ["/data/%22 %0a 50% ж", "FOO=%25;BAZ=%41é"], got = async () => [await val(fld("HOME_DIR")), await val(fld("EXTRA_ENV"))];
+  check("the form", await got(), want); check("the key", (await shown("#keyList .mono")).endsWith("50%25 %22 é%")); check("the account", await shown("#pwList .mono"), "a%22b%");
+  await type(fld("KEEPALIVE"), "30"); const r = await press("#btnSave");
+  check("saved", [r.toasts, conf("KEEPALIVE"), conf("HOME_DIR"), conf("EXTRA_ENV")], [[{ text: EN.toast_saving, err: false }], "30", ...want]); check("the form after it", await got(), want);
+});
+JS
+}
+# the addresses the server could not listen on are named, in their row and in the message, on both managers
+t_webui_page_listen_missing() {
+    r=0
+    for m in plain decoding; do
+        cfg PORT=2222 LISTEN_ADDRESSES=192.0.2.5,192.0.2.6:2200
+        page_percent $m <<'JS'
+page(async () => {
+  await manager(); const a = "192.0.2.5:2222,192.0.2.6:2200", r = await press("#btnRestart");
+  check(BACK + ": the message", r.toasts.filter(x => x.err).map(x => x.text), [EN.err_partial.replace("${addrs}", a)]);
+  check(BACK + ": the row", [await shown("#sMain"), await shown("#sMiss"), await ev(el("#sMissRow") + ".hidden")], ["Running", a, false]);
+});
+JS
+        _rc=$?; [ "$_rc" != 77 ] || return 77; [ "$_rc" = 0 ] || r=1
+    done
+    return $r
+}
+# "vddb-webui.sh status" in a root shell: the same lines, readable, nothing encoded, with "%" and letters outside ASCII
+t_webui_status_root_shell() {
+    cfg PORT=2299 PASSWORD_AUTH=1 "LISTEN_ADDRESSES='[fe80::1%22]:2222,50%,é%0aж'"
+    mkdir -p "$DATA/state"; printf 'one %%22\ntwo 100%% é\r\nthree %%0a\n' > "$DATA/state/daemon.log"
+    v=$(sed -n 's/^version=//p' "$MOD/module.prop")
+    want() { printf '%s\n' "running=$1" "pid=$2" enabled=1 port=2299 mode=AFU ce_ready=1 abi=x86_64 "secret_dir=$CE" password_auth=1 pubkey_auth=1 listen_missing= "version=$v" \
+        "listen=loopback,[fe80::1%22]:2222,50%,é%0aж port 2299" "hostkey_fp=$3" "last_log=$4"; }
+    expect_eq "$(webui status)" "$(want 0 "" "" "one %22 | two 100% é | three %0a")" || { fail stopped; return 1; }
+    s=$(webui restart)
+    expect_eq "$s" "$(want 1 "$(listener)" sha256:FAKEFP "")" || { fail "the answer of restart"; return 1; }
+    expect_eq "$(webui status)" "$s" || fail running
+}
+# a text of the page that a language lacks is shown in English; five are so today, no other may become so
+t_webui_page_texts_in_every_language() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(node -e '
+const fs = require("fs"), d = process.argv[1], L = fs.readdirSync(d).filter(f => f.endsWith(".json")), t = f => JSON.parse(fs.readFileSync(d + "/" + f, "utf8")), en = Object.keys(t("en.json"));
+const old = ["err_number", "err_tries", "pw_hint_max", "status_last_log", "status_listen"];
+console.log(L.length + " languages" + L.map(f => { const x = t(f); return en.filter(k => !x[k] && !old.includes(k)).map(k => " " + f + ":" + k).join(""); }).join(""));' "$MOD/webroot/lang")" "22 languages"
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -6621,7 +7074,8 @@ t_full_disk_last_line_kept t_full_disk_key_not_cut t_full_disk_change_refused t_
 t_change_waits_and_reads_again t_two_changes_same_moment t_change_beside_store_switch t_two_saves_same_moment t_two_adds_same_moment t_reads_never_wait
 t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_leading_zero_boot t_port_leading_zero_addresses t_port_edges_as_before
 t_vdlu_way_back_cut_copy t_vdlu_swap_back_cut_copy t_vdlu_way_back_from_cut_save t_vdlu_way_back_full_disk
-t_vdlu_way_back_power_any_step t_vdlu_way_back_as_saved t_vdlu_way_back_label t_vdlu_swap_damaged_full_disk t_vdlu_way_back_and_cancel"
+t_vdlu_way_back_power_any_step t_vdlu_way_back_as_saved t_vdlu_way_back_label t_vdlu_swap_damaged_full_disk t_vdlu_way_back_and_cancel
+t_webui_page_save_keeps_hand_edit t_webui_page_save_untouched_form t_webui_page_save_after_repaint t_webui_page_save_pair_hand_edit t_webui_page_save_one_refused t_webui_page_bfu_moves_secrets t_webui_page_save_never_read t_webui_page_typed_kept t_webui_page_save_rolled_back t_webui_page_multiline_kept t_webui_page_multiline_setting_lines t_webui_config_all_keys t_webui_page_special_characters t_webui_page_pasted_lines t_webui_page_percent_listen t_webui_page_percent_log t_webui_page_percent_save t_webui_page_percent_updater_source t_webui_page_percent_plain t_webui_page_percent_lists t_webui_page_listen_missing t_webui_status_root_shell t_webui_page_texts_in_every_language"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
