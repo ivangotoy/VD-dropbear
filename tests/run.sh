@@ -13909,6 +13909,14 @@ EOF
     expect_eq "$(cat "$W/rc") $(wb_state) $(cat "$MD/a.txt")" "0 DONE a 2" || fail "boot: $(tail -n 2 "$W/run.out")"
 }
 
+# How a download ended reaches the updater whole, also when its look at Cancel, once a second, falls into the middle of it. The
+# updater runs with an echo that writes such a number and, more than a second later, the end of its line
+t_vdlu_download_end_read_whole() {
+    dl_server curl || return $?; dl_big 300; dl_phone; mv "$MD/vdlu/update.sh" "$W/engine"
+    { echo 'echo() { case "$*" in 0) printf 0; sleep 1.3; printf "\n" ;; *) command echo "$@" ;; esac; }'; cat "$W/engine"; } > "$MD/vdlu/update.sh"
+    dl_through "the end comes in two parts"
+}
+
 # The key_id of a manifest is shown before its signature is checked: "\n" and "\c" in it are shown as they are and make no
 # line of their own, which the page could take for the answer. The updater runs with an echo that reads them, as mksh's does
 t_vdlu_unsigned_key_id_no_answer() {
@@ -13970,7 +13978,7 @@ t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_l
 t_webui_scripts_open_nothing t_webui_page_links_stay_links
 t_set_pw_system_refused t_set_pw_names_like_system t_webui_page_offers_accounts t_system_line_listed_and_removed t_webui_page_system_line_removed t_system_line_taken_out t_system_line_at_the_edges t_no_system_line_not_written t_system_line_full_disk
 t_system_line_read_only t_system_line_store_moves t_system_line_starts_same_moment t_set_pw_beside_start t_set_pw_beside_start_system_line t_docs_no_system_password t_docs_system_why t_changelog_system_password
-t_vdlu_download_bound_by_signed_size t_vdlu_download_bound_by_signed_size_wget t_vdlu_every_feed_still_loads t_vdlu_every_feed_still_loads_wget t_vdlu_unpacked_size_still_checked t_vdlu_manifest_limit_stays t_vdlu_manifest_limit_stays_wget t_vdlu_cancel_ends_download t_vdlu_cancel_ends_download_wget t_vdlu_cancel_ends_download_of_newer t_vdlu_cancel_between_files t_vdlu_cancel_while_manifest_loads t_vdlu_killed_download_leaves_nothing t_vdlu_killed_download_leaves_nothing_wget t_vdlu_old_cancel_spares_new_download t_vdlu_slow_download_not_cut t_vdlu_slow_download_not_cut_wget t_vdlu_failed_download_answers t_vdlu_failed_download_answers_wget t_vdlu_unsigned_key_id_no_answer
+t_vdlu_download_bound_by_signed_size t_vdlu_download_bound_by_signed_size_wget t_vdlu_every_feed_still_loads t_vdlu_every_feed_still_loads_wget t_vdlu_unpacked_size_still_checked t_vdlu_manifest_limit_stays t_vdlu_manifest_limit_stays_wget t_vdlu_cancel_ends_download t_vdlu_cancel_ends_download_wget t_vdlu_cancel_ends_download_of_newer t_vdlu_cancel_between_files t_vdlu_cancel_while_manifest_loads t_vdlu_killed_download_leaves_nothing t_vdlu_killed_download_leaves_nothing_wget t_vdlu_old_cancel_spares_new_download t_vdlu_slow_download_not_cut t_vdlu_slow_download_not_cut_wget t_vdlu_failed_download_answers t_vdlu_failed_download_answers_wget t_vdlu_unsigned_key_id_no_answer t_vdlu_download_end_read_whole
 t_build_command_files_closed t_build_command_files_changed_stops t_build_command_files_odd_stops t_build_kill_empty_env t_build_survivor_stops t_build_kill_tried_again t_build_kill_never_ran_stops t_build_zombies_pass t_build_checks_in_order"
 
 for c in $CASES; do run_case "$c"; done
