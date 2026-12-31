@@ -6167,8 +6167,9 @@ t_change_beside_start() {
     webui_in "$PW" set-pw system > "$W/a3"; wait $p1 $p2
     expect_has "$(cat "$W/a1")" "running=1" || r=1
     expect_eq "$(cat "$W/a2" "$W/a3" | tr '\n' ' ')$(cat "$CE/authorized_keys") $(users)" "ok ok $KB root shell system " || r=1
-    # a child of the server carries its name until it runs its own program: only a second one that stays counts
-    wait_for '[ "$(fake_pids | wc -l)" -eq 1 ]' || { fail "servers: $(fake_pids | tr '\n' ' ')"; r=1; }
+    # one server launched, by what the servers of this case recorded: fake_pids also sees one that a case before left behind
+    wait_for '[ -s "$FAKE/started" ]'
+    expect_eq "$(wc -l < "$FAKE/started" | tr -d ' ') $(cat "$FAKE/bind-failed" 2>/dev/null)" "1 " || { fail "servers launched"; r=1; }
     no_lock_left "all three"
     return $r
 }
