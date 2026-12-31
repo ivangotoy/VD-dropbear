@@ -34,7 +34,7 @@
 
 VD Dropbear starts an SSH server, and **a login defaults to a root shell**: every key login and every
 password login as `root` gets one (a password account for `shell` gets that account). The account `system`
-has no password login, because it owns the folders above this module's settings and credentials: its session
+has no password login, because it owns `/data`, the folder above this module's settings and credentials: its session
 could put its own files in their place and become root. The security of your device therefore equals the
 security of this server's configuration and credentials. Please:
 
