@@ -91,8 +91,8 @@ odczytywalnej flagi „jestem debugowany”, którą może przeczytać cokolwiek
   że to Dropbear, więc ukrywana jest wersja, a nie samo oprogramowanie.
 - **Sekrety przechowywane rozsądnie** (zobacz [Model bezpieczeństwa](#model-bezpieczeństwa)).
 - **Przynieś własne poświadczenia.** Dodawaj autoryzowane klucze i konta z hasłem. Logowanie działa jako konto,
-  którym się uwierzytelniasz: domyślnie **root** albo, z hasłem, konto Androida o niższych uprawnieniach (`shell`,
-  `system`). Logowanie kluczem działa tylko dla roota. WebUI wymaga
+  którym się uwierzytelniasz: domyślnie **root** albo, z hasłem, konto Androida o niższych uprawnieniach (`shell`).
+  Logowanie kluczem działa tylko dla roota. WebUI wymaga
   hasła o długości co najmniej 12 znaków i nigdy nie przechowuje go jako zwykłego tekstu.
 - **Wbudowany transfer i synchronizacja plików.** Pakiet zawiera `sftp-server`, `scp` i `rsync`, więc SFTP,
   sshfs, klienci graficzni oraz kopie zapasowe, wszystko działa przez to samo połączenie.
@@ -119,7 +119,7 @@ Ponieważ projekt jest zbudowany tak, aby był **przyjazny dla AI**: udokumentow
 agent może odkryć sposób jego użycia bez zgadywania.
 
 > **Domyślnie root, więc traktuj to jak root.** Domyślne logowanie ląduje jako root, a możesz też zalogować się
-> na konto o niższych uprawnieniach (`shell`, `system`), zobacz
+> na konto o niższych uprawnieniach (`shell`), zobacz
 > ostrzeżenie poniżej. Przekazując dostęp agentowi, daj mu własne poświadczenia (nie swój osobisty klucz) i ogranicz
 > powiązania do zaufanych sieci (adres VPN albo loopback, gdy agent działa na samym urządzeniu, nigdy otwarty internet). Aby ograniczyć jego zasięg, skieruj go na
 > konto o niższych uprawnieniach, takie jak `shell`, które wymaga logowania hasłem, w przeciwnym razie pozostaw

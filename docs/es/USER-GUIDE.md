@@ -147,7 +147,7 @@ comprobación manual, una política de red (cualquiera, solo Wi-Fi, solo móvil)
 - **No puedo conectar desde otra máquina.** Probablemente sigues con el bind solo a loopback: añade
   la dirección del dispositivo a **Binds adicionales** y pulsa **Guardar y reiniciar**.
 - **SFTP/scp falla pero la shell funciona.** Las herramientas de transferencia de archivos se compilan para Android 9 y
-  posteriores. También funcionan para `shell` y `system`: una sesión así empieza en `/` y usa rutas completas. El estado de la WebUI muestra la ABI detectada.
+  posteriores. También funcionan para `shell`: una sesión así empieza en `/` y usa rutas completas. El estado de la WebUI muestra la ABI detectada.
 
 <!-- doc-footer -->
 

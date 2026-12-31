@@ -77,7 +77,7 @@ Au démarrage, une adresse qui n'existe pas encore (le Wi-Fi en cours de connexi
 
 ## Authentification
 
-Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **root** par défaut, ou un compte à privilèges réduits (`shell`, `system`). Les clés sont la valeur par défaut et ne connectent qu'en tant que root, `shell` et `system` exigent un mot de passe. Les mots de passe ne fonctionnent que si vous les activez.
+Une connexion s'exécute sous le compte avec lequel vous vous authentifiez : **root** par défaut, ou un compte à privilèges réduits (`shell`). Les clés sont la valeur par défaut et ne connectent qu'en tant que root, `shell` exige un mot de passe. Les mots de passe ne fonctionnent que si vous les activez.
 
 | Clé | Défaut | Signification |
 |-----|---------|---------|

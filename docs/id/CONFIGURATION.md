@@ -76,7 +76,7 @@ Saat boot, alamat yang belum ada (misalnya Wi-Fi masih menyambung) diikat oleh d
 
 ## Autentikasi
 
-Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau akun dengan privilese lebih rendah (`shell`, `system`). Kunci adalah default dan hanya bisa login sebagai root, `shell` dan `system` memerlukan kata sandi. Kata sandi hanya berlaku jika Anda mengaktifkannya.
+Sebuah login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau akun dengan privilese lebih rendah (`shell`). Kunci adalah default dan hanya bisa login sebagai root, `shell` memerlukan kata sandi. Kata sandi hanya berlaku jika Anda mengaktifkannya.
 
 | Kunci | Default | Makna |
 |-----|---------|---------|

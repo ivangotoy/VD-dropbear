@@ -244,6 +244,29 @@ vddb_authkeys_link() {
     echo "$_real"
 }
 
+# --- no password login for system --------------------------------------------
+# The account system (uid 1000) owns /data and /data/misc_ce/0: its session could rename the folder of the settings or
+# of the secrets and put its own there, which root then uses. Its names at the start of a passwd line: bionic
+# (grp_pwd.cpp, app_id_from_name) also reads u0_system as 1000, with any number of zeros; u10_system is another uid.
+VDDB_SYSTEM_PW='^(system|u0+_system):'
+# Take its lines out of the store in use; without one nothing is written. 1 = they could not be taken out. The copy takes
+# the name only when it is whole: a full disk cuts it short, and not every sed says so.
+vddb_drop_system_pw() {
+    _f="$(vddb_secret_dir)/passwd"; _t="$_f.tmp.$$"
+    [ -f "$_f" ] || return 0
+    grep -qE "$VDDB_SYSTEM_PW" "$_f" 2>/dev/null
+    [ "$?" != 1 ] || return 0
+    if ( umask 077; sed -E "/$VDDB_SYSTEM_PW/d" "$_f" > "$_t" ) 2>/dev/null \
+        && sed -E "/$VDDB_SYSTEM_PW/d" "$_f" 2>/dev/null | cmp -s - "$_t" \
+        && mv -f "$_t" "$_f" 2>/dev/null; then
+        vddb_log "removed the password of the account system from $_f: it has no password login any more"
+        return 0
+    fi
+    rm -f "$_t" 2>/dev/null
+    vddb_log "could not remove the password of the account system from $_f: starting with password login off"
+    return 1
+}
+
 # --- argument vector -------------------------------------------------------
 # Emits the dropbear argv (one token per line) from the loaded config.
 # The patched binary honours DROPBEAR_AUTHKEYS / DROPBEAR_PASSWD_FILE / DROPBEAR_IDENT
@@ -796,7 +819,7 @@ vddb_spawn() {
 # Expose the bundled file-transfer tools at a stable, ABI-correct path so the SFTP
 # subsystem (SFTPSERVER_PATH) and the login PATH (DEFAULT_PATH) find them. This is
 # what makes sftp, sftp-based scp and rsync work over the connection.
-# They are copies, not links into the module: a shell or system session reaches this folder only, through a
+# They are copies, not links into the module: a shell session reaches this folder only, through a
 # descriptor the server hands it (dropbear patch 0007), and the server does so only while the folder above is
 # closed to all but root. The modes are set here, before the server starts, whatever the caller's umask.
 # A copy takes its name by a rename, so a session gets the old or the new file whole. Without room for one the
@@ -824,6 +847,7 @@ _vddb_try() {
     vddb_log_cfg_bad
     [ "$VDDB_CONFIG_BAD" = 0 ] || { vddb_log "FATAL: the config has a syntax error, aborting"; return 1; }
     [ "$ENABLED" = "1" ] || return 3
+    vddb_drop_system_pw || PASSWORD_AUTH=0
     # Before stopping anything: with no host key the old daemon must keep serving.
     vddb_ensure_hostkey || { vddb_log "FATAL: no host key, aborting"; return 1; }
     vddb_secure_authkeys

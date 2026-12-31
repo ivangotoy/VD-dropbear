@@ -148,7 +148,7 @@ la [Configurazione](CONFIGURATION.md) per tutte le chiavi.
 - **Non riesco a connettermi da un'altra macchina.** Probabilmente sei ancora in bind solo su loopback:
   aggiungi l'indirizzo del dispositivo a **Bind aggiuntivi** e premi **Salva e riavvia**.
 - **SFTP/scp fallisce ma la shell funziona.** Gli strumenti di trasferimento file sono compilati per Android 9 e versioni
-  successive. Funzionano anche per `shell` e `system`: una sessione di questo tipo parte in `/` e usa percorsi completi. Lo stato della WebUI mostra l'ABI rilevata.
+  successive. Funzionano anche per `shell`: una sessione di questo tipo parte in `/` e usa percorsi completi. Lo stato della WebUI mostra l'ABI rilevata.
 
 <!-- doc-footer -->
 

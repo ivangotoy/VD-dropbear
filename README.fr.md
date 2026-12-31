@@ -97,7 +97,7 @@ que tout ce qui se trouve sur l'appareil peut lire.
 - **Secrets stockés judicieusement** (voir [Modèle de sécurité](#modèle-de-sécurité)).
 - **Apportez vos propres identifiants.** Ajoutez des clés autorisées et des comptes à mot de passe. Une
   connexion s'exécute en tant que le compte avec lequel vous vous authentifiez : **root** par défaut, ou un
-  compte Android de moindre privilège (`shell`, `system`) avec un mot de passe. La connexion par clé ne fonctionne que pour root. La WebUI demande un mot de passe d'au moins 12 caractères
+  compte Android de moindre privilège (`shell`) avec un mot de passe. La connexion par clé ne fonctionne que pour root. La WebUI demande un mot de passe d'au moins 12 caractères
   et ne le stocke jamais en clair.
 - **Transfert et synchronisation de fichiers intégrés.** Le paquet livre `sftp-server`, `scp` et
   `rsync`, de sorte que SFTP, sshfs, les clients graphiques et les sauvegardes fonctionnent tous par
@@ -127,7 +127,7 @@ documenté, un [contrat d'environnement](patches/README.md) d'exécution explici
 prévisibles et un état en texte clair), un agent peut découvrir comment l'utiliser sans deviner.
 
 > **Root par défaut, alors traitez-le comme du root.** Une connexion par défaut arrive en root, et vous
-> pouvez aussi vous connecter avec un compte de moindre privilège (`shell`, `system`), voir
+> pouvez aussi vous connecter avec un compte de moindre privilège (`shell`), voir
 > l'avertissement ci-dessous. Quand vous confiez l'accès à un agent, donnez-lui son propre identifiant
 > (pas votre clé personnelle) et limitez les binds aux réseaux auxquels vous faites confiance (une adresse
 > VPN, ou loopback quand l'agent tourne sur l'appareil lui-même, jamais l'internet ouvert). Pour limiter sa portée, pointez-le vers un compte de moindre privilège comme

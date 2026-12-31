@@ -91,7 +91,7 @@ globally-readable "I am being debugged" flag that anything on the device can rea
   tell that it is a Dropbear, so this hides the version, not the software.
 - **Secrets stored sensibly** (see [Security model](#security-model)).
 - **Bring your own credentials.** Add authorized keys and password accounts. A key logs in as **root**
-  only; a password account is for **root** or a lower-privilege Android account (`shell`, `system`) and
+  only; a password account is for **root** or the lower-privilege Android account `shell` and
   logs in as that account. The WebUI asks for a password of at least 12 characters and never stores it
   in clear text.
 - **File transfer and sync built in.** The bundle ships `sftp-server`, `scp` and `rsync`, so SFTP,
@@ -121,7 +121,7 @@ discover how to use it without guesswork.
 
 > **Root by default, so treat it like root.** A default login lands as root. Keys log in as root only
 > (the key file sits in root-only storage, and Dropbear opens it as the account logging in); a
-> lower-privilege account (`shell`, `system`) needs a password account; see the warning below. When you
+> lower-privilege account (`shell`) needs a password account; see the warning below. When you
 > hand access to an agent, give it its own credential (not your personal key); to limit its reach to
 > `shell`, that credential has to be a `shell` password account, otherwise keep password auth off. Scope
 > the binds to the networks you trust (a VPN address, or loopback when the agent runs on the device

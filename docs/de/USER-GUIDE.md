@@ -150,7 +150,7 @@ Schlüssel stehen in der [Konfiguration](CONFIGURATION.md).
 - **Keine Verbindung von einem anderen Rechner.** Wahrscheinlich bist du noch nur an Loopback
   gebunden: Füge die Adresse des Geräts unter **Zusätzliche Bindungen** hinzu und drücke **Speichern & neu starten**.
 - **SFTP/scp schlägt fehl, aber die Shell funktioniert.** Die Dateiübertragungs-Tools sind für Android 9 und
-  neuer gebaut. Sie funktionieren auch für `shell` und `system`: eine solche Sitzung startet in `/` und verwendet vollständige Pfade. Der WebUI-Status zeigt die erkannte ABI.
+  neuer gebaut. Sie funktionieren auch für `shell`: eine solche Sitzung startet in `/` und verwendet vollständige Pfade. Der WebUI-Status zeigt die erkannte ABI.
 
 <!-- doc-footer -->
 

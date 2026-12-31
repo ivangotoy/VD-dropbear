@@ -96,7 +96,7 @@ el dispositivo puede leer.
 - **Secretos guardados con criterio** (consulta [Modelo de seguridad](#modelo-de-seguridad)).
 - **Trae tus propias credenciales.** Añade claves autorizadas y cuentas con contraseña. Un inicio de
   sesión se ejecuta como la cuenta con la que te autenticas: **root** por defecto, o una cuenta de
-  Android de menor privilegio (`shell`, `system`) con contraseña. El inicio de sesión por clave funciona solo para root. La WebUI pide una contraseña de al menos 12 caracteres y
+  Android de menor privilegio (`shell`) con contraseña. El inicio de sesión por clave funciona solo para root. La WebUI pide una contraseña de al menos 12 caracteres y
   nunca la guarda en texto plano.
 - **Transferencia y sincronización de archivos integradas.** El paquete incluye `sftp-server`, `scp` y
   `rsync`, de modo que SFTP, sshfs, los clientes gráficos y las copias de seguridad funcionan todos por
@@ -125,7 +125,7 @@ documentado, un [contrato de entorno](patches/README.md) explícito en tiempo de
 predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin adivinar.
 
 > **Root por defecto, así que trátalo como root.** Un inicio de sesión por defecto entra como root, y
-> también puedes entrar como una cuenta de menor privilegio (`shell`, `system`), consulta la
+> también puedes entrar como una cuenta de menor privilegio (`shell`), consulta la
 > advertencia de abajo. Cuando entregues el acceso a un agente, dale su propia credencial (no tu clave
 > personal) y acota los binds a las redes en las que confías (una dirección de VPN, o loopback cuando el agente se
 > ejecuta en el propio dispositivo, nunca la internet abierta). Para limitar su alcance, apúntalo a una cuenta de menor privilegio como `shell`, que necesita el

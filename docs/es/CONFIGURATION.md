@@ -76,7 +76,7 @@ En el arranque, una dirección que todavía no existe (el Wi-Fi aún conectándo
 
 ## Autenticación
 
-Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root** de forma predeterminada, o una cuenta de menor privilegio (`shell`, `system`). Las claves son lo predeterminado y solo inician sesión como root, `shell` y `system` necesitan una contraseña. Las contraseñas solo funcionan si las activas.
+Un inicio de sesión se ejecuta como la cuenta con la que te autenticas: **root** de forma predeterminada, o una cuenta de menor privilegio (`shell`). Las claves son lo predeterminado y solo inician sesión como root, `shell` necesita una contraseña. Las contraseñas solo funcionan si las activas.
 
 | Clave | Por defecto | Significado |
 |-----|---------|---------|

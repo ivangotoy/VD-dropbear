@@ -89,7 +89,7 @@ chmod 600 "$D/authorized_keys"
 ```
 
 Set a password: on your computer, print a password line (it asks for the password; replace `root` with
-`shell` or `system` for that account):
+`shell` for that account):
 
 ```sh
 python3 -c 'import getpass,hashlib,os; s=os.urandom(16); p=getpass.getpass().encode(); print("root:pbkdf2-sha256$600000$"+s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p,s,600000).hex())'
@@ -194,7 +194,7 @@ policy (any, Wi-Fi only, mobile only) and a silent mode. See
 - **Can't connect from another machine.** You are probably still bound to loopback only, add the
   device's address to **Extra binds** and press **Save & restart**.
 - **SFTP/scp fails but shell works.** The file-transfer tools are built for Android 9 and newer.
-  They also work for `shell` and `system`: such a session starts in `/` and uses full paths. The WebUI status shows the detected ABI.
+  They also work for `shell`: such a session starts in `/` and uses full paths. The WebUI status shows the detected ABI.
 
 <!-- doc-footer -->
 

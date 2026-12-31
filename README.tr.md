@@ -94,7 +94,7 @@ bayrağına dönüşmez.
 - **Sırlar makul biçimde saklanır** (bkz. [Güvenlik modeli](#güvenlik-modeli)).
 - **Kendi kimlik bilgilerinizi getirin.** Yetkili anahtarlar ve parolalı hesaplar ekleyin. Bir oturum,
   kimlik doğrulaması yaptığınız hesap olarak çalışır: varsayılan olarak **root** ya da parolayla daha düşük
-  ayrıcalıklı bir Android hesabı (`shell`, `system`). Anahtarla oturum açma yalnızca root için çalışır. WebUI
+  ayrıcalıklı bir Android hesabı (`shell`). Anahtarla oturum açma yalnızca root için çalışır. WebUI
   en az 12 karakterlik bir parola ister ve onu asla düz metin olarak saklamaz.
 - **Dosya aktarımı ve eşitleme yerleşik olarak gelir.** Paket `sftp-server`, `scp` ve `rsync`
   içerir, böylece SFTP, sshfs, grafik arayüzlü istemciler ve yedeklemelerin hepsi aynı bağlantı
@@ -123,7 +123,7 @@ açık bir çalışma zamanı [ortam sözleşmesi](patches/README.md), öngörü
 durum bilgisi) bir ajan, tahminde bulunmadan nasıl kullanılacağını kendi keşfedebilir.
 
 > **Varsayılan olarak root'tur, o yüzden ona root gibi davranın.** Varsayılan bir oturum root olarak
-> açılır, ancak daha düşük ayrıcalıklı bir hesap (`shell`, `system`) ile de oturum açabilirsiniz
+> açılır, ancak daha düşük ayrıcalıklı bir hesap (`shell`) ile de oturum açabilirsiniz
 > (aşağıdaki uyarıya bakın). Bir ajana erişim verdiğinizde ona kendi kimlik bilgisini verin (kişisel
 > anahtarınızı değil) ve bağlamaları güvendiğiniz ağlarla (bir VPN adresi ya da ajan cihazın kendisinde çalışıyorsa loopback, asla açık internet değil)
 > sınırlayın. Erişimini sınırlamak için onu `shell` gibi daha düşük ayrıcalıklı bir hesaba yönlendirin, bu

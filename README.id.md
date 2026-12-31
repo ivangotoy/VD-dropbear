@@ -93,7 +93,7 @@ tetap milik Anda, bukan sebuah flag "saya sedang di-debug" yang dapat dibaca sec
 - **Rahasia disimpan secara bijak** (lihat [Model keamanan](#model-keamanan)).
 - **Bawa kredensial Anda sendiri.** Tambahkan kunci yang diizinkan dan akun berkata sandi. Sebuah
   login berjalan sebagai akun yang Anda gunakan untuk autentikasi: **root** secara default, atau, dengan kata sandi,
-  akun Android dengan hak lebih rendah (`shell`, `system`). Login dengan kunci hanya berlaku untuk root. WebUI
+  akun Android dengan hak lebih rendah (`shell`). Login dengan kunci hanya berlaku untuk root. WebUI
   meminta kata sandi minimal 12 karakter dan tidak pernah menyimpannya dalam teks biasa.
 - **Transfer dan sinkronisasi berkas bawaan.** Paket ini menyertakan `sftp-server`, `scp`, dan `rsync`,
   sehingga SFTP, sshfs, klien GUI, dan pencadangan semuanya bekerja melalui koneksi yang sama.
@@ -121,7 +121,7 @@ Karena proyek ini dibangun agar **ramah AI** (berkas konfigurasi yang terdokumen
 teks-biasa), sebuah agen dapat menemukan cara memakainya tanpa menebak-nebak.
 
 > **Root secara default, jadi perlakukan seperti root.** Sebuah login default masuk sebagai root, dan Anda
-> juga bisa masuk sebagai akun dengan hak lebih rendah (`shell`, `system`), lihat peringatan di bawah.
+> juga bisa masuk sebagai akun dengan hak lebih rendah (`shell`), lihat peringatan di bawah.
 > Ketika Anda menyerahkan akses kepada sebuah agen, berikan kredensialnya sendiri (bukan kunci pribadi
 > Anda) dan batasi bind ke jaringan yang Anda percayai (alamat VPN, atau loopback jika
 > agen berjalan di perangkat itu sendiri, jangan pernah internet terbuka).

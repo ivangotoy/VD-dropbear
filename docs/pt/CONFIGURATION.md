@@ -75,7 +75,7 @@ No boot, um endereço que ainda não existe (o Wi-Fi ainda conectando, por exemp
 
 ## Autenticação
 
-Um login é executado como a conta com a qual você se autentica: **root** por padrão, ou uma conta de menor privilégio (`shell`, `system`). As chaves são o padrão e entram somente como root, `shell` e `system` precisam de senha. As senhas só valem se você ativá-las.
+Um login é executado como a conta com a qual você se autentica: **root** por padrão, ou uma conta de menor privilégio (`shell`). As chaves são o padrão e entram somente como root, `shell` precisa de senha. As senhas só valem se você ativá-las.
 
 | Chave | Padrão | Significado |
 |-----|---------|---------|

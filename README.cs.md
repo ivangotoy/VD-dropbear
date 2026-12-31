@@ -92,7 +92,7 @@ zůstává váš, místo globálně čitelného příznaku „jsem laděn“, kt
 - **Tajemství uložená rozumně** (viz [Bezpečnostní model](#bezpečnostní-model)).
 - **Přineste si vlastní přihlašovací údaje.** Přidejte autorizované klíče a účty s heslem. Přihlášení běží
   jako účet, pod kterým se ověříte: ve výchozím nastavení **root**, nebo s heslem účet Androidu s nižšími
-  oprávněními (`shell`, `system`). Přihlášení klíčem funguje jen pro roota. WebUI
+  oprávněními (`shell`). Přihlášení klíčem funguje jen pro roota. WebUI
   vyžaduje heslo o délce alespoň 12 znaků a nikdy ho neukládá v otevřené podobě.
 - **Přenos souborů a synchronizace vestavěné.** Balíček obsahuje `sftp-server`, `scp` a `rsync`,
   takže SFTP, sshfs, grafičtí klienti i zálohy fungují přes totéž připojení.
@@ -119,7 +119,7 @@ explicitní [kontrakt prostředí](patches/README.md) za běhu, předvídatelné
 textu), agent dokáže zjistit, jak jej používat, bez dohadů.
 
 > **Ve výchozím nastavení root, tak s tím zacházejte jako s rootem.** Výchozí přihlášení přistane jako
-> root, ale přihlásit se můžete i pod účtem s nižšími oprávněními (`shell`, `system`), viz varování
+> root, ale přihlásit se můžete i pod účtem s nižšími oprávněními (`shell`), viz varování
 > níže. Když předáváte přístup agentovi, dejte mu vlastní přihlašovací údaje (ne svůj osobní klíč) a omezte
 > vazby na sítě, kterým důvěřujete (adresa VPN, nebo loopback, když agent běží přímo na zařízení, nikdy otevřený internet). Chcete-li omezit jeho
 > dosah, nasměrujte ho na účet s nižšími oprávněními, například `shell`, který vyžaduje přihlášení heslem,

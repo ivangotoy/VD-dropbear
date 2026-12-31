@@ -148,7 +148,7 @@ sieci (dowolna, tylko Wi-Fi, tylko komórkowa) i tryb cichy. Wszystkie klucze op
   klient, oraz że nazwa użytkownika, pod którą się logujesz, to `root`: logowanie kluczem działa tylko dla roota.
 - **Nie można połączyć się z innego komputera.** Prawdopodobnie wciąż jesteś powiązany tylko z
   loopbackiem. Dodaj adres urządzenia w polu **Dodatkowe adresy nasłuchu** i naciśnij **Zapisz i uruchom ponownie**.
-- **SFTP/scp zawodzi, ale powłoka działa.** Narzędzia do transferu plików są zbudowane dla Androida 9 i nowszych. Działają też dla `shell` i `system`: taka sesja zaczyna w `/` i używa pełnych ścieżek. Status w WebUI pokazuje wykryte ABI.
+- **SFTP/scp zawodzi, ale powłoka działa.** Narzędzia do transferu plików są zbudowane dla Androida 9 i nowszych. Działają też dla `shell`: taka sesja zaczyna w `/` i używa pełnych ścieżek. Status w WebUI pokazuje wykryte ABI.
 
 <!-- doc-footer -->
 
