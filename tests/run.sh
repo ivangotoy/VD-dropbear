@@ -214,7 +214,7 @@ async function load() {
 }
 async function open() {
   br = spawn(CHROME, ["--headless=new", "--remote-debugging-pipe", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
-    "--disable-background-networking", "--disable-component-update", "--disable-sync", "--lang=en-US", "--user-data-dir=" + W + "/chrome", "about:blank"],
+    "--disable-background-networking", "--disable-component-update", "--disable-sync", "--lang=en-US", "--user-data-dir=" + W + "/chrome", ...(process.env.NO_HOSTS ? ["--host-resolver-rules=MAP * ~NOTFOUND"] : []), "about:blank"],
     { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], env: { ...process.env, HOME: W, LANGUAGE: "en", TMPDIR: TMP } });
   br.on("error", die); br.on("exit", () => { if (!closing) die("the browser ended"); }); br.stdio[3].on("error", () => {});
   br.stdio[4].setEncoding("utf8").on("data", d => {
@@ -12512,6 +12512,591 @@ t_preflight_fork_bin_missing() {
     rm "$W/pf/.forgejo/module-ci.sh"; expect_has "$(pf_run "$W/pf")" "no module/bin (slim build"
 }
 
+# --- cases: an entry of LISTEN_ADDRESSES without an address (S2) ----------------------------------
+# Dropbear takes "-p :PORT", "-p []:PORT" and "-p PORT" for every interface, and so it does without any -p (split_address_port
+# in common-runopts.c, addportandaddress in svr-runopts.c, dropbear_listen in netio.c,
+# https://github.com/mkj/dropbear/tree/DROPBEAR_2026.95/src).
+# NO_ADDR: such values, each after its "|"; before it the binds of the other entries with PORT=2299
+NO_ADDR='|:2200
+|[]
+|[]:2200
+|:2200,[]
+|[] :2200
+192.0.2.10:2299|192.0.2.10 :2200
+192.0.2.5:2299 192.0.2.6:22|192.0.2.5,:2200,192.0.2.6:22
+[2001:db8::1]:2299|[]:22, [2001:db8::1]'
+# binds: what the last server was told to listen on, in one line; open_binds: those of them that mean every interface
+binds() { last_argv | sed -n '/^-p$/{n;p;}' | tr '\n' ' ' | sed 's/ $//'; }
+open_binds() { last_argv | sed -n '/^-p$/{n;p;}' | grep -E '^(\[\])?(:.*)?$|^[0-9]+$'; [ -n "$(binds)" ] || echo "no -p at all"; }
+# started_with <config...>: another server than the last one runs with that config
+started_with() { cfg "$@"; _was=$(listener); webui restart > /dev/null; next_daemon "$_was" || fail "no start with $*"; }
+
+# Such an entry is skipped at the start and the others are used, beside the loopback and without it
+t_listen_no_address_skipped() {
+    r=0
+    while IFS='|' read -r w v; do
+        started_with PORT=2299 LISTEN_IPV6=0 "LISTEN_ADDRESSES='$v'" || { r=1; continue; }
+        expect_eq "$(open_binds)" "" || { fail "[$v]: every interface is open with LISTEN_ALL=0"; r=1; }
+        expect_eq "$(binds)" "127.0.0.1:2299${w:+ $w}" || { fail "[$v]"; r=1; }
+        [ -n "$w" ] || continue
+        started_with PORT=2299 LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES='$v'" || { r=1; continue; }
+        expect_eq "$(binds)" "$w" || { fail "[$v], loopback off"; r=1; }
+    done <<ROWS
+$NO_ADDR
+ROWS
+    return $r
+}
+# The start says so in one line of the log, more than the same start without the entry writes; a status read says nothing
+t_listen_no_address_logged() {
+    r=0; started_with PORT=2299 || return 1; g=$DATA/state/daemon.log
+    lines() { : > "$g"; started_with PORT=2299 "LISTEN_ADDRESSES='$1'" || return 1; wc -l < "$g" | tr -d ' '; }
+    n=$(lines 192.0.2.5) || return 1
+    for v in ":2200,192.0.2.5" "192.0.2.5,[]" "[]:2200,192.0.2.5"; do
+        expect_eq "$(lines "$v")" $((n + 1)) || { fail "[$v]: lines in the log of a start"; r=1; }
+        c=$(cksum < "$g"); webui status > /dev/null; expect_eq "$(cksum < "$g")" "$c" || { fail "[$v]: a status read writes to the log"; r=1; }
+    done
+    return $r
+}
+# Nothing is left to listen on: the server gets what an empty LISTEN_ADDRESSES gives it with the same switches (the
+# loopback), never a command line without an address; so does the start at boot
+t_listen_no_address_left() {
+    r=0
+    for s in "LISTEN_LOOPBACK=0" "LISTEN_IPV4=0 LISTEN_IPV6=0" "LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_IPV6=0"; do
+        started_with PORT=2299 $s LISTEN_ADDRESSES= || return 1
+        w=$(binds); expect_eq "$w" 127.0.0.1:2299 || return 1
+        for v in ":2200" "[]" "[]:2200" ":2200, []"; do
+            started_with PORT=2299 $s "LISTEN_ADDRESSES='$v'" || { r=1; continue; }
+            expect_eq "$(binds)" "$w" && expect_eq "$(open_binds)" "" || { fail "$s, [$v]"; r=1; }
+        done
+    done
+    webui stop > /dev/null; cfg PORT=2299 LISTEN_LOOPBACK=0 START_IN_BFU=1 LISTEN_ADDRESSES=:2200; p=$(listener)
+    sh "$MOD/service.sh"; next_daemon "$p" || { fail "no start at boot"; return 1; }; settled
+    expect_eq "$(binds)" 127.0.0.1:2299 || { fail "at boot"; r=1; }
+    return $r
+}
+# Every other entry is used as written, and a save takes it: host names, any address, a zone, with and without a port, a
+# blank after the comma or at the end
+t_listen_entries_as_before() {
+    r=0
+    while IFS='|' read -r v w; do
+        started_with PORT=2299 LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES='$v'" || { r=1; continue; }
+        expect_eq "$(binds)" "$w" || { fail "[$v]"; r=1; }
+        cfg PORT=2299
+        expect_eq "$(webui_in "LISTEN_ADDRESSES=$v" set-config)" ok && expect_eq "$(val LISTEN_ADDRESSES)" "$v" || { fail "[$v]: the save"; r=1; }
+    done <<'ROWS'
+localhost|localhost:2299
+phone.example.com:2200|phone.example.com:2200
+::|[::]:2299
+[::]:22|[::]:22
+0.0.0.0|0.0.0.0:2299
+0.0.0.0:22|0.0.0.0:22
+fe80::1%wlan0|[fe80::1%wlan0]:2299
+[fe80::1%wlan0]:22|[fe80::1%wlan0]:22
+[2001:db8::1]|[2001:db8::1]:2299
+[2001:db8::1]:22|[2001:db8::1]:22
+192.0.2.1:22|192.0.2.1:22
+192.0.2.1, 192.0.2.2:22,  2001:db8::1, |192.0.2.1:2299 192.0.2.2:22 [2001:db8::1]:2299
+|127.0.0.1:2299
+ROWS
+    return $r
+}
+# A save that brings such an entry in is refused as other bad values are: named, a failure exit, nothing written
+t_webui_no_address_refused() {
+    r=0; cfg PORT=2299 LISTEN_ADDRESSES=192.0.2.5; s=$(cat "$DATA/config")
+    while IFS='|' read -r _w v; do
+        out=$(webui_in "$(printf 'PORT\nLISTEN_ADDRESSES=%s' "$v")" set-config) && { fail "[$v]: exit 0"; r=1; }
+        expect_eq "$out" "err: bad LISTEN_ADDRESSES" || { fail "[$v]"; r=1; }
+        expect_eq "$(cat "$DATA/config")" "$s" || { fail "[$v]: the config was changed"; r=1; printf '%s\n' "$s" > "$DATA/config"; }
+        expect_eq "$(ls "$DATA" | grep -c 'config\.new')" 0 || r=1
+    done <<ROWS
+$NO_ADDR
+ROWS
+    return $r
+}
+# A config that has such an entry already: another setting is saved, the entry stays as it is written
+t_webui_no_address_untouched() {
+    r=0
+    while IFS='|' read -r _w v; do
+        cfg PORT=2299 HOME_DIR=/data/one "LISTEN_ADDRESSES='$v'"
+        expect_eq "$(webui_in "$(printf 'HOME_DIR=/data/two\nPORT=2300\nLISTEN_ADDRESSES')" set-config)" ok || { fail "[$v]"; r=1; }
+        expect_eq "$(val HOME_DIR) $(val PORT) $(val LISTEN_ADDRESSES)" "/data/two 2300 $v" || r=1
+    done <<ROWS
+$NO_ADDR
+ROWS
+    return $r
+}
+# The page says it as it does for the other bad values: an error that names the setting, no restart, the text stays in the
+# field; mended it is saved. With such an entry in the config already another setting is saved from the page.
+t_webui_page_no_address_refused() {
+    cfg PORT=2299
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); const k = "LISTEN_ADDRESSES";
+  for (const v of [":2200", "192.0.2.10 :2200", "[]"]) {
+    const was = config(), n = starts().length; await type(fld(k), v); const r = await press("#btnSave");
+    check(v + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && r.toasts.some(x => x.err) && !saved(r));
+    check(v + ": no name of a text shown", rawKey(r.said), false);
+    check(v + ": config, server and field as they were", [config() === was, starts().length, await inForm(k)], [true, n, v]);
+  }
+  await type(fld(k), "192.0.2.10:2200"); let r = await press("#btnSave"); check("mended (said: " + r.said + ")", [saved(r), worth(k)], [true, "192.0.2.10:2200"]);
+  byHand({ PORT: "2299", [k]: "192.0.2.10 :2200" }); await load(); await tab("settings"); await type(fld("KEEPALIVE"), "30"); r = await press("#btnSave");
+  check("in the config already, another setting (said: " + r.said + ")", [saved(r), worth("KEEPALIVE"), worth(k)], [true, "30", "192.0.2.10 :2200"]);
+});
+JS
+}
+# Action lists what the server was told to listen on, so a skipped entry is not among it; the status names the others
+t_action_no_address_not_listed() {
+    r=0
+    row() { # entries, what Action lists, config...
+        _v=$1 _w=$2; shift 2; started_with PORT=2299 LISTEN_IPV6=0 "LISTEN_ADDRESSES='$_v'" "$@" || { r=1; return; }
+        expect_eq "$(acts)" "$_w" || { fail "Action with [$_v] $*"; r=1; }
+    }
+    row ":2200,192.0.2.5" "127.0.0.1:2299, 192.0.2.5:2299"
+    expect_has "$(says)" 192.0.2.5 || { fail "status"; r=1; }
+    row "192.0.2.5 :2200,[2001:db8::1]" "192.0.2.5:2299, [2001:db8::1]:2299" LISTEN_LOOPBACK=0
+    s=$(says); expect_has "$s" 192.0.2.5 && expect_has "$s" "[2001:db8::1]" || { fail "status"; r=1; }
+    row "[]" "127.0.0.1:2299" LISTEN_LOOPBACK=0
+    return $r
+}
+
+# --- cases: secrets in the arguments of processes (S3) --------------------------------------------
+# The mksh of a phone has no printf of its own (toybox has it:
+# https://android.googlesource.com/platform/system/core/+/refs/heads/main/shell_and_utilities/README.md), so each printf there is
+# a program, and its arguments can be read in /proc by others.
+# phone_shell: $PHONE is such a shell: the sh of this run, else the mksh in PATH; SKIP without one
+phone_shell() {
+    for _s in sh mksh; do
+        PHONE=$(command -v "$_s") || continue
+        case "$("$PHONE" -c 'echo "$KSH_VERSION"; type printf' 2>/dev/null)" in *builtin*) ;; *MIRBSD*) return 0 ;; esac
+    done
+    return 77
+}
+# spy <shell>: $W/spy holds the tools of this PATH, each of which notes its command line in $W/args, in one line, before it runs; its sh
+# is that shell. spied <command>: run with them.
+spy() {
+    mkdir -p "$W/spy"; _tr=$(command -v tr)
+    for _t in sh awk base64 basename cat chmod chown cksum cmp cp cut date dd dirname echo env expr find getprop grep egrep fgrep gzip head id ip ln ls md5sum \
+        mkdir mkfifo mktemp mv nl od paste pgrep pkill printf ps readlink realpath rm rmdir sed seq sha1sum sha256sum sleep sort stat sync tac tail tee test \
+        touch toybox busybox tr uname uniq uudecode wc xargs xxd; do
+        _r=""; _IFS=$IFS; IFS=:; for _d in $PATH; do [ -x "$_d/$_t" ] && { _r=$_d/$_t; break; }; done; IFS=$_IFS
+        [ "$_t" != sh ] || _r=$1
+        [ -n "$_r" ] || continue
+        { echo '#!/bin/sh'; echo "a=\$(echo \"$_t \$*\" | \"$_tr\" '\\n' ' '); echo \"\$a\" >> \"$W/args\""; echo "exec \"$_r\" \"\$@\""; } > "$W/spy/$_t"
+    done
+    chmod 755 "$W/spy"/*; : > "$W/args"
+}
+spied() { ( PATH="$W/spy:$PATH"; export PATH; "$@" ) }
+# in_args <what> <text...>: fails when one of the texts stands in a noted command line, as it is or in base64, and names the
+# programs. The notes start anew.
+in_args() {
+    _what=$1 _bad=0; shift
+    [ -s "$W/args" ] || { fail "$_what: no command was noted"; return 1; }
+    while IFS= read -r _l; do
+        printf '%s\n' "$_l"
+        printf '%s\n' "$_l" | grep -oE '[A-Za-z0-9+/]{16,}=*' | while read -r _x; do
+            printf '%s ' "${_l%% *}"; printf '%s' "$_x" | base64 -d 2>/dev/null | tr '\0\n' '  '; echo
+        done
+    done < "$W/args" > "$W/args.all"
+    for _x; do
+        grep -aF -- "$_x" "$W/args.all" > "$W/args.hit" || continue
+        fail "$_what: [$_x] in the arguments of: $(cut -d' ' -f1 "$W/args.hit" | sort | uniq -c | tr -s ' \n' ' ')"; _bad=1
+    done
+    : > "$W/args"; return $_bad
+}
+H1=11112222333344445555666677778888aaaabbbbccccddddeeeeffff00001111
+H2=99992222333344445555666677778888aaaabbbbccccddddeeeeffff00009999
+# secret_walk <shell>: every verb, Action and the start at boot with keys, hashes and an EXTRA_ENV; each of them must work too
+secret_walk() {
+    spy "$1"; r=0; _ka=${KA#* }; _ka=${_ka% *}; _kb=${KB#* }; _kb=${_kb% *}; _s='pbkdf2-sha256$600000$00112233445566778899aabbccddeeff$'
+    b64 "$_s$H1" > "$W/h1"; b64 "$_s$H2" > "$W/h2"; b64 "$KA" > "$W/k1"; b64 "$KB" > "$W/k2"
+    b64 "$(printf 'PORT=2299\nSTART_IN_BFU=1\nPASSWORD_AUTH=1\nEXTRA_ENV=FOO=made-up-token;BAZ=other-made-up')" > "$W/c1"
+    step() { # answer (its beginning), stdin, arguments of the shell
+        _a=$1 _f=$2; shift 2; _o=$(spied "$W/spy/sh" "$@" < "$_f" 2>/dev/null); _n=${1##*/}; [ "$#" = 1 ] || _n="$2 ${3:-}"
+        case "$_o" in "$_a"*) ;; *) fail "$_n: it did not work: $_o"; r=1 ;; esac
+        in_args "$_n" "$H1" "$H2" "$_ka" "$_kb" made-up-token other-made-up || r=1
+    }
+    step ok "$W/c1" "$WEBUI" set-config
+    step ok "$W/k1" "$WEBUI" add-key
+    step ok "$W/k2" "$WEBUI" add-key
+    step ok "$W/h1" "$WEBUI" set-pw root
+    step ok "$W/h2" "$WEBUI" set-pw shell
+    step ENABLED /dev/null "$WEBUI" get-config
+    step 1 /dev/null "$WEBUI" list-keys
+    step "" /dev/null "$WEBUI" list-pw
+    step running= /dev/null "$WEBUI" status
+    step running=1 /dev/null "$WEBUI" restart
+    step "VD Dropbear" /dev/null "$MOD/action.sh"
+    step ok /dev/null "$WEBUI" del-key 2
+    step ok /dev/null "$WEBUI" del-pw shell
+    step running=0 /dev/null "$WEBUI" stop
+    _p=$(listener); spied "$W/spy/sh" "$MOD/service.sh" < /dev/null > /dev/null 2>&1; next_daemon "$_p" || { fail "no start at boot"; r=1; }
+    settled; in_args "the start at boot" "$H1" "$_ka" made-up-token other-made-up || r=1
+    grep -q '^FOO=made-up-token$' "$FAKE/env.$(listener)" && grep -qF "$H1" "$DE/passwd" && grep -qF "$_ka" "$DE/authorized_keys" || { fail "the secrets did not arrive"; r=1; }
+    ! cat "$FAKE"/argv.* | grep -qF -e "$H1" -e "$_ka" -e made-up || { fail "in the arguments of the server"; r=1; }
+    return $r
+}
+# No hash, key or EXTRA_ENV value in the arguments of any program that the module's scripts start, in the shell of a phone
+t_secrets_not_in_arguments() { phone_shell || return $?; secret_walk "$PHONE"; }
+# The same in the sh of this run, whose printf may be its own: the other programs (sed, grep, cut, ...)
+t_secrets_not_in_arguments_sh() { secret_walk "$(command -v sh)"; }
+
+# page_commands <what> <text...>: the commands in $W/cmd.<n>, as the page handed them to the manager, are read by the shell of a
+# phone from its input, as the managers do it with libsu (https://github.com/topjohnwu/libsu); a stand-in is behind them, so only
+# what the page itself builds is judged
+page_commands() {
+    spy "$PHONE"; [ -s "$W/cmd.0" ] || { fail "no command of the page"; return 1; }
+    echo 'cat > /dev/null' > "$W/backend"
+    for _c in "$W"/cmd.*; do spied "$W/spy/sh" < "$_c" > /dev/null 2>&1; done
+    in_args "$@"
+}
+# keep(verbs): what the page sent for them, one file each
+KEEP_JS='
+let kept = 0;
+const keep = (...verbs) => { for (const v of verbs) { const l = CMDS.filter(c => c.verb === v); check("the page sent " + v, l.length > 0);
+  for (const c of l) fs.writeFileSync(W + "/cmd." + kept++, c.cmd.split("/data/adb/modules/vddropbear/common/vddb-webui.sh").join(W + "/backend") + "\n"); } };
+'
+page_kept() { { printf '%s\n' "$KEEP_JS"; cat; } | page_form; }
+# The commands that the page builds for Set password, for Save with an EXTRA_ENV and for Add key
+t_webui_page_secrets_not_in_arguments() {
+    phone_shell || return $?; cfg PORT=2299
+    KEY=$KA; export KEY
+    page_kept <<'JS' || return $?
+page(async () => {
+  await tab("pw"); const r = await setPw("Made-up-pass-01"); check("the password is set", [r.sent, storedFor("root", "Made-up-pass-01")], [1, true]);
+  await tab("settings"); await type(fld("EXTRA_ENV"), "FOO=made-up-token", true); check("saved", saved(await press("#btnSave")));
+  await tab("keys"); await type("#newKey", process.env.KEY, true); await press("#btnAddKey"); check("the key is added", read(CE + "/authorized_keys"), process.env.KEY + "\n");
+  keep("set-pw", "set-config", "add-key");
+});
+JS
+    _k=${KA#* }; page_commands "commands of the page" "$(sed -n 's/^root:.*\$//p' "$CE/passwd")" "${_k% *}" made-up-token
+}
+# The command of Remove on a key: the line it names is a key line too
+t_webui_page_key_line_not_in_arguments() {
+    phone_shell || return $?; cfg PORT=2299; keys "$KA" "$KB"
+    page_kept <<'JS' || return $?
+page(async () => {
+  await tab("keys"); await click("#keyList li:nth-child(2) button"); await until(() => !read(CE + "/authorized_keys").includes("two@example"), "the removal"); await quiet();
+  check("the other key stays", read(CE + "/authorized_keys").trim().endsWith("one@example")); keep("del-key");
+});
+JS
+    _k=${KB#* }; page_commands "Remove on a key" "${_k% *}"
+}
+
+# shells: a folder for each shell found here, in which it is called sh: the sh of this run, mksh, dash, busybox ash
+shells() {
+    mkdir -p "$W/shells/sh"; ln -s "$(command -v sh)" "$W/shells/sh/sh"
+    for _s in mksh dash busybox; do
+        _r=$(command -v "$_s") || continue
+        mkdir -p "$W/shells/$_s"; _x=""; [ $_s != busybox ] || _x=" ash"
+        { echo '#!/bin/sh'; echo "exec \"$_r\"$_x \"\$@\""; } > "$W/shells/$_s/sh"; chmod 755 "$W/shells/$_s/sh"
+    done
+    ls "$W/shells"
+}
+# Texts that a printf, an echo or a print could change: a backslash, a percent sign, a leading "-", "\n" as two letters,
+# nothing at all, blanks at both ends. In every shell the config, the key list, the account list and the record of EXTRA_ENV
+# hold them byte for byte, the page reads them so, and what Dropbear is told is the same.
+t_same_bytes_in_every_shell() {
+    r=0; e='-n \n %s 50%% \\ \c \0101 \x41;BAZ=-e a\tb%d ' c='-n \n %s \c 5% \\ -'
+    for s in $(shells); do
+        webui stop > /dev/null; rm -rf "$DATA/config" "$DATA/state/extra_env" "$CE"; p=$(listener); _path=$PATH; PATH="$W/shells/$s:$PATH"
+        expect_eq "$(webui_in "$(printf '%s\n' PORT=2299 'HOME_DIR=-n \n %s' LOGIN_SHELL= 'IDENT_STRING=SSH-2.0-a\n%s' LISTEN_ADDRESSES=192.0.2.5 "EXTRA_ENV=FOO=$e")" set-config)" ok || { fail "$s: save"; r=1; }
+        expect_eq "$(. "$DATA/config"; printf '[%s]' "$HOME_DIR" "$LOGIN_SHELL" "$IDENT_STRING" "$EXTRA_ENV")" "[-n \\n %s][][SSH-2.0-a\\n%s][FOO=$e]" || { fail "$s: the config"; r=1; }
+        expect_eq "$(val HOME_DIR)|$(val LOGIN_SHELL)|$(val EXTRA_ENV)" "-n \\n %s||FOO=$e" || { fail "$s: get-config"; r=1; }
+        keys '-n' '-e \n' '' '# 50% \n \\ %s' "$KC $c" '%d \0101' "$KB"; printf '%s\n' '#-n \n %s \c' '-e:\n%s' > "$CE/passwd"
+        expect_eq "$(webui_in "$KA $c" add-key) $(webui del-key 7) $(webui_in "$PW" set-pw root) $(webui_in "$PW" set-pw shell) $(webui del-pw shell)" "ok ok ok ok ok" || { fail "$s: the lists"; r=1; }
+        printf '%s\n' '-n' '-e \n' '' '# 50% \n \\ %s' "$KC $c" '%d \0101' "$KA $c" | cmp - "$CE/authorized_keys" || { fail "$s: the keys: $(cat "$CE/authorized_keys")"; r=1; }
+        printf '%s\n' '#-n \n %s \c' '-e:\n%s' "root:$PW" | cmp - "$CE/passwd" || { fail "$s: the accounts: $(cat "$CE/passwd")"; r=1; }
+        expect_eq "$(webui list-keys | cut -f2 | while read -r x; do printf '%s' "$x" | base64 -d; printf '\n'; done)" "$(sed '/^$/d;/^#/d' "$CE/authorized_keys")" || { fail "$s: list-keys"; r=1; }
+        expect_eq "$(webui list-pw | while read -r x; do printf '%s' "$x" | base64 -d; printf '\n'; done)" "-e
+root" || { fail "$s: list-pw"; r=1; }
+        webui restart > /dev/null; next_daemon "$p" || { fail "$s: no start"; r=1; }
+        expect_eq "$(last_argv | tr '\n' ' ')" "-r $CE/hostkey_ed25519 -p 127.0.0.1:2299 -p [::1]:2299 -p 192.0.2.5:2299 -F -P $DATA/state/vddropbear.pid -e -s -T 3 -j -k " || { fail "$s: the arguments of the server"; r=1; }
+        printf 'FOO=%s\n' "$e" | tr ';' '\n' | cmp - "$DATA/state/extra_env" || { fail "$s: the record of EXTRA_ENV"; r=1; }
+        expect_eq "$(sed -n 's/^FOO=//p' "$FAKE/env.$(listener)")" "${e%%;*}" || { fail "$s: the server's environment"; r=1; }
+        PATH=$_path
+    done
+    return $r
+}
+# printf in a shell that has read the module's library prints what the program printf prints, with every format the scripts
+# use, whoever answers there
+t_printf_in_every_shell() {
+    cat > "$W/p.sh" <<'EOF'
+MODDIR=$1; . "$MODDIR/common/vddropbear.sh"
+p() { printf "$@"; echo "|$?"; }
+for v in '' a '-n' '-e x' '-' '--' '\n' 'a\nb' '\' '\\' 'a\' '\c' '\0101' '%' '%s' '50%%' '%d\t' ' a  b ' '*' "it's" 'é' 'a
+b
+'; do
+    p %s "$v"; p '%s\n' "$v"; p '%s.' "$v"; p "'%s'" "$v"; p '%s\n' "$v" "" "$v"; p '%s=%s\n' KEY "$v"; p "%s='%s'\n" KEY "$v"
+    p '%s\t%s\n' "$v" "$v"; p '%s:%s\n' "$v" "$v"; p '%s port %s' "$v" 2222; p '%s\n' -F -P "$v"
+done
+p '%s\n'; p %s; p '\r'; p '\t'; p 'CONFIG_BAD\t\n'; p '%04X' 22; p '%04X' 65535; p '%02X%02X%02X%02X' 9 2 0 192
+p '\\000\\000\\000\\%03o' 11; p "$(printf '\\000\\000\\000\\%03o' 11)%s" ssh-ed25519
+EOF
+    r=0; _r=""; _IFS=$IFS; IFS=:; for _d in $PATH; do [ -x "$_d/printf" ] && { _r=$_d/printf; break; }; done; IFS=$_IFS
+    [ -n "$_r" ] || return 77
+    { echo "printf() { \"$_r\" \"\$@\"; }"; sed 1d "$W/p.sh"; } > "$W/want.sh"; sh "$W/want.sh" > "$W/want" 2>/dev/null
+    [ "$(wc -l < "$W/want")" -gt 200 ] || { fail "nothing to compare with"; return 1; }
+    for s in $(shells); do
+        "$W/shells/$s/sh" "$W/p.sh" "$MOD" > "$W/got" 2>/dev/null
+        cmp -s "$W/want" "$W/got" || { fail "$s differs:"; diff -a "$W/want" "$W/got" | head -n 6 | od -An -c; r=1; }
+    done
+    return $r
+}
+
+# --- cases: a save over a config the shell cannot read, and the store of the secrets (S4) ------------
+# broken <START_IN_BFU>: a config with an open quote. whole_form <START_IN_BFU>: what the page sends then: every setting as
+# it shows it, with that switch
+broken() { cfg "START_IN_BFU=$1" PORT=2299 PASSWORD_AUTH=1 "HOME_DIR='/data/adb"; }
+whole_form() {
+    webui get-config | while IFS="$(printf '\t')" read -r k v; do
+        case "$k" in CONFIG_BAD) ;; START_IN_BFU) echo "$k=$1" ;; PORT) echo "$k=2299" ;; *) printf '%s=%s\n' "$k" "$(printf %s "$v" | base64 -d)" ;; esac
+    done
+}
+# in_de <function...>: the helpers for the lists, on the store that can be read before the first unlock. stores: every file
+# of both stores with its content
+in_de() { ( CE=$DE; "$@" ); }
+stores() { (cd "$ROOT/data" && find . -type f -path '*secret/*' -exec cksum {} + 2>/dev/null | sort -k 3); }
+hostkey() { mkdir -p "$1"; chmod 700 "$1"; echo "FAKEKEY $2" > "$1/hostkey_ed25519"; chmod 600 "$1/hostkey_ed25519"; }
+
+# The lists are in the DE store alone and the config is damaged: a save with START_IN_BFU off moves them, and the host key,
+# to the encrypted store, and nothing that can be read before the first unlock stays; the server then uses them there. The
+# encrypted store holds no list when it is missing, when only a host key is in it, and when the lists are empty.
+t_broken_config_bfu_off_moves() {
+    r=0
+    for f in "authorized_keys passwd" authorized_keys passwd; do for c in missing hostkey empty; do
+        webui stop > /dev/null; rm -rf "$CE" "$DE"; hostkey "$DE" de; w="$f on DE, the encrypted store: $c"
+        case $f in *keys*) in_de keys "$KA" "$KB" ;; esac
+        case $f in *passwd*) in_de accounts root shell ;; esac
+        case $c in hostkey) hostkey "$CE" ce ;; empty) mkdir -p "$CE"; chmod 700 "$CE"; : > "$CE/authorized_keys"; : > "$CE/passwd" ;; esac
+        rm -rf "$W/was"; cp -r "$DE" "$W/was"; broken 1
+        expect_eq "$(webui_in "$(whole_form 0)" set-config)" ok || { fail "$w: the answer"; r=1; }
+        expect_eq "$(ls -A "$DE" 2>/dev/null | tr '\n' ' ')" "" || { fail "$w: still readable before the unlock"; r=1; continue; }
+        for x in hostkey_ed25519 $f; do cmp "$W/was/$x" "$CE/$x" && expect_eq "$(mode_of "$CE/$x")" "-rw-------" || { fail "$w: $x"; r=1; }; done
+        p=$(listener); expect_has "$(webui restart)" "mode=AFU" || r=1
+        next_daemon "$p" && expect_has "$(last_argv | tr '\n' ' ')" "-r $CE/hostkey_ed25519 " || { fail "$w: the server's host key"; r=1; }
+    done; done
+    return $r
+}
+# The same config saved with START_IN_BFU on: the DE store is in use before and after, so its lists, the only ones there are,
+# stay in use; none is set aside
+t_broken_config_bfu_on_keeps_lists() {
+    r=0
+    for b in 1 0; do
+        rm -rf "$CE" "$DE"; hostkey "$DE" de; in_de keys "$KA"; in_de accounts root; s=$(stores); broken $b
+        expect_eq "$(webui_in "$(whole_form 1)" set-config)" ok || { fail "START_IN_BFU=$b in the damaged file: the answer"; r=1; }
+        expect_eq "$(stores)" "$s" || { fail "START_IN_BFU=$b in the damaged file: the stores"; r=1; }
+        expect_eq "$(listed "$KA") $(users)" "1 root " || { fail "START_IN_BFU=$b in the damaged file: locked out"; r=1; }
+    done
+    return $r
+}
+# That move fails (storage locked, the encrypted store cannot be written, the config cannot be replaced): the save says so,
+# and the stores and the damaged file are as they were
+t_broken_config_move_fails() {
+    r=0; fail_stubs || return 1
+    row() { # what, answer
+        hostkey "$DE" de; in_de keys "$KA"; in_de accounts root; broken 1; f=$(whole_form 0); s=$(stores); c=$(cat "$DATA/config")
+        out=$(webui_in "$f" set-config) && { fail "$1: exit 0"; r=1; }
+        expect_eq "$out" "$2" || { fail "$1"; r=1; }
+        expect_eq "$(stores)" "$s" || { fail "$1: the stores"; r=1; }
+        expect_eq "$(cat "$DATA/config")" "$c" && expect_eq "$(ls "$DATA" | grep -c 'config\.new')" 0 || { fail "$1: the config"; r=1; }
+        rm -rf "$DE" "${CE%/*}"
+    }
+    unlocked false; row "locked" "err: unlock the device first"; unlocked true
+    : > "${CE%/*}"; row "the encrypted store cannot be made" "err: could not move the secrets"
+    FAIL_MV=$CE/passwd; export FAIL_MV; row "the last file cannot be put in place" "err: could not move the secrets"
+    FAIL_MV=$DATA/config; row "the config cannot be replaced" "err: install failed"
+    unset FAIL_MV; return $r
+}
+# Lists in both stores, or in none: a save over a damaged config takes the encrypted store for the one in use, as before.
+# Off: nothing moves. On: its lists go to the DE store, and those that were there are set aside on encrypted storage.
+t_broken_config_both_or_none() {
+    r=0
+    save() { broken 1; expect_eq "$(webui_in "$(whole_form "$1")" set-config)" ok || { fail "$2: the answer"; r=1; }; }
+    both() { rm -rf "$CE" "$DE"; two_stores; hostkey "$CE" ce; hostkey "$DE" de; }
+    both; s=$(stores); save 0 "both, off"; expect_eq "$(stores)" "$s" || { fail "both, off: the stores"; r=1; }
+    both; cp -r "$CE" "$W/ce"; cp -r "$DE" "$W/de"; save 1 "both, on"
+    for x in authorized_keys passwd hostkey_ed25519; do cmp "$W/ce/$x" "$DE/$x" && cmp "$W/de/$x" "$CE/$x.bak" && [ ! -e "$CE/$x" ] || { fail "both, on: $x"; r=1; }; done
+    rm -rf "$CE" "$DE"; keys "$KA"; in_de accounts root; s=$(stores); save 0 "a key here, an account there"
+    expect_eq "$(stores)" "$s" || { fail "a key here, an account there: the stores"; r=1; }
+    for b in 0 1; do
+        rm -rf "$CE" "$DE"; save $b "none, $b"; expect_eq "$(stores)" "" || { fail "none, $b: the stores"; r=1; }
+        rm -rf "$CE" "$DE"; hostkey "$CE" ce; save $b "a host key only, $b"
+        [ $b = 1 ] && d=$DE || d=$CE
+        expect_eq "$(cat "$d/hostkey_ed25519" 2>/dev/null)" "FAKEKEY ce" || { fail "a host key only, $b"; r=1; }
+    done
+    return $r
+}
+# START_IN_BFU switched off by hand, in a file that can be read or one that cannot: the only keys and accounts are never set
+# aside, whatever follows (a restart, Action, a save of another setting, a boot): one of the two stores has them in their place
+t_bfu_off_by_hand_keeps_lists() {
+    r=0
+    there() { # what
+        for x in authorized_keys passwd; do
+            cmp -s "$W/was/$x" "$CE/$x" || cmp -s "$W/was/$x" "$DE/$x" || { fail "$1: $x is in no store: $(stores | sed 's/.* //' | tr '\n' ' ')"; r=1; }
+        done
+    }
+    for how in "cfg START_IN_BFU=0 PORT=2299 PASSWORD_AUTH=1" "broken 0"; do
+        webui stop > /dev/null; rm -rf "$CE" "$DE"; hostkey "$DE" de; in_de keys "$KA"; in_de accounts root; rm -rf "$W/was"; cp -r "$DE" "$W/was"
+        $how; webui restart > /dev/null; there "$how: a restart"
+        sh "$MOD/action.sh" > /dev/null; there "$how: Action"
+        expect_eq "$(webui_in "$(whole_form 0 | sed 's/^KEEPALIVE=.*/KEEPALIVE=30/')" set-config)" ok || r=1; there "$how: a save"
+        webui restart > /dev/null; there "$how: a restart after it"
+        webui stop > /dev/null; p=$(listener); sh "$MOD/service.sh"; next_daemon "$p" || { fail "$how: no start at boot"; r=1; }; settled; there "$how: a boot"
+    done
+    return $r
+}
+
+# --- cases: links that leave the page (W1) ---------------------------------------------------------
+# A WebView loads a link with target="_blank", or a window.open, in place of the page as long as the app does not support several
+# windows (https://developer.android.com/reference/android/webkit/WebSettings#setSupportMultipleWindows(boolean)): the site
+# would then have the manager's ksu object. Chrome opens a window instead; both count as "got out" here.
+# am_does <line>: the stand-in for Android's am notes its arguments, one [ ] each, and does that. The real one prints what went
+# wrong on stderr; "unable to resolve" ends with exit code 0 in Android 14 and with 1 in Android 15 (runStartActivity in
+# https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/services/core/java/com/android/server/am/ActivityManagerShellCommand.java
+# and the same file at android-15.0.0_r1).
+am_does() { { echo '#!/bin/sh'; echo "{ printf '[%s]' \"\$@\"; echo; } >> \"$W/am\""; echo "$1"; } > "$STUB/am"; chmod 755 "$STUB/am"; }
+# watch(): from now on OUT gets every window that opens; a new window is held before it loads anything and is closed. That is
+# asked of the browser itself (whole), as the page's session does not see new windows.
+# gone(): those, and the addresses the page itself asked for outside its own; viewed(): the addresses am was told to view
+LINKS_JS='
+const OUT = [], HOME = "https://webui.example.com/";
+async function watch() {
+  const whole = (method, params) => br.stdio[3].write(J({ id: ++seq, method, params }) + "\0");
+  let b = ""; br.stdio[4].on("data", d => { b += d; for (let i; (i = b.indexOf("\0")) >= 0;) { const m = JSON.parse(b.slice(0, i)); b = b.slice(i + 1);
+    if (m.method === "Target.attachedToTarget" && m.params.waitingForDebugger) { if (m.params.targetInfo.type === "page") OUT.push("a window"); whole("Target.closeTarget", { targetId: m.params.targetInfo.targetId }); } } });
+  whole("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+  await ev("window.__same=1");
+}
+const gone = () => [...OUT, ...REQS.map(r => r.split(" ")[0]).filter(u => /^https?:/.test(u) && !u.startsWith(HOME)).map(u => "the page: " + u)];
+const same = async () => await ev("window.__same===1&&!!document.querySelector(\"#btnSave\")").catch(() => false);
+const amCalls = () => read(W + "/am").split("\n").filter(Boolean);
+const viewed = () => amCalls().map(l => { const a = l.slice(1, -1).split("]["), at = k => a[a.indexOf(k) + 1]; return a[0] === "start" && a.includes("-a") && at("-a") === "android.intent.action.VIEW" && a.includes("-d") ? at("-d") : "not the start of a view: " + l; });
+const reset = () => { OUT.length = 0; REQS.length = 0; fs.rmSync(W + "/am", { force: true }); };
+// put a link (or other markup) at the top of the tab that is open
+const put = html => ev(`(p=>{const d=document.createElement("div"); d.className="made"; d.innerHTML=${J(html)}; p.prepend(d);})(document.querySelector(".tabpanel.active"))`);
+// a press of another kind than click(): another button, or keys held (2 = Ctrl, 8 = Shift)
+async function pressed(s, button, modifiers = 0) {
+  await ev(el(s) + ".scrollIntoView({block:\"center\",behavior:\"instant\"})"); await sleep(60);
+  const [x, y] = await ev(`(()=>{const r=${el(s)}.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];})()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button, buttons: { left: 1, right: 2, middle: 4 }[button], clickCount: 1, modifiers });
+}
+// something came of it: am was called, or it got out; then the page is at rest
+const settle = async () => { await until(() => amCalls().length || gone().length, null, 2000); await quiet(); };
+'
+# page_links < JS: page_form with these; the browser finds no host, or it would look up each link that is pressed
+page_links() { am_does :; NO_HOSTS=1; export NO_HOSTS; { printf '%s\n' "$LINKS_JS"; cat; } | page_form; }
+
+# A tap on each link to a website, or to a mail address, that the page has: the phone's browser gets its address, once, the page
+# stays, and nothing is said to have failed
+t_webui_page_links_leave_by_browser() {
+    page_links <<'JS'
+page(async () => {
+  await watch(); let all = 0;
+  for (const n of ["status", "about"]) {
+    await tab(n); await quiet();
+    const l = await ev(`[...document.querySelectorAll("a[href]")].filter(a=>/^(https?|mailto):/.test(a.href)&&a.getClientRects().length).map((a,i)=>(a.dataset.t=${J(n)}+i,[a.dataset.t,a.href]))`); all += l.length;
+    for (const [id, addr] of l) {
+      reset(); await ev("__toasts.length=0"); await click(`[data-t=${id}]`); await until(() => amCalls().length || gone().length, null, 2000); await until(() => CMDS.every(c => c.done), "the command");
+      check(n + ", " + addr + ": given to am, got out, page still there, errors", [viewed(), gone(), await same(), await ev("__toasts.filter(x=>x.err).length")], [[addr], [], true, 0]);
+    }
+  }
+  check("links were found", all > 15);
+});
+JS
+}
+# The same for a tap on the picture or the text inside a link, and for a link that a script adds later
+t_webui_page_links_inner_and_added() {
+    page_links <<'JS'
+page(async () => {
+  await watch(); await tab("about");
+  const row = '#tab-about a[href="https://github.com/VD171/VD-dropbear"]';
+  for (const s of [" svg", " .lbl", " .val"]) { reset(); await click(row + s); await settle(); check("a tap on" + s, [viewed(), gone(), await same()], [["https://github.com/VD171/VD-dropbear"], [], true]); }
+  await put('<a id="late" href="http://example.com/late" target="_blank"><b>late</b></a>');
+  for (const s of ["#late", "#late b"]) { reset(); await click(s); await settle(); check("added later, " + s, [viewed(), gone(), await same()], [["http://example.com/late"], [], true]); }
+});
+JS
+}
+# The address goes through the shell as text: one argument, nothing in it is run
+t_webui_page_link_address_quoted() {
+    page_links <<'JS'
+page(async () => {
+  await watch(); await tab("about");
+  const L = ["https://example.com/it's/a;b&c?x=1&y=$HOME#z", "https://example.com/#';touch${IFS}" + W + "/ran1;'", "https://example.com/#$(touch${IFS}" + W + "/ran2)",
+    "https://example.com/50%25/%41?a=%27%20b", "mailto:it's$(touch " + W + "/ran3)@example.com?subject=a&body=b;c", "https://example.com/*?[a]#\\"];
+  for (const [i, a] of L.entries()) {
+    await put('<a target="_blank">x</a>'); const h = await ev(`(e=>{e.id="q${i}"; e.href=${J(a)}; return e.href;})(document.querySelector(".made a"))`);
+    reset(); await click("#q" + i); await settle(); check(h, [viewed(), gone(), await same()], [[h], [], true]);
+  }
+  check("nothing was run", fs.readdirSync(W).filter(f => f.startsWith("ran")), []);
+});
+JS
+}
+# Nothing opens: am says so with exit code 1 or with 0, am is missing, or the manager's bridge is: the page says so and shows the
+# address, and stays. A browser that was open already (a "Warning" of am) is no failure.
+t_webui_page_link_not_opened() {
+    export STUB
+    page_links <<'JS'
+page(async () => {
+  await watch(); await tab("about"); const f = process.env.STUB + "/am", stub = read(f), am = t => fs.writeFileSync(f, stub + t + "\n");
+  const no = 'echo "Starting: Intent { act=android.intent.action.VIEW dat=https://example.com/... }"; echo "Error: Activity not started, unable to resolve Intent { act=android.intent.action.VIEW dat=https://example.com/... flg=0x10000000 }" >&2; exit ';
+  async function tap(n) {
+    const a = "https://example.com/made-up/page" + n; await put(`<a id="x${n}" href="${a}" target="_blank">x</a>`); reset(); const r = await press("#x" + n);
+    return { a, said: r.said, err: r.toasts.some(x => x.err), text: r.said + " " + await ev("document.body.innerText"), left: [gone(), await same()] };
+  }
+  am('echo "Warning: Activity not started, its current task has been brought to the front" >&2'); let r = await tap(0); const good = r.said.split(r.a).join("");
+  check("open already (said: " + r.said + "): given to am, an error, got out, page still there", [viewed(), r.err, ...r.left], [[r.a], false, [], true]);
+  async function failed(n, what) { r = await tap(n);
+    check(what + " (said: " + r.said + "): the address is shown, other words than when it opens, a text's name, got out, page still there", [r.text.includes(r.a), r.said.split(r.a).join("") !== good, rawKey(r.said), ...r.left], [true, true, false, [], true]); }
+  am(no + "1"); await failed(1, "exit code 1"); am(no + "0"); await failed(2, "exit code 0"); fs.rmSync(f); await failed(3, "no am");
+  await ev("ksu.exec=()=>{throw new Error('made up')}"); await failed(4, "no bridge");
+});
+JS
+}
+# Enter on a link, the middle button, Ctrl and Shift with a click, and a form: none loads the site in the page or in a window of
+# the WebView; Enter opens the browser as a tap does
+t_webui_page_links_no_other_way() {
+    page_links <<'JS'
+page(async () => {
+  await watch(); await tab("about");
+  await put('<a id="x" href="https://example.com/x" target="_blank">x</a><br><a id="y" href="https://example.com/y">y</a><form action="https://example.com/form"><button id="go">go</button></form>');
+  reset(); await click("#go"); await settle(); check("a form", [gone(), await same()], [[], true]);
+  for (const s of ["#x", "#y"]) {
+    for (const [what, b, m] of [["the middle button", "middle", 0], ["Ctrl and a click", "left", 2], ["Shift and a click", "left", 8]]) { reset(); await pressed(s, b, m); await settle(); check(what + " on " + s, [gone(), await same()], [[], true]); }
+    reset(); await ev(el(s) + ".focus()"); const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    await send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...key }); await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    await until(() => amCalls().length || gone().length, null, 2000); await sleep(300); check("Enter on " + s, [viewed(), gone(), await same()], [["https://example.com/" + s[1]], [], true]);
+  }
+});
+JS
+}
+# No script of the page opens a window, loads another address or sends a form itself, and the page's policy lets no form go
+t_webui_scripts_open_nothing() {
+    r=0
+    for f in "$REPO"/module/webroot/*.js; do
+        x=$(grep -nE 'window\.open *\(|location(\.href)? *= *[^= ]|location\.(assign|replace) *\(|\.submit *\(' "$f" | cut -c1-120)
+        expect_eq "$x" "" || { fail "${f##*/}"; r=1; }
+    done
+    expect_has "$(sed -n 's/.*Content-Security-Policy" content="//p' "$REPO/module/webroot/index.html")" "form-action 'none'" || r=1
+    return $r
+}
+# What does not leave the page is left alone: a link to a place in it, the tabs and buttons. Links stay links: each has its
+# address, and a long press (the context menu) works on it and opens nothing
+t_webui_page_links_stay_links() {
+    cfg PORT=2299
+    page_links <<'JS'
+page(async () => {
+  await watch(); await tab("about");
+  const L = await ev('[...document.querySelectorAll("a")].map(a=>a.getAttribute("href")||"none")'), H = read(MOD + "/webroot/index.html").replace(/<!--[\s\S]*?-->/g, "");
+  check("links were found", L.length > 15); check("links with their addresses", L, [...H.matchAll(/<a\s[^>]*href="([^"]*)"/g)].map(m => m[1]));
+  await put('<a id="in" href="#tab-about">in</a>'); reset(); await click("#in"); await quiet(); check("a link inside the page", [await ev("location.hash"), viewed(), gone(), await same()], ["#tab-about", [], [], true]);
+  reset(); await tab("settings"); await flip("GATEWAY_PORTS"); const r = await press("#btnSave"); check("switch and button", [saved(r), worth("GATEWAY_PORTS"), viewed(), await same()], [true, "1", [], true]);
+  await tab("about"); await ev('window.__menu=[]; window.addEventListener("contextmenu",e=>__menu.push([!!e.target.closest("a"),e.defaultPrevented]))'); reset();
+  await pressed('#tab-about a[href="https://vd171.ru"]', "right"); await until("__menu.length>0", "the menu of a long press"); await quiet();
+  check("a long press", [await ev("__menu"), viewed(), gone(), await same()], [[[true, false]], [], [], true]);
+});
+JS
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -12550,7 +13135,12 @@ t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_re
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing"
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
+t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left t_listen_entries_as_before t_webui_no_address_refused t_webui_no_address_untouched
+t_webui_page_no_address_refused t_action_no_address_not_listed t_secrets_not_in_arguments t_secrets_not_in_arguments_sh t_webui_page_secrets_not_in_arguments t_webui_page_key_line_not_in_arguments
+t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_moves t_broken_config_bfu_on_keeps_lists t_broken_config_move_fails t_broken_config_both_or_none
+t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_links_inner_and_added t_webui_page_link_address_quoted t_webui_page_link_not_opened t_webui_page_links_no_other_way
+t_webui_scripts_open_nothing t_webui_page_links_stay_links"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
