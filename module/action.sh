@@ -27,7 +27,7 @@
 
 exec 0</dev/null
 umask 022
-# Magisk runs this as `cd <module dir> && sh ./action.sh`; the links to the tools need the full path
+# Magisk runs this as `cd <module dir> && sh ./action.sh`; a link to a tool (made when there is no room for a copy) needs the full path
 MODDIR=$(cd "${0%/*}" && pwd)
 . "$MODDIR/common/vddropbear.sh"
 

@@ -82,7 +82,7 @@ the root cgroup (which the freezer never touches) before the fork, so the daemon
 is a no-op at boot (already at `/`) and on platforms without the freezer, do not "simplify" the spawn
 back to a bare `setsid`.
 
-A start at boot that fails, or that leaves an address of `LISTEN_ADDRESSES` unbound, is retried in the background, less and less often, until every address is bound or someone stops the daemon. Starts and stops never overlap: one lock puts the boot retry, the Action button and the WebUI in line. The daemon log is cut back to its newest part once it passes 1 MiB.
+A start at boot that fails, or that leaves an IPv4 address of `LISTEN_ADDRESSES` unbound, is retried in the background, less and less often, until every IPv4 address is bound or someone stops the daemon. Starts and stops never overlap: one lock puts the boot retry, the Action button and the WebUI in line. The daemon log is cut back to its newest part once it passes 1 MiB.
 
 ## The secret store (CE vs DE, BFU vs AFU)
 

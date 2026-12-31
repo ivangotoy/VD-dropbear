@@ -115,22 +115,23 @@ You can see this for yourself:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> only a data marker, no pkcs_5_alg2
 
-# HMAC, by contrast, is fully compiled (Dropbear uses it for SSH MACs):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> defines hmac_memory
+# SHA-256, by contrast, is fully compiled (Dropbear uses it for SSH MACs):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> defines sha256_process
 ```
 
-**Our answer:** build PBKDF2 ourselves on the primitives Dropbear *does* compile. `hmac_memory` and
-the registered `sha256` hash are both present and linkable, so patch `0003` implements
+**Our answer:** build PBKDF2 ourselves on the primitive Dropbear *does* compile. Its SHA-256
+(`sha256_init`, `sha256_process`, `sha256_done`) is present and linkable, so patch `0003` implements
 PBKDF2-HMAC-SHA256 directly (RFC 2898, a single 32-byte output block, since `dkLen == hLen` for
-SHA-256). We declare `hmac_memory` ourselves (same hidden-prototype issue as above) and the object is
-pulled from `libtomcrypt.a` at link time. The result is standard PBKDF2 and therefore interoperable:
-the hash the WebUI computes with the browser's **WebCrypto** `deriveBits` is byte-identical to what
-the server computes, verified against Python's `hashlib.pbkdf2_hmac` as a third, independent
+SHA-256). The two HMAC pads depend on the password alone, so they are hashed once and their state is
+reused in every iteration. That checks a password at least twice as fast as calling an HMAC function
+in a loop, with the same result. The result is standard PBKDF2 and therefore interoperable: the hash
+the WebUI computes with the browser's **WebCrypto** `deriveBits` is byte-identical to what the
+server computes, verified against Python's `hashlib.pbkdf2_hmac` as a third, independent
 implementation.
 
 > **In short:** Android gives you no `crypt()`, and Dropbear's bundled PBKDF2 is compiled to nothing.
-> Password auth here is a from-scratch PBKDF2-HMAC-SHA256 over libtomcrypt's HMAC, with the crypt()
+> Password auth here is a from-scratch PBKDF2-HMAC-SHA256 over libtomcrypt's SHA-256, with the crypt()
 > build guard removed. No OpenSSL/`libcrypto`, no obfuscation, no system shadow.
 
 ---
@@ -201,16 +202,15 @@ encodes the fix, for the record, the pieces are:
    `xcrypt.c` calls `getpwent()`/`crypt()` unconditionally (bionic has neither),
    and `getrrsetbyname.c` uses resolver internals bionic doesn't expose. Neither
    is used by `sftp-server` or `scp`.
-5. **`-Wl,--allow-multiple-definition`.** `reallocarray` is the mirror image of
-   the functions in (1): bionic doesn't *declare* it at API 28, so OpenSSH
-   compiles its own compat, but the **symbol** does exist in `libc.a`, so the
-   two collide at link time. Allowing the duplicate takes bionic's, which is fine.
+5. **`-Wl,--allow-multiple-definition`.** bionic has no `reallocarray` at API 28,
+   so OpenSSH compiles its own compat, and that one is used. The flag matters only
+   for a static link: `libc.a` holds the **symbol** too, and the two would collide.
 6. **NULL-guarding `pw_gecos` in `pwcopy()`.** bionic's `getpwuid()` returns a
-   `NULL` `pw_gecos` (Android keeps no GECOS field). OpenSSH's `pwcopy()` guards
-   `pw_passwd` against `NULL` but not `pw_gecos`, so `sftp-server` reaches
-   `xstrdup(NULL)` and SIGSEGVs at startup, the instant a session opens.
-   (`scp` over the legacy protocol never calls `pwcopy`, which is why it worked
-   while SFTP did not.) The build patches `pwcopy()` to coalesce `pw_gecos` to `""`.
+   `NULL` `pw_gecos` (Android keeps no GECOS field). Older OpenSSH (10.0p1, for one)
+   guarded `pw_passwd` against `NULL` but not `pw_gecos`, so `sftp-server` reached
+   `xstrdup(NULL)` and crashed at startup, the instant a session opened.
+   The pinned 10.7p1 has the guard itself: the build changes nothing there and
+   only checks that it is in the source.
 
 Pinned versions live at the top of `scripts/build-bundles.sh`
 (`ZLIB_VERSION`, `RSYNC_VERSION`, `OPENSSH_VERSION`), next to the sha256 of each source tarball

@@ -59,7 +59,7 @@
     onOpen: 'On WebUI open', onOpenSub: 'Runs VDLU in the background (applies LIVE, stages the <code>.so</code> for the reboot).',
     onReboot: 'On reboot', onRebootSub: 'Checks for and applies updates in the background at boot; a <code>.so</code> it stages is swapped at the next boot.',
     silentUpdate: 'Silent update', silentUpdateSub: 'Apply updates in the background without showing the reboot bar.',
-    bootRetryEvery: 'Boot retry every (s)', bootRetryUpTo: 'Boot retry up to (min)', bootRetryHint: 'If the device boots offline, keep retrying the manifest fetch. 0 min = off.',
+    bootRetryEvery: 'Boot retry every (s)', bootRetryUpTo: 'Boot retry up to (min)', bootRetryHint: 'If there is no allowed network at boot, or the connection breaks, keep trying. 0 min = off.',
     source: 'Source', saveSource: 'Save source', savedDot: 'Saved.',
     netPolicy: 'Network', netAny: 'Wi-Fi + mobile', netWifi: 'Wi-Fi only', netMobile: 'Mobile only',
     savedToast: 'saved', saveFail: 'save failed', sourceSaved: 'source saved',

@@ -1248,7 +1248,7 @@ filter_abi_plan() {
 }
 
 # ---- diff -----------------------------------------------------------------
-do_diff() { # persist(0|1); rc: 2 fetch/parse, 3 verify/meta fail, 4 device AHEAD of feed (benign)
+do_diff() { # persist(0|1); rc: 2 fetch/parse, 3 verify/meta fail, 4 device AHEAD of feed (benign), 5 up to date, 6 plan not written, 7 installed version unreadable
 	local persist="$1" _vr b=
 	[ ! -e "$WORK/begun" ] || b=1    # a boot run waits for that update (cmd_boot): not for a check to forget
 	rm -rf "$WORK"; mkdir -p "$WORK"

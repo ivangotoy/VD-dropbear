@@ -5,7 +5,7 @@
 # reflects that, and never let vendored code or translation DATA masquerade as the
 # repo's primary language. No fake inflation: genuine first-party logic stays counted.
 #
-# Vendored VDLU widget (canonical source: VD171/VDLiveUpdate, byte-identical here):
+# Vendored VDLU widget (canonical source: VD171/VDLiveUpdate, with this fork's changes):
 module/webroot/vdlu.js       linguist-vendored
 module/webroot/vdlu.css      linguist-vendored
 module/webroot/vdlu-i18n/**  linguist-vendored

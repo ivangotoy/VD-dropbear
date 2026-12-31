@@ -103,19 +103,16 @@ Dropbear 嵌入了一个精简的 **libtomcrypt**，其中*确实*包含 PBKDF2�
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> 只有一个数据标记，没有 pkcs_5_alg2
 
-# 相比之下，HMAC 被完整编译（Dropbear 用它来做 SSH 的 MAC）：
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> 定义 hmac_memory
+# 相比之下，SHA-256 被完整编译（Dropbear 用它来做 SSH 的 MAC）：
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> 定义 sha256_process
 ```
 
-**我们的答案：** 在 Dropbear *确实*编译的原语之上自行构建 PBKDF2。`hmac_memory` 和已注册的 `sha256` 哈
-希两者都存在且可链接，所以补丁 `0003` 直接实现 PBKDF2-HMAC-SHA256（RFC 2898；单个 32 字节输出块，因为对
-SHA-256 而言 `dkLen == hLen`）。我们自己声明 `hmac_memory`（与上文相同的隐藏原型问题），对象在链接时从
-`libtomcrypt.a` 拉取。结果是标准的 PBKDF2，因而可互操作：WebUI 用浏览器的 **WebCrypto** `deriveBits` 计
-算的哈希与服务器计算的逐字节一致，并针对 Python 的 `hashlib.pbkdf2_hmac` 作为第三个独立实现得到验证。
+**我们的答案：** 在 Dropbear *确实*编译的原语之上自行构建 PBKDF2。它的 SHA-256（`sha256_init`, `sha256_process`, `sha256_done`）存在且可链接，因此补丁 `0003` 直接实现 PBKDF2-HMAC-SHA256（RFC 2898，单个 32 字节输出块，因为对 SHA-256 而言 `dkLen == hLen`）。HMAC 的两个填充块只取决于密码，因此只需哈希一次，其状态在每次迭代中重复使用。这样校验密码的速度至少是在循环中调用 HMAC 函数的两倍，结果相同。
+结果是标准的 PBKDF2，因而可互操作：WebUI 用浏览器的 **WebCrypto** `deriveBits` 计算的哈希与服务器计算的逐字节一致，并针对 Python 的 `hashlib.pbkdf2_hmac` 作为第三个独立实现得到验证。
 
-> **简言之：** Android 不给你任何 `crypt()`，而 Dropbear 嵌入的 PBKDF2 被编译为乌有。这里的密码认证是在
-> libtomcrypt 的 HMAC 之上从零构建的 PBKDF2-HMAC-SHA256，并移除了 crypt() 构建守卫。没有
+> **简言之：** Android 不给你任何 `crypt()`，而 Dropbear 嵌入的 PBKDF2 编译后是空的。这里的密码认证是在
+> libtomcrypt 的 SHA-256 之上从零构建的 PBKDF2-HMAC-SHA256，并移除了 crypt() 构建守卫。没有
 > OpenSSL/`libcrypto`，没有混淆，没有系统 shadow。
 
 ---

@@ -110,22 +110,23 @@ ABIS="arm64-v8a" ./scripts/build.sh
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> مجرد علامة بيانات، لا pkcs_5_alg2
 
-# أما HMAC فمترجَم بالكامل (يستخدمه Dropbear لرموز MAC في SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> يعرّف hmac_memory
+# أما SHA-256 فمترجَم بالكامل (يستخدمه Dropbear لرموز MAC في SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> يعرّف sha256_process
 ```
 
-**جوابنا:** بناء PBKDF2 بأنفسنا فوق البدائيات التي *يترجمها* Dropbear فعلًا. كل من `hmac_memory` وتجزئة
-`sha256` المسجّلة موجودان وقابلان للربط، لذا تنفّذ الرقعة `0003` خوارزمية PBKDF2-HMAC-SHA256 مباشرة (RFC
-2898؛ كتلة خرج واحدة بحجم 32 بايت، لأن `dkLen == hLen` لـ SHA-256). نصرّح عن `hmac_memory` بأنفسنا (نفس
-مشكلة النموذج الأولي المخفي أعلاه) ويُسحب الكائن من `libtomcrypt.a` عند الربط. والنتيجة هي PBKDF2 قياسي
-وبالتالي قابل للتشغيل البيني: التجزئة التي تحسبها الـ WebUI عبر **WebCrypto** `deriveBits` في المتصفح
-مطابقة بايتًا ببايت لما يحسبه الخادم، وقد جرى التحقق مقابل `hashlib.pbkdf2_hmac` في Python كتنفيذ ثالث
-مستقل.
+**جوابنا:** بناء PBKDF2 بأنفسنا فوق المكوّن الأولي الذي *يترجمه* Dropbear فعلًا. دالة SHA-256 الخاصة
+به (`sha256_init`, `sha256_process`, `sha256_done`) موجودة وقابلة للربط، لذا تنفّذ الرقعة `0003`
+خوارزمية PBKDF2-HMAC-SHA256 مباشرة (RFC 2898، كتلة خرج واحدة بحجم 32 بايت، لأن `dkLen == hLen` لـ
+SHA-256). تعتمد حشوتا HMAC على كلمة المرور وحدها، لذا تُجزَّآن مرة واحدة ويُعاد استخدام حالتهما في
+كل تكرار. هكذا يُتحقَّق من كلمة المرور بسرعة لا تقل عن ضعف سرعة استدعاء دالة HMAC في حلقة، وبالنتيجة
+نفسها. والنتيجة هي PBKDF2 قياسي وبالتالي قابل للتشغيل البيني: التجزئة التي يحسبها WebUI عبر
+**WebCrypto** `deriveBits` في المتصفح مطابقة بايتًا ببايت لما يحسبه الخادم، وقد جرى التحقق مقابل
+`hashlib.pbkdf2_hmac` في Python كتنفيذ ثالث مستقل.
 
 > **باختصار:** لا يمنحك Android أي `crypt()`، وPBKDF2 المُضمَّن في Dropbear يُترجَم إلى لا شيء. ومصادقة
-> كلمة المرور هنا هي PBKDF2-HMAC-SHA256 من الصفر فوق HMAC الخاص بـ libtomcrypt، مع إزالة حارس بناء
-> crypt(). بلا OpenSSL/`libcrypto`، بلا تعمية، بلا shadow للنظام.
+> كلمة المرور هنا هي PBKDF2-HMAC-SHA256 من الصفر فوق SHA-256 الخاص بـ libtomcrypt، مع إزالة حارس بناء
+> crypt(). بلا OpenSSL/`libcrypto`، بلا تمويه للشيفرة، بلا shadow للنظام.
 
 ---
 

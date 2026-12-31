@@ -67,7 +67,7 @@ LISTEN_IPV6=1
 #   LISTEN_ADDRESSES=192.168.1.10
 #   LISTEN_ADDRESSES=192.168.1.10:2200,[fd00::10]:22
 # Tip: for "external only", leave LOOPBACK and ALL off and list your LAN IP here.
-# At boot the daemon keeps trying in the background until every address here exists.
+# At boot the daemon keeps trying in the background until every IPv4 address here exists.
 LISTEN_ADDRESSES=
 
 # --- Identity / stealth ----------------------------------------------------

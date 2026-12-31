@@ -32,7 +32,7 @@
       "version": "DROPBEAR_2026.95",
       "license": "MIT-style",
       "api": 24,
-      "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear; built by this fork with NDK r30",
+      "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote/tools-for-other-accounts); libtomcrypt+libtommath vendored in dropbear; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
           "sha256": "b6b83b4c0880b2684afa8cf94fea11b18c96e74c2dde3ddff03ccca3b37e40eb",
@@ -82,7 +82,7 @@
       "version": "10.7p1",
       "license": "BSD-style",
       "api": 28,
-      "note": "built --without-openssl (builtin crypto), pw_gecos null-coalesce patch; built by this fork with NDK r30",
+      "note": "built --without-openssl (builtin crypto); built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
           "sha256": "1ccde18c5d496de04a5d296ae930dd9d45039f50a2f4c6dfdc0093bdc5571b77",

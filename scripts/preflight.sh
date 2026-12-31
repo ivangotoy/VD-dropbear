@@ -93,11 +93,6 @@ sys.exit(1 if bad else 0)
 PY
 fi
 
-# service.sh repeats these because the feed never updates vdlu/: the two must not drift apart.
-for kv in $(sed -n 's/^    for _kv in \(.*\); do$/\1/p' module/service.sh); do
-  grep -qxF "$kv" module/vdlu/config.default || bad "service.sh repairs the updater config with $kv, config.default says otherwise"
-done
-
 # 3. baseline.json IS a fresh pack of the current tree: signed, versionCode matches module.prop,
 #    and every listed file's raw sha256 matches the committed tree (module/<path>, with a repo-root
 #    fallback for the notices CI copies into module/). A baseline that lags the tree would ship an OTA

@@ -117,23 +117,24 @@ Du kannst das selbst sehen:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> nur ein Datenmarker, kein pkcs_5_alg2
 
-# HMAC dagegen ist voll kompiliert (Dropbear nutzt es für SSH-MACs):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> definiert hmac_memory
+# SHA-256 dagegen ist voll kompiliert (Dropbear nutzt es für SSH-MACs):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> definiert sha256_process
 ```
 
-**Unsere Antwort:** PBKDF2 selbst auf den Primitiven bauen, die Dropbear *tatsächlich* kompiliert.
-`hmac_memory` und der registrierte `sha256`-Hash sind beide vorhanden und linkbar, also implementiert
-der Patch `0003` PBKDF2-HMAC-SHA256 direkt (RFC 2898, ein einzelner 32-Byte-Ausgabeblock, da `dkLen ==
-hLen` für SHA-256). Wir deklarieren `hmac_memory` selbst (dasselbe Problem mit verstecktem Prototyp wie
-oben) und das Objekt wird beim Linken aus `libtomcrypt.a` gezogen. Das Ergebnis ist Standard-PBKDF2 und
-damit interoperabel: der Hash, den die WebUI mit dem **WebCrypto**-`deriveBits` des Browsers berechnet,
-ist byteidentisch mit dem, den der Server berechnet, verifiziert gegen Pythons `hashlib.pbkdf2_hmac` als
-dritte, unabhängige Implementierung.
+**Unsere Antwort:** PBKDF2 selbst auf der Primitive aufbauen, die Dropbear *tatsächlich* kompiliert.
+Sein SHA-256 (`sha256_init`, `sha256_process`, `sha256_done`) ist vorhanden und linkbar, also
+implementiert Patch `0003` PBKDF2-HMAC-SHA256 direkt (RFC 2898, ein einzelner 32-Byte-Ausgabeblock,
+da `dkLen == hLen` für SHA-256). Die beiden HMAC-Pads hängen nur vom Passwort ab, sie werden deshalb
+einmal gehasht und ihr Zustand wird in jeder Iteration wiederverwendet. So wird ein Passwort
+mindestens doppelt so schnell geprüft wie mit einer HMAC-Funktion in einer Schleife, bei gleichem
+Ergebnis. Das Ergebnis ist Standard-PBKDF2 und damit interoperabel: der Hash, den die WebUI mit dem
+**WebCrypto**-`deriveBits` des Browsers berechnet, ist byteidentisch mit dem, den der Server
+berechnet, verifiziert gegen Pythons `hashlib.pbkdf2_hmac` als dritte, unabhängige Implementierung.
 
 > **Kurz gesagt:** Android gibt dir kein `crypt()`, und Dropbears eingebettetes PBKDF2 wird zu nichts
 > kompiliert. Die Passwort-Auth ist hier ein von Grund auf neues PBKDF2-HMAC-SHA256 über libtomcrypts
-> HMAC, mit entferntem crypt()-Build-Guard. Kein OpenSSL/`libcrypto`, keine Verschleierung, kein
+> SHA-256, mit entferntem crypt()-Build-Guard. Kein OpenSSL/`libcrypto`, keine Verschleierung, kein
 > System-Shadow.
 
 ---

@@ -10,7 +10,7 @@
       "license": "MIT-style",
       "sha256": "7d065dc4af3da16933bdbc0174cb2b89342f75c272059ab0bc2d0e7ff0dbc246",
       "bytes": 301824,
-      "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear",
+      "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote/tools-for-other-accounts); libtomcrypt+libtommath vendored in dropbear",
       "toolchain": "Android NDK r30 (16248370), API 24",
       "reproduce": "NDK=r30 bash scripts/build.sh"
     },
@@ -32,7 +32,7 @@
       "license": "BSD-style",
       "sha256": "330964ef7480d012e8d001db6ceadde58b2d922fe31e05bb6ddcf88c2d246b4c",
       "bytes": 154280,
-      "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto), pw_gecos null-coalesce patch",
+      "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto)",
       "toolchain": "Android NDK r30 (16248370), API 28",
       "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
     },

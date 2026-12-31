@@ -116,22 +116,23 @@ Você pode ver isso por si mesmo:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> só um marcador de dados, sem pkcs_5_alg2
 
-# o HMAC, por outro lado, é totalmente compilado (o Dropbear o usa para os MACs do SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> define hmac_memory
+# o SHA-256, por outro lado, é totalmente compilado (o Dropbear o usa para os MACs do SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> define sha256_process
 ```
 
-**Nossa resposta:** construir o PBKDF2 nós mesmos sobre as primitivas que o Dropbear *de fato*
-compila. `hmac_memory` e o hash `sha256` registrado estão ambos presentes e linkáveis, então o patch
-`0003` implementa o PBKDF2-HMAC-SHA256 diretamente (RFC 2898, um único bloco de saída de 32 bytes, já
-que `dkLen == hLen` para SHA-256). Declaramos `hmac_memory` nós mesmos (mesmo problema de protótipo
-escondido de cima) e o objeto é puxado de `libtomcrypt.a` na ligação. O resultado é PBKDF2 padrão e,
-portanto, interoperável: o hash que a WebUI calcula com o **WebCrypto** `deriveBits` do navegador é
-byte a byte idêntico ao que o servidor calcula, verificado contra o `hashlib.pbkdf2_hmac` do Python
-como uma terceira implementação independente.
+**Nossa resposta:** construir o PBKDF2 nós mesmos sobre a primitiva que o Dropbear *de fato*
+compila. O SHA-256 dele (`sha256_init`, `sha256_process`, `sha256_done`) está presente e é linkável,
+então o patch `0003` implementa o PBKDF2-HMAC-SHA256 diretamente (RFC 2898, um único bloco de saída
+de 32 bytes, já que `dkLen == hLen` para SHA-256). Os dois preenchimentos do HMAC dependem só da
+senha, então são processados uma vez e o estado deles é reaproveitado em cada iteração. Isso confere
+uma senha pelo menos duas vezes mais rápido do que chamar uma função HMAC em laço, com o mesmo
+resultado. O resultado é PBKDF2 padrão e, portanto, interoperável: o hash que a WebUI calcula com o
+**WebCrypto** `deriveBits` do navegador é byte a byte idêntico ao que o servidor calcula, verificado
+contra o `hashlib.pbkdf2_hmac` do Python como uma terceira implementação independente.
 
-> **Em resumo:** o Android não te dá nenhum `crypt()`, e o PBKDF2 embutido do Dropbear é compilado
-> para nada. A autenticação por senha aqui é um PBKDF2-HMAC-SHA256 do zero sobre o HMAC do
+> **Em resumo:** o Android não te dá nenhum `crypt()`, e o PBKDF2 embutido do Dropbear não gera nada
+> na compilação. A autenticação por senha aqui é um PBKDF2-HMAC-SHA256 do zero sobre o SHA-256 do
 > libtomcrypt, com o guard de compilação do crypt() removido. Sem OpenSSL/`libcrypto`, sem ofuscação,
 > sem shadow do sistema.
 

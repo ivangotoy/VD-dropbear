@@ -55,8 +55,8 @@ supports: `restrict`, `command="..."`, `no-port-forwarding`, `no-agent-forwardin
 `restrict,command="uptime" ssh-ed25519 AAAA... job@host`). Any other option is refused, because the server
 would ignore that key. A `command="..."` that holds an escaped quote (`\"`) together with a space or tab
 is refused as well: a server started before the update that brought this check skips such a line. The
-key data must be valid base64 of the key's own type (`err: bad key data` otherwise). Adding the
-identical line again answers `ok` and changes nothing. The same key with other options or another comment
+key data must be valid base64 of the key's own type (otherwise: "That is not a complete public key").
+Adding the identical line again changes nothing. The same key with other options or another comment
 is refused (the server uses its first line): remove the old line first.
 
 To generate a key on your computer, if you do not have one:

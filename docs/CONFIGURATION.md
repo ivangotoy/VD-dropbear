@@ -65,7 +65,7 @@ loopback rather than every interface.
 | `LISTEN_IPV6` | `1` | Include IPv6 binds. |
 | `LISTEN_ADDRESSES` | `""` | Extra specific binds, comma-separated: `addr` (uses `PORT`) or `addr:port`, IPv4 or IPv6; an IPv6 address with a port needs brackets: `[addr]:port`. |
 
-At boot, an address that does not exist yet (Wi-Fi still connecting, for example) is bound by the daemon itself once it appears, whether the daemon was waiting for it to start or was already running on its other addresses. After a start by hand, the status shows the addresses it could not listen on: restart the daemon once they exist.
+At boot, an address that does not exist yet (Wi-Fi still connecting, for example) is bound by the daemon itself once it appears, whether the daemon was waiting for it to start or was already running on its other addresses. After a start by hand, the status shows the addresses it could not listen on: restart the daemon once they exist. Only IPv4 addresses are checked: while the daemon runs on another address, a missing IPv6 one is neither shown nor retried.
 
 > **SSH over USB (no wifi, no ADB).** Turn on the phone's **USB tethering** and add its USB address
 > (see it with `ip addr`, newer Android versions change it) to `LISTEN_ADDRESSES`, with `LISTEN_ALL` off. The daemon is then reachable
@@ -143,9 +143,10 @@ The **Updates** tab keeps its own settings in `/data/adb/vddropbear/vdlu/config`
 | `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot is still finished. |
 | `silent_update` | `0` | Do not show the reboot bar. |
 | `boot_retry_interval` | `30` | Seconds between tries at boot when there is no network, none that `net_policy` allows, or the connection breaks. |
-| `boot_retry_minutes` | `1440` | How long to keep trying. `0` disables the retry. |
+| `boot_retry_minutes` | `1440` | How long to keep trying; the time the phone sleeps does not count. `0` disables the retry. |
 | `net_policy` | `any` | Network allowed for downloads: `any`, `wifi` or `mobile`. The small check for a new version runs on any network. |
 | `source` | the public feed | Where the signed feed is read from. |
+| `key_id` | `ivangotoy-2026` | The key the feed must be signed with. Leave it as it is. |
 | `channel` | `stable` | Release channel of the feed. Only `stable` exists. |
 | `profile` | `hardened` | Signature required and downgrades blocked. Leave it as it is. |
 

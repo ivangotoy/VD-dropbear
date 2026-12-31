@@ -874,7 +874,7 @@ vddb_start() {
     return "$_r"
 }
 _vddb_off() { vddb_log "disabled (ENABLED=0), not starting"; _vddb_stop_all; return 2; }
-# A config is recorded as good only when every address it names is being listened on.
+# A config is recorded as good only when every IPv4 address it names is being listened on.
 _vddb_settle() {
     VDDB_MISSING="$(vddb_missing_binds)"
     [ -z "$VDDB_MISSING" ] || { vddb_log "up, but not listening on $VDDB_MISSING"; return 0; }
@@ -912,8 +912,8 @@ vddb_restart() { vddb_start; }
 
 # Start at boot. What fails then may only be waiting for an address the device does not
 # have yet (Wi-Fi still connecting, tethering off): the daemon is down, or up without one
-# of its addresses. Keep trying in the background, less and less often, until every address
-# is bound, the config turns the daemon off, or someone stops it by hand, which removes
+# of its addresses. Keep trying in the background, less and less often, until every IPv4
+# address is bound, the config turns the daemon off, or someone stops it by hand, which removes
 # the marker. A start by hand leaves the retry alone: if it fails too, the retry still has
 # to bring the daemon up. A newer loop takes the marker over.
 vddb_boot_retry_off() { rm -f "$VDDB_BOOT_RETRY" 2>/dev/null; }

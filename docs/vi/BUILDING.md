@@ -112,21 +112,22 @@ Bạn có thể tự thấy điều này:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> chỉ một dấu dữ liệu, không có pkcs_5_alg2
 
-# HMAC thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> định nghĩa hmac_memory
+# SHA-256 thì ngược lại được biên dịch đầy đủ (Dropbear dùng nó cho các MAC của SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> định nghĩa sha256_process
 ```
 
-**Câu trả lời của chúng tôi:** tự xây PBKDF2 trên các nguyên thủy mà Dropbear *thực sự* biên dịch.
-`hmac_memory` và hash `sha256` đã đăng ký đều hiện diện và có thể liên kết, nên patch `0003` triển khai
-PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất, vì `dkLen == hLen` với
-SHA-256). Chúng tôi tự khai báo `hmac_memory` (cùng vấn đề nguyên mẫu bị ẩn như trên) và đối tượng được
-kéo từ `libtomcrypt.a` khi liên kết. Kết quả là PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính
-bằng **WebCrypto** `deriveBits` của trình duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm
-chứng đối chiếu với `hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
+**Câu trả lời của chúng tôi:** tự xây dựng PBKDF2 trên hàm nguyên thủy mà Dropbear *thực sự* biên dịch.
+SHA-256 của nó (`sha256_init`, `sha256_process`, `sha256_done`) hiện diện và có thể liên kết, nên
+bản vá `0003` triển khai PBKDF2-HMAC-SHA256 trực tiếp (RFC 2898, một khối đầu ra 32 byte duy nhất,
+vì `dkLen == hLen` với SHA-256). Hai phần đệm của HMAC chỉ phụ thuộc vào mật khẩu, nên chúng được
+băm một lần và trạng thái của chúng được dùng lại trong mỗi vòng lặp. Nhờ vậy, việc kiểm tra mật
+khẩu nhanh hơn ít nhất hai lần so với gọi một hàm HMAC trong vòng lặp, với cùng kết quả. Kết quả là
+PBKDF2 chuẩn và do đó tương thích: hash mà WebUI tính bằng **WebCrypto** `deriveBits` của trình
+duyệt giống hệt từng byte với hash mà máy chủ tính, được kiểm chứng đối chiếu với
+`hashlib.pbkdf2_hmac` của Python như một triển khai thứ ba, độc lập.
 
-> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành số
-> không. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên HMAC của libtomcrypt, với bộ bảo
+> **Tóm lại:** Android không cho bạn `crypt()` nào, và PBKDF2 nhúng của Dropbear biên dịch thành không có gì. Xác thực mật khẩu ở đây là một PBKDF2-HMAC-SHA256 từ đầu trên SHA-256 của libtomcrypt, với bộ bảo
 > vệ build crypt() đã bị gỡ. Không OpenSSL/`libcrypto`, không làm rối, không shadow hệ thống.
 
 ---

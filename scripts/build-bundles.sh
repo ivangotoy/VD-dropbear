@@ -102,8 +102,7 @@ fetch "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-$OPENSSH_VER
   || fetch "https://github.com/openssh/openssh-portable/archive/refs/tags/$OPENSSH_TAG.tar.gz" "$WORK/openssh.tar.gz" "$OPENSSH_SHA256" "$OPENSSH_GH_SHA256"
 
 # OpenSSH cross-compile cache seed: functions bionic lacks that configure
-# mis-detects, and the few it reports absent but whose symbol lives in libc.a.
-# See docs/BUILDING.md. (Values apply to every ABI at a given API.)
+# mis-detects. See docs/BUILDING.md. (Values apply to every ABI at a given API.)
 write_openssh_cache() {
   cat > "$1" <<'EOF'
 ac_cv_func_recallocarray=no
@@ -136,9 +135,9 @@ patch_openssh() {
     "$src/openbsd-compat/explicit_bzero.c"
   perl -0pi -e 's/\bxcrypt\.o\b//g; s/\bgetrrsetbyname\.o\b//g' "$src/openbsd-compat/Makefile.in"
   # bionic's getpwuid() leaves pw_gecos == NULL (Android has no GECOS field).
-  # pwcopy() NULL-guards pw_passwd but not pw_gecos, so sftp-server SIGSEGVs at
-  # startup (getpwuid => pwcopy => xstrdup(NULL)); scp survives because its
-  # -t/-f path never calls pwcopy. Guard pw_gecos the same way pw_passwd is.
+  # pwcopy() of an older OpenSSH (10.0p1) does not guard it, and sftp-server crashes at
+  # startup (getpwuid => pwcopy => xstrdup(NULL)). 10.7p1 has the guard itself: this
+  # line changes nothing there, the grep below checks that the guard is in the source.
   perl -0pi -e 's/copy->pw_gecos = xstrdup\(pw->pw_gecos\);/copy->pw_gecos = xstrdup(pw->pw_gecos == NULL ? "" : pw->pw_gecos);/' "$src/misc.c"
   # perl -pi exits 0 when a pattern matches nothing (a reworded upstream line): stop instead of
   # building an sftp-server without the fix

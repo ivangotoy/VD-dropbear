@@ -113,21 +113,23 @@ Můžeš si to ověřit sám:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> jen datová značka, žádné pkcs_5_alg2
 
-# HMAC je naopak plně zkompilován (Dropbear jej používá pro MAC v SSH):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> definuje hmac_memory
+# SHA-256 je naopak plně zkompilován (Dropbear jej používá pro MAC v SSH):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> definuje sha256_process
 ```
 
-**Naše odpověď:** sestavit PBKDF2 sami nad primitivy, které Dropbear *skutečně* kompiluje. `hmac_memory`
-i registrovaný hash `sha256` jsou oba přítomné a linkovatelné, takže patch `0003` implementuje
-PBKDF2-HMAC-SHA256 přímo (RFC 2898, jediný 32bajtový výstupní blok, protože `dkLen == hLen` pro
-SHA-256). `hmac_memory` deklarujeme sami (stejný problém se skrytým prototypem jako výše) a objekt se při
-linkování vytáhne z `libtomcrypt.a`. Výsledkem je standardní PBKDF2, a tedy interoperabilní: hash, který
-WebUI počítá pomocí **WebCrypto** `deriveBits` prohlížeče, je bajt po bajtu identický s tím, co počítá
-server, ověřeno proti `hashlib.pbkdf2_hmac` v Pythonu jako třetí, nezávislé implementaci.
+**Naše odpověď:** sestavit PBKDF2 sami nad primitivem, které Dropbear *skutečně* kompiluje. Jeho
+SHA-256 (`sha256_init`, `sha256_process`, `sha256_done`) je k dispozici a dá se linkovat, takže
+záplata `0003` implementuje PBKDF2-HMAC-SHA256 přímo (RFC 2898, jediný 32bajtový výstupní blok,
+protože `dkLen == hLen` pro SHA-256). Obě výplně HMAC závisí jen na hesle, proto se zahashují jednou
+a jejich stav se použije znovu v každé iteraci. Heslo se tak ověří nejméně dvakrát rychleji než
+voláním funkce HMAC ve smyčce, se stejným výsledkem. Výsledkem je standardní PBKDF2, a tedy
+interoperabilní: hash, který WebUI počítá pomocí **WebCrypto** `deriveBits` prohlížeče, je bajt po
+bajtu identický s tím, co počítá server, ověřeno proti `hashlib.pbkdf2_hmac` v Pythonu jako třetí,
+nezávislé implementaci.
 
-> **Stručně:** Android ti nedá žádné `crypt()` a vestavěné PBKDF2 Dropbearu je zkompilováno do ničeho.
-> Autentizace heslem je tu PBKDF2-HMAC-SHA256 od nuly nad HMAC z libtomcrypt, s odstraněnou kontrolou
+> **Stručně:** Android vám nedá žádné `crypt()` a vestavěné PBKDF2 Dropbearu je zkompilováno do ničeho.
+> Autentizace heslem je tu PBKDF2-HMAC-SHA256 od nuly nad SHA-256 z libtomcrypt, s odstraněnou kontrolou
 > sestavení crypt(). Žádné OpenSSL/`libcrypto`, žádná obfuskace, žádné systémové shadow.
 
 ---

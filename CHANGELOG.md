@@ -30,6 +30,65 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
+## [Unreleased]
+
+### Fork build (Forgejo)
+
+- **Install the next version once as a zip.** The updater never replaces its own files, so the changes to the updater
+  itself (the wait for the network at boot, damaged downloads, failed updates, a flash that waits for its reboot, file
+  permissions) come only with the zip. The rest also comes through the updater.
+- **An update also sets the permissions of files whose content did not change.** Before, a version that corrected only
+  a file's permissions was installed without them.
+- **A cancelled update says how many files it really put in place.** Files that were only downloaded, or had not
+  changed, were counted as applied.
+- **An update that was killed always ends in a message**, also when the check for the reason gets no answer, and one
+  that ends in the moment the page looks is shown as applied, not as an error.
+- **The switch "On reboot" shows what the boot does.** Only `auto_on_reboot=1` starts the updater; with `true` or `yes`
+  written by hand the switch was on and no boot looked for updates.
+  An updater of v1.21 or older, which only a flash replaces, starts with any line that begins with `auto_on_reboot=1`.
+- **The status and the Action button no longer list an address the server is not listening on** as one it listens on.
+  Action names it as missing, also when the server was already running. IPv6 addresses are not checked.
+- **The status no longer says `all-interfaces` when IPv4 and IPv6 are both off**: it names what the server is bound to.
+- **A restart from an SSH session no longer passes that session's variables on to later logins** (`SSH_AUTH_SOCK`,
+  `SSH_ORIGINAL_COMMAND`, `SSH_TTY`, `TERM` and the like). One you set in `EXTRA_ENV` still reaches them.
+- **The server starts at boot on phones where Android never reports the storage as unlocked** (seen on LineageOS and
+  HyperOS). It waited for the first unlock for good, and the WebUI refused to change "Start before first unlock".
+- **Action no longer replaces a server that another start has just brought up.** It waited for that start and then
+  closed the port for a moment for nothing.
+- **An address with `[ ]`, `*` or `?` in `LISTEN_ADDRESSES` is always read as written.** A file with a fitting name in
+  the current folder could take its place.
+- **After a save, a start or a restart the WebUI lists the keys and password accounts of the storage in use.** With
+  `START_IN_BFU` changed by hand it could go on showing those of the other one, and offered to remove them.
+- **A key or password typed while the one before it is still being saved stays in its field.** It was wiped and never
+  added. A number in the Updates panel stays too, when saving the one before it fails.
+- **"Update now" and "Retry" wait for a check that is still running**, instead of ending in "A check is already running".
+- **"Update now" shows its progress again after the message of an earlier update was closed with the x.** Only the end
+  was shown.
+- **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume". One that has
+  just started, or downloads while an earlier one waits for the reboot, is followed too.
+- **`sftp`, `scp` and `rsync` work for the accounts `shell` and `system`.** They worked for root only, as the tools
+  lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
+  and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
+  renews them after an update, and uninstalling removes them. Such a session starts in `/` and uses full paths.
+- **A list opens whole inside the part of the page you see**, also with the keyboard open or the page enlarged. Its
+  last entries could lie under the keyboard or beyond the edge.
+- **Changing the language while the Updates tab is saving or reading its settings keeps what you typed.** The fields
+  could go back to the old values, and a switch whose save had failed could show the wrong state for a while.
+- **A page opened while the boot looks for updates shows no message** when nothing is new or there is no network.
+- **At boot the updater waits for the network in every case.** An update that was already begun, a connection lost in the
+  middle, a network `net_policy` does not allow, a clock not set yet: each ended the search until the next boot. It now
+  tries again within `boot_retry_minutes`, and leaves alone what you started or cancelled meanwhile.
+- **A download that was damaged on the phone is loaded again.** Before, every later update failed because of it.
+- **An update that fails no longer deletes or mixes files.** It could delete a file it had never changed, put back files of an
+  older version after a flash, or leave files of two versions on a full disk with nothing to finish it from. With no room at
+  all it may still be half done until there is some, and then ends by itself.
+- **Between a flash and its reboot the updater waits.** It used to update the module that was about to be replaced, which
+  then ran as a mix of two versions until the reboot. The page says "Awaiting reboot".
+- **A full disk no longer costs an update that waits for the reboot** when a newer version is out by then, and the check
+  counts a download that was damaged on the phone as one to load again.
+- **After a flash the updater starts from what was flashed.** An update from before the reboot, half done or complete, was
+  taken for part of the flashed version: files stayed old or missing, or old ones came back.
+
 ## [v1.22] (2026-12-28)
 
 ### Added
@@ -125,8 +184,6 @@ module (`module.prop`) and on GitHub Releases.
   longer restarts the server because of it.
 - **A full disk during an update no longer leaves a module file cut short**, the start script of the server
   included. A file that cannot be put back stays the new, whole one, and a later run finishes the update.
-- **An update also sets the permissions of files whose content did not change.** Before, a version that corrected only
-  a file's permissions was installed without them.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
 - **Save & restart writes only what you changed on the page.** A setting edited over SSH while the page was open
   got its old value back, so password login could be on again.
@@ -134,53 +191,6 @@ module (`module.prop`) and on GitHub Releases.
   were joined into one.
 - **The WebUI shows an address or a log line with a `%` in it as it is**, also in APatch and KernelSU up to v3.3.2,
   where the status could stay empty.
-- **A cancelled update says how many files it really put in place.** Files that were only downloaded, or had not
-  changed, were counted as applied.
-- **An update that was killed always ends in a message**, also when the check for the reason gets no answer, and one
-  that ends in the moment the page looks is shown as applied, not as an error.
-- **The switch "On reboot" shows what the boot does.** Only `auto_on_reboot=1` starts the updater; with `true` or `yes`
-  written by hand the switch was on and no boot looked for updates.
-  An updater of v1.21 or older, which only a flash replaces, starts with any line that begins with `auto_on_reboot=1`.
-- **The status and the Action button no longer list an address the server is not listening on** as one it listens on.
-  Action names it as missing, also when the server was already running.
-- **The status no longer says `all-interfaces` when IPv4 and IPv6 are both off**: it names what the server is bound to.
-- **A restart from an SSH session no longer passes that session's variables on to later logins** (`SSH_AUTH_SOCK`,
-  `SSH_ORIGINAL_COMMAND`, `SSH_TTY`, `TERM` and the like). One you set in `EXTRA_ENV` still reaches them.
-- **The server starts at boot on phones where Android never reports the storage as unlocked** (seen on LineageOS and
-  HyperOS). It waited for the first unlock for good, and the WebUI refused to change "Start before first unlock".
-- **Action no longer replaces a server that another start has just brought up.** It waited for that start and then
-  closed the port for a moment for nothing.
-- **An address with `[ ]`, `*` or `?` in `LISTEN_ADDRESSES` is always read as written.** A file with a fitting name in
-  the current folder could take its place.
-- **After a save, a start or a restart the WebUI lists the keys and password accounts of the storage in use.** With
-  `START_IN_BFU` changed by hand it could go on showing those of the other one, and offered to remove them.
-- **A key or password typed while the one before it is still being saved stays in its field.** It was wiped and never
-  added. A number in the Updates panel stays too, when saving the one before it fails.
-- **"Update now" shows its progress again after the message of an earlier update was closed with the x.** Only the end
-  was shown.
-- **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume". One that has
-  just started, or downloads while an earlier one waits for the reboot, is followed too.
-- **`sftp`, `scp` and `rsync` work for the accounts `shell` and `system`.** They worked for root only, as the tools
-  lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
-  and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
-  renews them after an update, and uninstalling removes them. Such a session starts in `/` and uses full paths.
-- **A list opens whole inside the part of the page you see**, also with the keyboard open or the page enlarged. Its
-  last entries could lie under the keyboard or beyond the edge.
-- **Changing the language while the Updates tab is saving or reading its settings keeps what you typed.** The fields
-  could go back to the old values, and a switch whose save had failed could show the wrong state for a while.
-- **At boot the updater waits for the network in every case.** An update that was already begun, a connection lost in the
-  middle, a network `net_policy` does not allow, a clock not set yet: each ended the search until the next boot. It now
-  tries again within `boot_retry_minutes`, and leaves alone what you started or cancelled meanwhile.
-- **A download that was damaged on the phone is loaded again.** Before, every later update failed because of it.
-- **An update that fails no longer deletes or mixes files.** It could delete a file it had never changed, put back files of an
-  older version after a flash, or leave files of two versions on a full disk with nothing to finish it from. With no room at
-  all it may still be half done until there is some, and then ends by itself.
-- **Between a flash and its reboot the updater waits.** It used to update the module that was about to be replaced, which
-  then ran as a mix of two versions until the reboot. The page says "Awaiting reboot".
-- **A full disk no longer costs an update that waits for the reboot** when a newer version is out by then, and the check
-  counts a download that was damaged on the phone as one to load again.
-- **After a flash the updater starts from what was flashed.** An update from before the reboot, half done or complete, was
-  taken for part of the flashed version: files stayed old or missing, or old ones came back.
 
 ## [v1.21] (2026-12-22)
 

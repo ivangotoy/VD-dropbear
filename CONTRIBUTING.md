@@ -41,7 +41,7 @@ patches/    the patch set applied on top of upstream Dropbear (the only changes 
 build/      where scripts/build.sh unpacks and builds upstream Dropbear (not committed)
 scripts/    build and maintenance helpers
 tests/      the test suite (sh tests/run.sh)
-tools/      update.json generator and WebUI screenshot harness
+tools/      update.json generator, WebUI screenshots, tests of the WebUI and of the start logic
 screenshots/  the WebUI screenshots
 .github/    upstream's CI workflows, their scripts, and issue/PR templates
 .forgejo/   this fork's release: workflows/, build and release script, vdlu/ (signing tools, curl), vdlu-feed/
@@ -61,8 +61,8 @@ scripts/build.sh            # fetches the tracked upstream, applies patches, bui
 
 The patch set is intentionally minimal and auditable: a neutral/configurable identity string,
 config-driven paths for `authorized_keys` and the password file, the session's home and login shell,
-`/system/bin/sh` accepted as a login shell, an escaped quote in an `authorized_keys` option list, and
-build-time options in `localoptions.h`. Please keep new patches small, documented, and justified in the PR.
+`/system/bin/sh` accepted as a login shell, an escaped quote in an `authorized_keys` option list, the
+bundled tools for accounts other than root, and build-time options in `localoptions.h`. Please keep new patches small, documented, and justified in the PR.
 
 ## Pull requests
 

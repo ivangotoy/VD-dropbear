@@ -112,22 +112,23 @@ Bunu kendiniz görebilirsiniz:
 llvm-nm build/dropbear-*/libtomcrypt/src/misc/pkcs5/pkcs_5_2.o
 # -> yalnızca bir veri işaretçisi, pkcs_5_alg2 yok
 
-# HMAC ise tam derlenmiştir (Dropbear onu SSH MAC'leri için kullanır):
-llvm-nm build/dropbear-*/libtomcrypt/src/mac/hmac/hmac_memory.o
-# -> hmac_memory tanımlar
+# SHA-256 ise tam derlenmiştir (Dropbear onu SSH MAC'leri için kullanır):
+llvm-nm build/dropbear-*/libtomcrypt/src/hashes/sha2/sha256.o
+# -> sha256_process tanımlar
 ```
 
-**Yanıtımız:** PBKDF2'yi Dropbear'ın *gerçekten* derlediği ilkeller üzerine kendimiz inşa etmek.
-`hmac_memory` ve kayıtlı `sha256` özeti ikisi de mevcut ve bağlanabilir, bu yüzden `0003` yaması
-PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898, tek bir 32 baytlık çıktı bloğu, çünkü SHA-256 için
-`dkLen == hLen`). `hmac_memory`'yi kendimiz bildiririz (yukarıdakiyle aynı gizli prototip sorunu) ve
-nesne bağlama anında `libtomcrypt.a`'dan çekilir. Sonuç standart PBKDF2'dir ve dolayısıyla
-birlikte çalışabilirdir: WebUI'nin tarayıcının **WebCrypto** `deriveBits`'iyle hesapladığı özet,
-sunucunun hesapladığıyla bayt bayt aynıdır, üçüncü, bağımsız bir uygulama olarak Python'ın
-`hashlib.pbkdf2_hmac`'ine karşı doğrulanmıştır.
+**Yanıtımız:** PBKDF2'yi Dropbear'ın *gerçekten* derlediği ilkelin üzerine kendimiz kurmak. Onun
+SHA-256'sı (`sha256_init`, `sha256_process`, `sha256_done`) mevcuttur ve bağlanabilir, bu yüzden
+`0003` yaması PBKDF2-HMAC-SHA256'yı doğrudan uygular (RFC 2898, SHA-256 için `dkLen == hLen`
+olduğundan tek bir 32 baytlık çıktı bloğu). İki HMAC dolgusu yalnızca parolaya bağlıdır, bu yüzden
+bir kez özetlenir ve durumları her yinelemede yeniden kullanılır. Böylece bir parola, döngü içinde
+bir HMAC işlevi çağırmaya göre en az iki kat hızlı ve aynı sonuçla denetlenir. Sonuç standart
+PBKDF2'dir ve dolayısıyla birlikte çalışabilirdir: WebUI'nin tarayıcının **WebCrypto**
+`deriveBits`'iyle hesapladığı özet, sunucunun hesapladığıyla bayt bayt aynıdır, üçüncü, bağımsız bir
+uygulama olarak Python'ın `hashlib.pbkdf2_hmac`'ine karşı doğrulanmıştır.
 
 > **Kısacası:** Android size hiçbir `crypt()` vermez ve Dropbear'ın gömülü PBKDF2'si hiçliğe derlenir.
-> Buradaki parola kimlik doğrulaması, crypt() derleme koruması kaldırılmış olarak libtomcrypt'in HMAC'i
+> Buradaki parola kimlik doğrulaması, crypt() derleme koruması kaldırılmış olarak libtomcrypt'in SHA-256'sı
 > üzerine sıfırdan bir PBKDF2-HMAC-SHA256'dır. OpenSSL/`libcrypto` yok, gizleme yok, sistem shadow'u yok.
 
 ---

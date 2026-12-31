@@ -71,7 +71,7 @@ scripts/
   repack-baseline.sh        re-pack and sign vdlu/baseline.json (upstream's release)
 docs/                       documentation (this folder) + per-language subdirs
 .github/workflows/         ci.yml (lint+preflight), release.yml (manual dispatch -> tag + publish),
-                           reproducible-binaries.yml, wiki-sync.yml
+                           reproducible-binaries.yml, refresh-release-notes.yml, wiki-sync.yml
 .github/scripts/            helpers for CI and releases: checks (provenance, zip, translations, workflow, feed),
                             version bump, .sha256 companions, doc navigation, wiki
 .github/ISSUE_TEMPLATE/, PULL_REQUEST_TEMPLATE.md
@@ -98,9 +98,11 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
   config                    the live configuration you (or the WebUI) edit
   config.good               the last configuration that started
+  config.failed             your own settings, set aside while a start goes back to config.good
   bin/                      copies of the bundled scp, rsync, sftp-server for this ABI (checked at each start; links
                             when there is no room for copies)
   state/daemon.log          the daemon log
+  state/boot-retry          there while a failed start at boot is retried in the background
   state/start.lock          held while a start, stop, save or key/account change runs (pid and boot id of the holder)
   state/vddropbear.pid      pid of the listening daemon (sessions are its children), written by Dropbear (-P)
   state/extra_env           single-line EXTRA_ENV pairs a start exported (a dropped one is unset at the next start)
