@@ -75,8 +75,9 @@ async function api(verb, ...args) {
   const cmd = "sh " + SH + " " + verb + args.map(a => " " + shq(a)).join("");
   return apiErr(await exec(cmd));
 }
+// (echo is part of every shell; printf is a program on Android, and others can read the arguments of a program)
 async function apiIn(verb, b64, arg) {
-  const cmd = "printf %s '" + b64 + "' | sh " + SH + " " + verb + (arg ? " " + shq(arg) : "");
+  const cmd = "echo '" + b64 + "' | sh " + SH + " " + verb + (arg ? " " + shq(arg) : "");
   return apiErr(await exec(cmd));
 }
 
@@ -84,12 +85,13 @@ async function apiIn(verb, b64, arg) {
 // mistake it for data. The reasons a user can act on are translated.
 const ERR_KEYS = { "disabled": "err_disabled", "start failed": "err_start", "bad port": "err_port",
   "previous settings restored": "err_restored", "not a public key": "keys_invalid",
-  "bad PORT": "err_port", "bad LOGIN_SHELL": "err_shell", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
+  "bad PORT": "err_port", "bad LOGIN_SHELL": "err_shell", "bad LISTEN_ADDRESSES": "set_LISTEN_ADDRESSES_help", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
   "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move", "config unreadable": "err_config",
   "bad MAX_AUTH_TRIES": "err_tries", "bad IDLE_TIMEOUT": "err_number", "bad KEEPALIVE": "err_number", "bad RECEIVE_WINDOW": "err_number" };
 function ok(out){
   const s=out.trim(); if(!s.startsWith("err")) return out;
-  const r=s.replace(/^err:\s*/,""), k=ERR_KEYS[r]; throw new Error(k?t(k,{name:t("set_"+r.slice(4))}):s);   // name: the setting of a "bad <KEY>"
+  const r=s.replace(/^err:\s*/,""), k=ERR_KEYS[r], name=t("set_"+r.slice(4));   // name: the setting of a "bad <KEY>"
+  throw new Error(k?(k.endsWith("_help")?name+": ":"")+t(k,{name}):s);   // the help of a setting does not name it
 }
 
 /* ---- helpers ---- */
@@ -101,6 +103,17 @@ let _toastTimer;
 // An error stays as long as a confirmation stays armed, and a long message long enough to be read.
 function toastMs(msg, err){ return Math.min(9000, Math.max(err?6000:2200, 1200+String(msg).length*45)); }
 function toast(msg, err){ const el=$("#toast"); el.textContent=msg; el.className="toast show"+(err?" err":""); clearTimeout(_toastTimer); _toastTimer=setTimeout(()=>el.className="toast",toastMs(msg,err)); }
+// A link that leaves the page opens in the phone's browser: the site would load in this WebView, where every page has the
+// manager's root shell (ksu). Enter on a link is a click too, the middle button an auxclick; button 2 is the long press menu.
+function leave(e){
+  const a=e.target.closest&&e.target.closest("a[href]");
+  if(!a || e.button===2 || !/^(https?|mailto):/.test(a.href) || a.href.split("#")[0]===location.href.split("#")[0]) return;
+  e.preventDefault();
+  const failed=()=>toast(a.href+": "+t("status_unavailable"),true);
+  // am of Android 14 ends with 0 when nothing opens and prints "Error:"; a "Warning:" is no failure
+  exec("am start -a android.intent.action.VIEW -d "+shq(a.href)).then(r=>{ if(r.errno || /^Error/m.test(r.stdout+"\n"+r.stderr)) failed(); },failed);
+}
+["click","auxclick"].forEach(n=>document.addEventListener(n,leave,true));
 function esc(s){ return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function hex(u8){ return Array.from(u8).map(b=>b.toString(16).padStart(2,"0")).join(""); }
 
@@ -267,7 +280,8 @@ function confirmLockout(id,cfg,keys,pw){
 }
 async function delKey(idx,b64){
   if(!confirmLockout("key"+idx+b64,CFG,(LAST_KEYS||[]).slice(1),LAST_PW)) return;
-  try{ ok(await api("del-key",idx,b64)); toast(t("toast_key_removed")); }
+  // the line goes in as in apiIn(): not as an argument
+  try{ ok(apiErr(await exec("echo "+shq(b64)+" | sh "+SH+" del-key "+shq(idx)+" -"))); toast(t("toast_key_removed")); }
   finally{ await loadKeys(); }
 }
 // An OpenSSH public key is "<type> <base64>": the blob is a chain of length-prefixed fields that

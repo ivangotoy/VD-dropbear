@@ -41,6 +41,26 @@
 # Root managers run module scripts with umask 0, which would leave everything writable by all.
 umask 022
 
+# The sh of Android has no printf of its own: it starts a program, whose arguments (a hash, a key line, an EXTRA_ENV
+# value) adb shell can read in the process list. So there its own print writes what a format of plain text, %s, \n, \r
+# and \t asks for; any other format, which only numbers and key types use, still goes to the program.
+case "${KSH_VERSION:-}" in *MIRBSD*)
+printf() {
+    case "$1" in *%[!s]*|*%|*\\[!nrt]*|*\\) command printf "$@"; return ;; esac
+    local _pf="$1" _pr; shift
+    while :; do
+        _pr="$_pf"
+        while :; do
+            case "$_pr" in *%s*) ;; *) break ;; esac
+            print -n -- "${_pr%%%s*}" && print -nr -- "${1-}" || return 1
+            _pr="${_pr#*%s}"; [ "$#" = 0 ] || shift
+        done
+        print -n -- "$_pr" || return 1
+        [ "$#" -gt 0 ] && [ "$_pr" != "$_pf" ] || return 0
+    done
+} ;;
+esac
+
 VDDB_NAME="vddropbear"
 VDDB_PROC="vddropbear"          # process name (comm) of the daemon (status/stop match this exactly)
 
@@ -163,6 +183,8 @@ vddb_load_config() {
     vddb_uint "$KEEPALIVE" || { KEEPALIVE=0; vddb_cfg_bad KEEPALIVE 0; }
     case "$HOSTKEY_TYPE" in ed25519|ecdsa) ;; *) HOSTKEY_TYPE=ed25519; vddb_cfg_bad HOSTKEY_TYPE ed25519 ;; esac
     case "$RECEIVE_WINDOW" in *[!0-9]*) RECEIVE_WINDOW=; vddb_cfg_bad RECEIVE_WINDOW ;; esac
+    # an entry without an address would open every interface: it is left out
+    _la="$(vddb_addresses)" || { LISTEN_ADDRESSES="$_la"; vddb_cfg_bad LISTEN_ADDRESSES; }
     # the server sends IDENT_STRING only when it passes patch 0001's rule, else its neutral SSH-2.0-ssh;
     # the value is kept as written (the WebUI shows it), only the fallback is logged
     [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || vddb_cfg_bad IDENT_STRING SSH-2.0-ssh
@@ -173,12 +195,22 @@ vddb_ident_ok() {
     case "${1#SSH-2.0-}" in *[-\ ]*) return 1 ;; esac
     [ "$(printf '%s' "$1" | wc -c)" -lt 64 ]
 }
+# The entries of LISTEN_ADDRESSES that name an address, comma-separated. Returns 1 when one does not (":2200", "[]",
+# "[]:2200", or what a blank before the colon leaves): Dropbear takes an empty address as all interfaces.
+vddb_addresses() (
+    set -f; _l="" _r=0
+    for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
+        case "$_b" in \[\]*|:|:[!:]*) _r=1 ;; *) _l="${_l:+$_l,}$_b" ;; esac
+    done
+    echo "$_l"; return "$_r"
+)
 vddb_cfg_bad() { VDDB_CFG_BAD="$VDDB_CFG_BAD $1=${2:-}"; }
 # one daemon.log line per config value vddb_load_config replaced: the key and the value used, never the
 # hand-edited value (a sourced value can span lines)
 vddb_log_cfg_bad() {
     for _cb in $VDDB_CFG_BAD; do
         _cv="${_cb#*=}"
+        case "$_cb" in LISTEN_ADDRESSES=*) vddb_log "config: LISTEN_ADDRESSES has an entry without an address, skipped"; continue ;; esac
         vddb_log "config: ${_cb%%=*} is not valid, using ${_cv:-the server default}"
     done
 }
@@ -949,7 +981,14 @@ vddb_boot_start() {
 }
 
 # Put a config in place, carrying the secrets along when it selects the other store.
+# A config the shell cannot read does not say which store that is: the DE store when only that one holds keys or
+# passwords, or they would stay readable before the unlock, or be set aside. The CE store shows that once it is open.
+_vddb_has_lists() { [ -s "$1/authorized_keys" ] || [ -s "$1/passwd" ]; }
 vddb_install_config() { # new-file
+    if [ "$VDDB_CONFIG_BAD" = 1 ] && _vddb_has_lists "$VDDB_DE_SECRET"; then
+        vddb_ce_ready || return 2
+        _vddb_has_lists "$VDDB_CE_SECRET" || START_IN_BFU=1
+    fi
     _from="$(vddb_secret_dir)"
     START_IN_BFU="$(vddb_defaults; vddb_read_config "$1" >/dev/null 2>&1; echo "$START_IN_BFU")"
     _to="$(vddb_secret_dir)"

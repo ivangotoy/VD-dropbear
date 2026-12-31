@@ -40,7 +40,8 @@
 #   list-keys              -> idx<TAB>base64(authorized_keys line)
 #   add-key      < b64     -> append one public key
 #   del-key <idx> [b64]    -> remove the key at that 1-based index; with b64 (the line as list-keys
-#                             gave it) only while that line still reads so (the page always sends it)
+#                             gave it) only while that line still reads so. "-": b64 comes on stdin (the page
+#                             always sends it so: arguments can be read by others)
 #   list-pw                -> base64(username) lines
 #   set-pw  <user> < b64   -> upsert "<user>:<pbkdf2 spec>" (spec made by the WebUI)
 #   del-pw  <user>         -> remove that account's line
@@ -126,6 +127,8 @@ _refusal() {
     # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
     # refused here, also when only one of the two is changed; empty = the neutral SSH-2.0-ssh
     { _kept HIDE_IDENT && _kept IDENT_STRING; } || [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || { echo "bad IDENT_STRING"; return; }
+    # an entry without an address would open every interface
+    _kept LISTEN_ADDRESSES || vddb_addresses >/dev/null || { echo "bad LISTEN_ADDRESSES"; return; }
     # a login shell no session could run is refused here (empty = the account's own shell)
     _kept LOGIN_SHELL || ! vddb_shell_unusable "$LOGIN_SHELL" || echo "bad LOGIN_SHELL"
 }
@@ -335,7 +338,7 @@ case "$1" in
     # the line the page listed (base64): the file may have changed since list-keys numbered it (a hand
     # edit, or a second Remove before the list was read again), so line N goes only while it still reads so
     _chk= _want=
-    if [ $# -ge 3 ]; then _chk=1; _want="$(printf '%s' "$3" | unb64)"; fi
+    if [ $# -ge 3 ]; then _chk=1; _want="$(if [ "$3" = - ]; then unb64; else printf '%s' "$3" | unb64; fi)"; fi
     _lock
     _f="$(vddb_secret_dir)/authorized_keys"
     [ -f "$_f" ] || die "no keys"
