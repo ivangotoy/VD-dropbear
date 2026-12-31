@@ -8365,6 +8365,539 @@ t_release_delete_list_kept() {
     forge_out next "$RVC" || return 1
     expect_eq "$(fdelete)" '"common/gone.txt","common/long-gone.txt","extras/a","extras/b/c","webroot/guide/old.html","webroot/guide/older.html"'
 }
+# --- cases: the updater's part of the page with the real engine behind it (F24, F32, F34) ----------------------
+# upd_setup: version 1 is installed and its last run ended in DONE; the feed has version 2 (a.txt and module.prop change,
+# common/b.sh and gone.txt stay, new1.txt and new2.txt are new) behind https. Stand-ins: `ip` (Wi-Fi) and `curl`, which
+# gives the feed's files and records each request in $W/curl.log. While $W/hold-manifest or $W/hold-blobs is there, that
+# download goes on as on a dead slow line (a name in hold-blobs: only the file with that sha256); --max-time ends it with 28
+# as in curl. While $W/kill-check is there, whoever asks for the manifest is killed, and the shell that started it too.
+upd_setup() {
+    vdlu_setup
+    vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -); vfeed "$W/v1" "$W/feed" 1
+    veng run >/dev/null 2>&1; grep -q '"target":1,.*"state":"DONE"' "$VD/journal.json" || { fail "setup: version 1 not DONE"; return 1; }
+    sed -i 's|"updated":"[^"]*"|"updated":"2026-01-01T00:00:00Z"|' "$VD/journal.json"    # that run was long ago
+    rm -rf "$W/feed"; vdlu_tree "$W/v2" 2; echo n1 > "$W/v2/new1.txt"; echo n2 > "$W/v2/new2.txt"; vfeed "$W/v2" "$W/feed" 2
+    sed -i 's|^source=.*|source=https://feed.example.com/f|' "$VD/config"
+    printf '#!/bin/sh\necho "1.1.1.1 via 192.0.2.1 dev wlan0 src 192.0.2.5"\n' > "$STUB/ip"
+    cat > "$STUB/curl" <<EOF
+#!/bin/sh
+m=0; while [ \$# -gt 1 ]; do case "\$1" in -o) o=\$2; shift ;; --max-time) m=\$2; shift ;; esac; shift; done
+echo "\$1" >> "$W/curl.log"; i=0
+case "\$1" in
+*/manifest.json)
+    if [ -e "$W/kill-check" ]; then
+        p=\$(cat "$VD/lock.d/pid"); s=\$(cat "/proc/\$p/stat"); s=\${s##*) }; set -- \$s
+        tr '\\0' ' ' < "/proc/\$2/cmdline" | grep -qF "$W" && kill -9 "\$2"
+        kill -9 "\$p"; exit 1
+    fi
+    while [ -e "$W/hold-manifest" ]; do sleep 0.05; i=\$((i + 1)); [ "\$m" = 0 ] || [ \$i -lt \$((m * 20)) ] || exit 28; done ;;
+*)  while [ -e "$W/hold-blobs" ]; do case "\$1" in *"\$(cat "$W/hold-blobs" 2>/dev/null)"*) sleep 0.05 ;; *) break ;; esac; done ;;
+esac
+cp "$W/feed/\${1#https://feed.example.com/f/}" "\$o" 2>/dev/null || exit 22
+EOF
+    chmod 755 "$STUB/ip" "$STUB/curl"
+}
+# upd_at <journal state> <n> <command>: the command runs once, right after the engine wrote that state for the nth time; the
+# engine waits for its end. It makes $W/reached when the case may go on
+upd_at() {
+    cat > "$STUB/mv" <<EOF
+#!/bin/sh
+"$(PATH=${PATH#"$STUB:"}; command -v mv)" "\$@" || exit 1
+for d; do :; done
+[ "\$d" = "$VD/journal.json" ] && [ ! -e "$W/reached" ] && grep -q '"state":"$1"' "\$d" || exit 0
+echo x >> "$W/writes"; [ "\$(wc -l < "$W/writes")" -ge $2 ] || exit 0
+$3
+exit 0
+EOF
+    chmod 755 "$STUB/mv"
+}
+# upd_die_at <journal state> <n>: there the engine is killed (signal 9): its lock and its journal stay
+upd_die_at() { upd_at "$1" "$2" "p=\$(cat '$VD/lock.d/pid'); kill -9 \$p; : > '$W/reached'"; }
+# upd_each <function> <name...>: the function once for each name, all at the same time, each in a folder of its own
+upd_each() {
+    _f=$1 _top=$W; shift; mkdir "$_top/each"
+    for _k; do
+        ( W=$_top/each/$_k STUB=$_top/each/$_k/stub; mkdir -p "$STUB"; PATH=$STUB:$PATH; export PATH
+          "$_f" "$_k" > "$W/said" 2>&1 || : > "$W/bad" ) &
+    done
+    wait; _r=0
+    for _k; do [ ! -e "$_top/each/$_k/bad" ] || { echo "    $_k:"; cat "$_top/each/$_k/said"; _r=1; }; done
+    return $_r
+}
+# upd_page [ms between two polls] < case.js: the real vdlu.js on a small page, every command it issues in a real shell
+# against the installed engine in $MD and $VD; prints what the case said
+upd_page() {
+    cat > "$W/page.js" <<'JS'
+var cp = require('child_process'), fs = require('fs');
+function plain(s) { return String(s).replace(/<[^>]*>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
+function el(tag) {
+  var cls = new Set(), on = {}, own = '';
+  var e = { tagName: String(tag || 'div').toUpperCase(), attrs: {}, children: [], parentNode: null, style: {}, hidden: false, value: '',
+    classList: { add: function () { for (var c of arguments) cls.add(c); }, remove: function () { for (var c of arguments) cls.delete(c); },
+      contains: function (c) { return cls.has(c); }, toggle: function (c, y) { (y === undefined ? !cls.has(c) : y) ? cls.add(c) : cls.delete(c); } },
+    addEventListener: function (t, f) { (on[t] = on[t] || []).push(f); }, fire: function (t) { (on[t] || []).forEach(function (f) { f({ preventDefault: function () {} }); }); },
+    setAttribute: function (k, v) { e.attrs[k] = String(v); }, removeAttribute: function (k) { delete e.attrs[k]; }, getAttribute: function (k) { return k in e.attrs ? e.attrs[k] : null; },
+    appendChild: function (c) { c.parentNode = e; e.children.push(c); return c; }, removeChild: function (c) { e.children.splice(e.children.indexOf(c), 1); },
+    insertBefore: function (c, b) { c.parentNode = e; var i = e.children.indexOf(b); e.children.splice(i < 0 ? e.children.length : i, 0, c); return c; },
+    get firstChild() { return e.children[0] || null; }, get options() { return e.querySelectorAll('option'); },
+    all: function () { return e.children.reduce(function (a, c) { return a.concat(c, c.all()); }, []); },
+    querySelectorAll: function (q) { return e.all().filter(function (x) { return q.split(',').some(function (s) { return fits(x, s.trim()); }); }); },
+    querySelector: function (q) { return e.querySelectorAll(q)[0] || null; },
+    get text() { return e.hidden || e.tagName === 'BUTTON' ? '' : e.children.reduce(function (a, c) { return a + c.text; }, own); } };
+  Object.defineProperty(e, 'className', { get: function () { return Array.from(cls).join(' '); }, set: function (v) { cls.clear(); String(v).split(/\s+/).forEach(function (c) { if (c) cls.add(c); }); } });
+  Object.defineProperty(e, 'textContent', { get: function () { return own; }, set: function (v) { own = String(v); e.children = []; } });
+  Object.defineProperty(e, 'innerHTML', { get: function () { return own; }, set: function (v) { own = ''; e.children = []; parse(e, String(v)); } });
+  return e;
+}
+function parse(root, html) {
+  var at = root, re = /<(\/?)([a-z]\w*)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>|([^<]+)/gi, m;
+  while ((m = re.exec(html))) {
+    if (m[4]) { var s = el('#text'); s.textContent = plain(m[4]); at.appendChild(s); continue; }
+    if (m[1]) { if (at !== root) at = at.parentNode; continue; }
+    var c = el(m[2]); m[3].replace(/([\w-]+)(?:="([^"]*)")?/g, function (_, k, v) { v = plain(v || ''); c.attrs[k] = v;
+      if (k === 'class') c.className = v; else if (k === 'hidden') c.hidden = true; else if (k === 'value' || k === 'id') c[k] = v; });
+    at.appendChild(c); if (!/^(input|br|img)$/i.test(m[2])) at = c;
+  }
+}
+function fits(x, sel) {
+  var ps = sel.split(/\s+/), last = ps.pop();
+  var ok = (last.match(/:not\([^)]*\)|\[[^\]]*\]|[.#]?[\w-]+/g) || []).every(function (p) {
+    if (/^:not/.test(p)) return !fits(x, p.slice(5, -1));
+    var a = /^\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]$/.exec(p); if (a) return a[2] === undefined ? a[1] in x.attrs : x.attrs[a[1]] === a[2];
+    return p[0] === '.' ? x.classList.contains(p.slice(1)) : p[0] === '#' ? x.id === p.slice(1) : x.tagName === p.toUpperCase(); });
+  if (!ok || !ps.length) return ok;
+  for (var u = x.parentNode; u; u = u.parentNode) if (fits(u, ps.join(' '))) return true;
+  return false;
+}
+var body = el('body');
+globalThis.window = globalThis;
+globalThis.document = { createElement: el, body: body, documentElement: { lang: 'en' }, getElementById: function (i) { return body.all().filter(function (x) { return x.id === i; })[0] || null; } };
+(0, eval)(fs.readFileSync(process.env.PAGE, 'utf8'));
+// ASK: a case answers a command in the shell's place. POLLS: how often the page read the journal since it started the run
+var MD = process.env.MD, VD = process.env.VD, W = process.env.W, POLL = Number(process.env.POLL), ASK = null, POLLS = 0, OUT = [];
+function shell(cmd) { return new Promise(function (ok, no) { cp.execFile('sh', ['-c', cmd], function (e, out, err) { e ? no(err || 'rc=' + e.code) : ok(out); }); }); }
+// the polls here are up to 50 times as fast as on a phone, the engine is not: a start answers when the engine has its lock
+function start(cmd) { var p = lockPid(), j = rd(VD + '/journal.json');
+  return shell(cmd).then(function (o) { return until(function () { return (lockPid() && lockPid() !== p) || rd(VD + '/journal.json') !== j; }, 5000).then(function () { return o; }); }); }
+function exec(cmd) { if (/journal\.json/.test(cmd)) POLLS++; return (ASK && ASK(cmd)) || (/update\.sh' (run|resume) /.test(cmd) ? start(cmd) : shell(cmd)); }
+function lockPid() { return rd(VD + '/lock.d/pid').trim(); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+var now = Date.now;                       // the real clock: a case may stop the one of the page
+async function until(f, ms) { for (var e = now() + (ms || 20000); now() < e; await wait(5)) if (f()) return true; return false; }
+function shown() { var t = document.getElementById('vdlu-toast'); return t && !t.hidden ? t : null; }
+function line() { var t = shown(); return t ? t.text.replace(/\s+/g, ' ').replace(/^.*?VD Dropbear( → v\d+)?/, '').trim() : ''; }   // the message without its title
+function button(re) { var t = shown(); return (t && t.querySelectorAll('button').filter(function (b) { return re.test(b.textContent); })[0]) || null; }
+function press(re) { var b = button(re); if (b) b.fire('click'); return !!b; }
+function there(f) { return fs.existsSync(f); }
+function rd(f) { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } }
+function journal() { try { return JSON.parse(rd(VD + '/journal.json')); } catch (e) { return {}; } }
+function hold(what, only) { fs.writeFileSync(W + '/hold-' + what, only || ''); }
+function go(what) { fs.rmSync(W + '/hold-' + what, { force: true }); }
+function sha(f) { return JSON.parse(rd(W + '/feed/manifest.json')).files.filter(function (x) { return x.path === f; })[0].sha256; }
+function inPlace(f) { return rd(MD + '/' + f) === rd(W + '/v2/' + f) && rd(W + '/v1/' + f) !== rd(W + '/v2/' + f); }   // the update has put this file in place
+function sw(p, k) { return p.querySelector('[data-cfg=' + k + ']'); }
+function state(s) { var c = s.classList.contains('on'), a = s.getAttribute('aria-checked') === 'true'; return c === a ? (c ? 'on' : 'off') : 'on and off'; }
+function say(s) { OUT.push(s); }
+function end() { process.stdout.write(OUT.concat('').join('\n'), function () { process.exit(0); }); }
+function bye(s) { say(s); end(); }
+process.on('unhandledRejection', function (e) { bye('script error: ' + (e && e.stack || e)); });
+process.on('uncaughtException', function (e) { bye('script error: ' + (e && e.stack || e)); });
+setTimeout(function () { bye('no end, the page shows: ' + line()); }, 45000).unref();
+VDLU.init({ moduleDir: MD, vdluDir: VD, modid: 'vddropbear', module: 'VD Dropbear', pollMs: POLL, exec: exec, toast: function () {} });
+JS
+    cat >> "$W/page.js"
+    PAGE=$REPO/module/webroot/vdlu.js MD=$MD VD=$VD W=$W POLL=${1:-20} node "$W/page.js" 2>&1
+}
+
+# F24: Cancel while files are being downloaded: nothing of the update is in place, so 0 of 6 are applied
+t_vdlu_page_cancel_in_download() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  hold('blobs', sha('new1.txt')); VDLU.startUpdate(); await until(function () { return /new1/.test(line()); });
+  press(/^Cancel$/); await until(function () { return /^Cancelling/.test(line()); }); go('blobs');
+  await until(function () { return /^Cancelled/.test(line()); });
+  say(Object.keys({ 'a.txt': 1, 'module.prop': 1, 'new1.txt': 1, 'new2.txt': 1 }).filter(inPlace).length + ' in place'); bye((/^Cancelled\D*(\d+\/\d+)/.exec(line()) || [0, line()])[1]);
+})();
+JS
+)" "0 in place
+0/6"
+}
+# F24: Cancel while files are being put in place: only those that are there count, not the one that waits for the reboot
+# (staged), the unchanged ones and the downloaded ones
+t_vdlu_page_cancel_in_apply() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    mkdir -p "$W/v2/app/zygisk"; echo so > "$W/v2/app/zygisk/x.so"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+    : > "$W/hold-apply"; upd_at APPLYING 4 ": > '$W/reached'; while [ -e '$W/hold-apply' ]; do sleep 0.05; done"    # nothing, a.txt, x.so, module.prop
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  VDLU.startUpdate(); await until(function () { return there(W + '/reached') && /^Applying.*module/.test(line()); });
+  press(/^Cancel$/); await until(function () { return there(VD + '/cancel'); }); go('apply');
+  await until(function () { return /^Cancelled/.test(line()); });
+  say(['a.txt', 'app/zygisk/x.so', 'module.prop', 'new1.txt', 'new2.txt'].filter(inPlace).join(' ')); say(there(VD + '/staged/app/zygisk/x.so.vdlu-new') ? 'one waits' : 'none waits');
+  bye((/^Cancelled\D*(\d+\/\d+)/.exec(line()) || [0, line()])[1]);
+})();
+JS
+)" "a.txt module.prop
+one waits
+2/7"
+}
+# F24: a cancelled journal without its list of files, or with one that cannot be read: how many are in place is not known, so
+# no number is given for it; the message and "Resume" are there all the same
+upd_no_items() {
+    upd_setup || return 1
+    case $1 in missing) _i=undefined ;; null) _i=null ;; text) _i='"x"' ;; object) _i='{}' ;; entries) _i='[null,5,{}]' ;; esac
+    expect_eq "$({ echo "var ITEMS = $_i, LAX = $([ $1 = entries ] && echo true || echo false);"; cat <<'JS'
+(async function () {
+  hold('blobs', sha('new1.txt')); VDLU.startUpdate(); await until(function () { return /new1/.test(line()); });
+  ASK = function (cmd) { return /journal\.json/.test(cmd) && shell(cmd).then(function (o) {
+    try { var j = JSON.parse(o); } catch (e) { return o; }
+    j.items = ITEMS; return j.cancelled ? JSON.stringify(j) : o; }); };
+  press(/^Cancel$/); await until(function () { return there(VD + '/cancel'); }); go('blobs');
+  await until(function () { return /^Cancelled/.test(line()); }, 5000);
+  bye(/^Cancelled/.test(line()) && button(/^Resume$/) && (LAX || !/\d\s*\//.test(line())) ? 'good' : line());
+})();
+JS
+    } | upd_page)" good
+}
+t_vdlu_page_cancel_without_items() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_no_items missing null text object entries
+}
+# F24, stays: the numbers and the bar while it runs count what is downloaded or unchanged, "?" until the total is known
+t_vdlu_page_progress_numbers() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  function show() { say(line() + ' ' + shown().querySelector('.vdlu-bar i').style.width); }
+  hold('manifest'); hold('blobs', sha('a.txt')); VDLU.startUpdate();
+  await until(function () { return /^Analyzing/.test(line()); }); show(); go('manifest');
+  await until(function () { return /a\.txt/.test(line()); }); show(); hold('blobs', sha('new1.txt'));
+  await until(function () { return /new1/.test(line()); }); show(); go('blobs');
+  await until(function () { return button(/^OK$/i); }); bye(line());
+})();
+JS
+)" "Analyzing 0/? 0%
+Downloading 2/6 · a.txt 33%
+Downloading 4/6 · new1.txt · 32 B 67%
+v2 applied · all verified"
+}
+# F24, stays: Resume after a cancel goes on where it was, on the same page and on one opened later: nothing is downloaded twice
+upd_resume() {
+    upd_setup || return 1
+    _js='(async function () {
+      hold("blobs", sha("new1.txt")); VDLU.startUpdate(); await until(function () { return /new1/.test(line()); });
+      press(/^Cancel$/); await until(function () { return there(VD + "/cancel"); }); go("blobs");
+      await until(function () { return /^Cancelled/.test(line()); });'
+    _go='press(/^Resume$/); await until(function () { return button(/^OK$/i); }); bye(line() + (inPlace("a.txt") && inPlace("new2.txt") ? "" : ", files missing")); })();'
+    if [ "$1" = same ]; then out=$(echo "$_js $_go" | upd_page)
+    else
+        echo "$_js end(); })();" | upd_page || return 1
+        out=$(echo "(async function () { await VDLU.onWebUIOpen(); $_go" | upd_page)
+    fi
+    expect_eq "$out" "v2 applied · all verified" || return 1
+    expect_eq "$(grep -c /blobs/ "$W/curl.log") $(grep /blobs/ "$W/curl.log" | sort | uniq -d)" "4 "
+}
+t_vdlu_page_resume_after_cancel() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_resume same later
+}
+
+# F32: the updater is killed while it compares, and the check that is to say what is true now hangs on a dead line: after 100
+# polls the page has long said that the run failed and offers to go on. Closed by the user, that message stays closed when
+# the check answers after all.
+t_vdlu_page_killed_check_hangs() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_die_at DIFFING 1
+    expect_eq "$(upd_page 100 <<'JS'
+(async function () {
+  hold('manifest'); VDLU.startUpdate(); await until(function () { return there(W + '/reached'); });
+  if (!await until(function () { return button(/^(Resume|Retry)$/); }, 12000)) return bye('after 100 polls: ' + line());
+  say(/^(Error|Offline|No response)/.test(line()) ? 'an error' : line());
+  await until(function () { return there(W + '/curl.log'); }, 10000);
+  press(/^Close$/); go('manifest'); await until(function () { return !there(VD + '/lock.d'); }); await wait(1500);
+  bye(line() || 'closed');
+})();
+JS
+)" "an error
+closed"
+}
+# F32: the same, and the check is killed as well (the phone is short of memory): it never answers. Going on from there works
+t_vdlu_page_killed_check_killed() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_die_at DIFFING 1; : > "$W/kill-check"
+    expect_eq "$(upd_page 100 <<'JS'
+(async function () {
+  VDLU.startUpdate(); await until(function () { return there(W + '/reached'); });
+  if (!await until(function () { return button(/^(Resume|Retry)$/); }, 12000)) return bye('after 100 polls: ' + line());
+  await until(function () { return /manifest/.test(rd(W + '/curl.log')); }, 3000); await wait(300);
+  fs.unlinkSync(W + '/kill-check'); press(/^(Resume|Retry)$/); await until(function () { return button(/^OK$/i); }); bye(line());
+})();
+JS
+)" "v2 applied · all verified"
+}
+# F32: a long wait, and the update ends properly in the moment in which the page asks whether it is still alive: it is
+# shown as applied, not as an error and not as "nothing new"
+upd_ended() {
+    upd_setup || return 1
+    expect_eq "$({ echo "var WHAT = '$1';"; cat <<'JS'
+(async function () {
+  hold(WHAT); VDLU.startUpdate(); await until(function () { return (WHAT === 'blobs' ? /^Downloading/ : /^Analyzing/).test(line()); });
+  var met = false;
+  ASK = function (cmd) { if (met || !/lock\.d/.test(cmd)) return null;
+    var t = now(); met = true; Date.now = function () { return t; }; go(WHAT);      // for the page it is one moment
+    return until(function () { return journal().state === 'DONE' && !there(VD + '/lock.d'); }).then(function () { setTimeout(function () { Date.now = now; }, 500); return shell(cmd); }); };
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line());
+})();
+JS
+    } | upd_page)" "v2 applied · all verified"
+}
+t_vdlu_page_ended_same_moment() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_ended blobs manifest
+}
+# F32, stays: killed in any state its journal can have, with the lock left behind, also after "Cancel": an error with "Resume"
+# after about 20 polls, not much earlier (while comparing: what a new check says, after about 5), and going on finishes the update
+upd_killed() {
+    upd_setup || return 1
+    case $1 in FETCHING|APPLYING) upd_die_at "$1" 3 ;; cancel) upd_die_at FETCHING 2 ;; *) upd_die_at "$1" 1 ;; esac
+    expect_eq "$({ echo "var AT = '$1', MIN = $([ $1 = DIFFING ] && echo 0 || echo 12), MAX = $([ $1 = DIFFING ] && echo 30 || echo 60);"; cat <<'JS'
+(async function () {
+  VDLU.startUpdate(); await until(function () { return there(W + '/reached'); }); var n = POLLS;
+  if (AT === 'cancel') press(/^Cancel$/);
+  await until(function () { return button(/^(Resume|Retry)$/); }); n = POLLS - n;
+  say(line().split(' ')[0] + ' ' + (button(/^Resume$/) || AT === 'DIFFING' ? 'to go on' : 'no Resume') + (n < MIN || n > MAX ? ' after ' + n + ' polls' : ''));
+  if (AT === 'DIFFING') await until(function () { return there(W + '/curl.log') && !there(VD + '/lock.d'); }, 10000);    // the new check has ended
+  press(/^(Resume|Retry)$/); await until(function () { return button(/^OK$/i); }); bye(line());
+})();
+JS
+    } | upd_page)" "Error to go on
+v2 applied · all verified"
+}
+t_vdlu_page_killed_any_state() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_killed DIFFING PLANNED FETCHING FETCHED APPLYING APPLIED_LIVE cancel
+}
+# F32, stays: a run that works is never called dead: one long file, a long comparison, a lock without its pid yet, a phone on
+# which every command is slow, a question for the lock that fails. It ends as applied
+upd_slow() {
+    upd_setup || return 1
+    expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  var what = AT === 'comparing' ? 'manifest' : 'blobs', asked = 0;
+  if (AT === 'phone') ASK = function (cmd) { return wait(150).then(function () { return shell(cmd); }); };
+  hold(what); VDLU.startUpdate(); await until(function () { return /^(Downloading|Analyzing)/.test(line()) && there(W + '/curl.log') && (what === 'manifest' || /blobs/.test(rd(W + '/curl.log'))); });
+  if (AT === 'no-pid') ['pid', 'boot', 'start'].forEach(function (f) { fs.rmSync(VD + '/lock.d/' + f, { force: true }); });
+  if (AT === 'question') ASK = function (cmd) { return /lock\.d/.test(cmd) && ++asked < 3 ? Promise.reject('rc=1') : null; };
+  var n = POLLS; await until(function () { return POLLS - n > (AT === 'phone' ? 35 : 70) || button(/^(OK|Resume|Retry|Close)$/i); });
+  say(/^(Downloading|Analyzing)/.test(line()) && button(/^Cancel$/) ? 'works' : line()); go(what);
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line());
+})();
+JS
+    } | upd_page)" "works
+v2 applied · all verified"
+}
+t_vdlu_page_slow_run_not_dead() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_slow file comparing no-pid phone question
+}
+# F32, stays: the lock left behind names a pid that lives again: it is another process (it started at another time), or
+# the lock is from before a reboot. And: the first answer about the lock fails or never comes, the next one counts
+upd_gone() {
+    upd_setup || return 1; upd_die_at FETCHING 2
+    sleep 60 & _o=$!
+    _t=$(cat "/proc/$_o/stat"); _t=${_t##*) }; set -- "$1" $_t; _t=${21}
+    expect_eq "$({ echo "var AT = '$1', OTHER = '$_o', SINCE = '$_t';"; cat <<'JS'
+(async function () {
+  var asked = 0; VDLU.startUpdate(); await until(function () { return there(W + '/reached') && /^Downloading/.test(line()); });
+  if (AT === 'other' || AT === 'reboot') fs.writeFileSync(VD + '/lock.d/pid', OTHER + '\n');
+  if (AT === 'reboot') { fs.writeFileSync(VD + '/lock.d/start', SINCE + '\n'); fs.writeFileSync(VD + '/lock.d/boot', '00000000-0000-0000-0000-000000000000\n'); }
+  if (AT === 'fails') ASK = function (cmd) { return /lock\.d/.test(cmd) && !asked++ ? Promise.reject('rc=1') : null; };
+  if (AT === 'lost') ASK = function (cmd) { return /lock\.d/.test(cmd) && !asked++ ? new Promise(function () {}) : null; };
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line().split(' ')[0] + (button(/^Resume$/) ? ', Resume' : ''));
+})();
+JS
+    } | upd_page)" "Error, Resume"; _x=$?
+    kill "$_o" 2>/dev/null; return $_x
+}
+t_vdlu_page_gone_pid_lives_again() {
+    node -e "" >/dev/null 2>&1 || return 77
+    [ -r /proc/sys/kernel/random/boot_id ] || return 77
+    upd_each upd_gone other reboot fails lost
+}
+# F32, stays: killed while comparing and the check with it; the user starts the update again. When the page gives up on that old
+# check (180 polls), the update that is running now is not touched
+t_vdlu_page_new_run_not_touched() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_die_at DIFFING 1; : > "$W/kill-check"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  VDLU.startUpdate(); await until(function () { return button(/^(Resume|Retry)$/); });
+  await until(function () { return /manifest/.test(rd(W + '/curl.log')); }, 3000); await wait(300);
+  fs.unlinkSync(W + '/kill-check'); hold('blobs'); press(/^(Resume|Retry)$/); await until(function () { return /^Downloading/.test(line()); });
+  var n = POLLS; await until(function () { return POLLS - n > 250 || !/^Downloading/.test(line()); });
+  say(line().split(' ')[0]); go('blobs'); await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line());
+})();
+JS
+)" "Downloading
+v2 applied · all verified"
+}
+
+# F34. boot_setup: the module with its real service.sh and the real updater, no server, a feed that is behind the installed
+# version. boot_asks: does a boot with this config look for an update (on), or not (off)? The boot has ended when it
+# answers: descriptor 9 stays open until its last process is gone.
+boot_setup() {
+    upd_setup || return 1
+    mv "$MD/vdlu" "$MOD/vdlu"; mkdir -p "$DATA"; mv "$VD" "$DATA/vdlu"; MD=$MOD VD=$DATA/vdlu; cfg ENABLED=0
+    printf '%s\n' profile=hardened source=https://feed.example.com/f channel=stable key_id=test-2026 pubkey_dir=keyring \
+        net_policy=any boot_retry_minutes=0 > "$W/base"
+}
+boot_asks() {
+    rm -f "$W/curl.log" "$VD/journal.json"
+    : "$( { sh "$MOD/service.sh" 9>&1 >/dev/null 2>&1 </dev/null; } )"
+    if grep -q '/manifest.json$' "$W/curl.log" 2>/dev/null; then echo on; else echo off; fi
+}
+# boot_switch < lines: for each line (a printf format, "-" = nothing) a config with it: the switch "On reboot" shows what the boot
+# does, and showing it leaves the config as it is. SEEN = the boot's answers
+boot_switch() {
+    _n=10; SEEN=""; mkdir -p "$W/c"
+    while IFS= read -r _l; do
+        _n=$((_n + 1)); [ "$_l" != - ] || _l=""
+        printf '%s' "$_l" > "$W/c/$_n.line"; { cat "$W/base"; printf "$_l${_l:+\n}"; } > "$W/c/$_n.cfg"
+        cp "$W/c/$_n.cfg" "$VD/config"; _b=$(boot_asks); echo "$_b" > "$W/c/$_n.boot"; SEEN="$SEEN$_b "
+    done
+    out=$(upd_page <<'JS'
+(async function () {
+  for (var f of fs.readdirSync(W + '/c').filter(function (f) { return /\.cfg$/.test(f); }).sort()) {
+    var n = W + '/c/' + f.slice(0, -4), p = el(); fs.copyFileSync(n + '.cfg', VD + '/config');
+    await VDLU.mountUpdatesPanel(p); var s = state(sw(p, 'auto_on_reboot')), b = rd(n + '.boot').trim();
+    if (s !== b) say('[' + rd(n + '.line') + '] shown ' + s + ', the boot: ' + b);
+    if (rd(VD + '/config') !== rd(n + '.cfg')) say('[' + rd(n + '.line') + '] the config was written');
+  }
+  end();
+})();
+JS
+)
+    expect_eq "$out" ""
+}
+# F34: a word instead of 1, written by hand: no boot looks for an update, so the switch is off
+t_vdlu_page_boot_switch_words() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1
+    boot_switch <<'EOF' || return 1
+auto_on_reboot=1
+auto_on_reboot=true
+auto_on_reboot=yes
+auto_on_reboot=on
+auto_on_reboot=TRUE
+EOF
+    expect_eq "$SEEN" "on off off off off "
+}
+# F34: blanks around the key or the value, a line end from Windows, and the key twice where only one of the lines counts at the boot
+t_vdlu_page_boot_switch_blanks_twice() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1
+    boot_switch <<'EOF' || return 1
+auto_on_reboot= 1
+auto_on_reboot=1\040
+auto_on_reboot=1\t
+ auto_on_reboot=1
+auto_on_reboot =1
+auto_on_reboot=1\r
+auto_on_reboot=1\nauto_on_reboot=true
+auto_on_reboot=1\n auto_on_reboot=0
+auto_on_reboot=1\nauto_on_reboot=
+auto_on_reboot=0\n auto_on_reboot=1
+EOF
+    expect_eq "$SEEN" "off off off off off off off on on off "
+}
+# F34: a tap whose save fails (no answer from the phone) leaves the switch at what the boot does with the config as it is
+t_vdlu_page_boot_switch_failed_save() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; _r=0
+    for _v in 1 0 true; do
+        { cat "$W/base"; echo "auto_on_reboot=$_v"; } > "$VD/config"; _b=$(boot_asks)
+        expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(); await VDLU.mountUpdatesPanel(p); ASK = function () { return Promise.reject('rc=1'); };
+  sw(p, 'auto_on_reboot').fire('click'); await wait(200); bye(state(sw(p, 'auto_on_reboot')));
+})();
+JS
+)" "$_b" || { fail "auto_on_reboot=$_v"; _r=1; }
+    done
+    return $_r
+}
+# F34, stays: on for 1, off for 0, nothing, no such key, a comment and values that only look like 1; of two lines the last one
+t_vdlu_page_boot_switch_values() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1
+    boot_switch <<'EOF' || return 1
+auto_on_reboot=1
+auto_on_reboot=0
+auto_on_reboot=
+-
+#auto_on_reboot=1
+auto_on_reboot=10
+auto_on_reboot=1x
+auto_on_reboot=01
+auto_on_reboot=2
+auto_on_reboot="1"
+auto_on_reboot=false
+auto_on_reboot=0\nauto_on_reboot=1
+auto_on_reboot=1\nauto_on_reboot=0
+auto_on_reboot=0\nauto_on_reboot=
+my_auto_on_reboot=1
+EOF
+    expect_eq "$SEEN" "on off off off off off off off off off off on off off off "
+}
+# F34, stays: a tap writes 1 or 0, once, and leaves the rest of the config; the next boot does what the switch then shows
+t_vdlu_page_boot_switch_tap() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; _r=0
+    while IFS= read -r _l; do
+        { cat "$W/base"; printf "$_l${_l:+\n}"; } > "$VD/config"
+        s=$(upd_page <<'JS'
+(async function () {
+  var p = el(); await VDLU.mountUpdatesPanel(p); var s = sw(p, 'auto_on_reboot'), old = state(s), c = rd(VD + '/config');
+  s.fire('click'); await until(function () { return rd(VD + '/config') !== c; }); await wait(100); bye(state(s) + (state(s) === old ? ' as before' : ''));
+})();
+JS
+)
+        case $s in on) _w=1 ;; *) _w=0 ;; esac
+        expect_eq "$(grep auto_on_reboot "$VD/config")" "auto_on_reboot=$_w" && expect_eq "$(grep -v auto_on_reboot "$VD/config")" "$(cat "$W/base")" \
+            && expect_eq "$(boot_asks)" "$s" || { fail "after [$_l]"; _r=1; }
+    done <<'EOF'
+auto_on_reboot=1
+auto_on_reboot=0
+auto_on_reboot=true
+
+ auto_on_reboot=1
+auto_on_reboot=1\nauto_on_reboot=0
+EOF
+    return $_r
+}
+# F34, stays: the switch for the check when the page opens shows what the opening page does: also for true, yes, on and blanks
+upd_open_switch() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
+    case $1 in blanks) _l=' auto_on_webui_open = 1 ' ;; none) _l="" ;; twice) _l='auto_on_webui_open=0
+auto_on_webui_open=1' ;; *) _l="auto_on_webui_open=$1" ;; esac
+    printf '%s\n' "$_l" >> "$VD/config"; cp "$VD/config" "$W/config"
+    case $1 in 1|true|yes|ON|blanks|twice) _w=on ;; *) _w=off ;; esac
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(); await VDLU.mountUpdatesPanel(p); var s = state(sw(p, 'auto_on_webui_open')); await VDLU.onWebUIOpen();
+  bye(s + ' ' + (await until(function () { return /manifest/.test(rd(W + '/curl.log')); }, s === 'on' ? 20000 : 1500) ? 'on' : 'off'));
+})();
+JS
+)" "$_w $_w" && { cmp -s "$W/config" "$VD/config" || fail "the config was written"; }
+}
+t_vdlu_page_open_switch() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_open_switch 1 true yes ON blanks twice 0 false 2 none
+}
 
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
@@ -8386,7 +8919,10 @@ t_vdlu_way_back_one_does_not_fit t_vdlu_way_back_full_disk_and_power t_vdlu_swap
 t_webui_page_save_waits_hand_edit t_webui_page_save_typing_and_broken_file t_webui_page_save_untouched_bad_number t_webui_page_save_lockout_hand_edit t_webui_page_save_no_last_line_end t_webui_page_save_bytes_kept t_webui_page_session_status t_webui_page_silent_failure t_webui_page_percent_error_output
 t_release_fetch_failed_in_a_row t_release_publish_reply_lost_late_read t_release_tag_wrong_says_delete t_release_notes_number_in_a_sentence
 t_vdlu_no_cut_copy_left t_vdlu_no_cut_text_left t_vdlu_ca_bundle_full_disk t_vdlu_way_back_room_of_cut_save t_vdlu_way_back_frees_first
-t_webui_save_untouched_unusable t_webui_save_pair_judged"
+t_webui_save_untouched_unusable t_webui_save_pair_judged
+t_vdlu_page_cancel_in_download t_vdlu_page_cancel_in_apply t_vdlu_page_cancel_without_items t_vdlu_page_progress_numbers t_vdlu_page_resume_after_cancel
+t_vdlu_page_killed_check_hangs t_vdlu_page_killed_check_killed t_vdlu_page_ended_same_moment t_vdlu_page_killed_any_state t_vdlu_page_slow_run_not_dead t_vdlu_page_gone_pid_lives_again t_vdlu_page_new_run_not_touched
+t_vdlu_page_boot_switch_words t_vdlu_page_boot_switch_blanks_twice t_vdlu_page_boot_switch_failed_save t_vdlu_page_boot_switch_values t_vdlu_page_boot_switch_tap t_vdlu_page_open_switch"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
