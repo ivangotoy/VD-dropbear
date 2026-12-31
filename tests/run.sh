@@ -10984,11 +10984,11 @@ v3 applied"
 # F29, stays: a run that is dead is offered to go on with, and that works; a check that has the lock is no run: nothing is
 # shown for it, neither while it works nor after it
 upd_opened_no_run() {
-    upd_setup || return 1; case $1 in dead*) upd_die_at FETCHING 3 ;; esac
+    upd_setup || return 1; case $1 in dead*) upd_die_at FETCHING 3 ;; unread) sed -i 's/"phase":"diff"/"phase":"commit"/' "$VD/journal.json" ;; esac
     expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
 (async function () {
-  if (AT === 'unread') {   // the first read of the journal gets no answer, the next command does
-    var lost = 0; ASK = function (c) { return /journal\.json/.test(c) && !lost++ ? Promise.reject('timeout') : null; };
+  if (AT === 'unread') {   // an earlier update is told in the journal, whose reads get no answer; the next command does
+    var lost = 0; ASK = function (c) { return /journal\.json/.test(c) && !/lock\.d/.test(c) && lost++ < 2 ? Promise.reject('timeout') : null; };
     await VDLU.onWebUIOpen(); await wait(40 * POLL); return bye((lost ? '' : 'setup: nothing lost, ') + (line() || 'nothing'));
   }
   if (AT === 'dead-check') {
@@ -11034,6 +11034,73 @@ t_vdlu_page_opened_idle_boot() {
 t_vdlu_page_opened_without_run() {
     node -e "" >/dev/null 2>&1 || return 77
     upd_each upd_opened_no_run dead check dead-check unread
+}
+# the same when the page is opened a moment later, while the boot asks the feed
+upd_opened_idle_diffing() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
+    case $1 in none*) rm "$VD/journal.json" ;; esac
+    case $1 in *offline*) printf '#!/bin/sh\nwhile [ -e "%s/hold-manifest" ]; do sleep 0.05; done\nexit 6\n' "$W" > "$STUB/curl"; chmod 755 "$STUB/curl" ;; esac
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  hold('manifest'); engine('boot'); if (!await until(function () { return journal().state === 'DIFFING' && lockPid(); })) return bye('setup: no run');
+  await VDLU.onWebUIOpen(); await polls(3); go('manifest');
+  var end = '', look = function () { if (/^(Error|Up to date|Pending|No response)/.test(line())) end = line(); };
+  if (!await until(function () { look(); return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
+  var p = POLLS; await until(function () { look(); return POLLS - p >= 16; }, 5000);
+  bye(end || line() || 'nothing is shown');
+})();
+JS
+)" "nothing is shown"
+}
+t_vdlu_page_opened_idle_boot_diffing() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_idle_diffing done none done-offline none-offline
+}
+# "Update now" pressed beside such a boot run gets its answer; cancelled again, nothing is started
+upd_now_beside_idle() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
+    case $1 in offline) printf '#!/bin/sh\nexit 6\n' > "$STUB/curl"; chmod 755 "$STUB/curl" ;; esac
+    printf '#!/bin/sh\ncase "$*" in *vdlu-tmp*) : > "%s/reached"; while [ -e "%s/hold-find" ]; do sleep 0.05; done ;; esac\nexec "%s" "$@"\n' "$W" "$W" "$_f" > "$STUB/find"; chmod 755 "$STUB/find"
+    _o=$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  hold('find'); engine('boot'); if (!await until(function () { return there(W + '/reached'); }) || !lockPid()) return bye('setup: no run');
+  await VDLU.onWebUIOpen(); VDLU.startUpdate(); if (AT === 'cancel') press(/^Cancel$/); await polls(3); say('after the press: ' + (line() || 'nothing is shown')); go('find');
+  var end = '', look = function () { if (/^(Error|Up to date|Pending|No response|Cancelled|v\d+ applied)/.test(line())) end = line(); };
+  if (!await until(function () { look(); return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
+  var p = POLLS; await until(function () { look(); return POLLS - p >= 40; }, 8000); await wait(60 * POLL); look();
+  bye(end ? 'an answer: ' + end : 'no answer, the page shows: ' + (line() || 'nothing'));
+})();
+JS
+    } | upd_seen)
+    expect_has "$_o" "an answer: $(case $1 in online) echo "Up to date" ;; offline) echo Error ;; *) echo Cancelled ;; esac)"
+}
+t_vdlu_page_update_now_beside_idle_boot() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_now_beside_idle online offline cancel
+}
+# the first read of the journal is lost beside a run without a word yet: the old end on the phone is not told as its end
+upd_opened_lost_read() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
+    case $1 in
+        applied) sed -i 's/"phase":"diff"/"phase":"commit"/' "$VD/journal.json" ;;
+        failed) sed -i 's/"phase":"diff"/"phase":"apply"/; s/"state":"DONE"/"state":"ERROR"/; s/"error":null/"error":"apply failed: a.txt (rolled back)"/' "$VD/journal.json" ;;
+    esac
+    printf '#!/bin/sh\ncase "$*" in *vdlu-tmp*) : > "%s/reached"; while [ -e "%s/hold-find" ]; do sleep 0.05; done ;; esac\nexec "%s" "$@"\n' "$W" "$W" "$_f" > "$STUB/find"; chmod 755 "$STUB/find"
+    expect_eq "$(upd_seen <<'JS'
+(async function () {
+  hold('find'); engine('boot'); if (!await until(function () { return there(W + '/reached'); }) || !lockPid()) return bye('setup: no run');
+  var lost = 0; ASK = function (c) { return /journal\.json/.test(c) && !/lock\.d/.test(c) && !lost++ ? Promise.reject('timeout') : null; };
+  await VDLU.onWebUIOpen(); await polls(6);
+  var seen = line(), alive = there(VD + '/lock.d'); go('find'); await until(function () { return !there(VD + '/lock.d'); });
+  if (!lost || !alive) return bye('setup: ' + (lost ? 'the run was over' : 'no read was lost'));
+  bye('while the boot run works the page says: ' + (/applied|^Error/.test(seen) ? seen : 'nothing of the old update (' + (seen || 'nothing') + ')'));
+})();
+JS
+)" "while the boot run works the page says: nothing of the old update (Starting…)"
+}
+t_vdlu_page_opened_lost_read() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_opened_lost_read applied failed
 }
 
 # --- cases: the bundled tools for the accounts shell and system ----------------------
@@ -11434,6 +11501,22 @@ t_dropdown_short_or_high_window() {
     node -e "" >/dev/null 2>&1 || return 77
     expect_eq "$(drop_page <<'JS'
 each([0.8, 0.85, 1.1, 1.2, 1.5], [[360, 640], [412, 892]], 3); each([0.8, 0.85, 1.1, 1.2, 1.5], [[412, 892]], 22); end();
+JS
+)" "all right"
+}
+# P1: a window lower than the list and its button, and only a part of the page visible (keyboard open, enlarged by hand): the list
+# lies in what is visible and shows at least one option
+t_dropdown_little_room() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+function seen(r, x, y, w, h, what) {
+  if (r.top < y - 0.5 || r.bottom > y + h + 0.5 || r.left < x - 0.5 || r.right > x + w + 0.5 || r.height < 37.5 * Z) { BAD++; say(what + ': ' + round(r.top) + ' to ' + round(r.bottom) + ', ' + round(r.left) + ' to ' + round(r.right)); } }
+[true, false].forEach(function (k) { [0.85, 1, 1.2].forEach(function (z) { NEW = k; Z = z; var on = (k ? 'new' : 'old') + ' WebView, ' + z * 100 + ' %, ';
+  [100, 120, 140].forEach(function (h) { ['top', 'middle', 'bottom'].forEach(function (at) { delete globalThis.visualViewport; W = 640; H = h; button(at); seen(open(22), 0, 0, W, H, on + 'window ' + h + ', button ' + at); }); });
+  [[0, 0, 412, 360], [0, 300, 412, 360], [120, 400, 206, 446]].forEach(function (v) { [10, v[3] / 2, v[3] - 60].forEach(function (at) {
+    W = 412; H = 892; globalThis.visualViewport = { offsetLeft: v[0], offsetTop: v[1], width: v[2], height: v[3] }; T = { top: v[1] + at, height: 43 * z, left: v[0] + 20, width: 120 };
+    seen(open(22), v[0], v[1], v[2], v[3], on + 'visible from ' + v[1] + ', button at ' + at); }); }); }); });
+end();
 JS
 )" "all right"
 }
@@ -12152,6 +12235,11 @@ t_vdlu_boot_waits_for_begun_update() {
 }
 # U1: at boot the transfer of the manifest or of a file is lost, or cut short (18), or the clock is not set yet (60), or
 # the certificates are not there yet (77): tried again until it is there. With auto_on_reboot=0 the file of a begun update.
+# option off: the mark of an update an earlier boot waited for does not make this boot look for one
+t_vdlu_boot_old_mark_option_off() {
+    fl_trees; wt_phone wifi auto_on_reboot=0; mkdir -p "$VD/.work"; : > "$VD/.work/begun"; : > "$W/req"
+    wt_boot || return 1; expect_eq "$(cat "$W/req")" ""
+}
 t_vdlu_boot_waits_lost_transfer() {
     fl_trees; _r=0
     for _k in "6 manifest" "7 blobs" "18 manifest" "18 blobs" "28 blobs" "35 blobs" "52 blobs" "56 manifest" "56 blobs" "60 manifest" "60 blobs" "77 manifest" "77 blobs" "56 blobs begun"; do
@@ -12164,6 +12252,10 @@ t_vdlu_boot_waits_lost_transfer() {
     wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1; echo wifi > "$W/net"
     echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"' > "$W/s3"; wt_boot || return 1
     wt_waited 3 "blobs, then the manifest" && fl_ends 3 "blobs, then the manifest" || _r=1
+    # the same, and the page looks for updates in the last wait
+    wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1; echo wifi > "$W/net"
+    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"; page check' > "$W/s3"; wt_boot || return 1
+    expect_has "$(cat "$W/page.out")" '"update":true' && fl_ends 3 "blobs, then the manifest, then a check" || _r=1
     return $_r
 }
 # U1: at boot the certificate store of the system is still empty, so curl ends with 77, and it is filled during the second
@@ -12383,10 +12475,10 @@ t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost 
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
-t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot
+t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
-t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
+t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
