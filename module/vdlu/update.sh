@@ -1481,8 +1481,8 @@ boot_attempt() {
 		run_pipeline 1; return
 	fi
 	# Nothing staged is left (a stale plan was just cleared, for one): with the option off, a boot never looks for a new
-	# version. A config without the key keeps the old behavior.
-	[ "$(cfg auto_on_reboot 1)" = 1 ] || return 0
+	# version, except to go on with an update this run waited for. A config without the key keeps the old behavior.
+	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ -e "$WORK/begun" ] || return 0
 	# no journal is left of a look that found nothing: gone before the lock is, after it the journal may be another run's
 	do_diff 1 || { rc=$?; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
 	if ! work_to_do; then
@@ -1500,6 +1500,7 @@ boot_attempt() {
 boot_goes_on() {
 	[ ! -f "$CANCEL" ] && ! grep -q '"cancelled":true' "$JOURNAL" 2>/dev/null || return 1
 	if [ -f "$TARGET" ]; then
+		: > "$WORK/begun"    # planning again drops target.json; a flash drops this too, it clears .work
 		case "$(journal_state)" in
 			DEFERRED) return 0 ;;
 			ERROR) grep -q '"phase":"fetch"' "$JOURNAL" 2>/dev/null; return ;;
@@ -1513,7 +1514,7 @@ cmd_boot() {
 	local rc interval cap t used=0
 	acquire_lock
 	close_perms
-	rm -f "$CANCEL" 2>/dev/null   # a cancel from an earlier session is not for this boot
+	rm -f "$CANCEL" "$WORK/begun" 2>/dev/null   # a cancel from an earlier session is not for this boot
 	# Patient, NON-HOLDING boot retry (device booted offline, or lost the network while it loaded). While waiting it HOLDS
 	# NOTHING: no lock (a manual run/check stays unblocked) and no wakelock (the `sleep` freezes during deep-sleep, so ~zero
 	# battery, it just waits for the user to eventually connect; no hurry, no force, nothing pinned). Only
