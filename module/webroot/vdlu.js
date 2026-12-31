@@ -160,13 +160,13 @@
     // is over two minutes old: then it died there, which is also when the engine itself takes the lock back.
     // Gone: the same command reads the journal once more (goneRaw), the engine may have ended properly after the
     // caller's read. A command of its own would be the third of one poll, too many for a slow phone (see tick).
-    // Alive: `updating` says whether the holder is an update or only a check (its command line, read without the NULs), null = no answer.
+    // Alive: `updating` says whether the holder is an update (RB: that of the boot) or only a check (its command line, read without the NULs), null = no answer.
     var L = C.vdluDir + '/lock.d', J = q(C.vdluDir + '/journal.json'); updating = false;
     return ex('if [ -d ' + q(L) + ' ] && { p=$(cat ' + q(L + '/pid') + ' 2>/dev/null); if [ -n "$p" ]; then kill -0 "$p" 2>/dev/null && { s=$(cat ' + q(L + '/start') + ' 2>/dev/null); [ -z "$s" ] || { t=$(cat "/proc/$p/stat" 2>/dev/null); [ -z "$t" ] || { t=${t##*) }; set -- $t; [ "${20}" = "$s" ]; }; }; }; else [ -z "$(find ' + q(L) + ' -maxdepth 0 -mmin +2 2>/dev/null)" ]; fi; }'
-      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then { c=$(cat "/proc/$p/cmdline"); } 2>/dev/null; case "$c" in *.shrun|*.shresume|*.shboot) echo RU ;; *) echo R ;; esac; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
+      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then { c=$(cat "/proc/$p/cmdline"); } 2>/dev/null; case "$c" in *.shrun|*.shresume) echo RU ;; *.shboot) echo RB ;; *) echo R ;; esac; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
         o = String(o).trim(); goneRaw = o.slice(0, 2) === 'G\n' ? o.slice(2).trim() : '';
-        updating = o === 'RU';
-        return updating || o === 'R';
+        updating = (o === 'RU' || o === 'RB') && o;
+        return !!updating || o === 'R';
       }, function () { updating = null; return true; });   // no answer is not a death certificate: ask again later
   }
 
@@ -479,6 +479,7 @@
         if (!live()) return;
         if (alive) { staleTicks = 0; return; }
         if (goneRaw && goneRaw !== raw) return onJournal(parseJournal(lastRaw = goneRaw), live);   // it ended properly after this read
+        if (followed) return endQuietly();
         if (j.state === 'DIFFING') { stopPoll(); return explainDiff(); }
         stopPoll(); running = false; cancelRequested = false;
         renderToast(j, { kind: 'err', line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(T('engineFail')); }, buttons: [{ id: 'resume', cls: 'pri', on: function () { resume(); } }, { id: 'close', cls: 'ghost', on: hideToast }] });
@@ -488,12 +489,13 @@
     renderToast(j, { buttons: progressButtons() });
   }
 
-  // The page was opened while a run of the boot had not written anything yet, and that run found nothing to do or no
+  // The page was opened while a run of the boot had no plan yet, and that run found nothing to do or no
   // network (it leaves no journal then, or takes it away again): nobody asked for it, so the page goes on as if it had been opened a moment later.
+  // Unless "Update now" was pressed meanwhile (startUpdate): then that is what it goes on with.
   function endQuietly() {
-    var go = followed;
+    var go = followed, stop = cancelRequested && go === startUpdate;
     stopPoll(); running = false; cancelRequested = false; hideToast(); toastClosed = false;
-    go();
+    if (stop) cancelledEarly(); else go();
   }
   function noAnswer() {
     stopPoll(); running = false; cancelRequested = false;
@@ -655,7 +657,7 @@
     renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
   }
   function startUpdate() {
-    if (running) { showToast(); return Promise.resolve(); }
+    if (running) { if (followed) followed = startUpdate; showToast(); return Promise.resolve(); }
     running = true; cancelRequested = false; lastJournal = null; toastClosed = false;   // the x closed the message of an earlier run
     showStarting();
     return prepare(doStartUpdate);
@@ -939,7 +941,7 @@
   function onWebUIOpen() {
     ensureBanner();
     return readConfig().then(function (cfg) {
-      return readJournal().then(function (j) {
+      return readJournal().then(function (j) { return j === undefined ? readJournal() : j; }).then(function (j) {   // a lost read: once more, or the old end could not be told from a new one
         // A target<=0 journal is a stale placeholder (removed stub's baseline 0): treat as no
         // transaction, never banner/resume a bogus v0; let autoUpdate run as a clean idle state.
         var stale = staleTarget(j);
@@ -949,11 +951,11 @@
         var raw = lastRaw, ended = !j || isTerminal(j.state) || j.cancelled === true;
         return engineRunning().then(function (alive) {
           if (running) return j;                          // the user started one meanwhile: its message is not ours to touch
-          if ((ended ? updating : alive && updating !== false) || (j !== undefined && goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
+          if ((ended ? updating && j !== undefined : alive && updating !== false) || (j !== undefined && goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
             running = true; lastJournal = ended ? null : j;
             if (ended) { baseRaw = j ? raw : null; showStarting(); }
             startPoll();
-            if (ended) followed = function () { autoOpen(cfg, !!j && j.state === 'DEFERRED'); };
+            if (ended || (j.state === 'DIFFING' && (updating === 'RB' || !alive))) followed = function () { autoOpen(cfg, !!j && j.state === 'DEFERRED'); };
             return j;
           }
           if (j && !isTerminal(j.state)) offerResume(j, stale, cfg);

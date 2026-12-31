@@ -1244,8 +1244,10 @@ filter_abi_plan() {
 
 # ---- diff -----------------------------------------------------------------
 do_diff() { # persist(0|1); rc: 2 fetch/parse, 3 verify/meta fail, 4 device AHEAD of feed (benign)
-	local persist="$1" _vr
+	local persist="$1" _vr b=
+	[ ! -e "$WORK/begun" ] || b=1    # a boot run waits for that update (cmd_boot): not for a check to forget
 	rm -rf "$WORK"; mkdir -p "$WORK"
+	[ -z "$b" ] || touch "$WORK/begun" 2>/dev/null
 	# Early liveness journal (real runs only, persist=1, NOT a read-only `check`): the WebUI poller would
 	# otherwise see NO journal through the whole pre-plan window (manifest fetch + finalize_plan re-hashing
 	# every target on a large module / slow link) and after ~8 empty ticks declare a false "No response".
@@ -1473,7 +1475,7 @@ awake_secs() {
 }
 # One attempt of a boot, with the lock held. NOFETCH=1 after it: it ended because something could not be fetched.
 boot_attempt() {
-	local rc begun
+	local rc
 	NOFETCH=0
 	clear_stale_journal || return 1    # self-heal a leftover target<=0 journal before any resume/diff
 	if [ -f "$TARGET" ]; then
@@ -1482,10 +1484,9 @@ boot_attempt() {
 	fi
 	# Nothing staged is left (a stale plan was just cleared, for one): with the option off, a boot never looks for a new
 	# version, except to go on with an update this run waited for. A config without the key keeps the old behavior.
-	begun=0; [ ! -e "$WORK/begun" ] || begun=1
-	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ $begun = 1 ] || return 0
+	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ -e "$WORK/begun" ] || return 0
 	# no journal is left of a look that found nothing: gone before the lock is, after it the journal may be another run's
-	do_diff 1 || { rc=$?; [ $begun = 0 ] || : > "$WORK/begun"; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
+	do_diff 1 || { rc=$?; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
 	if ! work_to_do; then
 		write_current "$WORK/manifest.json"
 		write_journal diff DONE ""
@@ -1501,7 +1502,7 @@ boot_attempt() {
 boot_goes_on() {
 	[ ! -f "$CANCEL" ] && ! grep -q '"cancelled":true' "$JOURNAL" 2>/dev/null || return 1
 	if [ -f "$TARGET" ]; then
-		: > "$WORK/begun"    # planning again drops target.json; a flash drops this too, it clears .work
+		touch "$WORK/begun" 2>/dev/null    # planning again drops target.json; a flash drops this too, it clears .work
 		case "$(journal_state)" in
 			DEFERRED) return 0 ;;
 			ERROR) grep -q '"phase":"fetch"' "$JOURNAL" 2>/dev/null; return ;;
