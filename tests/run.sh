@@ -12713,6 +12713,19 @@ t_listen_no_address_left() {
     expect_eq "$(binds)" 127.0.0.1:2299 || { fail "at boot"; r=1; }
     return $r
 }
+# The server of the older version still runs after an update without a flash and holds such an entry on every interface: the
+# status names it until the next start, also after the config was edited
+t_listen_no_address_still_open() {
+    real_daemon || return $?; kill "$BLOCK"; r=0; e=$MOD/common/vddropbear.sh; cp "$e" "$W/engine"
+    for v in ":$P2" "[]:$P2"; do
+        grep -v '_la="$(vddb_addresses)"' "$W/engine" > "$e"; cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES='$v,127.0.0.2'"
+        webui restart > /dev/null; cat "$W/engine" > "$e"
+        expect_eq "$(says)" "[loopback,127.0.0.2,$v port $P1][]" || { fail "[$v]"; r=1; }
+        cfg "PORT=$P1" LISTEN_IPV6=0; expect_eq "$(says)" "[loopback,$v port $P1][]" || { fail "[$v], taken out of the config"; r=1; }
+        expect_eq "$(says restart)" "[loopback port $P1][]" || { fail "[$v], after the next start"; r=1; }
+    done
+    return $r
+}
 # Every other entry is used as written, and a save takes it: host names, any address, a zone, with and without a port, a
 # blank after the comma or at the end
 t_listen_entries_as_before() {
@@ -13971,7 +13984,7 @@ t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webu
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
 t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
-t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left t_listen_entries_as_before t_webui_no_address_refused t_webui_no_address_untouched
+t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left t_listen_no_address_still_open t_listen_entries_as_before t_webui_no_address_refused t_webui_no_address_untouched
 t_webui_page_no_address_refused t_action_no_address_not_listed t_secrets_not_in_arguments t_secrets_not_in_arguments_sh t_webui_page_secrets_not_in_arguments t_webui_page_key_line_not_in_arguments
 t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_moves t_broken_config_bfu_on_keeps_lists t_broken_config_move_fails t_broken_config_both_or_none
 t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_links_inner_and_added t_webui_page_link_address_quoted t_webui_page_link_not_opened t_webui_page_links_no_other_way
