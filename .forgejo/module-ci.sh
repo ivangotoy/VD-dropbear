@@ -11,8 +11,8 @@
 # commit, never the copies in the build workspace. A failure before publish
 # deletes the draft once the forge confirms it is still one (a lost reply to the
 # draft request is logged instead). A failure after the
-# publish logs the recovery: the update.json to commit, or, only when the published tag or zip was
-# seen to be wrong, the release to delete.
+# publish logs the recovery: the update.json to commit (nothing when main has it and only its public
+# address is late), or, only when the published tag or zip was seen to be wrong, the release to delete.
 # Upstream reaches main only by a reviewed merge made by hand: the build stops when upstream's
 # branch holds a commit the dispatched commit does not contain, and the release builds and
 # tags exactly the dispatched commit.
@@ -453,9 +453,17 @@ cleanup() {
     if [ "$rc" -ne 0 ] && [ "$PUBLISHED" != 0 ]; then
         # the release is public (asked: or may be): say how to bring the update feed in line with it.
         # CHECKED: 1 = tag and zip are right, bad = one was seen to be wrong, 0 = the forge did not say
-        if [ "$CHECKED" != bad ]; then
+        # pushed (asked only with CHECKED=1): what the loop below knows about main
+        if [ "$CHECKED" = 1 ] && [ "$pushed" = 1 ]; then
+            log "failure after publishing $TAG: $UPDATE_JSON_PATH${VDLU_FEED_PATH:+ and the VDLU feed $VDLU_FEED_PATH} are on main, only the public address was not seen to answer versionCode $VC yet"
+            log "nothing to dispatch or to commit: look at $UPDATE_URL again later"
+        elif [ "$CHECKED" = 1 ] && [ "$pushed" = unknown ]; then
+            log "failure after publishing $TAG: it is not known whether the push of $UPDATE_JSON_PATH${VDLU_FEED_PATH:+ and the VDLU feed $VDLU_FEED_PATH} reached main: the forge did not say"
+            log "look at $UPDATE_JSON_PATH on main once the forge answers: if it names versionCode $VC, nothing is left to do; if not, commit it with the content below, or dispatch the workflow again (it releases under a new tag, with a new feed)"
+            cat "$REL/update.json" >&2
+        elif [ "$CHECKED" != bad ]; then
             if [ "$CHECKED" = 1 ]; then
-                log "failure after publishing $TAG: $UPDATE_URL did not confirm versionCode $VC"
+                log "failure after publishing $TAG: the push to main did not go through, $UPDATE_URL did not confirm versionCode $VC"
                 log "recovery: unless it answers $VC by now, commit $UPDATE_JSON_PATH on main with the content below, or dispatch the workflow again (it releases under a new tag)"
             else
                 [ "$PUBLISHED" = 1 ] || [ "$draft" = False ] || log "release $TAG may be public, the forge did not say: if its page still shows a draft, nothing is public: dispatch the workflow again"
@@ -519,9 +527,12 @@ log "published $TAG"
 
 # update.json (and the fork-owned module.prop) in main. main can move between the fetch and the push
 # (a push to main while the release ran): the push is then refused, so fetch again and redo the
-# commit on the new tip, a bounded number of times; a fetch that fails takes one of these attempts too
+# commit on the new tip, a bounded number of times; a fetch that fails takes one of these attempts too.
+# pushed: 0 = main does not have it, 1 = main has it, unknown = a push failed and main was not read
+# since: up to three more attempts then only read main, for what cleanup() says
 pushed=0
-for attempt in 1 2 3 4 5; do
+for attempt in 1 2 3 4 5 6 7 8; do
+    [ "$attempt" -le 5 ] || [ "$pushed" = unknown ] || break
     if ! git_auth fetch -q origin main; then
         log "fetch of main failed (attempt $attempt)"; sleep 5; continue
     fi
@@ -546,11 +557,14 @@ for attempt in 1 2 3 4 5; do
     fi
     # an earlier push whose reply was lost may have landed: main then already holds these files
     if git diff --cached --quiet; then pushed=1; break; fi
+    pushed=0
+    [ "$attempt" -le 5 ] || break
     git commit -q -m "update.json: $VERSION (versionCode $VC)"
+    pushed=unknown
     if git_auth push -q origin HEAD:refs/heads/main; then pushed=1; break; fi
-    log "push of update.json refused (attempt $attempt): fetching main again"
+    log "push of update.json refused, or its reply lost (attempt $attempt): fetching main again"
 done
-[ "$pushed" = 1 ] || die "push of update.json failed"
+[ "$pushed" = 1 ] && [ "$attempt" -le 5 ] || die "no push of update.json was confirmed in five attempts"
 got=""
 for i in 1 2 3 4 5; do
     got="$(curl -fsS --connect-timeout 30 --max-time 60 "$UPDATE_URL" | jget versionCode || true)"
