@@ -160,14 +160,14 @@
     // is over two minutes old: then it died there, which is also when the engine itself takes the lock back.
     // Gone: the same command reads the journal once more (goneRaw), the engine may have ended properly after the
     // caller's read. A command of its own would be the third of one poll, too many for a slow phone (see tick).
-    // Alive: `updating` says whether the holder is an update or only a check (its command line, read without the NULs).
+    // Alive: `updating` says whether the holder is an update or only a check (its command line, read without the NULs), null = no answer.
     var L = C.vdluDir + '/lock.d', J = q(C.vdluDir + '/journal.json'); updating = false;
     return ex('if [ -d ' + q(L) + ' ] && { p=$(cat ' + q(L + '/pid') + ' 2>/dev/null); if [ -n "$p" ]; then kill -0 "$p" 2>/dev/null && { s=$(cat ' + q(L + '/start') + ' 2>/dev/null); [ -z "$s" ] || { t=$(cat "/proc/$p/stat" 2>/dev/null); [ -z "$t" ] || { t=${t##*) }; set -- $t; [ "${20}" = "$s" ]; }; }; }; else [ -z "$(find ' + q(L) + ' -maxdepth 0 -mmin +2 2>/dev/null)" ]; fi; }'
       + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then { c=$(cat "/proc/$p/cmdline"); } 2>/dev/null; case "$c" in *.shrun|*.shresume|*.shboot) echo RU ;; *) echo R ;; esac; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
         o = String(o).trim(); goneRaw = o.slice(0, 2) === 'G\n' ? o.slice(2).trim() : '';
         updating = o === 'RU';
         return updating || o === 'R';
-      }, function () { return true; });   // no answer is not a death certificate: ask again later
+      }, function () { updating = null; return true; });   // no answer is not a death certificate: ask again later
   }
 
   // ---- config (key=value, §5): changes only the touched keys, preserves everything else ----------
@@ -948,7 +948,7 @@
         var raw = lastRaw, ended = !j || isTerminal(j.state) || j.cancelled === true;
         return engineRunning().then(function (alive) {
           if (running) return j;                          // the user started one meanwhile: its message is not ours to touch
-          if ((ended ? updating : alive) || (goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
+          if ((ended ? updating : alive && updating !== false) || (j !== undefined && goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
             running = true; lastJournal = ended ? null : j;
             if (ended) { baseRaw = j ? raw : null; showStarting(); }
             startPoll();
