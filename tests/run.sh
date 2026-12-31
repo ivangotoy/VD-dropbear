@@ -4726,8 +4726,11 @@ PY
 import os, sys, zipfile
 z, d = zipfile.ZipFile(sys.argv[1]), sys.argv[2]
 want = {i.filename for i in z.infolist() if not i.is_dir() and not i.filename.startswith("META-INF/")}
+mark = "vdlu/flashed"    # what the installer leaves for the engine, not a file of the zip
 have = {os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs}
-bad = [n for n in sorted(want & have) if z.read(n) != open(os.path.join(d, n), "rb").read()]
+if mark in want: print("the zip itself holds", mark)
+want.add(mark)
+bad = [n for n in sorted((want & have) - {mark}) if z.read(n) != open(os.path.join(d, n), "rb").read()]
 if want != have or bad:
     print("%d of %d files; missing %s, extra %s, different %s" % (len(want & have), len(want), sorted(want - have)[:3], sorted(have - want)[:3], bad[:3]))
 PY
@@ -7183,12 +7186,17 @@ t_vdlu_way_back_version_not_read() {
     expect_eq "$(cat "$MD/a.txt")" "a 2" || { fail "not cancelled halfway: $(cat "$W/run.out")"; return 1; }
     cat > "$STUB/awk" <<EOF
 #!/bin/sh
-if [ "\$(readlink /proc/\$\$/fd/1)" = "$VD/.work/manifest.flat" ]; then : > "$W/cut"; "$_awk" "\$@" | head -n 3; exit 2; fi
+for a; do :; done
+if [ "\$a" = "$VD/target.json" ]; then
+    echo >> "$W/reads"
+    [ "\$(wc -l < "$W/reads")" -lt 2 ] || { : > "$W/cut"; "$_awk" "\$@" | head -n 3; exit 2; }
+fi
 exec "$_awk" "\$@"
 EOF
     chmod 755 "$STUB/awk"; echo full > "$W/arm"
     wb_run run
     [ -e "$W/cut" ] || { fail "the manifest was not cut"; return 1; }
+    [ -s "$VD/target.json" ] || { fail "the update was dropped"; _r=1; }
     wb_whole "resumed on the full disk" || _r=1
     expect_eq "$(wb_state)" ERROR || _r=1
     rm "$STUB/awk"; [ $_r = 1 ] || wb_ends run 3 "$W/v2" "resumed on the full disk" || _r=1
