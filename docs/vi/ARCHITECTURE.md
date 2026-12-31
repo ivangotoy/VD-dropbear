@@ -93,6 +93,8 @@ Máy chủ SSH vẫn là Dropbear upstream, các thay đổi của chúng tôi l
   không có (xem [BUILDING.md](BUILDING.md));
 - một bản vá cho thư mục home của phiên và shell đăng nhập để `HOME_DIR` và `LOGIN_SHELL` có hiệu lực (bionic không có
   `/etc/passwd`, nên nếu thiếu nó thì home và shell của root bị cố định);
+- chấp nhận `/system/bin/sh` làm shell đăng nhập trên Android, vốn không có `/etc/shells`;
+- dấu `\"` đã escape bên trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn;
 - thư mục các công cụ đóng gói kèm, được trao dưới dạng descriptor đang mở cho phiên không phải root, vốn không vào được `/data/adb`.
 
 ## WebUI

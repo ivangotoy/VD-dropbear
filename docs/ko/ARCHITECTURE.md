@@ -61,6 +61,8 @@ SSH 서버는 upstream Dropbear 그대로이며, 우리의 변경은 검토 가�
 - 환경 변수로 설정한 경로에서 읽는 `authorized_keys`(그래서 키가 시크릿 저장소에 있게 됨);
 - Android에 없는 시스템 `crypt()`/shadow 대신 PBKDF2 해시 파일에 대해 수행하는 비밀번호 인증([BUILDING.md](BUILDING.md) 참고);
 - `HOME_DIR` 와 `LOGIN_SHELL` 이 실제로 적용되도록 하는 세션 홈과 로그인 셸 패치(bionic에는 `/etc/passwd` 가 없어, 이것이 없으면 root의 홈과 셸이 고정되어 있었습니다);
+- `/etc/shells`가 없는 Android에서 `/system/bin/sh`를 로그인 셸로 허용;
+- `authorized_keys`의 `command="..."` 안에 있는 이스케이프된 `\"`가 더 이상 옵션 목록을 끝내지 않음;
 - `/data/adb` 에 들어갈 수 없는 root가 아닌 세션에 번들 도구 폴더를 열린 디스크립터로 넘겨주는 패치.
 
 ## WebUI
