@@ -8444,6 +8444,205 @@ public 0 all hang GET /' ;;
     done
 }
 
+# --- what a run that failed after the publish says about main ----------------------
+# forge_says <label> <main|old|unknown>: what the log tells the owner once the release is out, in whatever words:
+#   main     update.json and the feed are on main, only the public address is late: look again later; nothing to
+#            dispatch or to commit, no word that main still has the previous release
+#   old      main still has the previous release: commit update.json (its content is there) or dispatch again
+#   unknown  the log says that it does not know, and where to look; it claims neither of the two
+forge_says() {
+    python3 -I - "$RD/out.log" "$RTAG" "$RVC" "$2" > "$F/says" 2>&1 <<'PY' || { fail "($1) $(cat "$F/says")"; return 1; }
+import re, sys
+log, tag, vc, want = open(sys.argv[1]).read(), *sys.argv[2:]
+has = lambda rx, s: re.search(rx, s, re.I)
+end = log.partition("==> published " + tag + "\n")[2] or sys.exit("the log has no 'published'")
+# the lines of the step itself, without those of git and curl and without the update.json printed for the owner
+said = [re.sub(r"\w+://\S+", "the address", l) for l in end.splitlines()
+        if l.startswith("ERROR") or not has(r"^([\s{}]|(fatal|error|curl|remote|send-pack|warning|hint):)", l)]
+OPEN = (r"\b(if|unless|whether|when|once|until|may|might|either)\b|not (be )?known?\b|unknown|unclear|unsure"
+        r"|cannot|can't|could not|not certain|did not (say|tell|answer)")
+NOT = r"\b(not|no|never|nothing|neither|nor|needless|without)\b|n't\b"
+def claims(is_claim):   # unknown: a condition anywhere in the line makes it no claim; else only one in the same clause
+    return [l for l in said if (want != "unknown" or not has(OPEN, l)) and any(is_claim(c) for c in re.split(r"[;:,.] | \(", l))]
+is_old = lambda c: (has(r"feed|update\.json|\bmain\b", c) and not has(OPEN + r"|address|answer|no longer", c)
+                    and has(r"still (serve|name|hold|ha[sv]|show|offer|carr)|(previous|old|earlier) (release|one|version|feed)", c))
+is_main = lambda c: (has(r"\b(is|are|now|already|both|landed|arrived|stand)\b.*\b(on|in) main\b|\breached main\b|\bpush .*(went|gone|got) through"
+                         r"|\bmain( \S+){0,3} (holds?|has|have|serves?|names?|carries|contains?|got)\b", c)
+                     and not has(OPEN + "|" + NOT, c) and not is_old(c))
+old, main = claims(is_old), claims(is_main)
+act = [s for l in said for s in re.split(r"[;:.] ", l) if not has(NOT, s)
+       and has(r"dispatch (the workflow|it|again)|next dispatch publishes|new dispatch|\bcommit \S*update\.json|content below", s)]
+bad = []
+if want != "old" and old: bad.append("says that main still has the previous release: " + old[0])
+if want != "main" and main: bad.append("says that the release is on main: " + main[0])
+if want == "main":
+    if not has("feed", " ".join(main)) or not has(r"update\.json|both", " ".join(main)): bad.append("does not say that update.json and the feed are on main")
+    if not has("address", " ".join(said)): bad.append("does not name the public address that is late")
+    if not any(has(r"\blater\b|\bwait|\b(look|check|try|read|open)\b.* again|minutes|hour", l) for l in said): bad.append("does not say to look again later")
+    if act: bad.append("advises a needless release or commit: " + act[0])
+if want == "old":
+    if not old: bad.append("does not say that main still has the previous release")
+    if not has("dispatch", " ".join(act)) or not has("commit", " ".join(act)): bad.append("does not advise to commit update.json or to dispatch again")
+    if '"versionCode": %s,' % vc not in end or '"zipUrl": ' not in end: bad.append("does not show the update.json to commit")
+if want == "unknown":
+    ask = [l for l in said if not has("unless it answers", l)]
+    if not any(has(OPEN, l) and has(r"push|\bmain\b|feed", l) for l in ask): bad.append("does not say that it does not know what main has")
+    if not any(has(r"\b(look|see|check|open|compare|read|git|if|when|once)\b.*(\bmain\b|update\.json|address)", l) for l in ask): bad.append("does not say how to see it")
+if has(r"delete (the |this |that )?(published |public )?(release|tag)", end) and not has(r"(not|never|n't) delete", end): bad.append("tells to delete a good release")
+sys.exit("; ".join(bad)) if bad else None
+PY
+}
+# forge_beside <function> <case>...: the cases side by side; fails when one of them does, with what each printed
+forge_beside() {
+    _fn=$1; shift
+    for _k in "$@"; do ( $_fn "$_k" && : > "$W/good-$_k" ) > "$W/said-$_k" 2>&1 & done
+    wait
+    cat "$W"/said-*; expect_eq "$(ls "$W" | grep -c '^good-')" $#
+}
+# forge_late <case>: a run whose release is public and whose log has to say what main has, after a failure of:
+#   old, 503, hang   the push goes well, the public address of update.json stays at the old one, fails or is silent
+#   seen             the reply of the push is lost, the next fetch finds the commit on main; the address stays old
+#   last             four pushes are refused, the fifth lands and its reply is lost; the address stays old
+#   lasthang         the same, the address never answers
+#   under            as last, and another commit lands on top of it in the same moment
+#   fetches          the first push lands, its reply is lost, and the four fetches after it fail; then git works again
+#   dead, deadhang   the same, but nothing works again (502, or no answer at all); dead: the address still answers, the old one
+#   cut              the push gets no answer and does not land, and nothing answers after it
+# The first POST of a push with this much in it is git's probe of four bytes, the second one carries the commit.
+# Sets _pushes: how many pushes the step sends.
+forge_late() {
+    _raw='^/owner/repo/raw/' _land='git-receive-pack$' _pushes=1
+    _lost="public 1 1 reset POST $_land"
+    _four="public 0 4 503 GET $PUSH
+$_lost"
+    _old="public 0 all old GET $_raw"
+    _dead="public 1 all hang GET $FETCH
+public 1 all hang GET /api/
+public 0 all hang GET $_raw"
+    case "$1" in
+        old|503|hang) FAULTS="public 0 all $1 GET $_raw" ;;
+        seen) FAULTS="$_lost
+$_old" ;;
+        last|under) _pushes=5 FAULTS="$_four
+$_old" ;;
+        lasthang) _pushes=5 FAULTS="$_four
+public 0 all hang GET $_raw" ;;
+        fetches) FAULTS="$_lost
+public 1 4 502 GET $FETCH
+$_old" ;;
+        dead) FAULTS="$_lost
+public 1 all 502 GET $FETCH
+public 1 all 502 GET /api/
+$_old" ;;
+        deadhang) FAULTS="$_lost
+$_dead" ;;
+        cut) FAULTS="public 1 1 hang POST $_land
+$_dead" ;;
+    esac
+    if [ "$1" = under ]; then
+        mkdir -p "$W/$1/forge/owner/repo.git/hooks"
+        cat > "$W/$1/forge/owner/repo.git/hooks/post-receive" <<EOF
+#!/bin/sh
+[ -e "$W/$1/forge-state/public" ] || exit 0
+c=\$(git -c user.name=t -c user.email=t@example.invalid commit-tree -p main -m foreign 'main^{tree}') && git update-ref refs/heads/main "\$c"
+EOF
+        chmod 755 "$W/$1/forge/owner/repo.git/hooks/post-receive"
+    fi
+    forge_run "$1" || return 1
+    # the situation is there: public, the run failed, and main has what the case says
+    _want=$RVC; [ "$1" != cut ] || _want=""
+    [ "$RR" != 0 ] && [ -e "$F/public" ] && [ "$(fvc)" = "$_want" ] && [ "$(ffeed)" = "$_want" ] \
+        || { fail "($1) rc $RR, expected a failed run and '$_want' on main, there: $(fvc), feed $(ffeed): $(flog)"; return 1; }
+    [ "$1" != under ] || expect_eq "$(fgit log -1 --format=%s main)" foreign
+}
+
+# F44: the release and its feed are on main, only the public address does not show it yet (it answers the old
+# update.json, an error or nothing): the log says so and advises to look again later, not to release once more.
+t_release_address_late_says_on_main() {
+    forge_setup || return $?
+    late() { forge_late "$1" && forge_says "$1" main; }
+    forge_beside late old 503 hang seen
+}
+# F44: the push landed but the forge's reply to it was lost, and the step has no attempt left to find out on its way:
+# the log says what main really has, also when another commit is already on top.
+t_release_push_reply_lost_says_on_main() {
+    forge_setup || return $?
+    late() { forge_late "$1" && forge_says "$1" main; }
+    forge_beside late last under fetches
+}
+# F44: no answer to the push and none to any read of main after it: nobody can know whether it landed (it did, or
+# it did not). The log says that, and how to see it, and claims neither.
+t_release_push_unknown_says_so() {
+    forge_setup || return $?
+    late() { forge_late "$1" && forge_says "$1" unknown; }
+    forge_beside late dead deadhang cut
+}
+# F44, stays: the push was refused to the last, also with another commit on main in the same moment, or no push was
+# ever sent because no fetch worked: main still has the previous release, and the log says so with today's advice.
+t_release_push_refused_says_old() {
+    forge_setup || return $?
+    old() {
+        _race="" FAULTS="public 0 all 503 GET $PUSH"
+        case "$1" in
+            moved) _race=foreign ;;
+            nofetch) FAULTS="public 0 all 502 GET $FETCH" ;;
+            silent) FAULTS="public 0 all hang GET $FETCH
+public 0 all hang GET ^/owner/repo/raw/" ;;
+        esac
+        PUSH_RACE=$_race SEED_UPDATE_JSON="{\"version\": \"v0-ci1\", \"versionCode\": $((RVC - 1))}" forge_run "$1" || return 1
+        [ "$RR" != 0 ] && [ -e "$F/public" ] || { fail "($1) rc $RR: $(flog)"; return 1; }
+        expect_eq "$(fvc)" "$((RVC - 1))" || return 1
+        [ "$1" != moved ] || expect_eq "$(fgit log -1 --format=%s main)" foreign || return 1
+        forge_says "$1" old
+    }
+    forge_beside old refused moved nofetch silent
+}
+# F44, stays: finding out what main has only reads and takes a bounded time, also when nothing answers: the run
+# fails, no write and no push is sent once more, main has one commit of the release, and the step ends within half
+# of the job's timeout-minutes.
+t_release_finding_out_only_reads() {
+    forge_setup || return $?
+    _tm=$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$REPO/.forgejo/workflows/module-release.yml")
+    reads() {
+        forge_late "$1" && forge_once "$1" || return 1
+        expect_eq "$(grep -c "^GET .*$PUSH" "$F/http")" "$_pushes" || { fail "($1) pushes"; return 1; }
+        _c=1; [ "$1" != cut ] || _c=0
+        expect_eq "$(fgit log --format=%s main | grep -c '^update.json: ')" "$_c" || return 1
+        [ "$(forge_seconds)" -le $((_tm * 30)) ] || fail "($1) $(forge_seconds) s of $((_tm * 60))"
+    }
+    forge_beside reads hang lasthang deadhang cut
+}
+# F44, stays: the other ends of a run say what they said: a failure before the publish, a publish nobody can
+# confirm, a published release that could not be checked; and a run that goes well at the last read, after a lost
+# publish reply, speaks of no failure.
+t_release_other_ends_say_as_before() {
+    forge_setup || return $?
+    ends() {
+        case "$1" in
+            draft) FAULTS='any 0 1 503 POST /assets' ;;
+            asked) FAULTS='any 0 all 503 PATCH /releases/
+any 0 all 503 GET /api/.*/releases/[0-9]*$' ;;
+            unchecked) FAULTS='public 0 all 503 GET /api/' ;;
+            well) FAULTS='any 0 1 reset PATCH /releases/
+public 0 4 old GET ^/owner/repo/raw/' ;;
+        esac
+        forge_run "$1" || return 1
+        [ "$1" = well ] || [ "$RR" != 0 ] || { fail "($1) exit 0"; return 1; }
+        o=$(cat "$RD/out.log")
+        case "$1" in
+            draft) expect_has "$o" 'failure before publish: deleting draft release 7' && expect_not "$o" 'vdlu-feed on main' && expect_not "$o" '"versionCode"' ;;
+            asked) expect_has "$o" "failure: release 7 not deleted (draft state 'unreadable'): check it by hand" \
+                && expect_has "$o" "release $RTAG may be public, the forge did not say" ;;
+            unchecked) expect_has "$o" 'nothing wrong was seen in it, .forgejo/update.json on main still names the previous release' \
+                && expect_has "$o" "and tag $RTAG is at $(fgit rev-parse main), commit .forgejo/update.json on main with the content below" \
+                && expect_has "$o" 'the VDLU feed .forgejo/vdlu-feed on main still serves the previous release' && expect_has "$o" "\"versionCode\": $RVC," ;;
+            well) forge_out well "$RVC" && expect_has "$o" 'the publish reply was lost, but release 7 is published: continuing' \
+                && expect_not "$o" '==> failure' && expect_not "$o" '==> recovery' ;;
+        esac || { fail "($1) see above"; return 1; }
+    }
+    forge_beside ends draft asked unchecked well
+}
+
 # forge_notes <text> [text of the release before it]: the forge's newest published release has these notes, byte for byte
 forge_notes() {
     python3 -I - "$W/releases.json" "$@" <<'PY'
@@ -9418,7 +9617,8 @@ t_vdlu_page_boot_switch_words t_vdlu_page_boot_switch_blanks_twice t_vdlu_page_b
 t_status_listen_without_unbound t_action_listen_without_unbound t_listen_back_but_not_bound t_listen_text_all_families_off t_listen_text_loopback_families_off
 t_listen_text_all_bound t_listen_text_all_one_family t_listen_unjudged_named t_listen_proc_net_unreadable t_listen_text_stopped t_listen_bound_again t_action_listen_edited_since t_status_listen_quiet
 t_session_env_not_handed_on t_session_env_dropped_wish t_session_env_name_inside_value t_session_env_wish_reaches t_session_env_others_stay t_session_restart_answers
-t_vdlu_mode_only_change_delivered t_vdlu_mode_with_file_for_reboot t_vdlu_mode_power_any_step t_vdlu_mode_after_second_try t_vdlu_mode_differs_up_to_date t_vdlu_mode_no_process_per_file t_vdlu_mode_numbers t_vdlu_mode_old_until_through t_vdlu_mode_left_alone t_vdlu_mode_refused_or_too_open"
+t_vdlu_mode_only_change_delivered t_vdlu_mode_with_file_for_reboot t_vdlu_mode_power_any_step t_vdlu_mode_after_second_try t_vdlu_mode_differs_up_to_date t_vdlu_mode_no_process_per_file t_vdlu_mode_numbers t_vdlu_mode_old_until_through t_vdlu_mode_left_alone t_vdlu_mode_refused_or_too_open
+t_release_address_late_says_on_main t_release_push_reply_lost_says_on_main t_release_push_unknown_says_so t_release_push_refused_says_old t_release_finding_out_only_reads t_release_other_ends_say_as_before"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
