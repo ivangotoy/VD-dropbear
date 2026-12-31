@@ -1420,7 +1420,7 @@ t_action_start() {
     expect_has "$e" "BAZ=q x" || return 1
     expect_eq "$(readlink "$ROOT/dev/vddropbear/authorized_keys")" "$CE/authorized_keys" || return 1
     expect_eq "$(mode_of "$ROOT/dev/vddropbear")" "drwx------" || return 1
-    [ -L "$DATA/bin/scp" ] || fail "tools not linked"
+    [ ! -L "$DATA/bin/scp" ] && cmp -s "$DATA/bin/scp" "$B/scp" || fail "tools not copied"
 }
 # A started daemon's Action output names the host-key fingerprint (dropbearkey -y, as the WebUI status),
 # so a manager without a WebUI can check the key an SSH client shows at its first connection
@@ -2390,8 +2390,8 @@ t_action_magisk_tools() {
     expect_has "$(magisk_action)" "VD Dropbear is running." || return 1
     tools_run
 }
-# Started by the absolute path (KernelSU and APatch, the boot, the page), from any folder: the links name the module's
-# files by their full path, and a blank HOME_DIR gives the server the module's folder as HOME
+# Started by the absolute path (KernelSU and APatch, the boot, the page), from any folder: bin/ holds copies of the module's
+# files, and a blank HOME_DIR gives the server the module's folder as HOME
 t_action_absolute_paths() {
     name_tools; cfg PORT=2299 HOME_DIR=; p=""
     for c in "action.sh" "service.sh" "common/vddb-webui.sh start"; do
@@ -2399,7 +2399,7 @@ t_action_absolute_paths() {
         (cd / && sh "$MOD/"$c) >/dev/null
         next_daemon "$p" || { fail "$c: no start"; return 1; }
         p=$(listener)
-        for t in sftp-server scp rsync dropbearconvert; do expect_eq "$(readlink "$DATA/bin/$t")" "$B/$t" || { fail "$c"; return 1; }; done
+        for t in sftp-server scp rsync dropbearconvert; do [ ! -L "$DATA/bin/$t" ] && cmp -s "$DATA/bin/$t" "$B/$t" || { fail "$c: bin/$t is no copy of the module's"; return 1; }; done
         tools_run && expect_eq "$(sed -n 's/^HOME=//p' "$FAKE/env.$p")" "$MOD" || { fail "$c"; return 1; }
         settled
         webui stop >/dev/null
@@ -5361,7 +5361,7 @@ t_action_magisk_blank_home() {
     next_daemon "" || { fail "the server does not start"; return 1; }
     h=$(sed -n 's/^HOME=//p' "$FAKE/env.$(listener)")
     [ "$h" = "$MOD" ] || { fail "HOME of the server is [$h], expected [$MOD]"; return 1; }
-    l=$(readlink "$DATA/bin/scp"); [ "$l" = "$B/scp" ] || { fail "the link of scp names [$l]"; return 1; }
+    [ ! -L "$DATA/bin/scp" ] && cmp -s "$DATA/bin/scp" "$B/scp" || { fail "bin/scp is no copy of the module's"; return 1; }
 }
 
 # Action called by another relative path (cd /data/adb/modules && sh vddropbear/action.sh, as from a root shell) leaves
@@ -5374,14 +5374,14 @@ t_action_other_relative_call() {
     [ "$(cd / && "$DATA/bin/scp" 2>/dev/null)" = "shipped scp" ] || { fail "scp does not run, its link names [$(readlink "$DATA/bin/scp")]"; return 1; }
 }
 
-# Called by an absolute path that leads through a link, the tool links and HOME name the path as it was called, as
+# Called by an absolute path that leads through a link, bin/ gets the copies and HOME names the path as it was called, as
 # before. A repair that resolves every module path (readlink -f, pwd -P) changes them.
 t_action_path_as_called() {
     ln -s "$MOD" "$W/through" || { fail "no symlink"; return 1; }
     cfg PORT=2299 HOME_DIR=
     (cd / && sh "$W/through/action.sh") >/dev/null 2>&1
     next_daemon "" || { fail "the server does not start"; return 1; }
-    l=$(readlink "$DATA/bin/scp"); [ "$l" = "$W/through/bin/x86_64/scp" ] || { fail "the link of scp names [$l], called by [$W/through]"; return 1; }
+    [ ! -L "$DATA/bin/scp" ] && cmp -s "$DATA/bin/scp" "$B/scp" || { fail "bin/scp is no copy of the module's, called by [$W/through]"; return 1; }
     h=$(sed -n 's/^HOME=//p' "$FAKE/env.$(listener)"); [ "$h" = "$W/through" ] || { fail "HOME of the server is [$h]"; return 1; }
 }
 
@@ -10979,6 +10979,296 @@ t_vdlu_page_opened_without_run() {
     upd_each upd_opened_no_run dead check
 }
 
+# --- cases: the bundled tools for the accounts shell and system ----------------------
+# These accounts cannot walk /data/adb. The server hands them one folder, bin/ in the data folder: it holds copies of the
+# module's tools, for a link leads back to /data/adb/modules, which is closed to them.
+# tl_make [<bytes>]: two versions of the three shipped tools in $W/t1 and $W/t2, of the same size and time, each says its name
+# and version; the module holds v1. tl_ship <v>: the module holds v, put there by rename as an update does it.
+TLS="sftp-server scp rsync"
+tl_make() {
+    for v in 1 2; do
+        mkdir -p "$W/t$v"
+        for t in $TLS; do
+            printf '#!/bin/sh\necho "%s v%s"\nexit\n#' "$t" $v > "$W/t$v/$t"
+            head -c $((${1:-4096} - $(wc -c < "$W/t$v/$t"))) /dev/zero | tr '\0' '#' >> "$W/t$v/$t"
+            chmod 755 "$W/t$v/$t"; touch -t 202001020304 "$W/t$v/$t"
+        done
+    done
+    tl_ship 1
+}
+tl_ship() { for t in $TLS; do cp -p "$W/t$1/$t" "$B/$t.new" && mv "$B/$t.new" "$B/$t"; done; }
+# tl_link: the step of a start that fills bin/, alone; its pid is in $W/main
+tl_link() { W=$W MODDIR=$MOD sh -c 'echo $$ > "$W/main"; . "$MODDIR/common/vddropbear.sh"; vddb_link_tools' > "$W/said" 2>&1; }
+# tl_begin <how>: bin/ before a start: "none", "v1" copies, "links" of the version before, "gone": links to what is not there,
+# "other": links to files that are not the module's
+tl_begin() {
+    rm -rf "${DATA:?}/bin" "${W:?}/other"; [ "$1" != none ] || return 0
+    mkdir -p "$DATA/bin" "$W/other"
+    for t in $TLS; do
+        echo "not the module's" > "$W/other/$t"
+        case "$1" in
+            v1) cp -p "$W/t1/$t" "$DATA/bin/$t" ;;
+            links) ln -s "$B/$t" "$DATA/bin/$t" ;;
+            gone) ln -s "$W/nowhere/$t" "$DATA/bin/$t" ;;
+            other) ln -s "$W/other/$t" "$DATA/bin/$t" ;;
+        esac
+    done
+}
+# tl_only <when>: nothing but the three tools is in bin/. tl_are <v> <when>: and each is a whole copy of version v, 0755
+tl_only() { expect_eq "$(ls -A "$DATA/bin" | LC_ALL=C sort | tr '\n' ' ')" "rsync scp sftp-server " || fail "$1: what is in bin/"; }
+tl_are() {
+    for t in $TLS; do
+        [ ! -L "$DATA/bin/$t" ] || { fail "$2: bin/$t is a link, closed to the accounts shell and system"; return 1; }
+        cmp -s "$DATA/bin/$t" "$W/t$1/$t" || { fail "$2: bin/$t is not v$1 of the tool"; return 1; }
+        expect_eq "$(mode_of "$DATA/bin/$t")" "-rwxr-xr-x" || { fail "$2: the mode of bin/$t"; return 1; }
+    done
+    tl_only "$2"
+}
+# tl_linked <when>: each is a link to the module's own file
+tl_linked() {
+    for t in $TLS; do expect_eq "$(readlink "$DATA/bin/$t")" "$B/$t" || { fail "$1: the link bin/$t"; return 1; }; done
+    tl_only "$1"
+}
+# tl_say <v> <when>: each runs from another folder, as root's sessions call them. tl_module <v> <when>: the module's own are untouched
+tl_say() { for t in $TLS; do expect_eq "$(cd / && "$DATA/bin/$t" 2>&1)" "$t v$1" || { fail "$2: bin/$t"; return 1; }; done; }
+tl_module() { for t in $TLS; do cmp -s "$B/$t" "$W/t$1/$t" || { fail "$2: the module's own $t was changed"; return 1; }; done; }
+# tl_start <script and verb>: a start from another folder, and its server is there
+tl_start() {
+    p=$(listener); (cd / && sh "$MOD/"$1) >/dev/null 2>&1
+    next_daemon "$p" || { fail "$1: no server"; return 1; }
+    settled
+}
+
+# After every kind of start, on a phone that never had one and on one with the links of the version before, bin/ holds whole
+# copies of the tools the module ships, files of their own (no hard links), and no trace of one it does not ship
+t_tools_are_copies() {
+    tl_make; cfg PORT=2299
+    for c in "action.sh" "service.sh" "common/vddb-webui.sh start" "common/vddb-webui.sh restart"; do
+        for b in none links; do
+            tl_begin $b; tl_start "$c" || return 1
+            tl_are 1 "$c, before: $b" && tl_say 1 "$c, before: $b" && tl_module 1 "$c, before: $b" || return 1
+            for t in $TLS; do expect_eq "$(ls -l "$DATA/bin/$t" | awk '{ print $2 }')" 1 || { fail "$c: bin/$t is a hard link"; return 1; }; done
+            webui stop >/dev/null
+        done
+    done
+}
+# The module got new tools of the same size and time: the next start brings them, and a session that has the old one open reads
+# the old one to its end. A start that finds them the same writes none of them.
+t_tools_new_version() {
+    r=0; tl_make; cfg PORT=2299; tl_begin v1; tl_ship 2
+    exec 9< "$DATA/bin/scp"
+    tl_start action.sh || return 1
+    tl_are 2 "after the update" || r=1
+    cmp -s - "$W/t1/scp" <&9 || { fail "a session that runs the old scp gets another file"; r=1; }
+    exec 9<&-
+    for t in $TLS; do touch -t 202001020304 "$DATA/bin/$t"; done
+    n=$(cd "$DATA/bin" && ls -di $TLS); tl_start "common/vddb-webui.sh restart" || return 1
+    expect_eq "$(cd "$DATA/bin" && ls -di $TLS)" "$n" || { fail "the same tools were made anew"; r=1; }
+    for t in $TLS; do [ ! "$DATA/bin/$t" -nt "$W/t1/$t" ] || { fail "the same $t was written again"; r=1; }; done
+    return $r
+}
+# While they are replaced each tool is there, whole, old or new, and can be run by every account, before and after each single
+# command; so it is when the phone goes off after any of them, and the next start ends the work and leaves nothing else in bin/
+t_tools_replaced_whole() {
+    tl_make; tl_ship 2; _cmp=$(command -v cmp)
+    cat > "$W/look" <<EOF
+for t in $TLS; do
+    f="$DATA/bin/\$t"
+    if [ ! -x "\$f" ]; then echo "bin/\$t is missing or does not run"
+    elif ! "$_cmp" -s "\$f" "$W/t1/\$t" && ! "$_cmp" -s "\$f" "$W/t2/\$t"; then echo "bin/\$t is neither the old nor the new one"
+    elif [ ! -L "\$f" ]; then case "\$(ls -l "\$f")" in -rwxr-xr-x*) ;; *) echo "bin/\$t is closed to others" ;; esac; fi
+done
+EOF
+    # $W/left holds "look", or the number of commands after which the phone goes off
+    for c in cp mv ln rm cat dd cmp chmod; do
+        cat > "$W/s-$c" <<EOF
+#!/bin/sh
+l=\$(head -n 1 "$W/left")
+[ "\$l" != look ] || . "$W/look" >> "$W/bad"
+"$(command -v $c)" "\$@"; rc=\$?
+case "\$l" in
+    look) . "$W/look" >> "$W/bad"; echo $c >> "$W/seen" ;;
+    [1-9]*) echo \$((l - 1)) > "$W/left"; [ \$l != 1 ] || kill -9 \$PPID \$(head -n 1 "$W/main") 2>/dev/null ;;
+esac
+exit \$rc
+EOF
+    done
+    chmod 755 "$W"/s-*; mkdir "$W/steps"; for c in cp mv ln rm cat dd cmp chmod; do mv "$W/s-$c" "$W/steps/$c"; done
+    for b in v1 links; do
+        tl_begin $b; : > "$W/bad"; : > "$W/seen"; echo look > "$W/left"
+        (PATH=$W/steps:$PATH; tl_link)
+        [ -s "$W/seen" ] || { fail "no command seen"; return 1; }
+        [ ! -s "$W/bad" ] || { fail "before: $b, meanwhile: $(sort -u "$W/bad" | tr '\n' ' ')"; return 1; }
+        tl_are 2 "before: $b" || return 1
+        step=0
+        while :; do
+            step=$((step + 1)); [ "$step" -lt 80 ] || { fail "no end"; return 1; }
+            tl_begin $b; echo $step > "$W/left"
+            { (PATH=$W/steps:$PATH; tl_link); } 2>/dev/null
+            o=$(. "$W/look"); [ -z "$o" ] || { fail "before: $b, off after step $step: $o"; return 1; }
+            [ "$(cat "$W/left")" = 0 ] || break
+            tl_link; tl_are 2 "before: $b, the start after one cut off at step $step" || return 1
+        done
+        [ "$step" -gt 9 ] || { fail "only $step steps seen"; return 1; }
+    done
+    tl_module 2 "at the end"
+}
+# A step of it fails: the disk is full from the first byte or in the middle of a tool, the copy is cut and cp says nothing (toybox
+# of Android 11 to 16: xsendfile_len of its lib/xwrap.c, see wb_tools), chmod or mv fails. An old copy stays as it is; with no copy
+# the link of before is there, to the module's own file and no other, so that root has its tools. No other file is left, and
+# none behind a link is touched. With the cause gone the next start makes the copies.
+t_tools_step_fails() {
+    tl_make; tl_ship 2; r=0; mkdir "$W/toybox" "$W/chmod" "$W/mv"
+    printf '#!/bin/sh\ns= d=; for a; do s=$d; d=$a; done\ncase "$d" in "%s"/*) echo x >> "%s"; head -c 2000 "$s" > "$d"; exit 0 ;; esac\nexec "%s" "$@"\n' \
+        "$DATA/bin" "$W/hit" "$(command -v cp)" > "$W/toybox/cp"
+    for c in chmod mv; do
+        printf '#!/bin/sh\nfor d; do :; done\ncase "$d" in "%s"/*) echo x >> "%s"; echo "%s: $d: Operation not permitted" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' \
+            "$DATA/bin" "$W/hit" $c "$(command -v $c)" > "$W/$c/$c"
+    done
+    chmod 755 "$W/toybox/cp" "$W/chmod/chmod" "$W/mv/mv"
+    for k in full cut toybox chmod mv; do
+        for b in v1 none links gone other; do
+            tl_begin $b; : > "$W/hit"
+            case $k in
+                full) disk_left 0 tl_link ;;
+                cut) disk_left 2 tl_link ;;
+                *) (PATH=$W/$k:$PATH; tl_link) ;;
+            esac
+            if [ $b = v1 ]; then tl_are 1 "$k, before: $b" && tl_say 1 "$k, before: $b" || r=1
+            else tl_linked "$k, before: $b" && tl_say 2 "$k, before: $b" || r=1; fi
+            tl_module 2 "$k, before: $b" || return 1
+            [ $b != other ] || for t in $TLS; do expect_eq "$(cat "$W/other/$t")" "not the module's" || { fail "$k: written through a link"; r=1; }; done
+            tl_link; tl_are 2 "$k, before: $b, the next start" || r=1
+            [ $r = 0 ] || return 1
+            case $k in toybox|chmod|mv) [ -s "$W/hit" ] || { fail "$k, before: $b: that step was not reached"; return 1; } ;; esac
+        done
+    done
+}
+# On a disk that is really full (a tmpfs is the data folder, 128 KiB a tool): no room for one more leaves the old copies; room for
+# one more is enough to replace all three, one after the other; on a phone with none each is a copy or the link, and runs.
+# Needs unshare with user namespaces and mount (else SKIP).
+t_tools_full_disk() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    tl_make 131072; tl_ship 2; r=0
+    # <old copies: 1 or 0> <KiB free>: per tool what it is then, and what else is in bin/
+    cat > "$W/ondisk" <<'EOF'
+mount -t tmpfs -o size=2m none "$DATA" && mkdir "$DATA/bin" || exit 99
+[ "$1" = 0 ] || cp -p "$W/t1/"* "$DATA/bin/" || exit 99
+a=$(df -Pk "$DATA" | awk 'END { print $4 }')
+dd if=/dev/zero of="$DATA/fill" bs=1024 count=$((a - $2)) 2>/dev/null
+[ "$(df -Pk "$DATA" | awk 'END { print $4 }')" = "$2" ] || exit 99
+(. "$MODDIR/common/vddropbear.sh"; vddb_link_tools) >/dev/null 2>&1
+for t in sftp-server scp rsync; do
+    f=$DATA/bin/$t
+    if [ -L "$f" ]; then w=link; [ "$(readlink "$f")" = "$MODDIR/bin/x86_64/$t" ] || w="link to $(readlink "$f")"
+    elif cmp -s "$f" "$W/t1/$t"; then w=v1; elif cmp -s "$f" "$W/t2/$t"; then w=v2; else w=broken; fi
+    case "$(cd / && "$f" 2>&1)" in "$t v"[12]) ;; *) w="$w, does not run" ;; esac
+    echo "$w"
+done | sort | tr '\n' ' '
+ls -A "$DATA/bin" | grep -vxE 'sftp-server|scp|rsync'
+exit 0
+EOF
+    while read -r o f want; do
+        out=$(W=$W DATA=$DATA MODDIR=$MOD unshare -Urm sh "$W/ondisk" $o $f 2>&1 < /dev/null); rc=$?
+        [ "$rc" = 0 ] || { fail "the disk was not made: $out"; return 1; }
+        expect_eq "$out" "$want " || { fail "old copies: $o, $f KiB free"; r=1; }
+    done <<EOF
+1 64 v1 v1 v1
+1 128 v2 v2 v2
+0 192 link link v2
+0 64 link link link
+EOF
+    return $r
+}
+# The server starts on a full disk as before and root has its tools; with space again the next start makes the copies
+t_tools_start_on_full_disk() {
+    tl_make; cfg PORT=2299; daemon_first 'ulimit -S -f unlimited'
+    tl_start action.sh || return 1
+    webui stop >/dev/null; tl_begin none; p=$(listener)
+    disk_left 0 sh "$MOD/action.sh" >/dev/null 2>&1
+    next_daemon "$p" || { fail "no server on the full disk"; return 1; }
+    settled
+    tl_say 1 "on the full disk" && tl_only "on the full disk" || return 1
+    tl_start "common/vddb-webui.sh restart" && tl_are 1 "with space again"
+}
+# When the server starts, whoever starts it, the data folder is 0700, bin/ is 0755 and the copies are in it: on a phone without the
+# folder, and with wider or narrower modes from before (the umask of the managers is 0, that of the page 077)
+t_tools_folder_modes() {
+    tl_make
+    daemon_first "{ ls -ld '$DATA' '$DATA/bin' | cut -c1-10; for t in $TLS; do [ ! -L '$DATA/bin/'\$t ] && cmp -s '$DATA/bin/'\$t '$W/t1/'\$t || echo no copy of \$t; done; } | tr '\\n' ' ' > '$W/then'"
+    for c in "action.sh" "service.sh" "common/vddb-webui.sh start" "common/vddb-webui.sh restart"; do
+        for m in "" "777 777" "755 700" "750 750"; do
+            if [ -z "$m" ]; then rm -rf "${W:?}/root/data/adb/vddropbear"; [ "$c" = service.sh ] || cfg PORT=2299
+            else mkdir -p "$DATA/bin"; chmod "${m% *}" "$DATA"; chmod "${m#* }" "$DATA/bin"; fi
+            rm -f "$W/then"; (umask 0; tl_start "$c") || return 1
+            expect_eq "$(cat "$W/then")" "drwx------ drwxr-xr-x " || { fail "$c, modes before: ${m:-no folder}"; return 1; }
+            expect_eq "$(mode_of "$DATA") $(mode_of "$DATA/bin")" "drwx------ drwxr-xr-x" || { fail "$c, modes before: ${m:-no folder}, after the start"; return 1; }
+            webui stop >/dev/null
+        done
+    done
+}
+# Stays: a start changes the mode of nothing else in the data folder (config, state, secrets, updater), opens /data/adb to nobody and
+# makes no new folder outside its own
+t_tools_other_modes_kept() {
+    tl_make; cfg PORT=2299 START_IN_BFU=1; chmod 700 "$ROOT/data/adb"
+    mkdir -p "$DE" "$DATA/vdlu/blobs"; chmod 700 "$DE"; chmod 750 "$DATA/vdlu"; echo auto_on_reboot=0 > "$DATA/vdlu/config"; echo x > "$DATA/vdlu/blobs/x"
+    echo made-up > "$DE/passwd"; echo made-up > "$DE/authorized_keys"; chmod 600 "$DATA/config" "$DE"/* "$DATA/vdlu/config"
+    others() { (cd "$DATA" && find . -name bin -prune -o ! -name . ! -name '*.lock' -exec ls -ld {} + | awk '{ print substr($1, 1, 10), $NF }' | LC_ALL=C sort -k 2); }
+    tl_start "common/vddb-webui.sh start" && tl_start "common/vddb-webui.sh restart" || return 1
+    chmod 755 "$DATA/state"; chmod 644 "$DATA/state"/*; chmod 750 "$DATA/vdlu"   # whatever those starts made of them
+    chmod 700 "$DE"; chmod 600 "$DE"/* "$DATA"/config* "$DATA/vdlu/config"
+    s=$(others); expect_has "$s" "-rw------- ./secret/passwd" && expect_has "$s" "-rw------- ./config" && expect_has "$s" "-rw------- ./secret/hostkey_ed25519" || return 1
+    for c in "action.sh" "service.sh" "common/vddb-webui.sh restart"; do
+        [ "$c" = "common/vddb-webui.sh restart" ] || webui stop >/dev/null
+        chmod 755 "$DATA"; tl_start "$c" || return 1
+        others > "$W/now"; printf '%s\n' "$s" > "$W/was"
+        expect_eq "$(diff "$W/was" "$W/now" | grep '^[-+<>]')" "" || { fail "$c"; return 1; }
+        expect_eq "$(mode_of "$ROOT/data/adb")" "drwx------" || { fail "$c: /data/adb"; return 1; }
+        expect_eq "$(cd "$ROOT" && find . -path ./data/adb/vddropbear -prune -o -path ./data/misc_ce/0/vddropbear -prune -o -type d ! -name . -print | LC_ALL=C sort | tr '\n' ' ')" \
+            "./data ./data/adb ./data/misc_ce ./data/misc_ce/0 ./dev ./dev/vddropbear " || { fail "$c: a new folder"; return 1; }
+    done
+}
+# Removing the module takes bin/ along, copies or links; the config and the secrets stay as they were, byte and mode
+t_uninstall_tools() {
+    tl_make; r=0
+    kept() { (cd "$ROOT/data" && find adb/vddropbear misc_ce \( -name bin -o -name state \) -prune -o -type f -exec ls -l {} + -exec cksum {} +); }
+    for b in v1 links none; do
+        cfg PORT=2299 START_IN_BFU=1; mkdir -p "$DE" "$CE"; tl_begin $b
+        for d in "$DE" "$CE"; do for f in hostkey_ed25519 authorized_keys passwd; do echo "made-up $f" > "$d/$f"; chmod 600 "$d/$f"; done; done
+        s=$(kept); o=$(sh "$MOD/uninstall.sh" 2>&1); rc=$?
+        expect_eq "$rc $o" "0 " || { fail "before: $b"; r=1; }
+        [ ! -e "$DATA/bin" ] || { fail "before: $b: bin/ is left: $(ls -A "$DATA/bin" | tr '\n' ' ')"; r=1; }
+        expect_eq "$(kept)" "$s" && expect_has "$s" "adb/vddropbear/secret/passwd" || { fail "before: $b: the owner's files"; r=1; }
+        tl_module 1 "before: $b" || r=1
+    done
+    return $r
+}
+# The patch that hands the folder to the session of such an account: one patch, named in patches/README.md as every other, for the
+# two files; it opens the very folder the start fills, before root is given up, not through a link, looks at the folder above it, and
+# gives the session number 1000. The paths of a root session stay as they were. What it does no test shows without a compiler.
+t_dropbear_tools_patch() {
+    d=$(sed -n 's/^#define SFTPSERVER_PATH "\(.*\)\/sftp-server"$/\1/p' "$REPO/patches/localoptions.h")
+    expect_eq "$d" /data/adb/vddropbear/bin || return 1
+    for n in DEFAULT_PATH DEFAULT_ROOT_PATH; do
+        expect_eq "$(sed -n "s/^#define $n //p" "$REPO/patches/localoptions.h")" "\"$d:/system/bin:/system/xbin:/data/adb/ksu/bin:/sbin\"" || { fail "$n"; return 1; }
+    done
+    for f in "$REPO"/patches/*.patch; do
+        grep -qF "\`${f##*/}\`" "$REPO/patches/README.md" || { fail "patches/README.md does not name ${f##*/}"; return 1; }
+    done
+    f=$(grep -l '^+.*/proc/self/fd/' "$REPO"/patches/*.patch)
+    [ -f "$f" ] || { fail "no patch, or more than one, gives a session the tools by descriptor: [$f]"; return 1; }
+    expect_eq "$(sed -n 's/^+++ b\/\([^ 	]*\).*/\1/p' "$f" | LC_ALL=C sort | tr '\n' ' ')" "src/svr-auth.c src/svr-chansession.c " || return 1
+    for n in auth chansession; do
+        awk -v n="src/svr-$n.c" '/^--- /{ next } /^[+][+][+] /{ on = index($2, n); next } on' "$f" > "$W/$n"
+        sed -n 's/^+//p' "$W/$n" > "$W/$n.new"
+    done
+    for n in "\"$d\"" O_PATH O_DIRECTORY O_CLOEXEC O_NOFOLLOW '".."'; do expect_has "$(cat "$W/auth.new")" "$n" || { fail "svr-auth.c"; return 1; }; done
+    for n in F_DUPFD 1000 /proc/self/fd/ SFTPSERVER_PATH DEFAULT_PATH; do expect_has "$(cat "$W/chansession.new")" "$n" || { fail "svr-chansession.c"; return 1; }; done
+    o=$(grep -n '^+.*O_PATH' "$W/auth" | head -n 1 | cut -d: -f1); g=$(grep -n '^ .*setgid(ses\.authstate\.pw_gid)' "$W/auth" | head -n 1 | cut -d: -f1)
+    [ -n "$g" ] && [ "$o" -lt "$g" ] || { fail "the folder is not opened before the first setgid"; return 1; }
+    expect_not "$(cat "$W/auth" "$W/chansession" | grep '^[-+]')" DEFAULT_ROOT_PATH
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -11014,7 +11304,8 @@ t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost 
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
-t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run"
+t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run
+t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
