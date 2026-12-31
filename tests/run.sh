@@ -10961,9 +10961,18 @@ v3 applied"
 # F29, stays: a run that is dead is offered to go on with, and that works; a check that has the lock is no run: nothing is
 # shown for it, neither while it works nor after it
 upd_opened_no_run() {
-    upd_setup || return 1; [ "$1" = check ] || upd_die_at FETCHING 3
+    upd_setup || return 1; case $1 in dead*) upd_die_at FETCHING 3 ;; esac
     expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
 (async function () {
+  if (AT === 'unread') {   // the first read of the journal gets no answer, the next command does
+    var lost = 0; ASK = function (c) { return /journal\.json/.test(c) && !lost++ ? Promise.reject('timeout') : null; };
+    await VDLU.onWebUIOpen(); await wait(40 * POLL); return bye((lost ? '' : 'setup: nothing lost, ') + (line() || 'nothing'));
+  }
+  if (AT === 'dead-check') {
+    engine('run'); if (!await until(function () { return there(W + '/reached'); })) return bye('setup: not killed');
+    var p = lockPid(); hold('manifest'); engine('check'); if (!await until(function () { return lockPid() && lockPid() !== p; })) return bye('setup: no check');
+    await VDLU.onWebUIOpen(); say(line().replace(/ ·.*/, '')); go('manifest'); await until(function () { return !there(VD + '/lock.d'); }); await wait(40 * POLL); return bye(line().replace(/ ·.*/, ''));
+  }
   if (AT === 'dead') {
     engine('run'); if (!await until(function () { return there(W + '/reached'); })) return bye('setup: not killed');
     await VDLU.onWebUIOpen(); say(line().replace(/ ·.*/, '')); press(/^Resume$/); await until(function () { return button(/^OK$/i); }); return bye(line());
@@ -10972,7 +10981,7 @@ upd_opened_no_run() {
   await VDLU.onWebUIOpen(); await wait(40 * POLL); say(line() || 'nothing'); go('manifest'); await until(function () { return !there(VD + '/lock.d'); }); await wait(40 * POLL); bye(line() || 'nothing');
 })();
 JS
-    } | upd_seen)" "$([ "$1" = check ] && printf 'nothing\nnothing' || printf 'Pending update\nv2 applied · all verified')"
+    } | upd_seen)" "$(case $1 in check) printf 'nothing\nnothing' ;; unread) echo nothing ;; dead-check) printf 'Pending update\nPending update' ;; *) printf 'Pending update\nv2 applied · all verified' ;; esac)"
 }
 # the boot finds nothing new, or no network, and leaves no journal: a page opened before its first word says nothing red.
 # ("Up to date" is right too: the boot's last word can be read before the journal goes)
@@ -10998,7 +11007,7 @@ t_vdlu_page_opened_idle_boot() {
 }
 t_vdlu_page_opened_without_run() {
     node -e "" >/dev/null 2>&1 || return 77
-    upd_each upd_opened_no_run dead check
+    upd_each upd_opened_no_run dead check dead-check unread
 }
 
 # --- cases: the bundled tools for the accounts shell and system ----------------------
