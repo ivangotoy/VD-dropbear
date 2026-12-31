@@ -6256,6 +6256,360 @@ print("".join("%08X" % x for x in struct.unpack("<%dI" % (len(b) // 4), b)) + ":
     kill "$BLOCK"; return $r
 }
 
+# --- the way back of the updater ---------------------------------------------------
+# wb_start <"" | staged>: v1 is installed, the feed is at v2: a.txt, common/srv.sh (the big one, v2 is smaller),
+# module.prop and webroot/z.js changed, common/new.sh is new; with "staged" sepolicy.rule, swapped in at boot, too.
+# wb_tools: a cp that ends as the real ones do when the disk is full or the power goes. The destination is emptied
+# first and a cut file stays, in each of them:
+#   full     busybox, and the toybox of Android 10 and older: message, exit 1
+#            https://github.com/mirror/busybox/blob/1_36_1/libbb/copy_file.c
+#   toybox   the toybox of Android 11 to 16: nothing said and exit 0 (xsendfile_len lets a failed write pass)
+#            https://android.googlesource.com/platform/external/toybox/+/refs/heads/android14-release/lib/xwrap.c
+#   power    the run is gone in the middle of the copy
+# Which copy ends so is said by a file that holds one of these words: $W/arm the write of webroot/z.js, the last file
+# (an update that fails there goes back), $W/back the way back of the big file or of the swapped one, $W/save the
+# saving of the big file and, the disk being full, the write that follows it.
+wb_start() {
+    rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1" "$W/v2"; rm -f "$W/arm" "$W/back" "$W/save"; vdlu_setup
+    for _v in 1 2; do
+        vdlu_tree "$W/v$_v" $_v; mkdir "$W/v$_v/webroot"; echo "z $_v" > "$W/v$_v/webroot/z.js"
+        { echo '#!/bin/sh'; head -c $((60000 / _v)) /dev/zero | tr '\0' '#'; echo; echo "echo served $_v"; } > "$W/v$_v/common/srv.sh"
+        [ "$1" != staged ] || echo "allow a b c $_v" > "$W/v$_v/sepolicy.rule"
+    done
+    echo new > "$W/v2/common/new.sh"
+    (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    vfeed "$W/v1" "$W/feed" 1; cp "$W/feed/manifest.json" "$VD/current.json"
+    rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+}
+wb_tools() {
+    MD=$W/installed VD=$W/vd; _cp=$(command -v cp)
+    cat > "$STUB/cp" <<EOF
+#!/bin/sh
+s= d=; for a; do s=\$d; d=\$a; done
+short() {
+    head -c \$((\$(wc -c < "\$s") / 2)) "\$s" > "\$d"
+    case "\$1" in
+        toybox) exit 0 ;;
+        power) : > "$W/gone"; kill -9 \$PPID \$(cat "$VD/lock.d/pid"); exit 1 ;;
+    esac
+    echo "cp: write error: No space left on device" >&2; exit 1
+}
+case "\$s>\$d" in
+    *">$MD/webroot/z.js"*)
+        if [ -s "$W/arm" ]; then
+            [ ! -e "$W/cancel-then" ] || : > "$VD/cancel"
+            [ ! -s "$W/stop" ] || cat "$W/stop" > "$W/left"
+            short "\$(cat "$W/arm")"
+        fi ;;
+    "$VD/rollback/"*/srv.sh*">"*|"$VD/rollback/"*/sepolicy.rule*">"*) [ ! -s "$W/back" ] || short "\$(cat "$W/back")" ;;
+    "$MD/common/srv.sh>$VD/rollback/"*|"$VD/blobs/"*">$MD/common/srv.sh"*) [ ! -s "$W/save" ] || short "\$(cat "$W/save")" ;;
+esac
+"$_cp" "\$@"; rc=\$?
+[ ! -s "$W/left" ] || . "$W/tick"
+exit \$rc
+EOF
+    chmod 755 "$STUB/cp"
+}
+# wb_misread <file> <value>: the stand-in sha256sum misreads <file> once, as soon as it holds what <value> holds
+wb_misread() {
+    _sha=$(command -v sha256sum)
+    cat > "$STUB/sha256sum" <<EOF
+#!/bin/sh
+if [ "\$1" = "$1" ] && [ -e "$W/misread" ] && cmp -s "$1" "$2"; then
+    rm -f "$W/misread"; echo "0000000000000000000000000000000000000000000000000000000000000000  \$1"; exit 0
+fi
+exec "$_sha" "\$@"
+EOF
+    chmod 755 "$STUB/sha256sum"
+}
+wb_run() { veng "$1" > "$W/run.out" 2>&1; }
+wb_state() { veng status 2>/dev/null | sed -n 's/^[^[]*"state":"\([A-Z_]*\)".*/\1/p'; }
+# wb_whole <when>: every module file is the whole old one or the whole new one; only what is new in v2 may be absent
+wb_whole() {
+    _w=0
+    for _f in $(cd "$W/v2" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); do
+        cmp -s "$MD/$_f" "$W/v1/$_f" || cmp -s "$MD/$_f" "$W/v2/$_f" && continue
+        if [ -e "$MD/$_f" ]; then fail "$1: $_f is cut: $(wc -c < "$MD/$_f") bytes, the old one has $(wc -c < "$W/v1/$_f"), the new one $(wc -c < "$W/v2/$_f")"
+        elif [ -e "$W/v1/$_f" ]; then fail "$1: $_f is gone"
+        else continue; fi
+        _w=1
+    done
+    return $_w
+}
+# wb_old <when>: every file of v1 is there as it was, what is new in v2 is not
+wb_old() {
+    _w=0
+    for _f in $(cd "$W/v1" && find . -type f | sed 's|^\./||'); do cmp -s "$MD/$_f" "$W/v1/$_f" || { fail "$1: $_f is not the old one"; _w=1; }; done
+    [ ! -e "$MD/common/new.sh" ] || { fail "$1: common/new.sh, new in this version, is still there"; _w=1; }
+    return $_w
+}
+wb_list() { (cd "$1" && find . -type f ! -path './vdlu/*' | LC_ALL=C sort | while IFS= read -r _f; do cksum "$_f"; done); }
+# wb_told <when>: `status` calls a changed file applied when it is the new one, and only then
+wb_told() {
+    _w=0; veng status 2>/dev/null | tr '{' '\n' > "$W/items"
+    for _f in a.txt common/srv.sh common/new.sh module.prop webroot/z.js sepolicy.rule; do
+        [ -e "$W/v2/$_f" ] || continue
+        _s=$(sed -n "s|^\"path\":\"$_f\".*\"st\":\"\([a-z]*\)\".*|\1|p" "$W/items")
+        if cmp -s "$MD/$_f" "$W/v2/$_f"; then [ "$_s" = applied ] || { fail "$1: $_f is the new one, the plan says [$_s]"; _w=1; }
+        else [ -n "$_s" ] && [ "$_s" != applied ] || { fail "$1: $_f is not the new one, the plan says [$_s]"; _w=1; }; fi
+    done
+    return $_w
+}
+# wb_ends <run|boot> <times> <tree> <when>: with room again, that many runs or boots end DONE with exactly the files of
+# <tree>, whole in between as well, and no temporary file left
+wb_ends() {
+    _i=0; rm -f "$W/arm" "$W/back" "$W/save"
+    while [ "$_i" -lt "$2" ]; do
+        _i=$((_i + 1)); wb_run "$1"; wb_whole "$4, $1 $_i after it" || return 1
+        [ "$(wb_state)" != DONE ] || [ -e "$VD/target.json" ] || break
+    done
+    expect_eq "$(wb_state)" DONE || { fail "$4, $1 $_i after it: $(tail -n 2 "$W/run.out")"; return 1; }
+    expect_eq "$(wb_list "$MD")" "$(wb_list "$3")" || { fail "$4, $1 $_i after it: not the files of ${3##*/}"; return 1; }
+}
+
+# An update that fails at its last file goes back while the disk is full (both answers of cp), or the power goes in the
+# middle of a file: each module file is whole at once, before any other run, `status` names what stayed new, the run
+# says ERROR, a second one on the still full disk does no harm, and with room the next runs (after a power cut: boots)
+# finish the update and leave no temporary file.
+t_vdlu_way_back_cut_copy() {
+    wb_tools; _r=0
+    for how in full toybox power; do
+        wb_start; echo full > "$W/arm"; echo $how > "$W/back"; rm -f "$W/gone"
+        wb_run run; verb=run
+        wb_whole "$how" || { _r=1; continue; }
+        if [ $how = power ]; then
+            [ ! -e "$W/gone" ] || verb=boot
+        else
+            expect_eq "$(wb_state)" ERROR && wb_told "$how" || { fail "$how: $(cat "$W/run.out")"; _r=1; continue; }
+            wb_run run; wb_whole "$how, still full" && expect_eq "$(wb_state)" ERROR || { _r=1; continue; }
+        fi
+        wb_ends $verb 3 "$W/v2" "$how" || _r=1
+    done
+    return $_r
+}
+# The same on the way back of the swap at boot: the file swapped in is misread once and the old one is put back.
+t_vdlu_swap_back_cut_copy() {
+    wb_tools; wb_misread "$MD/sepolicy.rule" "$W/v2/sepolicy.rule"; _r=0
+    for how in full toybox power; do
+        wb_start staged; rm -f "$W/gone"
+        wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "$(cat "$W/run.out")"; return 1; }
+        echo $how > "$W/back"; : > "$W/misread"
+        wb_run boot
+        [ ! -e "$W/misread" ] || { fail "$how: the swap was not checked"; return 1; }
+        wb_whole "$how" || { _r=1; continue; }
+        if [ $how != power ]; then
+            expect_eq "$(wb_state)" ERROR && wb_told "$how" || { fail "$how: $(cat "$W/run.out")"; _r=1; continue; }
+        fi
+        wb_ends boot 3 "$W/v2" "$how" || _r=1
+    done
+    return $_r
+}
+# The disk is full while the old file is saved; there is room again, and the next run fails later on and goes back: the
+# cut copy is not put back as if it were the old file. The toybox of a phone does not say that its copy is cut.
+t_vdlu_way_back_from_cut_save() {
+    wb_tools; _r=0
+    for how in full toybox; do
+        wb_start; echo $how > "$W/save"
+        wb_run run; wb_whole "$how, first run" && expect_eq "$(wb_state)" ERROR || { fail "$how: $(cat "$W/run.out")"; return 1; }
+        rm "$W/save"; echo full > "$W/arm"
+        wb_run run; wb_whole "$how, second run" && expect_eq "$(wb_state)" ERROR || { _r=1; continue; }
+        wb_ends run 3 "$W/v2" "$how" || _r=1
+    done
+    return $_r
+}
+# The same on a disk that is really full (a tmpfs of 4 MiB in a user and mount namespace of its own, other data on it),
+# whatever tool the engine copies with: from too little room for the downloads to room for all, and around the
+# two limits: the old big file cannot be saved or can (628 and 632 KiB free), the last file does not fit or does (828 and 832). Each module file is whole after the run, and once the other data
+# is gone the update ends. Needs unshare with user namespaces and mount (else SKIP).
+t_vdlu_way_back_full_disk() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    wb_start
+    for _v in 1 2; do
+        { echo '#!/bin/sh'; head -c $((_v == 1 ? 204800 : 20480)) /dev/zero | tr '\0' '#'; echo; echo "echo served $_v"; } > "$W/v$_v/common/srv.sh"
+        head -c $((_v == 1 ? 102400 : 307200)) /dev/zero | tr '\0' "$_v" > "$W/v$_v/webroot/z.js"
+    done
+    (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -)
+    rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; cp "$W/feed/manifest.json" "$VD/current.json"
+    rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+    cat > "$W/ondisk" <<'EOF'
+D=$W/disk; mount -t tmpfs -o size=4m none "$D" || exit 99
+cp -R "$W/installed" "$D/m" && cp -R "$W/vd" "$D/vd" || exit 99
+MODULE_DIR=$D/m VDLU_DIR=$D/vd MODID=vddropbear; export MODULE_DIR VDLU_DIR MODID
+free() { df -Pk "$D" | awk 'END { print $4 }'; }
+state() { sed -n 's/^[^[]*"state":"\([A-Z_]*\)".*/\1/p' "$D/vd/journal.json"; }
+whole() {
+    for f in a.txt common/b.sh common/srv.sh gone.txt module.prop webroot/z.js; do
+        cmp -s "$D/m/$f" "$W/v1/$f" || cmp -s "$D/m/$f" "$W/v2/$f" || echo "$1: $f is cut or gone, $(cat "$D/m/$f" 2>/dev/null | wc -c) bytes"
+    done
+}
+head -c $((($(free) - $1) * 1024)) /dev/zero > "$D/other"
+sh "$D/m/vdlu/update.sh" run > "$W/run.out" 2>&1
+s=$(state); whole "after the run"
+rm "$D/other"
+for i in 1 2 3; do [ "$(state)" = DONE ] || sh "$D/m/vdlu/update.sh" run > "$W/run.out" 2>&1; done
+whole "with room again"
+[ "$(state)" = DONE ] && cmp -s "$D/m/webroot/z.js" "$W/v2/webroot/z.js" || echo "with room again: $(state), $(tail -n 1 "$W/run.out")"
+for f in $(cd "$D/m" && find . -type f ! -path './vdlu/*'); do [ -e "$W/v2/$f" ] || echo "with room again: $f is left"; done
+echo "$s" > "$W/first"
+EOF
+    _r=0 _s=
+    for _k in 400 624 628 632 740 824 828 832 836; do
+        out=$(W=$W unshare -Urm sh "$W/ondisk" $_k 2>&1); rc=$?
+        [ "$rc" != 99 ] || { fail "mount"; return 1; }
+        [ -z "$out" ] || { fail "$_k KiB free: $out"; _r=1; }
+        _s="$_s $(cat "$W/first")"
+    done
+    expect_has "$_s" ERROR && expect_has "$_s" DONE || { fail "the steps do not reach both ends"; return 1; }
+    return $_r
+}
+# The power goes after any single step of the way back (each cp, mv, rm, ln and chmod), and the next run fails at the
+# same file and goes back again: then every old file is there, also one the first way back had already dealt with (its
+# saved copy is still needed: without it the file would pass for new in this version and be removed). With the cause
+# gone, one run finishes the update.
+t_vdlu_way_back_power_any_step() {
+    wb_tools
+    for _t in mv rm ln chmod; do
+        printf '#!/bin/sh\n"%s" "$@"; rc=$?\n[ ! -s "%s/left" ] || . "%s/tick"\nexit $rc\n' "$(command -v $_t)" "$W" "$W" > "$W/$_t"
+    done
+    chmod 755 "$W/mv" "$W/rm" "$W/ln" "$W/chmod"; "$_cp" -p "$W/mv" "$W/rm" "$W/ln" "$W/chmod" "$STUB/"
+    # after the command: one step less is left, and with none left the run is gone
+    cat > "$W/tick" <<EOF
+n=\$((\$(cat "$W/left") - 1)); echo \$n > "$W/left"
+[ \$n -gt 0 ] || { : > "$W/left"; kill -9 \$PPID \$(cat "$VD/lock.d/pid" 2>/dev/null); }
+EOF
+    step=0
+    while :; do
+        step=$((step + 1)); [ "$step" -lt 80 ] || { fail "no end"; return 1; }
+        : > "$W/left"; wb_start; echo full > "$W/arm"; echo $step > "$W/stop"
+        wb_run run; _more=1; [ ! -s "$W/left" ] || _more=0
+        : > "$W/left"; rm -f "$W/stop"
+        wb_whole "after step $step" || return 1
+        [ $_more = 1 ] || break
+        wb_run run
+        wb_old "after step $step, back again" && expect_eq "$(wb_state)" ERROR || return 1
+        rm "$W/arm"; wb_ends run 2 "$W/v2" "after step $step" || return 1
+    done
+    [ "$step" -gt 6 ] || fail "only $step steps seen"
+}
+# With room, an update whose check at the end finds a file damaged after it was written goes back as it did: the old
+# files with their mode, time and group, the new file removed, nothing left over, ERROR with the reason, no file told as applied;
+# the next run installs the version, and the one after a newer one.
+t_vdlu_way_back_as_saved() {
+    wb_start
+    chmod 0600 "$MD/a.txt"; chmod 0750 "$MD/common/srv.sh"
+    for _g in $(id -G); do [ "$_g" = "$(id -g)" ] || chgrp "$_g" "$MD/a.txt" 2>/dev/null; done
+    for _f in a.txt common/srv.sh; do touch -t 202001020304 "$MD/$_f" "$W/then"; done
+    meta() { ls -ln "$MD/a.txt" "$MD/common/srv.sh" "$MD/module.prop"; for _f in a.txt common/srv.sh; do [ "$MD/$_f" -nt "$W/then" ] || [ "$MD/$_f" -ot "$W/then" ] || echo "$_f: its time"; done; }
+    _m=$(meta); _l=$(wb_list "$MD")
+    printf '#!/bin/sh\n"%s" "$@" || exit 1\nfor d; do :; done\n[ "$d" != "%s/webroot/z.js" ] || [ ! -e "%s/damage" ] || { rm "%s/damage"; echo x >> "%s/a.txt"; }\n' \
+        "$(command -v mv)" "$MD" "$W" "$W" "$MD" > "$W/mv"; chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"
+    : > "$W/damage"
+    out=$(veng run 2>&1); rc=$?
+    [ ! -e "$W/damage" ] && [ "$rc" != 0 ] || { fail "exit $rc: $out"; return 1; }
+    expect_eq "$(wb_state)" ERROR && expect_has "$(veng status 2>/dev/null)" "commit verify failed: a.txt" || return 1
+    expect_eq "$(wb_list "$MD")" "$_l" && wb_told "gone back" || return 1
+    expect_eq "$(meta)" "$_m" || return 1
+    wb_ends run 1 "$W/v2" "gone back" || return 1
+    vdlu_tree "$W/v3" 3; rm -rf "$W/feed"; vfeed "$W/v3" "$W/feed" 3 common/new.sh common/srv.sh webroot/z.js
+    out=$(veng run 2>&1); rc=$?
+    expect_eq "$rc" 0 && expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v3")" || fail "$out"
+}
+# SELinux: a file that is put back has the label the live file had, both ways back. A stand-in keeps the label in a
+# user attribute and does what the kernel and Android's tools do: a file that is made has the label of its folder, a
+# rename keeps it, writing over a file keeps it, and `cp -a` of toybox does not copy it (it is mode, owner and time,
+# https://android.googlesource.com/platform/external/toybox/+/refs/heads/android14-release/toys/posix/cp.c).
+# Needs setfattr and a file system with user attributes (else SKIP).
+t_vdlu_way_back_label() {
+    _sf=$(command -v setfattr) && _gf=$(command -v getfattr) || return 77
+    : > "$W/probe"; setfattr -n user.ctx -v x "$W/probe" 2>/dev/null || return 77
+    wb_start staged
+    _sys=u:object_r:system_file:s0 _own=u:object_r:system_lib_file:s0 _st=u:object_r:adb_data_file:s0
+    setfattr -n user.ctx -v $_sys "$MD"; setfattr -n user.ctx -v $_st "$VD"; setfattr -n user.ctx -v $_own "$MD/sepolicy.rule"
+    cat > "$W/ctx" <<EOF
+own() { "$_gf" --only-values -n user.ctx "\$1" 2>/dev/null; }
+label() { ( f=\$1; while :; do c=\$(own "\$f"); [ -z "\$c" ] || { printf '%s\n' "\$c"; exit 0; }; [ "\$f" != "$W" ] && [ "\$f" != / ] || exit 1; f=\${f%/*}; [ -n "\$f" ] || exit 1; done ) }
+stamp() { [ -n "\$(own "\$1")" ] || { c=\$(label "\$1") && "$_sf" -n user.ctx -v "\$c" "\$1"; }; }
+EOF
+    cat > "$STUB/stat" <<EOF
+#!/bin/sh
+. "$W/ctx"
+[ "\$1 \$2" = "-c %C" ] || exec "$(command -v stat)" "\$@"
+[ -e "\$3" ] && label "\$3"
+EOF
+    cat > "$STUB/chcon" <<EOF
+#!/bin/sh
+[ -e "\$2" ] && exec "$_sf" -n user.ctx -v "\$1" "\$2"
+exit 1
+EOF
+    cat > "$STUB/mv" <<EOF
+#!/bin/sh
+. "$W/ctx"
+s= d=; for a; do s=\$d; d=\$a; done
+[ ! -f "\$s" ] || stamp "\$s"
+exec "$(command -v mv)" "\$@"
+EOF
+    cat > "$STUB/cp" <<EOF
+#!/bin/sh
+. "$W/ctx"
+s= d=; for a; do s=\$d; d=\$a; done
+if [ -s "$W/arm" ]; then case "\$d" in "$MD/webroot/z.js"*) exit 1 ;; esac; fi
+[ ! -d "\$d" ] || d=\$d/\${s##*/}
+c=; [ ! -e "\$d" ] || c=\$(label "\$d")
+"$(command -v cp)" "\$@"; rc=\$?
+[ ! -f "\$d" ] || { "$_sf" -x user.ctx "\$d" 2>/dev/null; [ -n "\$c" ] || c=\$(label "\$d"); "$_sf" -n user.ctx -v "\$c" "\$d"; }
+exit \$rc
+EOF
+    chmod 755 "$STUB"/*
+    label_of() { stat -c %C "$MD/$1"; }
+    expect_eq "$(label_of a.txt) $(label_of sepolicy.rule)" "$_sys $_own" || { fail "stand-in"; return 1; }
+    echo x > "$W/arm"; wb_run run; wb_old "gone back" || { fail "$(cat "$W/run.out")"; return 1; }
+    for _f in a.txt common/srv.sh module.prop; do expect_eq "$(label_of $_f)" $_sys || { fail "$_f, gone back"; return 1; }; done
+    rm "$W/arm"; wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || return 1
+    wb_misread "$MD/sepolicy.rule" "$W/v2/sepolicy.rule"; : > "$W/misread"
+    wb_run boot
+    cmp -s "$MD/sepolicy.rule" "$W/v1/sepolicy.rule" || { fail "not put back: $(cat "$W/run.out")"; return 1; }
+    expect_eq "$(label_of sepolicy.rule)" $_own || { fail "sepolicy.rule, put back"; return 1; }
+    wb_ends boot 1 "$W/v2" "put back" && expect_eq "$(label_of sepolicy.rule)" $_own
+}
+# A file swapped in at boot arrives damaged (not only misread) while the disk is full, so the old one may not fit back:
+# with room again a later boot puts the whole new one there; the damaged one is never taken for installed.
+t_vdlu_swap_damaged_full_disk() {
+    wb_tools
+    printf '#!/bin/sh\n"%s" "$@" || exit 1\nfor d; do :; done\n[ "$d" != "%s/sepolicy.rule" ] || [ ! -e "%s/damage" ] || { rm "%s/damage"; echo damaged > "$d"; }\n' \
+        "$(command -v mv)" "$MD" "$W" "$W" > "$W/mv"; chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"
+    for how in full toybox; do
+        wb_start staged; wb_run run
+        echo $how > "$W/back"; : > "$W/damage"
+        wb_run boot
+        [ ! -e "$W/damage" ] && expect_eq "$(wb_state)" ERROR || { fail "$how: $(cat "$W/run.out")"; return 1; }
+        rm "$W/back"; _i=0
+        while [ $_i -lt 3 ] && [ "$(wb_state)" != DONE ]; do _i=$((_i + 1)); wb_run boot; done
+        expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v2")" || { fail "$how: $(cat "$W/run.out")"; return 1; }
+    done
+}
+# Cancel and the way back. A cancel that comes in the very moment the update fails: the way back is still made whole,
+# and the next run is not cancelled. A run cancelled halfway, then resumed and failing: what was written before the
+# cancel goes back too, from the copies the first run saved; and when the feed has moved on by then, two runs bring the
+# newer version.
+t_vdlu_way_back_and_cancel() {
+    wb_tools; wb_start
+    echo full > "$W/arm"; : > "$W/cancel-then"
+    wb_run run; rm "$W/cancel-then"
+    wb_old "cancel in the way back" && expect_eq "$(wb_state)" ERROR || return 1
+    wb_ends run 1 "$W/v2" "cancel in the way back" || return 1
+    wb_start
+    printf '#!/bin/sh\n"%s" "$@" || exit 1\nfor d; do :; done\n[ "$d" != "%s/common/srv.sh" ] || : > "%s/cancel"\n' "$(command -v mv)" "$MD" "$VD" > "$W/mv"
+    chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"
+    wb_run run; rc=$?; rm "$STUB/mv"
+    expect_eq "$rc $(cat "$MD/a.txt") $(sed -n 's/^versionCode=//p' "$MD/module.prop")" "0 a 2 1" || { fail "not cancelled halfway: $(cat "$W/run.out")"; return 1; }
+    wb_whole "cancelled" || return 1
+    echo full > "$W/arm"; wb_run resume
+    wb_old "resumed" && expect_eq "$(wb_state)" ERROR || return 1
+    rm -rf "$W/feed" "$W/v3"; cp -R "$W/v2" "$W/v3"; vdlu_tree "$W/v3" 3; echo "z 3" > "$W/v3/webroot/z.js"; vfeed "$W/v3" "$W/feed" 3
+    rm "$W/arm"; wb_run run; wb_run run
+    expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v3")" || fail "$(cat "$W/run.out")"
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -6265,7 +6619,9 @@ t_listen_wildcard_covers_address t_boot_retry_binds_missing t_no_awk_listener t_
 t_remote_forward_not_listener t_lost_pidfile_finds_listener
 t_full_disk_last_line_kept t_full_disk_key_not_cut t_full_disk_change_refused t_full_disk_only_one_removed t_change_fills_the_disk t_change_keeps_other_lines
 t_change_waits_and_reads_again t_two_changes_same_moment t_change_beside_store_switch t_two_saves_same_moment t_two_adds_same_moment t_reads_never_wait
-t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_leading_zero_boot t_port_leading_zero_addresses t_port_edges_as_before"
+t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_leading_zero_boot t_port_leading_zero_addresses t_port_edges_as_before
+t_vdlu_way_back_cut_copy t_vdlu_swap_back_cut_copy t_vdlu_way_back_from_cut_save t_vdlu_way_back_full_disk
+t_vdlu_way_back_power_any_step t_vdlu_way_back_as_saved t_vdlu_way_back_label t_vdlu_swap_damaged_full_disk t_vdlu_way_back_and_cancel"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
