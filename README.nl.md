@@ -92,7 +92,7 @@ voor iedereen leesbare "ik word gedebugd"-vlag die door alles op het toestel kan
 - **Geheimen verstandig opgeslagen** (zie [Beveiligingsmodel](#beveiligingsmodel)).
 - **Neem je eigen inloggegevens mee.** Voeg geautoriseerde sleutels en wachtwoordaccounts toe. Een login draait
   als het account waarmee je je authenticeert: standaard **root**, of een Android-account met minder rechten
-  (`shell`, `system`) met een wachtwoord. Inloggen met een sleutel werkt alleen voor root. De WebUI vraagt een
+  (`shell`) met een wachtwoord. Inloggen met een sleutel werkt alleen voor root. De WebUI vraagt een
   wachtwoord van minstens 12 tekens en bewaart het nooit in platte tekst.
 - **Bestandsoverdracht en synchronisatie ingebouwd.** De bundel bevat `sftp-server`, `scp` en `rsync`, zodat
   SFTP, sshfs, GUI-clients en back-ups allemaal over dezelfde verbinding werken.
@@ -119,7 +119,7 @@ runtime-[env-contract](patches/README.md), voorspelbare paden en status in platt
 ontdekken hoe hij het gebruikt zonder te gissen.
 
 > **Standaard root, dus behandel het als root.** Een standaardlogin komt binnen als root, en je kunt je ook
-> aanmelden met een account met minder rechten (`shell`, `system`), zie de
+> aanmelden met een account met minder rechten (`shell`), zie de
 > waarschuwing hieronder. Wanneer je toegang aan een agent geeft, geef hem zijn eigen inloggegevens (niet je
 > persoonlijke sleutel) en beperk de binds tot de netwerken die je vertrouwt (een VPN-adres, of loopback als de
 > agent op het toestel zelf draait, nooit het open internet). Wil je zijn bereik beperken, wijs hem dan naar een account met minder rechten zoals `shell`,

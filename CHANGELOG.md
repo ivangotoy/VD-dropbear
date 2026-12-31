@@ -37,6 +37,8 @@ module (`module.prop`) and on GitHub Releases.
 - **Install the next version once as a zip.** The updater never replaces its own files, so the changes to the updater
   itself (the wait for the network at boot, damaged downloads, failed updates, a flash that waits for its reboot, file
   permissions) come only with the zip. The rest also comes through the updater.
+- **The account `system` no longer has a password login.** Such a session could become root. The next start of the server
+  removes a password set for `system` and says so in the log; `root` and `shell` stay as they are.
 - **An update also sets the permissions of files whose content did not change.** Before, a version that corrected only
   a file's permissions was installed without them.
 - **A cancelled update says how many files it really put in place.** Files that were only downloaded, or had not
@@ -66,7 +68,7 @@ module (`module.prop`) and on GitHub Releases.
   was shown.
 - **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume". One that has
   just started, or downloads while an earlier one waits for the reboot, is followed too.
-- **`sftp`, `scp` and `rsync` work for the accounts `shell` and `system`.** They worked for root only, as the tools
+- **`sftp`, `scp` and `rsync` work for the account `shell`.** They worked for root only, as the tools
   lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
   and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
   renews them after an update, and uninstalling removes them. Such a session starts in `/` and uses full paths.

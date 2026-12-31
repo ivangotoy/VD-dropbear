@@ -92,7 +92,7 @@ flag "sto venendo sottoposto a debug" leggibile a livello globale che qualunque 
 - **Segreti conservati con criterio** (vedi [Modello di sicurezza](#modello-di-sicurezza)).
 - **Porta le tue credenziali.** Aggiungi chiavi autorizzate e account con password. Un login viene
   eseguito come l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account
-  Android con privilegi inferiori (`shell`, `system`) con una password. L'accesso con chiave funziona solo per root. La WebUI chiede una
+  Android con privilegi inferiori (`shell`) con una password. L'accesso con chiave funziona solo per root. La WebUI chiede una
   password di almeno 12 caratteri e non la memorizza mai in chiaro.
 - **Trasferimento e sincronizzazione file integrati.** Il pacchetto include `sftp-server`, `scp` e
   `rsync`, così SFTP, sshfs, client GUI e backup funzionano tutti sulla stessa connessione.
@@ -120,7 +120,7 @@ esplicito [contratto env](patches/README.md) di runtime, percorsi prevedibili e 
 un agente può scoprire come usarlo senza tirare a indovinare.
 
 > **Root per impostazione predefinita, quindi trattalo come root.** Un login predefinito entra come root,
-> e puoi anche accedere come un account con privilegi inferiori (`shell`, `system`), vedi
+> e puoi anche accedere come un account con privilegi inferiori (`shell`), vedi
 > l'avviso qui sotto. Quando affidi l'accesso a un agente, dagli una credenziale propria (non la tua
 > chiave personale) e limita i bind alle reti di cui ti fidi (un indirizzo VPN, o loopback quando l'agente
 > gira sul dispositivo stesso, mai l'internet aperta). Per

@@ -75,7 +75,7 @@ Khi khởi động, một địa chỉ chưa tồn tại (ví dụ Wi-Fi vẫn �
 
 ## Xác thực
 
-Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: mặc định là **root**, hoặc một tài khoản có đặc quyền thấp hơn (`shell`, `system`). Khóa là mặc định và chỉ đăng nhập với tư cách root, `shell` và `system` cần mật khẩu. Mật khẩu là tùy chọn bật thêm.
+Một lần đăng nhập chạy dưới tài khoản mà bạn xác thực: mặc định là **root**, hoặc một tài khoản có đặc quyền thấp hơn (`shell`). Khóa là mặc định và chỉ đăng nhập với tư cách root, `shell` cần mật khẩu. Mật khẩu là tùy chọn bật thêm.
 
 | Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|

@@ -146,7 +146,7 @@ manual, uma política de rede (qualquer, só Wi-Fi, só móvel) e um modo silenc
 - **Não consigo conectar de outra máquina.** Você provavelmente ainda está vinculado apenas ao loopback.
   Adicione o endereço do dispositivo em **Vínculos extras** e pressione **Salvar e reiniciar**.
 - **SFTP/scp falha, mas o shell funciona.** As ferramentas de transferência de arquivos são compiladas para Android 9 e mais
-  novos. Elas também funcionam para `shell` e `system`: uma sessão assim começa em `/` e usa caminhos completos. O status da WebUI mostra a ABI detectada.
+  novos. Elas também funcionam para `shell`: uma sessão assim começa em `/` e usa caminhos completos. O status da WebUI mostra a ABI detectada.
 
 <!-- doc-footer -->
 

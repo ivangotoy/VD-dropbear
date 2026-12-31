@@ -75,7 +75,7 @@ Dropbear her arayüz yerine loopback'e bağlanır.
 
 ## Kimlik doğrulama
 
-Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan olarak **root** veya daha düşük ayrıcalıklı bir hesap (`shell`, `system`). Anahtarlar varsayılandır ve yalnızca root olarak oturum açar, `shell` ve `system` parola gerektirir. Parolalar isteğe bağlıdır.
+Oturum açma, kimlik doğruladığınız hesap olarak çalışır: varsayılan olarak **root** veya daha düşük ayrıcalıklı bir hesap (`shell`). Anahtarlar varsayılandır ve yalnızca root olarak oturum açar, `shell` parola gerektirir. Parolalar isteğe bağlıdır.
 
 | Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|

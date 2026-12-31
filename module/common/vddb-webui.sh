@@ -43,7 +43,7 @@
 #                             gave it) only while that line still reads so. "-": b64 comes on stdin (the page
 #                             always sends it so: arguments can be read by others)
 #   list-pw                -> base64(username) lines
-#   set-pw  <user> < b64   -> upsert "<user>:<pbkdf2 spec>" (spec made by the WebUI)
+#   set-pw  <user> < b64   -> upsert "<user>:<pbkdf2 spec>" (spec made by the WebUI); refused for system
 #   del-pw  <user>         -> remove that account's line
 
 MODDIR=${0%/*/*}
@@ -369,6 +369,7 @@ case "$1" in
   set-pw)
     _user="$2"
     case "$_user" in ''|*[!a-zA-Z0-9_]*) die "bad user" ;; esac
+    ! printf '%s:\n' "$_user" | grep -qE "$VDDB_SYSTEM_PW" || die "no password login for system"
     _spec="$(unb64)"
     # Strict 4-field validation: pbkdf2-sha256$<iter>$<salthex>$<hashhex>. The per-field
     # charset checks (digits, hex) reject any embedded newline/CR or extra '$' field, so a

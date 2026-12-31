@@ -76,7 +76,7 @@ Vid uppstart binder daemonen själv en adress som inte finns ännu (Wi-Fi anslut
 
 ## Autentisering
 
-En inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett konto med lägre behörighet (`shell`, `system`). Nycklar är standard och loggar bara in som root, `shell` och `system` behöver ett lösenord. Lösenord är tillval.
+En inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett konto med lägre behörighet (`shell`). Nycklar är standard och loggar bara in som root, `shell` behöver ett lösenord. Lösenord är tillval.
 
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|

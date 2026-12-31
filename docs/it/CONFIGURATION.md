@@ -77,7 +77,7 @@ All'avvio, un indirizzo che non esiste ancora (il Wi-Fi ancora in connessione, p
 
 ## Autenticazione
 
-Un accesso viene eseguito con l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account con privilegi inferiori (`shell`, `system`). Le chiavi sono il default e accedono solo come root, `shell` e `system` richiedono una password. Le password sono opzionali.
+Un accesso viene eseguito con l'account con cui ti autentichi: **root** per impostazione predefinita, oppure un account con privilegi inferiori (`shell`). Le chiavi sono il default e accedono solo come root, `shell` richiede una password. Le password sono opzionali.
 
 | Chiave | Predefinito | Significato |
 |-----|---------|---------|

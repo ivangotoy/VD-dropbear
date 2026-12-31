@@ -98,7 +98,7 @@ von allem auf dem Gerät ausgelesen werden kann.
 - **Geheimnisse sinnvoll gespeichert** (siehe [Sicherheitsmodell](#sicherheitsmodell)).
 - **Bring deine eigenen Zugangsdaten mit.** Füge autorisierte Schlüssel und Passwort-Konten hinzu. Eine
   Anmeldung läuft als das Konto, mit dem du dich authentifizierst: **root** standardmäßig oder ein
-  Android-Konto mit geringeren Rechten (`shell`, `system`) mit Passwort. Die Anmeldung per Schlüssel funktioniert nur für root. Die WebUI verlangt ein
+  Android-Konto mit geringeren Rechten (`shell`) mit Passwort. Die Anmeldung per Schlüssel funktioniert nur für root. Die WebUI verlangt ein
   Passwort mit mindestens 12 Zeichen und speichert es nie im Klartext.
 - **Dateiübertragung und Synchronisierung eingebaut.** Das Paket liefert `sftp-server`, `scp` und
   `rsync` mit, sodass SFTP, sshfs, GUI-Clients und Backups alle über dieselbe Verbindung laufen.
@@ -127,7 +127,7 @@ expliziter [Umgebungs-Vertrag](patches/README.md) zur Laufzeit, vorhersehbare Pf
 Klartext), kann ein Agent ohne Rätselraten herausfinden, wie er es benutzt.
 
 > **Standardmäßig Root, also behandle es wie Root.** Eine Standard-Anmeldung landet als Root, und du
-> kannst dich auch mit einem Konto mit geringeren Rechten (`shell`, `system`) anmelden, siehe Warnung
+> kannst dich auch mit einem Konto mit geringeren Rechten (`shell`) anmelden, siehe Warnung
 > unten. Wenn du einem Agenten Zugang gibst, gib ihm seine eigenen Zugangsdaten (nicht deinen
 > persönlichen Schlüssel) und beschränke die Bindungen auf Netzwerke, denen du vertraust (eine VPN-Adresse
 > oder loopback, wenn der Agent auf dem Gerät selbst läuft, nie das offene Internet). Um seine Reichweite zu begrenzen, richte ihn auf ein Konto mit geringeren Rechten

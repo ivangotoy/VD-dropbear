@@ -33,9 +33,10 @@
 ## The one thing to understand
 
 VD Dropbear starts an SSH server, and **a login defaults to a root shell**: every key login and every
-password login as `root` gets one (a password account for `shell` or `system` gets that account). The
-security of your device therefore equals the security of this server's
-configuration and credentials. Please:
+password login as `root` gets one (a password account for `shell` gets that account). The account `system`
+has no password login, because it owns the folders above this module's settings and credentials: its session
+could put its own files in their place and become root. The security of your device therefore equals the
+security of this server's configuration and credentials. Please:
 
 - **Prefer public keys over passwords.** Password login is off by default.
 - If you must use a password, use a strong one, the WebUI asks for at least 12 characters and stores only a hash.

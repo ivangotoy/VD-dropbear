@@ -92,7 +92,7 @@ là của bạn, thay vì một lá cờ "tôi đang bị gỡ lỗi" mà bất 
 - **Bí mật được lưu trữ một cách hợp lý** (xem [Mô hình bảo mật](#mô-hình-bảo-mật)).
 - **Mang theo thông tin đăng nhập của riêng bạn.** Thêm các khóa được ủy quyền và tài khoản mật khẩu.
   Một lần đăng nhập chạy dưới danh nghĩa tài khoản bạn dùng để xác thực: mặc định là **root**, hoặc một
-  tài khoản Android quyền thấp hơn (`shell`, `system`) nếu dùng mật khẩu. Đăng nhập bằng khóa chỉ hoạt động với root.
+  tài khoản Android quyền thấp hơn (`shell`) nếu dùng mật khẩu. Đăng nhập bằng khóa chỉ hoạt động với root.
   WebUI yêu cầu mật khẩu dài ít nhất 12 ký tự và không bao giờ lưu nó ở dạng văn bản thuần.
 - **Tích hợp sẵn truyền và đồng bộ tệp.** Gói đi kèm `sftp-server`, `scp` và `rsync`, nên SFTP,
   sshfs, các trình khách giao diện đồ họa và sao lưu đều hoạt động qua cùng một kết nối.
@@ -120,7 +120,7 @@ Vì dự án được xây dựng để **thân thiện với AI** (một tệp 
 dạng văn bản thuần), một tác nhân có thể tự khám phá cách dùng mà không cần đoán mò.
 
 > **Mặc định là root, nên hãy đối xử với nó như root.** Một lần đăng nhập mặc định vào với quyền root,
-> và bạn cũng có thể đăng nhập bằng một tài khoản quyền thấp hơn (`shell`, `system`), xem cảnh báo bên
+> và bạn cũng có thể đăng nhập bằng một tài khoản quyền thấp hơn (`shell`), xem cảnh báo bên
 > dưới. Khi trao quyền truy cập cho một tác nhân, hãy cấp cho nó thông tin đăng nhập riêng (không phải
 > khóa cá nhân của bạn) và giới hạn các bind vào những mạng bạn tin tưởng (một địa chỉ VPN, hoặc
 > loopback khi tác nhân chạy ngay trên thiết bị, không bao giờ là internet mở). Để giới hạn phạm vi của nó, hãy trỏ nó tới một tài khoản quyền thấp hơn như

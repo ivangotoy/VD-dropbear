@@ -76,7 +76,7 @@ Przy rozruchu adres, który jeszcze nie istnieje (na przykład Wi-Fi dopiero si�
 
 ## Uwierzytelnianie
 
-Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** lub konto o niższych uprawnieniach (`shell`, `system`). Klucze są domyślne i logują tylko jako root, `shell` i `system` wymagają hasła. Hasła są opcjonalne.
+Logowanie działa na koncie, którym się uwierzytelniasz: domyślnie **root** lub konto o niższych uprawnieniach (`shell`). Klucze są domyślne i logują tylko jako root, `shell` wymaga hasła. Hasła są opcjonalne.
 
 | Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|

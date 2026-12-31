@@ -94,7 +94,7 @@ som vad som helst på enheten kan läsa.
 - **Hemligheter lagras förnuftigt** (se [Säkerhetsmodell](#säkerhetsmodell)).
 - **Ta med egna inloggningsuppgifter.** Lägg till auktoriserade nycklar och lösenordskonton. En
   inloggning körs som det konto du autentiserar dig som: **root** som standard, eller ett Android-konto
-  med lägre behörighet (`shell`, `system`) med lösenord. Nyckelinloggning fungerar bara för root. WebUI:et kräver ett lösenord på minst 12 tecken och lagrar det aldrig i klartext.
+  med lägre behörighet (`shell`) med lösenord. Nyckelinloggning fungerar bara för root. WebUI:et kräver ett lösenord på minst 12 tecken och lagrar det aldrig i klartext.
 - **Filöverföring och synkning inbyggt.** Paketet innehåller `sftp-server`, `scp` och `rsync`, så
   SFTP, sshfs, grafiska klienter och säkerhetskopior fungerar alla över samma anslutning.
 - **SSH över USB, utan ADB.** Slå på USB-delning och bind daemonen till USB-adressen: samma session via kabeln, snabbare och stabilare än trådlöst för stora överföringar.
@@ -121,7 +121,7 @@ uttryckligt [miljökontrakt](patches/README.md) vid körning, förutsägbara sö
 klartext), kan en agent själv komma underfund med hur den används, utan gissningar.
 
 > **Root som standard, så behandla det som root.** En standardinloggning landar som root, och du kan
-> även logga in med ett konto med lägre behörighet (`shell`, `system`), se
+> även logga in med ett konto med lägre behörighet (`shell`), se
 > varningen nedan. När du överlämnar åtkomst till en agent, ge den egna inloggningsuppgifter (inte din
 > personliga nyckel) och begränsa bindningarna till de nätverk du litar på (en VPN-adress, eller loopback när agenten körs på
 > själva enheten, aldrig det öppna internet). Om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet som `shell`, som

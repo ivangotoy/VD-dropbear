@@ -91,8 +91,8 @@ flag "estou sendo depurado", legível globalmente, que qualquer coisa no aparelh
   perceber que é um Dropbear, então isso oculta a versão, não o software.
 - **Segredos armazenados com bom senso** (veja [Modelo de segurança](#modelo-de-segurança)).
 - **Traga suas próprias credenciais.** Adicione chaves autorizadas e contas com senha. Um login roda como a
-  conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`,
-  `system`) com senha. O login por chave funciona somente para root. A WebUI pede uma senha de pelo menos 12 caracteres e nunca a armazena em texto puro.
+  conta com que você se autentica: **root** por padrão, ou uma conta Android de menor privilégio (`shell`)
+  com senha. O login por chave funciona somente para root. A WebUI pede uma senha de pelo menos 12 caracteres e nunca a armazena em texto puro.
 - **Transferência e sincronização de arquivos embutidas.** O pacote inclui `sftp-server`, `scp` e `rsync`,
   então SFTP, sshfs, clientes gráficos e backups funcionam todos pela mesma conexão.
 - **SSH por USB, sem ADB.** Ative o tethering USB e faça o bind do daemon no endereço USB: a mesma sessão pelo cabo, mais rápida e estável que o wifi para transferências grandes.
@@ -119,7 +119,7 @@ Como o projeto é feito para ser **amigável a IA** (um arquivo de configuraçã
 agente consegue descobrir como usá-lo sem ter que adivinhar.
 
 > **Root por padrão, então trate como root.** Um login padrão entra como root, e você também pode entrar como
-> uma conta de menor privilégio (`shell`, `system`), veja o aviso abaixo. Quando entregar o acesso a um agente,
+> uma conta de menor privilégio (`shell`), veja o aviso abaixo. Quando entregar o acesso a um agente,
 > dê a ele uma credencial própria (não a sua chave pessoal) e restrinja os binds às redes em que você confia
 > (um endereço de VPN, ou o loopback quando o agente roda no próprio aparelho, nunca a internet aberta). Para limitar o alcance dele, aponte-o para uma conta de menor
 > privilégio como `shell`, que precisa do login por senha. Caso contrário, mantenha a autenticação por senha

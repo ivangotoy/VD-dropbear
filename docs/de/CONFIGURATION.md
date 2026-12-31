@@ -76,7 +76,7 @@ Beim Booten bindet der Daemon eine Adresse, die es noch nicht gibt (etwa weil da
 
 ## Authentifizierung
 
-Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standardmäßig **root**, oder ein Konto mit geringeren Rechten (`shell`, `system`). Schlüssel sind der Standard und melden nur als root an, `shell` und `system` brauchen ein Passwort. Passwörter sind optional.
+Eine Anmeldung läuft unter dem Konto, mit dem du dich authentifizierst: standardmäßig **root**, oder ein Konto mit geringeren Rechten (`shell`). Schlüssel sind der Standard und melden nur als root an, `shell` braucht ein Passwort. Passwörter sind optional.
 
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|

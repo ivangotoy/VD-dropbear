@@ -67,7 +67,7 @@ Bij het opstarten bindt de daemon een adres dat nog niet bestaat (de wifi verbin
 
 ## Authenticatie
 
-Een login draait als het account waarmee je je authenticeert: standaard **root**, of een account met minder rechten (`shell`, `system`). Sleutels zijn de standaard en loggen alleen in als root, `shell` en `system` hebben een wachtwoord nodig. Wachtwoorden zijn opt-in.
+Een login draait als het account waarmee je je authenticeert: standaard **root**, of een account met minder rechten (`shell`). Sleutels zijn de standaard en loggen alleen in als root, `shell` heeft een wachtwoord nodig. Wachtwoorden zijn opt-in.
 
 | Sleutel | Standaard | Betekenis |
 |-----|---------|---------|

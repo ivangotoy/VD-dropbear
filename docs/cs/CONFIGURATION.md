@@ -75,7 +75,7 @@ Při startu systému naváže démon adresu, která ještě neexistuje (napřík
 
 ## Ověřování
 
-Přihlášení běží pod účtem, kterým se ověříte: ve výchozím nastavení **root**, nebo účet s nižšími oprávněními (`shell`, `system`). Klíče jsou výchozí a přihlašují jen jako root, `shell` a `system` potřebují heslo. Hesla jsou volitelná.
+Přihlášení běží pod účtem, kterým se ověříte: ve výchozím nastavení **root**, nebo účet s nižšími oprávněními (`shell`). Klíče jsou výchozí a přihlašují jen jako root, `shell` potřebuje heslo. Hesla jsou volitelná.
 
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
