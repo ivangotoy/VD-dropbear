@@ -55,10 +55,6 @@ module (`module.prop`) and on GitHub Releases.
 - **Switches mirror in right-to-left languages**, and several interface translations were corrected.
 - **The WebUI carries its content security policy in the page itself**, for root managers that do not read it
   from `config.json`.
-- **`rsync`, `scp` and `sftp-server` are up to date**: rsync 3.5.2 (was 3.4.1) and OpenSSH 10.7p1 (was 9.9p2),
-  with zlib 1.4. They bring the security fixes of those releases. Update if you use rsync.
-- **Password login is two to nine times faster**, most of all on older phones, where it could take many
-  seconds. The stored hashes and their strength do not change.
 - **The WebUI on/off switches are visible on older WebViews** (before Chrome 87), where they had no size.
 - **Lists fit the screen when the phone is held sideways.** The last languages could not be reached.
 - **Dragging a list past its end no longer closes it** nor scrolls the page behind it.
@@ -105,9 +101,9 @@ module (`module.prop`) and on GitHub Releases.
 
 ### Fork build (Forgejo)
 
-- **The binaries are the ones of this fork's v1.21**: `rsync` 3.5.2 as above, but `scp` and `sftp-server` are still
-  OpenSSH 9.9p2 with zlib 1.3.1, and the server still checks a password at the old speed. What is said about them
-  above holds for upstream's build; here it comes with the next build of the binaries.
+- **The binaries are the ones of this fork's v1.21.** `rsync` is 3.5.2, as in upstream's v1.22. Upstream's newer
+  `scp` and `sftp-server`, with the security fixes of their release, and its faster password check are not in
+  this build: `scp` and `sftp-server` are OpenSSH 9.9p2 with zlib 1.3.1.
 - **"Wi-Fi only" and "mobile only" look below a VPN** at the real network. Before, any VPN, and any interface
   name the updater did not know, counted as Wi-Fi, and an update could load over mobile data. When the network
   below a VPN cannot be told, the updater waits.
