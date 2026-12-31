@@ -362,7 +362,21 @@ json_flatten() {
 flat_get() { grep -m1 "^$1$TAB" "$WORK/manifest.flat" 2>/dev/null | cut -f2; }
 
 # ---- network --------------------------------------------------------------
-fetch_url() { # url dest -> sets FETCH_RC (transport exit code) and returns it
+# fork: runs a download and ends as it does. Within about a second it stops one when the file <stop> is there (Cancel) and
+# when this updater is gone (killed). Start it with & and `wait` for it: only then a TERM is heard while it runs. The wait
+# is a `read`, which ends at once when the download is over; a `sleep` would be left behind, or cost each file its second.
+load() { # stop command...
+	local stop="$1" p rc=; shift
+	{ { "$@" >&3 3>&- & echo $!; wait $! 2>/dev/null; echo $?; } | {
+		read -r p
+		until read -r -t 1 rc; do
+			kill -0 "$p" 2>/dev/null || { read -r rc; break; }
+			[ ! -f "$stop" ] && kill -0 $$ 2>/dev/null || kill "$p" 2>/dev/null
+		done
+		exit "${rc:-1}"
+	}; } 3>&1
+}
+fetch_url() { # url dest [stop] -> sets FETCH_RC (transport exit code) and returns it
 	local url="$1" dest="$2" src T
 	FETCH_RC=0
 	case "$url" in
@@ -376,7 +390,7 @@ fetch_url() { # url dest -> sets FETCH_RC (transport exit code) and returns it
 				T="--connect-timeout 15 --speed-limit 1 --speed-time 60"
 				[ -n "${FETCH_MAXTIME:-}" ] && T="$T --max-time $FETCH_MAXTIME"
 				_ca=""; [ -n "$CACERT" ] && _ca="--cacert $CACERT"; [ -n "$CAPATH" ] && _ca="$_ca --capath $CAPATH"
-				"$CURL" -fsSL $T $_ca --max-filesize "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" -o "$dest" "$url"
+				load "${3:-}" "$CURL" -fsSL $T $_ca --max-filesize "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" -o "$dest" "$url" & wait $!
 				FETCH_RC=$?
 			elif [ -n "$WGET" ]; then
 					# (busybox) wget has no --max-filesize, so bound the bytes WRITTEN with `head -c` (the curl
@@ -384,7 +398,7 @@ fetch_url() { # url dest -> sets FETCH_RC (transport exit code) and returns it
 					# wget's OWN exit (for fetch_offline classification) is preserved via a side rc file, which is
 					# NOT in the pipe, so `head` closing the pipe early on an oversized body cannot clobber it.
 					_wrc="$dest.wrc"; rm -f "$_wrc" 2>/dev/null
-					( "$WGET" -q --connect-timeout=15 --read-timeout=60 -O - "$url" 2>/dev/null; echo $? >"$_wrc" ) | head -c "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" >"$dest"
+					( ( load "${3:-}" "$WGET" -q --connect-timeout=15 --read-timeout=60 -O - "$url" 2>/dev/null; echo $? >"$_wrc" ) | head -c "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" >"$dest" ) & wait $!
 					FETCH_RC=$(cat "$_wrc" 2>/dev/null); rm -f "$_wrc" 2>/dev/null
 					case "$FETCH_RC" in ''|*[!0-9]*) FETCH_RC=1 ;; esac
 			else echo "VDLU: no curl/wget available" >&2; FETCH_RC=1; return 1; fi ;;
@@ -524,7 +538,7 @@ verify_manifest() {
 		mkid=$(grep -o '"key_id":"[^"]*"' "$WORK/manifest.json" 2>/dev/null | head -n1 | cut -d'"' -f4)
 		resolve_keyid_allow || return 1
 		if [ -n "$mkid" ]; then
-			keyid_allowed "$mkid" || { echo "VDLU: manifest key_id '$mkid' not in allowed module-update key set ($KEYID_ALLOW)" >&2; return 1; }
+			keyid_allowed "$mkid" || { printf '%s\n' "VDLU: manifest key_id '$mkid' not in allowed module-update key set ($KEYID_ALLOW)" >&2; return 1; }    # fork: not signed yet, and echo reads \n and \c in it
 		fi
 		VDLU_KEYID_ALLOW="$KEYID_ALLOW" sh "$v" "$WORK/manifest.json" "$keyring"
 		if [ $? = 0 ]; then return 0; fi
@@ -811,7 +825,10 @@ seed_local() { # sha : populate blob from an unchanged local file (dedup/offline
 }
 
 dl_blob() { # sha enc size
-	local sha="$1" enc="$2" cache="$BLOBS/$sha" part n url cap="$3"
+	local sha="$1" enc="$2" cache="$BLOBS/$sha" part n url cap="$3" FETCH_MAXBYTES
+	# fork: the signed size limits the download too. A packed file can be larger than the file itself (gzip: 18 bytes, and 5
+	# for every 32 KiB), and curl takes 0 for "no limit": the little on top is for both
+	FETCH_MAXBYTES=$((cap + cap / 1000 + 128))
 	case "$cap" in ''|0) cap=$MAX_FILE_BYTES ;; esac
 	[ -f "$cache" ] && [ "$(sha256f "$cache")" = "$sha" ] && return 0
 	rm -f "$cache"
@@ -823,7 +840,7 @@ dl_blob() { # sha enc size
 		n=$((n+1))
 		url="${SOURCE%/}/blobs/$sha"; [ "$enc" = gz ] && url="$url.gz"
 		rm -f "$part" "$part.raw"
-		if fetch_url "$url" "$part"; then
+		if fetch_url "$url" "$part" "$CANCEL"; then
 			if [ "$enc" = gz ]; then
 				if "$GZIP" -d -c "$part" 2>/dev/null | head -c "$cap" >"$part.raw" && [ "$(sha256f "$part.raw")" = "$sha" ]; then
 					mv -f "$part.raw" "$cache"; rm -f "$part"; return 0
@@ -833,6 +850,7 @@ dl_blob() { # sha enc size
 			fi
 		fi
 		rm -f "$part" "$part.raw"
+		[ ! -f "$CANCEL" ] || return 1    # ended by Cancel: no second try, the caller ends the run
 	done
 	note_nofetch
 	echo "VDLU: blob fetch/verify failed after 3 tries: $sha" >&2
@@ -980,7 +998,7 @@ do_fetch() {
 		esac
 		write_journal fetch FETCHING "$path"
 		if dl_blob "$sha" "$enc" "$size"; then set_st "$path" fetched
-		else write_journal fetch ERROR "$path" "fetch failed: $path"; return 1; fi
+		else [ ! -f "$CANCEL" ] || handle_cancel fetch "$sha" ""; write_journal fetch ERROR "$path" "fetch failed: $path"; return 1; fi
 	done <"$PLAN"
 	write_journal fetch FETCHED ""
 	return 0
