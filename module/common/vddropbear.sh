@@ -417,9 +417,10 @@ _vddb_held() {
     done
 }
 # An address and port in that form: each 32 bits in the byte order of the CPU, little-endian on every Android ABI.
+# The port is decimal, as the server reads it: printf would take one with a leading zero for octal.
 # Only ":PORT" for what is no plain numeric address (a host name, or none). For use in $( ) only: it sets IFS.
 _vddb_hex() { # addr port
-    _o=":$(printf '%04X' "$2" 2>/dev/null)"; _a="${1%%[%]*}" _h=""; set -f
+    _o="${2#"${2%%[!0]*}"}"; _o=":$(printf '%04X' "${_o:-0}" 2>/dev/null)"; _a="${1%%[%]*}" _h=""; set -f
     case "$_a" in
         *[!0-9A-Fa-f:.]*|*:*.*|*.*:*|*:::*|*::*::*) ;;
         *:*)
@@ -516,7 +517,8 @@ _vddb_addr_present() { # addr:port,addr:port
 }
 
 # --- start lock --------------------------------------------------------------
-# One start or stop at a time. The boot retry, the Action button and the WebUI can meet,
+# One start or stop at a time, and no save and no change of the key or account list beside it or beside
+# another. The boot retry, the Action button and the WebUI can meet,
 # and two of them half way through each other leave a daemon nobody asked for. start.lock holds "pid boot_id"; it is written
 # whole to a temp file and linked into place (ln fails when the lock exists), so it is never
 # seen empty. A lock whose holder is dead or from an earlier boot is taken over under

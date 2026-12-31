@@ -66,6 +66,10 @@ _install() {
     mv -f "$1" "$2" 2>/dev/null || { rm -f "$1"; die "install failed"; }
 }
 
+# One change of the lists at a time, over the start lock, given back on every way out. A save may have
+# switched the store meanwhile, so the config is read again once the lock is held.
+_lock() { vddb_lock || die "busy"; trap vddb_unlock EXIT; vddb_load_config; }
+
 # --- config whitelist ------------------------------------------------------
 # Only these keys may be written. Everything else from the UI is dropped.
 VDDB_KEYS="ENABLED START_IN_BFU PORT LISTEN_LOOPBACK LISTEN_ALL LISTEN_IPV4 \
@@ -185,6 +189,7 @@ case "$1" in
     chmod 600 "$_new" 2>/dev/null
     # not while a start is half way through: it may be rolling this very file back
     vddb_lock || { rm -f "$_new"; die "busy"; }
+    vddb_load_config   # a save or a roll back may have switched the store while this one waited
     vddb_install_config "$_new"; _rc=$?
     [ "$_rc" = 0 ] && rm -f "$VDDB_DATA/config.failed"   # a save replaces what a roll back had set aside
     vddb_unlock
@@ -220,8 +225,6 @@ case "$1" in
     done < "$_f"
     ;;
   add-key)
-    _d="$(_secret_ready)" || die "secret dir"
-    _f="$_d/authorized_keys"
     _key="$(unb64)"
     # one key per line: a paste of several lines is refused whole, nothing is added (the command
     # substitution above already dropped a trailing newline)
@@ -266,6 +269,9 @@ case "$1" in
     _kp="$(printf "$(printf '\\000\\000\\000\\%03o' "${#_kt}")%s" "$_kt" | base64 2>/dev/null | tr -d '\n')"
     _kn=$(( (4 + ${#_kt}) / 3 * 4 ))
     [ "$(printf '%s' "$_blob" | cut -c1-"$_kn")" = "$(printf '%s' "$_kp" | cut -c1-"$_kn")" ] || die "bad key data"
+    _lock
+    _d="$(_secret_ready)" || die "secret dir"
+    _f="$_d/authorized_keys"
     # the same line again is a no-op; the same key on another line is refused: the server takes the
     # first line that holds a key, so a second line (restricted or not) would never apply. Only lines
     # the server reads as keys count (_keyline; list-keys shows the same ones).
@@ -279,31 +285,41 @@ case "$1" in
     fi
     [ "$_dup" = same ] && { echo "ok"; exit 0; }
     [ "$_dup" = blob ] && die "key already present (remove it first)"
-    # a hand-edited file may lack the final newline: end that line first
-    if [ -s "$_f" ] && [ -n "$(tail -c 1 "$_f")" ]; then echo >> "$_f" || die "append failed"; fi
-    printf '%s\n' "$_key" >> "$_f" || die "append failed"
-    chmod 600 "$_f" 2>/dev/null
+    # written whole beside the list, then put in its place: a full disk leaves no half line. A last line
+    # without a newline (a hand-edited file) gets one
+    _tmp="$_f.tmp.$$"; _bad=
+    {
+      if [ -f "$_f" ]; then
+        while IFS= read -r _line || [ -n "$_line" ]; do
+          printf '%s\n' "$_line" || { _bad=1; break; }
+        done < "$_f" || _bad=1
+      fi
+      [ -z "$_bad" ] && printf '%s\n' "$_key"
+    } > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+    _install "$_tmp" "$_f"
     echo "ok"
     ;;
   del-key)
-    _f="$(vddb_secret_dir)/authorized_keys"
     _idx="$2"
     case "$_idx" in ''|*[!0-9]*) die "bad index" ;; esac
     # the line the page listed (base64): the file may have changed since list-keys numbered it (a hand
     # edit, or a second Remove before the list was read again), so line N goes only while it still reads so
     _chk= _want=
     if [ $# -ge 3 ]; then _chk=1; _want="$(printf '%s' "$3" | unb64)"; fi
+    _lock
+    _f="$(vddb_secret_dir)/authorized_keys"
     [ -f "$_f" ] || die "no keys"
     # only a line list-keys shows (a key line) is removed: an index past the end, 0, or one that names a
     # blank or comment line is refused and nothing is written
-    _tmp="$_f.tmp.$$"; _i=0; _hit=
+    # _bad: a line that could not be written; the loop itself ends with the status of its last turn only
+    _tmp="$_f.tmp.$$"; _i=0; _bad=; _hit=
     while IFS= read -r _line || [ -n "$_line" ]; do
       _i=$((_i+1))
       if [ "$_i" = "$_idx" ] && _keyline "$_line" && { [ -z "$_chk" ] || [ "$_line" = "$_want" ]; }; then
         _hit=1; continue
       fi
-      printf '%s\n' "$_line"
-    done < "$_f" > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+      printf '%s\n' "$_line" || { _bad=1; break; }
+    done < "$_f" > "$_tmp" && [ -z "$_bad" ] || { rm -f "$_tmp"; die "write failed"; }
     [ -n "$_hit" ] || { rm -f "$_tmp"; [ -n "$_chk" ] && die "key list changed, reload"; die "no such key"; }
     _install "$_tmp" "$_f"
     echo "ok"
@@ -330,16 +346,17 @@ case "$1" in
     case "$_iter" in ''|*[!0-9]*) die "bad hash spec" ;; esac
     case "$_salt" in ''|*[!0-9a-fA-F]*) die "bad hash spec" ;; esac
     case "$_hash" in ''|*[!0-9a-fA-F]*) die "bad hash spec" ;; esac
+    _lock
     _d="$(_secret_ready)" || die "secret dir"
-    _f="$_d/passwd"; _tmp="$_f.tmp.$$"
+    _f="$_d/passwd"; _tmp="$_f.tmp.$$"; _bad=
     # drop any existing line for this user, then add the new one
     if [ -f "$_f" ]; then
       while IFS= read -r _line || [ -n "$_line" ]; do
         case "$_line" in "$_user":*) continue ;; esac
-        printf '%s\n' "$_line"
-      done < "$_f" > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+        printf '%s\n' "$_line" || { _bad=1; break; }
+      done < "$_f" > "$_tmp" && [ -z "$_bad" ] || { rm -f "$_tmp"; die "write failed"; }
     else
-      : > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+      true > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
     fi
     printf '%s:%s\n' "$_user" "$_spec" >> "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
     _install "$_tmp" "$_f"
@@ -348,12 +365,13 @@ case "$1" in
   del-pw)
     _user="$2"
     case "$_user" in ''|*[!a-zA-Z0-9_]*) die "bad user" ;; esac
+    _lock
     _f="$(vddb_secret_dir)/passwd"; [ -f "$_f" ] || { echo "ok"; exit 0; }
-    _tmp="$_f.tmp.$$"
+    _tmp="$_f.tmp.$$"; _bad=
     while IFS= read -r _line || [ -n "$_line" ]; do
       case "$_line" in "$_user":*) continue ;; esac
-      printf '%s\n' "$_line"
-    done < "$_f" > "$_tmp" || { rm -f "$_tmp"; die "write failed"; }
+      printf '%s\n' "$_line" || { _bad=1; break; }
+    done < "$_f" > "$_tmp" && [ -z "$_bad" ] || { rm -f "$_tmp"; die "write failed"; }
     _install "$_tmp" "$_f"
     echo "ok"
     ;;

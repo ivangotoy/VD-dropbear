@@ -100,7 +100,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
   config.good               the last configuration that started
   bin/                      links to the bundled scp, rsync, sftp-server for this ABI (made at each start)
   state/daemon.log          the daemon log
-  state/start.lock          held while a start or stop runs (pid and boot id of the holder)
+  state/start.lock          held while a start, stop, save or key/account change runs (pid and boot id of the holder)
   state/vddropbear.pid      pid of the listening daemon (sessions are its children), written by Dropbear (-P)
   state/extra_env           single-line EXTRA_ENV pairs a start exported (a dropped one is unset at the next start)
   secret/                   secrets, ONLY when START_IN_BFU=1 (device-encrypted)

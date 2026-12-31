@@ -64,7 +64,7 @@ which is what keeps the manager's Action from blocking. Dropbear forks one child
 the children keep that name, so the listener's pid is the one in `state/vddropbear.pid`, which Dropbear
 writes itself (`-P`) once it listens: a
 restart stops only that pid and open SSH sessions survive it, while the WebUI's **Stop** also ends them.
-Starts and stops run one at a time under `state/start.lock` (pid and boot id of the holder): a start
+Starts, stops, saves and changes of the key and account lists run one at a time under `state/start.lock` (pid and boot id of the holder): one
 that finds the lock held waits, takes it over when the holder is dead or from an earlier boot (or after
 about 40 s), goes on unlocked after about 60 s in all (a stuck takeover), and runs unlocked when the lock
 cannot be written at all (a full disk). A start returns once

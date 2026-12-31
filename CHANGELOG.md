@@ -117,6 +117,12 @@ module (`module.prop`) and on GitHub Releases.
 - **`scp`, `sftp` and `rsync` work after the Action button in Magisk.**
 - **On Android 7 and 8 the updater says why it cannot work**: it needs `awk`, which those versions do not have.
   Before, it only said that the check failed, or gave no answer.
+- **Removing the last key or account in the list on a full disk no longer deletes all the others.** A change
+  that cannot be written whole is refused, and the list stays as it was.
+- **Two changes at the same moment no longer undo each other.** A key removed in the WebUI while a root shell
+  changed the list could come back and log in, and two saves that changed the BFU setting could empty both lists.
+- **A port written with a leading zero (`08022`) is no longer reported as not listening**, and the boot retry no
+  longer restarts the server because of it.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
 
 ## [v1.21] (2026-12-22)
