@@ -10997,7 +10997,7 @@ upd_opened_idle_boot() {
   await VDLU.onWebUIOpen(); say(line()); await polls(3); go('find');
   var end = '', look = function () { if (/^(Error|Up to date|Pending)/.test(line())) end = line(); };
   if (!await until(function () { look(); return !there(VD + '/lock.d'); })) return bye('setup: the run did not end');
-  for (var i = 0; i < 16; i++) { await polls(1); look(); }
+  var p = POLLS; await until(function () { look(); return POLLS - p >= 16; }, 5000);
   bye((end || line() || 'nothing is shown') + (RESUME ? ', offered: ' + RESUME : ''));
 })();
 JS
