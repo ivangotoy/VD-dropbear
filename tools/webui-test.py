@@ -24,7 +24,7 @@
 Usage: python3 tools/webui-test.py [webroot]    exit 0 = all passed, 1 = a failure, 3 = cannot run here
 Needs the playwright python package and a Chrome or Chromium it can start.
 """
-import asyncio, base64, functools, http.server, json, os, sys, threading
+import asyncio, base64, functools, http.server, json, os, re, sys, threading
 try:
     from playwright.async_api import async_playwright
 except ImportError:
@@ -140,15 +140,15 @@ async def main():
     await js(q,"document.querySelector('#btnStart').click()");await q.wait_for_timeout(300)
     v=await js(q,"[document.querySelector('#toast').textContent,I18N.t('err_disabled'),document.querySelector('#sMain').textContent]")
     ck('a refused start is explained and translated',v[0]==v[1] and v[2]!='…',v)
-    # 15 Save carries every setting unchanged
+    # 15 Save names every setting and sends the value of none that was not changed
     q=await pg(opts());await js(q,"document.querySelector('#btnSave').click()");await q.wait_for_timeout(400)
-    w=[x for x in await js(q,'__log') if 'set-config' in x];sent=dict(l.split('=',1) for l in base64.b64decode(w[0].split("'")[1]).decode().split('\n'))
-    ck('Save sends back exactly the settings it read',sent==opts()['cfg'],{k:(v,sent.get(k)) for k,v in opts()['cfg'].items() if sent.get(k)!=v})
+    w=[x for x in await js(q,'__log') if 'set-config' in x];sent=base64.b64decode(w[0].split("'")[1]).decode().split('\n')
+    ck('Save sends no value that was not changed',sorted(sent)==sorted(KEYS),sent)
     # 16 Stop pressed during a Save must still happen, after it
     q=await pg(opts(slow={'restart':200}))
     await js(q,"(()=>{document.querySelector('#btnSave').click();document.querySelector('#btnStop').click()})()");await q.wait_for_timeout(200)
     dis=await js(q,"document.querySelector('#btnRestart').disabled");await q.wait_for_timeout(700)
-    l=[x.split()[-1] for x in await js(q,'__log') if x.endswith((' restart',' stop'))];ck('Stop during a Save is queued, never dropped',l==['restart','stop'],l)
+    l=[m[1] for m in (re.search(r'vddb-webui\.sh (restart|stop)\b',x) for x in await js(q,'__log')) if m];ck('Stop during a Save is queued, never dropped',l==['restart','stop'],l)
     ck('busy buttons are disabled, then enabled again',dis and not await js(q,"document.querySelector('#btnRestart').disabled||document.querySelector('#btnSave').disabled"))
     # 17 typing during the restart is kept
     q=await pg(opts(slow={'restart':300}));await js(q,"document.querySelector('#btnSave').click()");await q.wait_for_timeout(100)
@@ -227,7 +227,7 @@ async def main():
     await js(q,"document.querySelector('#btnStop').click()");await q.wait_for_timeout(1200)
     v=await js(q,"[document.querySelector('#sMain').textContent,I18N.t('status_stopped')]");ck('a late status does not overwrite a newer one',v[0]==v[1],v)
     # 31 what the restart said is not replaced by a later failure of the reload
-    q=await pg(opts(err={'restart':'err: previous settings restored','get-config':'err: boom'},errFrom={'get-config':2}))
+    q=await pg(opts(err={'restart':'err: previous settings restored','get-config':'err: boom'},errFrom={'get-config':3}))
     await js(q,"document.querySelector('#btnSave').click()");await q.wait_for_timeout(600)
     v=await js(q,"["+T+",I18N.t('err_restored')]");ck('Save reports the restart, not the reload after it',v[0]==v[1],v)
     # 32 a restart that failed is reported as such, also with the daemon switched off

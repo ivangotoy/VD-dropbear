@@ -28,8 +28,10 @@
 # base64-encoded, so nothing is ever interpreted by the shell command string.
 #
 #   status                 -> k=v lines (running/pid/port/mode/ce_ready/abi/...)
-#   get-config             -> KEY<TAB>base64(value) lines
-#   set-config   < b64     -> write whitelisted KEY=VALUE pairs (values re-quoted)
+#   get-config             -> KEY<TAB>base64(value as written in the config) lines; CONFIG_BAD when the
+#                             shell cannot read the file (the values are the defaults then)
+#   set-config   < b64     -> write whitelisted KEY=VALUE pairs (values re-quoted); a KEY alone keeps the
+#                             value the config has at that moment, a key that is not named gets its default
 #   start | restart        -> (re)start the listener, then print status. Open sessions survive.
 #                             "err: disabled" / "err: start failed" when it is not up,
 #                             "err: previous settings restored" when it only starts without the last save
@@ -49,7 +51,10 @@ vddb_load_config
 
 b64()   { printf '%s' "$1" | base64 2>/dev/null | tr -d '\n'; }
 unb64() { base64 -d 2>/dev/null; }
-die()   { echo "err: $1"; exit 1; }
+die()   { vddb_unlock; echo "err: $1"; exit 1; }
+
+# the settings as they stand in a config file, over the defaults: nothing replaced (vddb_load_config does that)
+_as_written() { vddb_defaults; VDDB_CONFIG_BAD=0; [ ! -f "$1" ] || vddb_read_config "$1"; }
 
 # Secret store: make sure it exists with tight perms before writing to it.
 _secret_ready() {
@@ -91,7 +96,29 @@ _keyline() {
 }
 
 # single-quote a value so the config stays safe to `.` (source): ' -> '\''
-_sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+# (the dot keeps the line ends at the end of a value, which a command substitution drops)
+_sq() { _q="$(printf '%s.' "$1" | sed "s/'/'\\\\''/g")"; printf "'%s'" "${_q%.}"; }
+
+# why the server would not run with the settings now loaded as the user means them; nothing when it would
+_refusal() {
+    # a port the daemon cannot bind is refused here (empty = the 2222 default)
+    [ -z "$PORT" ] || { vddb_uint "$PORT" && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || { echo "bad PORT"; return; }
+    # and so is every other number vddb_load_config would replace by its default (empty = the default)
+    for _k in MAX_AUTH_TRIES IDLE_TIMEOUT KEEPALIVE RECEIVE_WINDOW; do
+      eval "_v=\$$_k"
+      case "$_k:$_v" in
+        *:) ;;
+        RECEIVE_WINDOW:*[!0-9]*) echo "bad $_k"; return ;;
+        RECEIVE_WINDOW:*) ;;
+        *) { vddb_uint "$_v" && { [ "$_k" != MAX_AUTH_TRIES ] || [ "$_v" -gt 0 ]; }; } || { echo "bad $_k"; return; } ;;
+      esac
+    done
+    # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
+    # refused here; empty = the neutral SSH-2.0-ssh
+    [ "$HIDE_IDENT" != 1 ] || [ -z "$IDENT_STRING" ] || vddb_ident_ok "$IDENT_STRING" || { echo "bad IDENT_STRING"; return; }
+    # a login shell no session could run is refused here (empty = the account's own shell)
+    ! vddb_shell_unusable "$LOGIN_SHELL" || echo "bad LOGIN_SHELL"
+}
 
 case "$1" in
 # ---------------------------------------------------------------- status ----
@@ -138,6 +165,8 @@ case "$1" in
     ;;
 # ------------------------------------------------------------- get-config ----
   get-config)
+    _as_written "$VDDB_CONFIG"
+    [ "$VDDB_CONFIG_BAD" = 0 ] || printf 'CONFIG_BAD\t\n'
     for _k in $VDDB_KEYS; do
       eval "_v=\$$_k"
       printf '%s\t%s\n' "$_k" "$(b64 "$_v")"
@@ -146,50 +175,36 @@ case "$1" in
 # ------------------------------------------------------------- set-config ----
   set-config)
     _in="$(unb64)"
-    # a port the daemon cannot bind is refused here (empty = the 2222 default)
-    _port="$(printf '%s\n' "$_in" | sed -n 's/^PORT=//p' | tr -d '\r' | tail -n 1)"
-    if [ -n "$_port" ]; then
-      { vddb_uint "$_port" && [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ]; } || die "bad PORT"
-    fi
-    # and so is every other number vddb_load_config would replace by its default (empty = the default)
-    for _k in MAX_AUTH_TRIES IDLE_TIMEOUT KEEPALIVE RECEIVE_WINDOW; do
-      _v="$(printf '%s\n' "$_in" | sed -n "s/^$_k=//p" | tr -d '\r' | tail -n 1)"
-      case "$_k:$_v" in
-        *:) ;;
-        RECEIVE_WINDOW:*[!0-9]*) die "bad $_k" ;;
-        RECEIVE_WINDOW:*) ;;
-        *) { vddb_uint "$_v" && { [ "$_k" != MAX_AUTH_TRIES ] || [ "$_v" -gt 0 ]; }; } || die "bad $_k" ;;
-      esac
-    done
-    # with HIDE_IDENT=1 (the default) an identity the server would not send (patch 0001's rule) is
-    # refused here; empty = the neutral SSH-2.0-ssh
-    _id="$(printf '%s\n' "$_in" | sed -n 's/^IDENT_STRING=//p' | tr -d '\r' | tail -n 1)"
-    _hide=1; printf '%s\n' "$_in" | grep -q '^HIDE_IDENT=' \
-      && _hide="$(printf '%s\n' "$_in" | sed -n 's/^HIDE_IDENT=//p' | tr -d '\r' | tail -n 1)"
-    [ "$_hide" != 1 ] || [ -z "$_id" ] || vddb_ident_ok "$_id" || die "bad IDENT_STRING"
-    # a login shell no session could run is refused here (empty = the account's own shell)
-    _shell="$(printf '%s\n' "$_in" | sed -n 's/^LOGIN_SHELL=//p' | tr -d '\r' | tail -n 1)"
-    ! vddb_shell_unusable "$_shell" || die "bad LOGIN_SHELL"
+    # held from the read of the config to its replacement: no edit of another save falls in between, and no
+    # start is half way through (it may be rolling this very file back)
+    vddb_lock || die "busy"
+    _as_written "$VDDB_CONFIG"
     _new="$VDDB_DATA/config.new.$$"
     mkdir -p "$VDDB_DATA" 2>/dev/null
     {
       echo "# VD Dropbear configuration, written by the WebUI. KEY='value'."
       # Read KEY=VALUE pairs (one per line) from the base64 stdin payload.
       printf '%s\n' "$_in" | while IFS= read -r _line || [ -n "$_line" ]; do
-        case "$_line" in *=*) : ;; *) continue ;; esac
         _k=${_line%%=*}; _v=${_line#*=}
         _is_key "$_k" || continue
-        # strip any stray CR; values never span lines here
-        _v=$(printf '%s' "$_v" | tr -d '\r')
+        case "$_line" in
+          # strip any stray CR; a value sent never spans lines
+          *=*) _v=$(printf '%s' "$_v" | tr -d '\r') ;;
+          # kept as it is, lines included
+          *) eval "_v=\$$_k" ;;
+        esac
         printf '%s=%s\n' "$_k" "$(_sq "$_v")"
       done
     } 2>/dev/null > "$_new" || { rm -f "$_new"; die "write failed"; }
     # must contain at least one real key or we refuse to clobber the config
     grep -q '^[A-Z]' "$_new" || { rm -f "$_new"; die "no valid keys"; }
+    # a file the shell cannot read has no values to keep
+    [ "$VDDB_CONFIG_BAD" = 0 ] || ! printf '%s\n' "$_in" | grep -q '^[A-Z0-9_][A-Z0-9_]*$' || { rm -f "$_new"; die "config unreadable"; }
+    # judged is what the config will hold, also where only one of two settings that belong together was sent
+    _bad="$(_as_written "$_new"; _refusal)"
+    [ -z "$_bad" ] || { rm -f "$_new"; die "$_bad"; }
     chmod 600 "$_new" 2>/dev/null
-    # not while a start is half way through: it may be rolling this very file back
-    vddb_lock || { rm -f "$_new"; die "busy"; }
-    vddb_load_config   # a save or a roll back may have switched the store while this one waited
+    vddb_load_config   # for the move of the secrets: the store in use, also when the file could not be read
     vddb_install_config "$_new"; _rc=$?
     [ "$_rc" = 0 ] && rm -f "$VDDB_DATA/config.failed"   # a save replaces what a roll back had set aside
     vddb_unlock

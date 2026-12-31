@@ -655,9 +655,9 @@
   function runCheck() {
     return ensureToolchain().then(function () {
       var f = C.vdluDir + '/check.json';
-      var cmd = 'rm -f ' + q(f) + ' ' + q(f + '.tmp') + ' 2>/dev/null; umask 022; ( ( '
-        + envPrefix() + engine() + ' check >' + q(f + '.tmp') + ' 2>&1; mv -f ' + q(f + '.tmp') + ' ' + q(f)
-        + ' ) & ) ; echo started';
+      // a program of its own, like `run`: a job of the shell itself would keep the output open, and the host reads that to its end
+      var job = envPrefix() + engine() + ' check >' + q(f + '.tmp') + ' 2>&1; mv -f ' + q(f + '.tmp') + ' ' + q(f);
+      var cmd = 'rm -f ' + q(f) + ' ' + q(f + '.tmp') + ' 2>/dev/null; umask 022; (sh -c ' + q(job) + ' >/dev/null 2>&1 &) ; echo started';
       return ex(cmd).then(function () { return pollCheckFile(f); });
     });
   }

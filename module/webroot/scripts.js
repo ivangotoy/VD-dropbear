@@ -33,6 +33,15 @@ function th(k){ var s = t(k); return s === k ? "" : s; }   // optional string: "
 function afterPaint(){
   return new Promise(done=>{ const t=setTimeout(done,100); requestAnimationFrame(()=>setTimeout(()=>{ clearTimeout(t); done(); },0)); });
 }
+// Some managers (APatch, KernelSU up to v3.3.2) hand the answer over in a javascript: URL, where the browser
+// decodes every %xx before the script runs. So each % of the output travels as %25, and the exit code follows on a
+// last line of its own as %25<code>: it arrives as %25<code> or as %<code>, which tells if the answer was decoded.
+// The output is read to its end: a command that leaves a job in the background starts it as a program of its own.
+const carried = cmd => "{ { ( " + cmd + "\n) 3>&-; echo \"\n%$?\"; } 2>&1 >&3 | sed 's/%/%25/g' >&2; } 3>&1 | sed 's/%/%25/g'";
+function arrived(errno, stdout, stderr){
+  const m=/(?:^|\n)\n?%(25)?(\d+)\n?$/.exec(stdout), plain=s=>m&&m[1]?s.replace(/%25/g,"%"):s;
+  return { errno: m?Number(m[2]):Number(errno)||0, stdout: plain(m?stdout.slice(0,m.index):stdout), stderr: plain(stderr) };
+}
 let _launch=Promise.resolve();
 function exec(cmd, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -44,8 +53,8 @@ function exec(cmd, opts = {}) {
       const end = fn => v => { clearTimeout(wd); delete window[cb]; fn(v); };
       const fail = end(reject);
       try {
-        window[cb] = (errno, stdout, stderr) => end(resolve)({ errno: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
-        ksu.exec("umask 022; " + cmd, JSON.stringify(opts), cb);   // the manager runs commands with umask 0
+        window[cb] = (errno, stdout, stderr) => end(resolve)(arrived(errno, stdout || "", stderr || ""));
+        ksu.exec("umask 022; " + carried(cmd), JSON.stringify(opts), cb);   // the manager runs commands with umask 0
       } catch (e) { fail(e); return; }
       // a bridge that never calls back must surface as an error, not hang the caller. Armed after the
       // launch, so the time a blocking manager takes is not counted
@@ -76,7 +85,7 @@ async function apiIn(verb, b64, arg) {
 const ERR_KEYS = { "disabled": "err_disabled", "start failed": "err_start", "bad port": "err_port",
   "previous settings restored": "err_restored", "not a public key": "keys_invalid",
   "bad PORT": "err_port", "bad LOGIN_SHELL": "err_shell", "bad key data": "keys_invalid", "key list changed, reload": "err_list",
-  "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move",
+  "list changed": "err_list", "busy": "err_busy", "could not move the secrets": "err_move", "unlock the device first": "err_move", "config unreadable": "err_config",
   "bad MAX_AUTH_TRIES": "err_tries", "bad IDLE_TIMEOUT": "err_number", "bad KEEPALIVE": "err_number", "bad RECEIVE_WINDOW": "err_number" };
 function ok(out){
   const s=out.trim(); if(!s.startsWith("err")) return out;
@@ -104,6 +113,7 @@ const FIELDS = [
   ["KEEPALIVE","number"], ["RECEIVE_WINDOW","text"], ["HOSTKEY_TYPE","select",["ed25519","ecdsa"]],
 ];
 let CFG = null;                          // null until a config was read: the form must never be saved before that
+let SHOWN;                               // the form as it stood when it was filled from CFG: a field that differs was changed by the user
 // last data read, cached so relocalize() can re-render without a re-fetch.
 // undefined = still loading, null = the read failed
 let LAST_KEYS, LAST_PW, LAST_STATUS;
@@ -174,18 +184,34 @@ async function refreshStatus(){
 function partialErr(){ return LAST_STATUS && LAST_STATUS.running==="1" && LAST_STATUS.listen_missing ? new Error(t("err_partial",{addrs:LAST_STATUS.listen_missing})) : null; }
 
 /* ---- config load/save ---- */
-async function loadConfig(keepEdits){
+// sent: the form as it was saved. A field typed in since then is newer and stays, the others show the config.
+// peek: only return what the config holds now
+async function loadConfig(sent,peek){
   const txt=ok(await api("get-config")), cfg={};
   txt.split("\n").forEach(l=>{ const p=l.split("\t"); if(p[0]) cfg[p[0]]=p[1]?b64dec(p[1]):""; });
   // a partial answer must not become a form: saving it would overwrite the real config
   if([...TOGGLES,...FIELDS.map(f=>f[0])].some(k=>!(k in cfg))) throw new Error(t("err_config"));
-  CFG=cfg; if(!keepEdits) renderForm();
+  if(peek) return cfg;
+  const now=sent?collectForm():{}, typed=Object.keys(now).filter(k=>now[k]!==sent[k]);
+  CFG=cfg;
+  if(!typed.length) renderForm();
+  else document.querySelectorAll("[data-k]").forEach(el=>{   // in place: a new form would take the focus from the field in use
+    const k=el.dataset.k; if(typed.includes(k)) return;
+    if(el.type==="checkbox") el.checked=cfg[k]==="1";
+    else { el.value=cfg[k]; if(el.selectedIndex===-1) el.selectedIndex=0; csSync(el); }
+  });
+  SHOWN=collectForm(); typed.forEach(k=>{ SHOWN[k]=sent[k]; });
+  if("CONFIG_BAD" in cfg) SHOWN={};   // a file the shell cannot read has no values to keep: Save writes the whole form
 }
 async function saveConfig(){
-  const sent=collectForm(), port=Number(sent.PORT);
-  if(!(Number.isInteger(port) && port>=1 && port<=65535)) throw new Error(t("err_port"));
-  if(!confirmLockout("save",sent,LAST_KEYS,LAST_PW)) return;
-  const blob=Object.entries(sent).map(([k,v])=>k+"="+v).join("\n");
+  if(!CFG) throw new Error(t("err_config"));
+  // only what the user changed is sent as KEY=VALUE; a KEY alone keeps the value the config has when it is written
+  const sent=collectForm(), changed={}, port=Number(sent.PORT);
+  Object.keys(sent).forEach(k=>{ if(sent[k]!==SHOWN[k]) changed[k]=sent[k]; });
+  if("PORT" in changed && !(Number.isInteger(port) && port>=1 && port<=65535)) throw new Error(t("err_port"));
+  // the config may have been edited since it was read: the warning is about what the save leaves
+  if(canLogin(CFG,LAST_KEYS,LAST_PW) && !confirmLockout("save",Object.assign(await loadConfig(null,true),changed),LAST_KEYS,LAST_PW)) return;
+  const blob=Object.keys(sent).map(k=>k in changed?k+"="+changed[k]:k).join("\n");
   ok(await apiIn("set-config",b64enc(blob)));
   toast(t("toast_saving"));
   let err; try{ ok(await api("restart")); } catch(e){ err=e; }
@@ -193,8 +219,7 @@ async function saveConfig(){
   // not take the place of what the restart said
   try{
     await refreshStatus();
-    // anything typed while the daemon was restarting is newer than what was saved: keep it
-    const now=collectForm(); await loadConfig(Object.keys(sent).some(k=>sent[k]!==now[k]));
+    await loadConfig(sent);
     await loadKeys(); await loadPw();
   } catch(e){ if(!err) err=e; }
   err=err||partialErr();

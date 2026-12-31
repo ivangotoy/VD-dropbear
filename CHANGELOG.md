@@ -126,6 +126,12 @@ module (`module.prop`) and on GitHub Releases.
 - **A full disk during an update no longer leaves a module file cut short**, the start script of the server
   included. A file that cannot be put back stays the new, whole one, and a later run finishes the update.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
+- **Save & restart writes only what you changed on the page.** A setting edited over SSH while the page was open
+  got its old value back, so password login could be on again.
+- **A value written by hand over several lines keeps its lines** when another setting is saved in the WebUI. They
+  were joined into one.
+- **The WebUI shows an address or a log line with a `%` in it as it is**, also in APatch and KernelSU up to v3.3.2,
+  where the status could stay empty.
 
 ## [v1.21] (2026-12-22)
 
