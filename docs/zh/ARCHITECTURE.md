@@ -67,7 +67,8 @@ SSH 服务器仍为上游 Dropbear；我们的改动只是几个可供审阅的�
 - `authorized_keys` 从由环境设定的路径读取（因此密钥存放在机密存储中）；
 - 密码认证针对一个 PBKDF2 哈希文件进行，而非系统的 `crypt()`/shadow，后者 Android 并不具备（见
   [BUILDING.md](BUILDING.md)）；
-- 一个会话主目录和登录 shell 补丁，使 `HOME_DIR` 和 `LOGIN_SHELL` 生效（bionic 没有 `/etc/passwd`，因此没有它时 root 的主目录和 shell 是固定的）。
+- 一个会话主目录和登录 shell 补丁，使 `HOME_DIR` 和 `LOGIN_SHELL` 生效（bionic 没有 `/etc/passwd`，因此没有它时 root 的主目录和 shell 是固定的）；
+- 将随附工具的文件夹作为已打开的描述符交给无法进入 `/data/adb` 的非 root 会话。
 
 ## WebUI
 

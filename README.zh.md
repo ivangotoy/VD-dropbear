@@ -142,7 +142,7 @@ Magisk 没有自带的 WebUI：请用能够承载模块 WebUI 的应用打开该
 服务器二进制文件从**上游 [mkj/dropbear](https://github.com/mkj/dropbear)** 构建，带有一小套可审计的
 补丁（见 [`patches/`](patches/)）：一个中性/可配置的身份字符串、为 `authorized_keys` 和密码文件提供的由
 配置驱动的路径、一个会话主目录和登录 shell 补丁、在 Android 上接受 `/system/bin/sh` 作为登录 shell，以及让
-`authorized_keys` 的 `command="..."` 中的转义引号不再结束选项列表。二进制文件在本地用 `scripts/build.sh` 重新构建后提交，其 sha256 记录在
+`authorized_keys` 的 `command="..."` 中的转义引号不再结束选项列表。此外：将随附工具的文件夹作为已打开的描述符交给无法进入 `/data/adb` 的非 root 会话。二进制文件在本地用 `scripts/build.sh` 重新构建后提交，其 sha256 记录在
 `module/bin/PROVENANCE.json` 中，CI 在打包 zip 之前会校验。见 [`.github/workflows/`](.github/workflows/) 和 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## 增量更新（VDLU）

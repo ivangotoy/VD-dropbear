@@ -65,7 +65,7 @@ durum bilgisi) bir ajan onu nasıl kullanacağını tahmin yürütmeden keşfede
 Bu root'tur, o yüzden ona root gibi davranın:
 
 - ajana kişisel olanınızı değil, kendi **kimlik bilgisini** verin;
-- erişimini sınırlamak için onu daha düşük ayrıcalıklı bir hesaba (`shell`) yönlendirin: bunun için parolalı bir hesap gerekir, anahtarla oturum açma yalnızca root için çalışır;
+- erişimini sınırlamak için onu daha düşük ayrıcalıklı bir hesaba (`shell`) yönlendirin: bunun için parolalı bir hesap gerekir, anahtarla oturum açma yalnızca root için çalışır; böyle bir oturum `/` dizininde başlar ve tam yolları kullanır;
 - bağlamaları güvendiğiniz ağlarla sınırlandırın: bir VPN adresi ya da ajan cihazın kendisinde çalışıyorsa
   loopback, asla açık internet değil
   (bkz. [Yapılandırma](CONFIGURATION.md));

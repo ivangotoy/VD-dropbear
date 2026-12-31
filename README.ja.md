@@ -146,7 +146,7 @@ CE を再実装するだけです）。それは偽りの安心感を買うだ�
 サーバーバイナリは **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** からビルドされ、
 小さく監査可能なパッチ群が当てられています（[`patches/`](patches/)を参照）: 中立／設定可能なアイデンティティ文字列、
 `authorized_keys` とパスワードファイルの設定駆動のパス、セッションのホームとログインシェルのパッチ、Android で `/system/bin/sh` をログインシェルとして
-受け入れるパッチ、そして `authorized_keys` の `command="..."` 内のエスケープされた引用符でオプションリストが終わらないようにするパッチです。
+受け入れるパッチ、そして `authorized_keys` の `command="..."` 内のエスケープされた引用符でオプションリストが終わらないようにするパッチです。さらに、`/data/adb` に入れない root 以外のセッションに、同梱ツールのフォルダーを開いたディスクリプターとして渡すパッチもあります。
 バイナリは `scripts/build.sh` でローカルに再ビルドしてコミットされ、その sha256 は `module/bin/PROVENANCE.json` にあり、CI が zip を組み立てる前に検証します。
 [`.github/workflows/`](.github/workflows/) と [`CONTRIBUTING.md`](CONTRIBUTING.md) を参照してください。
 

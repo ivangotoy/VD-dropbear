@@ -145,8 +145,7 @@ yalnızca Wi-Fi, yalnızca mobil) ve bir sessiz mod bulunur. Tüm anahtarlar iç
   kullanıcı adının `root` olduğunu doğrulayın: anahtarla oturum açma yalnızca root için çalışır.
 - **Başka bir makineden bağlanamıyorum.** Muhtemelen hâlâ yalnızca loopback'e bağlısınız. Cihazın
   adresini **Ek bağlamalar** alanına ekleyin ve **Kaydet ve yeniden başlat** düğmesine basın.
-- **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Dosya aktarım araçları Android 9 ve üzeri için derlenmiştir
-  ve yalnızca `root` kullanıcısı tarafından kullanılabilir. WebUI durumu algılanan ABI'yi gösterir.
+- **SFTP/scp başarısız oluyor ama kabuk çalışıyor.** Dosya aktarım araçları Android 9 ve üzeri için derlenmiştir. `shell` ve `system` için de çalışırlar: böyle bir oturum `/` dizininde başlar ve tam yolları kullanır. WebUI durumu algılanan ABI'yi gösterir.
 
 <!-- doc-footer -->
 

@@ -170,7 +170,7 @@ Tệp nhị phân của máy chủ được build từ **upstream [mkj/dropbear]
 với một bộ bản vá nhỏ, có thể kiểm tra được (xem [`patches/`](patches/)): một chuỗi định danh
 trung lập/có thể cấu hình, các đường dẫn do cấu hình điều khiển cho `authorized_keys` và tệp mật khẩu,
 một bản vá home phiên và login shell, `/system/bin/sh` được chấp nhận làm login shell trên Android, cùng
-dấu nháy kép được escape trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn. Các tệp nhị phân được build lại cục bộ bằng `scripts/build.sh`
+dấu nháy kép được escape trong `command="..."` của `authorized_keys` không còn kết thúc danh sách tùy chọn. Ngoài ra: thư mục các công cụ đóng gói kèm, được trao dưới dạng descriptor đang mở cho phiên không phải root, vốn không vào được `/data/adb`. Các tệp nhị phân được build lại cục bộ bằng `scripts/build.sh`
 và được commit cùng sha256 của chúng trong `module/bin/PROVENANCE.json`, được CI kiểm tra trước khi đóng gói zip. Xem [`.github/workflows/`](.github/workflows/) và
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

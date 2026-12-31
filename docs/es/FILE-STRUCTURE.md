@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # la configuración activa que editas tú (o la WebUI)
 ├── config.good         # la última configuración que arrancó
 ├── config.failed       # la última que se rechazó, apartada
-├── bin/                # enlaces a las herramientas incluidas para esta ABI
+├── bin/                # copias de las herramientas incluidas para esta ABI (comprobadas en cada inicio)
 ├── state/daemon.log    # el registro del daemon
 ├── vdlu/               # ajustes y estado del actualizador
 └── secret/             # secretos, SOLO cuando START_IN_BFU=1 (cifrados por dispositivo)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 La configuración y los secretos en tiempo de ejecución se conservan deliberadamente al desinstalar, de
 modo que una reinstalación mantiene tus ajustes y tus claves. Para borrarlos, elimina esos directorios a
-mano. El registro del daemon y los archivos de trabajo del actualizador (descargas, copias de restauración) se eliminan. Los ajustes del propio actualizador se conservan.
+mano. El registro del daemon y los archivos de trabajo del actualizador (descargas, copias de restauración) se eliminan. Los ajustes del propio actualizador se conservan. Las copias de las herramientas en `bin/` también se eliminan.
 
 <!-- doc-footer -->
 

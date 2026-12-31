@@ -92,7 +92,8 @@ SSH-servern förblir upstream Dropbear, våra ändringar är ett fåtal granskni
 - en patch för sessionens hem och inloggningsskal så att `HOME_DIR` och `LOGIN_SHELL` får effekt (bionic
   saknar `/etc/passwd`, så utan den var roots hem och skal fasta);
 - `/system/bin/sh` godtas som inloggningsskal på Android, som saknar `/etc/shells`;
-- ett escapat `\"` i `command="..."` i `authorized_keys` avslutar inte längre alternativlistan.
+- ett escapat `\"` i `command="..."` i `authorized_keys` avslutar inte längre alternativlistan;
+- mappen med de medföljande verktygen, som ges som en öppen deskriptor till en session som inte är root och inte kan gå in i `/data/adb`.
 
 ## WebUI:et
 

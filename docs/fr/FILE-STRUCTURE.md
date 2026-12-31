@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # la configuration active que vous (ou la WebUI) modifiez
 ├── config.good         # la dernière configuration qui a démarré
 ├── config.failed       # la dernière qui a été refusée, mise de côté
-├── bin/                # liens vers les outils intégrés pour cette ABI
+├── bin/                # copies des outils intégrés pour cette ABI (vérifiées à chaque démarrage)
 ├── state/daemon.log    # le journal du démon
 ├── vdlu/               # réglages et état du programme de mise à jour
 └── secret/             # secrets, UNIQUEMENT quand START_IN_BFU=1 (chiffrés par appareil)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 La configuration et les secrets à l'exécution sont volontairement conservés lors de la désinstallation,
 de sorte qu'une réinstallation garde vos réglages et vos clés. Pour les effacer, supprimez ces
-répertoires à la main. Le journal du démon et les fichiers de travail du programme de mise à jour (téléchargements, copies de restauration) sont supprimés. Les réglages du programme de mise à jour restent.
+répertoires à la main. Le journal du démon et les fichiers de travail du programme de mise à jour (téléchargements, copies de restauration) sont supprimés. Les réglages du programme de mise à jour restent. Les copies des outils dans `bin/` sont supprimées aussi.
 
 <!-- doc-footer -->
 

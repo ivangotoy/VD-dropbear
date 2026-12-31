@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # cấu hình đang hoạt động mà bạn (hoặc WebUI) chỉnh sửa
 ├── config.good         # cấu hình cuối cùng đã khởi động được
 ├── config.failed       # cấu hình cuối cùng bị từ chối, được để riêng
-├── bin/                # liên kết tới các công cụ đóng gói kèm cho ABI này
+├── bin/                # bản sao các công cụ đóng gói kèm cho ABI này (được kiểm tra mỗi lần khởi động)
 ├── state/daemon.log    # nhật ký daemon
 ├── vdlu/               # cài đặt và trạng thái của trình cập nhật
 └── secret/             # bí mật, CHỈ khi START_IN_BFU=1 (mã hóa theo thiết bị)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 Cấu hình thời gian chạy và các bí mật được giữ lại một cách có chủ đích khi bạn gỡ cài đặt, nên việc
 cài lại giữ nguyên các thiết lập và khóa của bạn. Để xóa sạch chúng, hãy tự tay gỡ bỏ những thư mục
-đó. Nhật ký của daemon và các tệp làm việc của trình cập nhật (tệp tải về, bản sao khôi phục) sẽ bị xóa. Cài đặt riêng của trình cập nhật được giữ lại.
+đó. Nhật ký của daemon và các tệp làm việc của trình cập nhật (tệp tải về, bản sao khôi phục) sẽ bị xóa. Cài đặt riêng của trình cập nhật được giữ lại. Các bản sao công cụ trong `bin/` cũng bị xóa.
 
 <!-- doc-footer -->
 

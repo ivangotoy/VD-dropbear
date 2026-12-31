@@ -150,7 +150,7 @@ Voir la [Configuration](CONFIGURATION.md) pour toutes les clés.
   uniquement sur loopback : ajoutez l'adresse de l'appareil à **Binds supplémentaires** et appuyez sur
   **Enregistrer et redémarrer**.
 - **SFTP/scp échoue mais le shell fonctionne.** Les outils de transfert de fichiers sont compilés pour Android 9 et
-  versions ultérieures, et ne sont disponibles que pour `root`. L'état de la WebUI montre l'ABI détectée.
+  versions ultérieures. Ils fonctionnent aussi pour `shell` et `system`: une telle session démarre dans `/` et utilise des chemins complets. L'état de la WebUI montre l'ABI détectée.
 
 <!-- doc-footer -->
 

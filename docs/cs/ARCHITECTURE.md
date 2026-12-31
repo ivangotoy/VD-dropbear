@@ -92,7 +92,8 @@ Server SSH zůstává upstreamovým Dropbearem, naše změny jsou jen několik p
 - oprava domovského adresáře relace a přihlašovacího shellu, aby `HOME_DIR` a `LOGIN_SHELL` měly
   účinek (bionic nemá `/etc/passwd`, takže bez ní byly domov a shell roota napevno dané);
 - `/system/bin/sh` se na Androidu přijímá jako přihlašovací shell, protože tam není `/etc/shells`;
-- escapovaná `\"` uvnitř `command="..."` v `authorized_keys` už neukončí seznam voleb.
+- escapovaná `\"` uvnitř `command="..."` v `authorized_keys` už neukončí seznam voleb;
+- složka přibalených nástrojů, předaná jako otevřený deskriptor relaci, která není root a do `/data/adb` nemůže vstoupit.
 
 ## WebUI
 

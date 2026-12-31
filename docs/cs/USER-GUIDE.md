@@ -145,8 +145,7 @@ politiku (libovolná, jen Wi-Fi, jen mobilní data) a tichý režim. Všechny kl
   uživatelské jméno je `root`: přihlášení klíčem funguje jen pro roota.
 - **Nejde se připojit z jiného stroje.** Nejspíš jste stále navázáni jen na loopback. Přidejte adresu
   zařízení do pole **Další adresy pro naslouchání** a stiskněte **Uložit a restartovat**.
-- **SFTP/scp selhává, ale shell funguje.** Nástroje pro přenos souborů jsou sestavené pro Android 9 a novější
-  a dostupné jen pro uživatele `root`. Stav ve WebUI ukazuje zjištěnou ABI.
+- **SFTP/scp selhává, ale shell funguje.** Nástroje pro přenos souborů jsou sestavené pro Android 9 a novější. Fungují i pro `shell` a `system`: taková relace začíná v `/` a používá úplné cesty. Stav ve WebUI ukazuje zjištěnou ABI.
 
 <!-- doc-footer -->
 

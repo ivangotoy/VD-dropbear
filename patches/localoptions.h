@@ -42,8 +42,9 @@
 #define DROPBEAR_SVR_PUBKEY_OPTIONS 1
 
 /* A sane default PATH for the login shell on Android. The first entry is the
- * module's stable bin dir, where vddropbear.sh symlinks the bundled tools
- * (scp, rsync, sftp-server) for the running ABI, so scp/rsync work remotely. */
+ * module's stable bin dir, where vddropbear.sh copies the bundled tools
+ * (scp, rsync, sftp-server) for the running ABI, so scp/rsync work remotely.
+ * Only root gets there by that path; patch 0007 adds an entry for the others. */
 #define DEFAULT_PATH "/data/adb/vddropbear/bin:/system/bin:/system/xbin:/data/adb/ksu/bin:/sbin"
 /* Root logins use DEFAULT_ROOT_PATH, not DEFAULT_PATH. Every key login and a root
  * password login are root here (a shell or system password account gets DEFAULT_PATH
@@ -53,7 +54,7 @@
 #define DEFAULT_ROOT_PATH "/data/adb/vddropbear/bin:/system/bin:/system/xbin:/data/adb/ksu/bin:/sbin"
 
 /* SFTP (and sftp-based scp) use an external sftp-server. bionic has no
- * /usr/libexec, so point it at the same stable symlink. */
+ * /usr/libexec, so point it at the same stable bin dir. */
 #define DROPBEAR_SFTPSERVER 1
 #define SFTPSERVER_PATH "/data/adb/vddropbear/bin/sftp-server"
 

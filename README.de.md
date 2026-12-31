@@ -182,7 +182,7 @@ gebaut, mit einem kleinen, prüfbaren Patch-Satz (siehe [`patches/`](patches/)):
 neutralen/konfigurierbaren Identitätszeichenfolge, konfigurationsgesteuerten Pfaden für
 `authorized_keys` und die Passwortdatei, einem Sitzungs-Home- und Login-Shell-Patch, `/system/bin/sh`
 als akzeptierter Login-Shell unter Android sowie einem maskierten Anführungszeichen in `command="..."`
-von `authorized_keys`, das die Optionsliste nicht mehr beendet. Die
+von `authorized_keys`, das die Optionsliste nicht mehr beendet. Dazu kommt der Ordner der mitgelieferten Tools, als offener Deskriptor an eine Sitzung übergeben, die nicht root ist und `/data/adb` nicht betreten kann. Die
 Binaries werden lokal mit `scripts/build.sh` neu gebaut und committet, mit ihren sha256 in `module/bin/PROVENANCE.json`, die die CI vor dem Zusammenstellen des Zips prüft. Siehe
 [`.github/workflows/`](.github/workflows/) und [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

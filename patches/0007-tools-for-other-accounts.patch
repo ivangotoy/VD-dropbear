@@ -1,0 +1,95 @@
+--- a/src/svr-auth.c
++++ b/src/svr-auth.c
+@@ -499,6 +499,10 @@ static int utmp_gid(gid_t *ret_gid) {
+ }
+ #endif
+ 
++/* VD Dropbear: the folder of the bundled tools, for a session that is not root
++ * (-1: none). execchild() hands it on. */
++int vddb_tools_fd = -1;
++
+ /* Switch to the ses.authstate user.
+  * Fails if not running as root and the user differs.
+  *
+@@ -511,6 +515,29 @@ void svr_switch_user(void) {
+ 	/* We can only change uid/gid as root ... */
+ 	if (getuid() == 0) {
+ 
++		/* VD Dropbear: number 1000 is the tools folder of a session, see
++		 * execchild(). A server restarted from such a session (su) has
++		 * inherited it: no session gets that one. */
++		close(1000);
++
++		/* VD Dropbear: an account other than root cannot walk /data/adb, so
++		 * the folder of the bundled tools (that of SFTPSERVER_PATH) is opened
++		 * here, while still root. Through ".." the account reaches the folder
++		 * above it: only when that one is closed to all but root. */
++		if (ses.authstate.pw_uid != 0) {
++			struct stat st;
++			char *vd_path = m_strdup(SFTPSERVER_PATH);
++			vddb_tools_fd = open(dirname(vd_path),
++					O_PATH | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
++			m_free(vd_path);
++			if (vddb_tools_fd >= 0
++					&& (fstatat(vddb_tools_fd, "..", &st, 0) < 0
++						|| st.st_uid != 0 || (st.st_mode & 077) != 0)) {
++				m_close(vddb_tools_fd);
++				vddb_tools_fd = -1;
++			}
++		}
++
+ 		if ((setgid(ses.authstate.pw_gid) < 0) ||
+ 			(initgroups(ses.authstate.pw_name, 
+ 						ses.authstate.pw_gid) < 0)) {
+--- a/src/svr-chansession.c
++++ b/src/svr-chansession.c
+@@ -962,10 +962,14 @@ static void addchildpid(struct ChanSess *chansess, pid_t pid) {
+ 
+ }
+ 
++/* VD Dropbear: set by svr_switch_user() */
++extern int vddb_tools_fd;
++
+ /* Clean up, drop to user privileges, set up the environment and execute
+  * the command/shell. This function does not return. */
+ static void execchild(const void *user_data) {
+ 	const struct ChanSess *chansess = user_data;
++	const char *cmd = chansess->cmd;
+ 	char *usershell = NULL;
+ 	char *cp = NULL;
+ 	char *envcp = getenv("LANG");
+@@ -1035,7 +1039,24 @@ static void execchild(const void *user_data) {
+ 	if (getuid() == 0) {
+ 		addnewvar("PATH", DEFAULT_ROOT_PATH);
+ 	} else {
+-		addnewvar("PATH", DEFAULT_PATH);
++		/* VD Dropbear: the session gets the folder of the bundled tools as
++		 * descriptor 1000: above ses.maxfd, so run_command() leaves it open,
++		 * and a fixed number, as PATH names it. Any other number is no use. */
++		int vd_fd = -1;
++		if (vddb_tools_fd >= 0) {
++			vd_fd = fcntl(vddb_tools_fd, F_DUPFD, 1000);
++			if (vd_fd >= 0 && vd_fd != 1000) {
++				m_close(vd_fd);
++			}
++		}
++		if (vd_fd == 1000) {
++			addnewvar("PATH", DEFAULT_PATH ":/proc/self/fd/1000");
++			if (cmd != NULL && strcmp(cmd, SFTPSERVER_PATH) == 0) {
++				cmd = "/proc/self/fd/1000/sftp-server";
++			}
++		} else {
++			addnewvar("PATH", DEFAULT_PATH);
++		}
+ 	}
+ 	if (cp != NULL) {
+ 		addnewvar("LANG", cp);
+@@ -1090,7 +1111,7 @@ static void execchild(const void *user_data) {
+ #endif
+ 
+ 	usershell = m_strdup(vd_shell != NULL ? vd_shell : get_user_shell());
+-	run_shell_command(chansess->cmd, ses.maxfd, usershell);
++	run_shell_command(cmd, ses.maxfd, usershell);
+ 
+ 	/* only reached on error */
+ 	dropbear_exit("Child failed");

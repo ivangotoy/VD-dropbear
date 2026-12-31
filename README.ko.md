@@ -159,7 +159,7 @@ WebUI에서 모드를 바꾸면 키, 비밀번호, 호스트 키가 다른 저�
 서버 바이너리는 **upstream [mkj/dropbear](https://github.com/mkj/dropbear)**에서 빌드되며, 작고 감사 가능한
 패치 세트가 적용됩니다([`patches/`](patches/) 참조): 중립적/설정 가능한 아이덴티티 문자열, `authorized_keys`와
 비밀번호 파일을 위한 설정 기반 경로, 세션 홈과 로그인 셸 패치, Android에서 `/system/bin/sh`를 로그인 셸로 허용하는
-패치, 그리고 `authorized_keys`의 `command="..."` 안에서 이스케이프된 따옴표가 옵션 목록을 끝내지 않게 하는 패치입니다. 바이너리는
+패치, 그리고 `authorized_keys`의 `command="..."` 안에서 이스케이프된 따옴표가 옵션 목록을 끝내지 않게 하는 패치입니다. 또한, `/data/adb` 에 들어갈 수 없는 root가 아닌 세션에 번들 도구 폴더를 열린 디스크립터로 넘겨주는 패치도 있습니다. 바이너리는
 `scripts/build.sh`로 로컬에서 다시 빌드해 커밋하며, sha256은 `module/bin/PROVENANCE.json`에 있고 CI가 zip을 만들기 전에 검증합니다. [`.github/workflows/`](.github/workflows/)와
 [`CONTRIBUTING.md`](CONTRIBUTING.md)를 참조하세요.
 

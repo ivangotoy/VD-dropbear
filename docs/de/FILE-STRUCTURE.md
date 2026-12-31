@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # die Live-Konfiguration, die du (oder die WebUI) bearbeitest
 ├── config.good         # die letzte Konfiguration, die gestartet ist
 ├── config.failed       # die letzte, die abgelehnt wurde, beiseitegelegt
-├── bin/                # Links zu den mitgelieferten Tools für diese ABI
+├── bin/                # Kopien der mitgelieferten Tools für diese ABI (bei jedem Start geprüft)
 ├── state/daemon.log    # das Daemon-Protokoll
 ├── vdlu/               # Einstellungen und Status des Updaters
 └── secret/             # Geheimnisse, NUR wenn START_IN_BFU=1 (geräteverschlüsselt)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 Die Laufzeitkonfiguration und die Geheimnisse bleiben bei der Deinstallation absichtlich erhalten,
 sodass eine Neuinstallation deine Einstellungen und Schlüssel behält. Um sie zu löschen, entferne
-diese Verzeichnisse von Hand. Das Daemon-Log und die Arbeitsdateien des Updaters (Downloads, Rollback-Kopien) werden entfernt. Die Einstellungen des Updaters bleiben erhalten.
+diese Verzeichnisse von Hand. Das Daemon-Log und die Arbeitsdateien des Updaters (Downloads, Rollback-Kopien) werden entfernt. Die Einstellungen des Updaters bleiben erhalten. Die Kopien der Tools in `bin/` werden ebenfalls entfernt.
 
 <!-- doc-footer -->
 

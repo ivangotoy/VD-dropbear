@@ -63,7 +63,7 @@ konfiguracyjny, jawny [kontrakt środowiska](../../patches/README.md) uruchomien
 To jest root, więc traktuj go jak roota:
 
 - przydziel agentowi jego **własne poświadczenie**, a nie swoje osobiste;
-- aby ograniczyć jego zasięg, skieruj go na konto o niższych uprawnieniach (`shell`): wymaga to konta z hasłem, logowanie kluczem działa tylko dla roota;
+- aby ograniczyć jego zasięg, skieruj go na konto o niższych uprawnieniach (`shell`): wymaga to konta z hasłem, logowanie kluczem działa tylko dla roota; taka sesja zaczyna w `/` i używa pełnych ścieżek;
 - ogranicz powiązania do sieci, którym ufasz: adres VPN albo loopback, gdy agent działa na samym urządzeniu,
   nigdy otwarty Internet
   (zobacz [Konfiguracja](CONFIGURATION.md));

@@ -64,7 +64,7 @@ predecibles y estado en texto plano), un agente puede descubrir cómo usarlo sin
 Esto es root, así que trátalo como root:
 
 - dale al agente su **propia credencial**, no la tuya personal;
-- para limitar su alcance, apúntalo a una cuenta de menor privilegio (`shell`): eso requiere una cuenta con contraseña, el inicio de sesión por clave funciona solo para root;
+- para limitar su alcance, apúntalo a una cuenta de menor privilegio (`shell`): eso requiere una cuenta con contraseña, el inicio de sesión por clave funciona solo para root; una sesión así empieza en `/` y usa rutas completas;
 - limita los binds a redes en las que confíes: una dirección de VPN, o loopback cuando el agente se ejecuta en el propio dispositivo, nunca la Internet abierta
   (consulta [Configuración](CONFIGURATION.md));
 - si no, mantén la autenticación por contraseña desactivada, una clave es revocable y nunca se teclea;

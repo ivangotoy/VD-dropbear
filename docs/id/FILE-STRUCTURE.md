@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # konfigurasi aktif yang Anda (atau WebUI) edit
 ├── config.good         # konfigurasi terakhir yang berhasil dimulai
 ├── config.failed       # yang terakhir ditolak, disisihkan
-├── bin/                # tautan ke alat yang disertakan untuk ABI ini
+├── bin/                # salinan alat yang disertakan untuk ABI ini (diperiksa setiap kali start)
 ├── state/daemon.log    # log daemon
 ├── vdlu/               # pengaturan dan status pembaru
 └── secret/             # rahasia, HANYA saat START_IN_BFU=1 (terenkripsi perangkat)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 Konfigurasi runtime dan rahasia sengaja dipertahankan ketika Anda meng-uninstall, sehingga pemasangan
 ulang mempertahankan pengaturan dan kunci Anda. Untuk menghapusnya, singkirkan direktori-direktori itu
-secara manual. Log daemon dan berkas kerja pembaru (unduhan, salinan pemulihan) dihapus. Pengaturan pembaru sendiri tetap ada.
+secara manual. Log daemon dan berkas kerja pembaru (unduhan, salinan pemulihan) dihapus. Pengaturan pembaru sendiri tetap ada. Salinan alat di `bin/` juga dihapus.
 
 <!-- doc-footer -->
 

@@ -64,7 +64,7 @@ cesty a stav v prostém textu), může agent zjistit, jak jej používat, bez h�
 Tohle je root, tak s tím zacházejte jako s rootem:
 
 - dejte agentovi **vlastní přihlašovací údaj**, ne ten svůj osobní;
-- chcete-li omezit jeho dosah, nasměrujte ho na účet s nižšími oprávněními (`shell`): k tomu je potřeba účet s heslem, přihlášení klíčem funguje jen pro roota;
+- chcete-li omezit jeho dosah, nasměrujte ho na účet s nižšími oprávněními (`shell`): k tomu je potřeba účet s heslem, přihlášení klíčem funguje jen pro roota; taková relace začíná v `/` a používá úplné cesty;
 - omezte vazby na sítě, kterým důvěřujete: adresa VPN, nebo loopback, když agent běží přímo na zařízení,
   nikdy otevřený internet
   (viz [Konfigurace](CONFIGURATION.md));

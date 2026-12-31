@@ -62,7 +62,7 @@ discover how to use it without guesswork.
 
 This is root, so treat it like root:
 
-- give the agent its **own credential**, not your personal one. A key logs in as root only (the key file sits in root-only storage, and Dropbear opens it as the account logging in); to limit the agent to a lower-privilege account (`shell`), give it a password account for `shell` instead;
+- give the agent its **own credential**, not your personal one. A key logs in as root only (the key file sits in root-only storage, and Dropbear opens it as the account logging in); to limit the agent to a lower-privilege account (`shell`), give it a password account for `shell` instead; such a session starts in `/` and uses full paths;
 - a key for one fixed job can be pinned to it with restrictions (`restrict,command="..."`, see the user guide): it still runs as root, but only that command;
 - scope the binds to networks you trust: a VPN address, or loopback when the agent runs on the device itself, never the open Internet
   (see [Configuration](CONFIGURATION.md));

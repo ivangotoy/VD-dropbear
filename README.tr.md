@@ -174,7 +174,7 @@ küçük ve denetlenebilir bir yama kümesiyle derlenir (bkz. [`patches/`](patch
 bir kimlik dizesi, `authorized_keys` ve parola dosyası için yapılandırmadan okunan yollar,
 oturumun ev dizini ile oturum açma kabuğu için bir yama, Android'de oturum açma kabuğu olarak kabul edilen
 `/system/bin/sh` ve `authorized_keys` içindeki `command="..."` değerinde artık seçenek listesini bitirmeyen
-kaçışlı tırnak. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
+kaçışlı tırnak. Ayrıca: paketle gelen araçların klasörünün, root olmayan ve `/data/adb` içine giremeyen bir oturuma açık tanımlayıcı olarak verilmesi. İkili dosyalar `scripts/build.sh` ile yerelde yeniden
 derlenip commit edilir; sha256 değerleri `module/bin/PROVENANCE.json` içindedir ve CI zip dosyasını oluşturmadan önce bunları denetler. Bkz. [`.github/workflows/`](.github/workflows/) ve
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

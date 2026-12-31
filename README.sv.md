@@ -172,7 +172,7 @@ Serverbinären byggs från **upstream [mkj/dropbear](https://github.com/mkj/drop
 liten, granskningsbar uppsättning patchar (se [`patches/`](patches/)): en neutral/konfigurerbar
 identitetssträng, konfigurationsstyrda sökvägar för `authorized_keys` och lösenordsfilen,
 en patch för sessionens hem och inloggningsskal, `/system/bin/sh` som godkänt inloggningsskal på Android samt
-ett escapat citattecken i `command="..."` i `authorized_keys` som inte längre avslutar alternativlistan. Binärerna byggs om lokalt med `scripts/build.sh` och
+ett escapat citattecken i `command="..."` i `authorized_keys` som inte längre avslutar alternativlistan. Dessutom: mappen med de medföljande verktygen, som ges som en öppen deskriptor till en session som inte är root och inte kan gå in i `/data/adb`. Binärerna byggs om lokalt med `scripts/build.sh` och
 committas, med sin sha256 i `module/bin/PROVENANCE.json`, som CI kontrollerar innan zip-filen sätts ihop. Se [`.github/workflows/`](.github/workflows/) och
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

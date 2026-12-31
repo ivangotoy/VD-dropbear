@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # živá konfigurace, kterou upravujete vy (nebo WebUI)
 ├── config.good         # poslední konfigurace, která naběhla
 ├── config.failed       # poslední odmítnutá, odložená stranou
-├── bin/                # odkazy na přibalené nástroje pro tuto ABI
+├── bin/                # kopie přibalených nástrojů pro tuto ABI (kontrolují se při každém startu)
 ├── state/daemon.log    # log démona
 ├── vdlu/               # nastavení a stav aktualizátoru
 └── secret/             # tajemství, POUZE když START_IN_BFU=1 (šifrováno zařízením)
@@ -96,7 +96,7 @@ VD-dropbear/
 ```
 
 Běhová konfigurace a tajemství se při odinstalaci záměrně zachovávají, takže přeinstalace ponechá vaše
-nastavení a klíče. Chcete-li je vymazat, odstraňte tyto adresáře ručně. Log démona a pracovní soubory aktualizátoru (stažené soubory, kopie pro obnovení) se odstraní. Vlastní nastavení aktualizátoru zůstává.
+nastavení a klíče. Chcete-li je vymazat, odstraňte tyto adresáře ručně. Log démona a pracovní soubory aktualizátoru (stažené soubory, kopie pro obnovení) se odstraní. Vlastní nastavení aktualizátoru zůstává. Kopie nástrojů v `bin/` se odstraní také.
 
 <!-- doc-footer -->
 

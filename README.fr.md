@@ -181,7 +181,7 @@ Le binaire du serveur est compilé à partir de l'**upstream
 [`patches/`](patches/)) : une chaîne d'identité neutre/configurable, des chemins pilotés par la
 configuration pour `authorized_keys` et le fichier de mots de passe, un correctif de home de session
 et de shell de connexion, `/system/bin/sh` accepté comme shell de connexion sur Android, et un guillemet
-échappé dans un `command="..."` d'`authorized_keys` qui ne termine plus la liste d'options. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
+échappé dans un `command="..."` d'`authorized_keys` qui ne termine plus la liste d'options. En plus : le dossier des outils intégrés, remis comme descripteur ouvert à une session qui n'est pas root et ne peut pas entrer dans `/data/adb`. Les binaires sont recompilés localement avec `scripts/build.sh` et commités, avec
 leur sha256 dans `module/bin/PROVENANCE.json`, que la CI vérifie avant d'assembler le zip. Voir [`.github/workflows/`](.github/workflows/) et
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

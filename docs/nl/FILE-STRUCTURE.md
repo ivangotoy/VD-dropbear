@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # de actieve configuratie die jij (of de WebUI) bewerkt
 ├── config.good         # de laatste configuratie die is gestart
 ├── config.failed       # de laatste die is geweigerd, apart gezet
-├── bin/                # links naar de meegeleverde tools voor deze ABI
+├── bin/                # kopieën van de meegeleverde tools voor deze ABI (bij elke start gecontroleerd)
 ├── state/daemon.log    # het daemon-log
 ├── vdlu/               # instellingen en status van de updater
 └── secret/             # geheimen, ALLEEN wanneer START_IN_BFU=1 (device-encrypted)
@@ -95,7 +95,7 @@ VD-dropbear/
     └── passwd          # wachtwoordhashes (PBKDF2)
 ```
 
-De runtimeconfiguratie en geheimen worden bij het verwijderen bewust behouden, zodat een herinstallatie je instellingen en sleutels behoudt. Om ze te wissen, verwijder die mappen met de hand. Het daemonlogboek en de werkbestanden van de updater (downloads, terugzetkopieën) worden verwijderd. De instellingen van de updater blijven staan.
+De runtimeconfiguratie en geheimen worden bij het verwijderen bewust behouden, zodat een herinstallatie je instellingen en sleutels behoudt. Om ze te wissen, verwijder die mappen met de hand. Het daemonlogboek en de werkbestanden van de updater (downloads, terugzetkopieën) worden verwijderd. De instellingen van de updater blijven staan. De kopieën van de tools in `bin/` worden ook verwijderd.
 
 <!-- doc-footer -->
 

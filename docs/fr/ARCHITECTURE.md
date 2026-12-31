@@ -99,7 +99,8 @@ Le serveur SSH reste Dropbear upstream, nos modifications se limitent à quelque
 - un correctif de home de session et de shell de connexion pour que `HOME_DIR` et `LOGIN_SHELL` prennent
   effet (bionic n'a pas de `/etc/passwd`, donc sans lui le home et le shell de root étaient figés) ;
 - `/system/bin/sh` accepté comme shell de connexion sur Android, qui n'a pas de `/etc/shells` ;
-- un `\"` échappé dans un `command="..."` d'`authorized_keys` ne termine plus la liste d'options.
+- un `\"` échappé dans un `command="..."` d'`authorized_keys` ne termine plus la liste d'options;
+- le dossier des outils intégrés, remis comme descripteur ouvert à une session qui n'est pas root et ne peut pas entrer dans `/data/adb`.
 
 ## La WebUI
 

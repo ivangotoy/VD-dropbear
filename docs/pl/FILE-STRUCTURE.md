@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # aktywna konfiguracja, którą edytujesz ty (lub WebUI)
 ├── config.good         # ostatnia konfiguracja, która wystartowała
 ├── config.failed       # ostatnia odrzucona, odłożona na bok
-├── bin/                # dowiązania do dołączonych narzędzi dla tego ABI
+├── bin/                # kopie dołączonych narzędzi dla tego ABI (sprawdzane przy każdym starcie)
 ├── state/daemon.log    # log demona
 ├── vdlu/               # ustawienia i stan mechanizmu aktualizacji
 └── secret/             # sekrety, TYLKO gdy START_IN_BFU=1 (szyfrowane na poziomie urządzenia)
@@ -96,7 +96,7 @@ VD-dropbear/
 ```
 
 Konfiguracja uruchomieniowa i sekrety są celowo zachowywane przy odinstalowaniu, więc ponowna
-instalacja zachowuje Twoje ustawienia i klucze. Aby je usunąć, skasuj te katalogi ręcznie. Log demona i pliki robocze aktualizatora (pobrane pliki, kopie do przywrócenia) są usuwane. Ustawienia samego aktualizatora zostają.
+instalacja zachowuje Twoje ustawienia i klucze. Aby je usunąć, skasuj te katalogi ręcznie. Log demona i pliki robocze aktualizatora (pobrane pliki, kopie do przywrócenia) są usuwane. Ustawienia samego aktualizatora zostają. Kopie narzędzi w `bin/` też są usuwane.
 
 <!-- doc-footer -->
 

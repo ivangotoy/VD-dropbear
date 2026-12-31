@@ -93,7 +93,8 @@ Server SSH tetap Dropbear upstream, perubahan kami hanya beberapa patch yang dap
 - sebuah patch home sesi dan shell login agar `HOME_DIR` dan `LOGIN_SHELL` berlaku (bionic tidak punya
   `/etc/passwd`, jadi tanpa itu home dan shell root terpaku);
 - `/system/bin/sh` diterima sebagai shell login di Android, yang tidak punya `/etc/shells`;
-- `\"` yang di-escape di dalam `command="..."` pada `authorized_keys` tidak lagi mengakhiri daftar opsi.
+- `\"` yang di-escape di dalam `command="..."` pada `authorized_keys` tidak lagi mengakhiri daftar opsi;
+- folder alat bawaan yang diserahkan sebagai deskriptor terbuka kepada sesi yang bukan root dan tidak bisa masuk ke `/data/adb`.
 
 ## WebUI
 

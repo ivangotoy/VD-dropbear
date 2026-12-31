@@ -65,7 +65,7 @@ benutzt.
 Das ist Root, also behandle es wie Root:
 
 - gib dem Agenten **eigene Zugangsdaten**, nicht deine persönlichen;
-- um seine Reichweite zu begrenzen, verweise ihn auf ein Konto mit geringeren Rechten (`shell`): Das braucht ein Passwort-Konto, die Anmeldung per Schlüssel funktioniert nur für root;
+- um seine Reichweite zu begrenzen, verweise ihn auf ein Konto mit geringeren Rechten (`shell`): Das braucht ein Passwort-Konto, die Anmeldung per Schlüssel funktioniert nur für root; eine solche Sitzung startet in `/` und verwendet vollständige Pfade;
 - beschränke die Bindungen auf Netzwerke, denen du vertraust: eine VPN-Adresse oder Loopback, wenn der Agent auf dem
   Gerät selbst läuft, nie das offene Internet (siehe [Konfiguration](CONFIGURATION.md));
 - lass die Passwort-Authentifizierung andernfalls aus, ein Schlüssel ist widerrufbar und wird nie eingetippt;

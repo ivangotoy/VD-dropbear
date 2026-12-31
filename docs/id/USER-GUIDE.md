@@ -145,8 +145,7 @@ jaringan (apa saja, hanya Wi-Fi, hanya seluler), dan mode senyap. Lihat
   nama penggunanya adalah `root`: login dengan kunci hanya berlaku untuk root.
 - **Tidak bisa tersambung dari mesin lain.** Anda mungkin masih melakukan bind hanya ke loopback.
   Tambahkan alamat perangkat ke **Ikatan tambahan** lalu tekan **Simpan & mulai ulang**.
-- **SFTP/scp gagal tetapi shell berfungsi.** Alat transfer berkas dibangun untuk Android 9 dan yang lebih baru,
-  dan hanya tersedia untuk `root`. Status WebUI menampilkan ABI yang terdeteksi.
+- **SFTP/scp gagal tetapi shell berfungsi.** Alat transfer berkas dibangun untuk Android 9 dan yang lebih baru. Alat ini juga berfungsi untuk `shell` dan `system`: sesi seperti itu dimulai di `/` dan memakai jalur lengkap. Status WebUI menampilkan ABI yang terdeteksi.
 
 <!-- doc-footer -->
 

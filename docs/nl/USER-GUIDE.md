@@ -119,7 +119,7 @@ De module werkt zichzelf bij vanuit een ondertekende feed, en dat staat **standa
 - **Het start niet.** Controleer `/data/adb/vddropbear/state/daemon.log`. Zorg dat **Ingeschakeld** aan staat en dat er een hostsleutel gegenereerd kon worden. Bestaan de adressen waarop hij luistert bij het opstarten nog niet, dan start hij vanzelf zodra er een verschijnt.
 - **Sleutel geweigerd.** Bevestig dat de regel met de publieke sleutel exact is zoals je client die aanbiedt, en dat de gebruikersnaam `root` is: inloggen met een sleutel werkt alleen voor root.
 - **Kan niet verbinden vanaf een andere machine.** Je bent waarschijnlijk nog alleen aan loopback gebonden. Voeg het adres van het toestel toe aan **Extra bindings** en druk op **Opslaan en herstarten**.
-- **SFTP/scp mislukt maar de shell werkt.** De tools voor bestandsoverdracht zijn gebouwd voor Android 9 en nieuwer, en zijn alleen beschikbaar voor `root`. De WebUI-status toont de gedetecteerde ABI.
+- **SFTP/scp mislukt maar de shell werkt.** De tools voor bestandsoverdracht zijn gebouwd voor Android 9 en nieuwer. Ze werken ook voor `shell` en `system`: zo'n sessie begint in `/` en gebruikt volledige paden. De WebUI-status toont de gedetecteerde ABI.
 
 <!-- doc-footer -->
 

@@ -168,7 +168,7 @@ De serverbinary wordt gebouwd uit **upstream [mkj/dropbear](https://github.com/m
 kleine, controleerbare set patches (zie [`patches/`](patches/)): een neutrale/configureerbare identiteitsstring,
 config-gestuurde paden voor `authorized_keys` en het wachtwoordbestand, een patch voor de sessie-home
 en login-shell, `/system/bin/sh` die op Android als login-shell wordt geaccepteerd, en een ge-escapet
-aanhalingsteken in een `command="..."` van `authorized_keys` dat de optielijst niet meer beëindigt. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
+aanhalingsteken in een `command="..."` van `authorized_keys` dat de optielijst niet meer beëindigt. Verder: de map met de meegeleverde tools, als open descriptor doorgegeven aan een sessie die niet root is en `/data/adb` niet in kan. De binaries worden lokaal opnieuw gebouwd met `scripts/build.sh` en gecommit, met hun sha256 in `module/bin/PROVENANCE.json`, die de CI controleert voordat ze de zip samenstelt. Zie
 [`.github/workflows/`](.github/workflows/) en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Incrementele updates (VDLU)

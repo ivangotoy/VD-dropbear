@@ -172,7 +172,7 @@ seperangkat patch kecil yang dapat diaudit (lihat [`patches/`](patches/)): strin
 netral/dapat dikonfigurasi, jalur yang digerakkan konfigurasi untuk `authorized_keys` dan berkas kata
 sandi, sebuah patch home sesi dan shell login, `/system/bin/sh` yang diterima sebagai shell login di Android,
 serta tanda kutip yang di-escape dalam `command="..."` di `authorized_keys` yang tidak lagi mengakhiri daftar
-opsi. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
+opsi. Selain itu: folder alat bawaan yang diserahkan sebagai deskriptor terbuka kepada sesi yang bukan root dan tidak bisa masuk ke `/data/adb`. Biner dibangun ulang secara lokal dengan `scripts/build.sh`
 dan di-commit beserta sha256-nya di `module/bin/PROVENANCE.json`, yang diperiksa CI sebelum menyusun zip. Lihat [`.github/workflows/`](.github/workflows/) dan
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

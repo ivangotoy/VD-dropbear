@@ -64,7 +64,7 @@ semplice), un agente può scoprire come usarlo senza tirare a indovinare.
 Questo è root, quindi trattalo come root:
 
 - assegna all'agente una **credenziale propria**, non quella personale;
-- per limitarne la portata, indirizzalo a un account con privilegi inferiori (`shell`): serve un account con password, l'accesso con chiave funziona solo per root;
+- per limitarne la portata, indirizzalo a un account con privilegi inferiori (`shell`): serve un account con password, l'accesso con chiave funziona solo per root; una sessione di questo tipo parte in `/` e usa percorsi completi;
 - limita i bind alle reti di cui ti fidi: un indirizzo VPN, o loopback quando l'agente gira sul dispositivo stesso, mai l'Internet aperta
   (vedi [Configurazione](CONFIGURATION.md));
 - altrimenti tieni disattivata l'autenticazione con password, una chiave è revocabile e non viene mai digitata;

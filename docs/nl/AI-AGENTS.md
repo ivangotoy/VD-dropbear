@@ -54,7 +54,7 @@ Omdat het project **AI-vriendelijk** is gebouwd (een gedocumenteerd configuratie
 Dit is root, dus behandel het als root:
 
 - geef de agent zijn **eigen inloggegevens**, niet die van jou;
-- wil je het bereik beperken, wijs de agent dan naar een account met minder rechten (`shell`): dat vereist een wachtwoordaccount, inloggen met een sleutel werkt alleen voor root;
+- wil je het bereik beperken, wijs de agent dan naar een account met minder rechten (`shell`): dat vereist een wachtwoordaccount, inloggen met een sleutel werkt alleen voor root; zo'n sessie begint in `/` en gebruikt volledige paden;
 - beperk de binds tot netwerken die je vertrouwt: een VPN-adres, of loopback als de agent op het toestel zelf draait, nooit het open internet (zie [Configuratie](CONFIGURATION.md));
 - houd wachtwoordauthenticatie anders uit, een sleutel is intrekbaar en wordt nooit ingetypt;
 - een sleutel verwijderen blokkeert nieuwe logins, **Stoppen** in de WebUI sluit ook alle open sessies;

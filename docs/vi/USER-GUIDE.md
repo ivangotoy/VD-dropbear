@@ -146,8 +146,7 @@ Wi-Fi, chỉ di động) và chế độ im lặng. Xem [Cấu hình](CONFIGURAT
   là `root`: đăng nhập bằng khóa chỉ hoạt động với root.
 - **Không thể kết nối từ máy khác.** Có lẽ bạn vẫn chỉ đang bind vào loopback. Hãy thêm địa chỉ
   của thiết bị vào **Bind bổ sung** rồi nhấn **Lưu và khởi động lại**.
-- **SFTP/scp thất bại nhưng shell hoạt động.** Các công cụ truyền tệp được build cho Android 9 trở lên và chỉ
-  dùng được với `root`. Trạng thái WebUI hiển thị ABI được phát hiện.
+- **SFTP/scp thất bại nhưng shell hoạt động.** Các công cụ truyền tệp được build cho Android 9 trở lên. Chúng cũng dùng được với `shell` và `system`: một phiên như vậy bắt đầu ở `/` và dùng đường dẫn đầy đủ. Trạng thái WebUI hiển thị ABI được phát hiện.
 
 <!-- doc-footer -->
 

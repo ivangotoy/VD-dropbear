@@ -172,7 +172,7 @@ Il binario del server è compilato a partire dall'**upstream [mkj/dropbear](http
 con un piccolo set di patch verificabili (vedi [`patches/`](patches/)): una stringa di identità
 neutra/configurabile, percorsi guidati dalla configurazione per `authorized_keys` e il file delle password,
 una patch di home di sessione e shell di login, `/system/bin/sh` accettata come shell di login su Android, e
-una virgoletta con escape dentro `command="..."` in `authorized_keys` che non chiude più l'elenco delle opzioni. I binari vengono ricompilati in locale con `scripts/build.sh` e
+una virgoletta con escape dentro `command="..."` in `authorized_keys` che non chiude più l'elenco delle opzioni. Inoltre: la cartella degli strumenti inclusi, consegnata come descrittore aperto a una sessione che non è root e non può entrare in `/data/adb`. I binari vengono ricompilati in locale con `scripts/build.sh` e
 committati, con il loro sha256 in `module/bin/PROVENANCE.json`, che la CI verifica prima di assemblare lo zip. Vedi [`.github/workflows/`](.github/workflows/) e
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

@@ -30,6 +30,8 @@ pkill -x vddropbear 2>/dev/null
 rm -rf "${VDDB_ROOT:-}/dev/vddropbear" 2>/dev/null   # tmpfs authorized_keys shim (gone on reboot anyway)
 # State that only describes this install goes too: the log, the pid file, the retry marker.
 rm -rf "${VDDB_ROOT:-}/data/adb/vddropbear/state" 2>/dev/null
+# The copies of the module's own file-transfer tools.
+rm -rf "${VDDB_ROOT:-}/data/adb/vddropbear/bin" 2>/dev/null
 
 VDLU_DIR=/data/adb/vddropbear/vdlu
 # >>> vdlu-uninstall >>>  (uninstall-lint: byte-identical to the canonical uninstall.sh)

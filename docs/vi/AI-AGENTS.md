@@ -63,7 +63,7 @@ trạng thái ở dạng văn bản thuần), một tác nhân có thể tự t�
 Đây là root, nên hãy đối xử với nó như root:
 
 - cấp cho tác nhân **thông tin xác thực riêng** của nó, không phải của cá nhân bạn;
-- để giới hạn tầm với của nó, hãy trỏ nó tới một tài khoản có đặc quyền thấp hơn (`shell`): việc đó cần một tài khoản dùng mật khẩu, đăng nhập bằng khóa chỉ hoạt động với root;
+- để giới hạn tầm với của nó, hãy trỏ nó tới một tài khoản có đặc quyền thấp hơn (`shell`): việc đó cần một tài khoản dùng mật khẩu, đăng nhập bằng khóa chỉ hoạt động với root; một phiên như vậy bắt đầu ở `/` và dùng đường dẫn đầy đủ;
 - giới hạn các bind vào những mạng bạn tin cậy: một địa chỉ VPN, hoặc loopback khi tác nhân chạy ngay
   trên thiết bị, không bao giờ là Internet mở
   (xem [Cấu hình](CONFIGURATION.md));

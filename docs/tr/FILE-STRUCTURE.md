@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # sizin (ya da WebUI'nin) düzenlediği canlı yapılandırma
 ├── config.good         # başlayan son yapılandırma
 ├── config.failed       # reddedilen son yapılandırma, kenara ayrılmış
-├── bin/                # bu ABI için paketlenen araçlara bağlantılar
+├── bin/                # bu ABI için paketlenen araçların kopyaları (her başlatmada denetlenir)
 ├── state/daemon.log    # daemon günlüğü
 ├── vdlu/               # güncelleyicinin ayarları ve durumu
 └── secret/             # sırlar, YALNIZCA START_IN_BFU=1 olduğunda (cihaz şifrelemeli)
@@ -96,7 +96,7 @@ VD-dropbear/
 ```
 
 Çalışma zamanı yapılandırması ve sırlar, kaldırdığınızda bilinçli olarak korunur, böylece yeniden
-kurulum ayarlarınızı ve anahtarlarınızı saklar. Bunları silmek için o dizinleri elle kaldırın. Daemon günlüğü ve güncelleyicinin çalışma dosyaları (indirilenler, geri alma kopyaları) kaldırılır. Güncelleyicinin kendi ayarları kalır.
+kurulum ayarlarınızı ve anahtarlarınızı saklar. Bunları silmek için o dizinleri elle kaldırın. Daemon günlüğü ve güncelleyicinin çalışma dosyaları (indirilenler, geri alma kopyaları) kaldırılır. Güncelleyicinin kendi ayarları kalır. `bin/` içindeki araç kopyaları da kaldırılır.
 
 <!-- doc-footer -->
 

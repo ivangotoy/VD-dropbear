@@ -63,7 +63,7 @@ klartext) kan en agent lista ut hur den ska användas utan gissningar.
 Det här är root, så behandla det som root:
 
 - ge agenten sin **egen autentiseringsuppgift**, inte din personliga;
-- om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet (`shell`): det kräver ett lösenordskonto, nyckelinloggning fungerar bara för root;
+- om du vill begränsa dess räckvidd, peka den mot ett konto med lägre behörighet (`shell`): det kräver ett lösenordskonto, nyckelinloggning fungerar bara för root; en sådan session börjar i `/` och använder fullständiga sökvägar;
 - begränsa bindningarna till nätverk du litar på: en VPN-adress, eller loopback när agenten körs på själva
   enheten, aldrig det öppna internet (se [Konfiguration](CONFIGURATION.md));
 - håll annars lösenordsautentisering avstängd, en nyckel går att återkalla och skrivs aldrig in;

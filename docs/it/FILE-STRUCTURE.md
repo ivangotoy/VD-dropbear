@@ -83,7 +83,7 @@ VD-dropbear/
 ├── config              # la configurazione attiva che tu (o la WebUI) modifichi
 ├── config.good         # l'ultima configurazione che si è avviata
 ├── config.failed       # l'ultima che è stata rifiutata, messa da parte
-├── bin/                # link agli strumenti inclusi per questa ABI
+├── bin/                # copie degli strumenti inclusi per questa ABI (controllate a ogni avvio)
 ├── state/daemon.log    # il log del daemon
 ├── vdlu/               # impostazioni e stato dell'aggiornatore
 └── secret/             # segreti, SOLO quando START_IN_BFU=1 (device-encrypted)
@@ -97,7 +97,7 @@ VD-dropbear/
 
 La configurazione di runtime e i segreti vengono mantenuti di proposito quando disinstalli, così una
 reinstallazione conserva le tue impostazioni e chiavi. Per cancellarli, rimuovi quelle directory a
-mano. Il log del daemon e i file di lavoro dell'updater (download, copie di ripristino) vengono rimossi. Le impostazioni dell'updater restano.
+mano. Il log del daemon e i file di lavoro dell'updater (download, copie di ripristino) vengono rimossi. Le impostazioni dell'updater restano. Anche le copie degli strumenti in `bin/` vengono rimosse.
 
 <!-- doc-footer -->
 

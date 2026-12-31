@@ -169,7 +169,7 @@ Binárka serveru se sestavuje z **upstreamu [mkj/dropbear](https://github.com/mk
 auditovatelnou sadou patchů (viz [`patches/`](patches/)): neutrální/konfigurovatelný identifikační
 řetězec, cesty řízené konfigurací pro `authorized_keys` a soubor s hesly, oprava domovského adresáře
 relace a přihlašovacího shellu, `/system/bin/sh` přijímaný na Androidu jako přihlašovací shell a escapovaná
-uvozovka v `command="..."` v `authorized_keys`, která už neukončí seznam voleb. Binárky se sestavují lokálně pomocí `scripts/build.sh` a commitují se i se svými sha256 v
+uvozovka v `command="..."` v `authorized_keys`, která už neukončí seznam voleb. Dále: složka přibalených nástrojů, předaná jako otevřený deskriptor relaci, která není root a do `/data/adb` nemůže vstoupit. Binárky se sestavují lokálně pomocí `scripts/build.sh` a commitují se i se svými sha256 v
 `module/bin/PROVENANCE.json`, které CI ověří před sestavením zipu. Viz [`.github/workflows/`](.github/workflows/) a [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Přírůstkové aktualizace (VDLU)

@@ -159,6 +159,10 @@ module (`module.prop`) and on GitHub Releases.
 - **"Update now" shows its progress again after the message of an earlier update was closed with the x.** Only the end
   was shown.
 - **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume".
+- **`sftp`, `scp` and `rsync` work for the accounts `shell` and `system`.** They worked for root only, as the tools
+  lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
+  and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
+  renews them after an update, and uninstalling removes them. Such a session starts in `/` and uses full paths.
 
 ## [v1.21] (2026-12-22)
 

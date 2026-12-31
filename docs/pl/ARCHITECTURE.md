@@ -97,7 +97,8 @@ Serwer SSH pozostaje oryginalnym Dropbearem, nasze zmiany to kilka łatek do prz
   zaczynają działać (bionic nie ma `/etc/passwd`, więc bez niej katalog domowy i powłoka roota były
   ustalone na stałe);
 - `/system/bin/sh` akceptowana jako powłoka logowania na Androidzie, który nie ma `/etc/shells`;
-- `\"` ze znakiem ucieczki wewnątrz `command="..."` w `authorized_keys` nie kończy już listy opcji.
+- `\"` ze znakiem ucieczki wewnątrz `command="..."` w `authorized_keys` nie kończy już listy opcji;
+- katalog dołączonych narzędzi, przekazywany jako otwarty deskryptor sesji, która nie jest rootem i nie może wejść do `/data/adb`.
 
 ## WebUI
 

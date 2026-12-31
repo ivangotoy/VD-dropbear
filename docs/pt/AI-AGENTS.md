@@ -63,7 +63,7 @@ em texto puro), um agente consegue descobrir como usá-lo sem adivinhação.
 Isto é root, então trate como root:
 
 - dê ao agente uma **credencial própria**, não a sua pessoal;
-- para limitar o alcance dele, aponte-o para uma conta de menor privilégio (`shell`): isso exige uma conta com senha, o login por chave funciona somente para root;
+- para limitar o alcance dele, aponte-o para uma conta de menor privilégio (`shell`): isso exige uma conta com senha, o login por chave funciona somente para root; uma sessão assim começa em `/` e usa caminhos completos;
 - restrinja os binds a redes em que você confia: um endereço de VPN, ou o loopback quando o agente roda no próprio dispositivo, nunca a Internet aberta
   (veja [Configuração](CONFIGURATION.md));
 - caso contrário, mantenha a autenticação por senha desativada, uma chave é revogável e nunca é digitada;

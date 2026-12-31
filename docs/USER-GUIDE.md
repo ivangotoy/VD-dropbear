@@ -193,8 +193,8 @@ policy (any, Wi-Fi only, mobile only) and a silent mode. See
   username is `root`: key login works for root only.
 - **Can't connect from another machine.** You are probably still bound to loopback only, add the
   device's address to **Extra binds** and press **Save & restart**.
-- **SFTP/scp fails but shell works.** The file-transfer tools are built for Android 9 and newer, and are
-  available to `root` only. The WebUI status shows the detected ABI.
+- **SFTP/scp fails but shell works.** The file-transfer tools are built for Android 9 and newer.
+  They also work for `shell` and `system`: such a session starts in `/` and uses full paths. The WebUI status shows the detected ABI.
 
 <!-- doc-footer -->
 

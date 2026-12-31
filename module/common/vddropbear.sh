@@ -796,10 +796,24 @@ vddb_spawn() {
 # Expose the bundled file-transfer tools at a stable, ABI-correct path so the SFTP
 # subsystem (SFTPSERVER_PATH) and the login PATH (DEFAULT_PATH) find them. This is
 # what makes sftp, sftp-based scp and rsync work over the connection.
+# They are copies, not links into the module: a shell or system session reaches this folder only, through a
+# descriptor the server hands it (dropbear patch 0007), and the server does so only while the folder above is
+# closed to all but root. The modes are set here, before the server starts, whatever the caller's umask.
+# A copy takes its name by a rename, so a session gets the old or the new file whole. Without room for one the
+# old copy stays; where there is none, a link keeps the tool for root.
 vddb_link_tools() {
-    mkdir -p "$VDDB_DATA/bin" 2>/dev/null
+    _b="$VDDB_DATA/bin"
+    mkdir -p "$_b" 2>/dev/null
+    chmod 700 "$VDDB_DATA" 2>/dev/null; chmod 755 "$_b" 2>/dev/null
+    rm -f "$_b/.new" 2>/dev/null   # left by a start that was killed
     for _t in sftp-server scp rsync dropbearconvert; do
-        [ -e "$VDDB_BIN_DIR/$_t" ] && ln -sf "$VDDB_BIN_DIR/$_t" "$VDDB_DATA/bin/$_t" 2>/dev/null
+        _f="$VDDB_BIN_DIR/$_t"
+        [ -e "$_f" ] || continue
+        [ ! -L "$_b/$_t" ] && cmp -s "$_f" "$_b/$_t" 2>/dev/null && continue
+        cp "$_f" "$_b/.new" 2>/dev/null && cmp -s "$_f" "$_b/.new" && chmod 755 "$_b/.new" \
+            && mv -f "$_b/.new" "$_b/$_t" 2>/dev/null && continue
+        rm -f "$_b/.new" 2>/dev/null
+        { [ ! -L "$_b/$_t" ] && [ -s "$_b/$_t" ]; } || ln -sf "$_f" "$_b/$_t" 2>/dev/null
     done
 }
 

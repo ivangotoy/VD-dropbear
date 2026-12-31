@@ -96,7 +96,8 @@ O servidor SSH continua sendo o Dropbear upstream, nossas mudanças são alguns 
 - um patch de home de sessão e shell de login para que `HOME_DIR` e `LOGIN_SHELL` tenham efeito (a
   bionic não tem `/etc/passwd`, então sem ele o home e o shell do root ficavam fixos);
 - `/system/bin/sh` aceito como shell de login no Android, que não tem `/etc/shells`;
-- uma `\"` escapada dentro de `command="..."` no `authorized_keys` não encerra mais a lista de opções.
+- uma `\"` escapada dentro de `command="..."` no `authorized_keys` não encerra mais a lista de opções;
+- a pasta das ferramentas incluídas, entregue como descritor aberto a uma sessão que não é root e não pode entrar em `/data/adb`.
 
 ## A WebUI
 

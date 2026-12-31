@@ -64,7 +64,7 @@ dalam teks biasa), sebuah agen dapat menemukan cara menggunakannya tanpa menebak
 Ini adalah root, jadi perlakukan seperti root:
 
 - berikan agen **kredensialnya sendiri**, bukan milik pribadi Anda;
-- untuk membatasi jangkauannya, arahkan ke akun dengan privilese lebih rendah (`shell`): itu memerlukan akun kata sandi, login dengan kunci hanya berlaku untuk root;
+- untuk membatasi jangkauannya, arahkan ke akun dengan privilese lebih rendah (`shell`): itu memerlukan akun kata sandi, login dengan kunci hanya berlaku untuk root; sesi seperti itu dimulai di `/` dan memakai jalur lengkap;
 - batasi bind hanya ke jaringan yang Anda percayai: alamat VPN, atau loopback jika agen berjalan di
   perangkat itu sendiri, jangan pernah Internet terbuka
   (lihat [Konfigurasi](CONFIGURATION.md));

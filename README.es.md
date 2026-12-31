@@ -177,7 +177,7 @@ con un conjunto de parches pequeño y auditable (consulta [`patches/`](patches/)
 identidad neutral/configurable, rutas dirigidas por configuración para `authorized_keys` y el archivo
 de contraseñas, un parche de home de sesión y shell de inicio de sesión, `/system/bin/sh` aceptada como
 shell de inicio de sesión en Android, y una comilla escapada dentro de `command="..."` en
-`authorized_keys` que ya no termina la lista de opciones. Los binarios se recompilan
+`authorized_keys` que ya no termina la lista de opciones. Además: la carpeta de las herramientas incluidas, entregada como descriptor abierto a una sesión que no es root y que no puede entrar en `/data/adb`. Los binarios se recompilan
 en local con `scripts/build.sh` y se commitean con su sha256 en `module/bin/PROVENANCE.json`, que el CI comprueba antes de montar el zip. Consulta
 [`.github/workflows/`](.github/workflows/) y [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

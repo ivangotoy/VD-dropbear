@@ -64,7 +64,7 @@ Comme le projet est conçu pour être **compatible avec l'IA** (un fichier de co
 C'est du root, alors traitez-le comme du root :
 
 - donnez à l'agent son **propre identifiant**, pas le vôtre ;
-- pour limiter sa portée, dirigez-le vers un compte à privilèges réduits (`shell`) : cela demande un compte avec mot de passe, la connexion par clé ne fonctionne que pour root ;
+- pour limiter sa portée, dirigez-le vers un compte à privilèges réduits (`shell`) : cela demande un compte avec mot de passe, la connexion par clé ne fonctionne que pour root ; une telle session démarre dans `/` et utilise des chemins complets;
 - limitez les binds aux réseaux de confiance : une adresse VPN, ou loopback quand l'agent tourne sur l'appareil lui-même, jamais l'Internet ouvert
   (voir [Configuration](CONFIGURATION.md)) ;
 - sinon, laissez l'authentification par mot de passe désactivée, une clé est révocable et ne se tape jamais ;

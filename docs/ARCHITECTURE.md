@@ -105,7 +105,9 @@ The SSH server stays upstream Dropbear, our changes are a few reviewable patches
 - the session's `HOME` and starting directory, and its login shell, set from environment variables
   (`HOME_DIR` and `LOGIN_SHELL` in the config);
 - `/system/bin/sh` accepted as a login shell on Android, which has no `/etc/shells`;
-- an escaped `\"` inside an `authorized_keys` `command="..."` no longer ends the option list.
+- an escaped `\"` inside an `authorized_keys` `command="..."` no longer ends the option list;
+- the folder of the bundled tools handed as an open descriptor to a session that is not root, which cannot
+  enter `/data/adb`.
 
 ## The WebUI
 

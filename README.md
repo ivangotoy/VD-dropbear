@@ -168,8 +168,9 @@ set a password, the WebUI asks for at least 12 characters and stores only a hash
 The server binary is built from **upstream [mkj/dropbear](https://github.com/mkj/dropbear)** with
 a small, auditable patch set (see [`patches/`](patches/)): a neutral/configurable identity string,
 config-driven paths for `authorized_keys` and the password file, the session's home and login shell
-from the config, `/system/bin/sh` accepted as a login shell on Android, and an escaped quote inside an
-`authorized_keys` `command="..."` that no longer ends the option list (interactive PTYs need no patch:
+from the config, `/system/bin/sh` accepted as a login shell on Android, an escaped quote inside an
+`authorized_keys` `command="..."` that no longer ends the option list, and the folder of the bundled tools
+handed to a session that is not root (interactive PTYs need no patch:
 `configure` finds bionic's `openpty()`). The binaries are rebuilt locally with `scripts/build.sh` and committed, with their sha256 in `module/bin/PROVENANCE.json`, which CI checks before it assembles the zip. See
 [`.github/workflows/`](.github/workflows/) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

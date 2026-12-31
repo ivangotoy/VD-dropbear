@@ -143,8 +143,7 @@ nätverkspolicy (alla, endast Wi-Fi, endast mobilt) och ett tyst läge. Se
   och att användarnamnet är `root`: nyckelinloggning fungerar bara för root.
 - **Kan inte ansluta från en annan dator.** Du är troligen fortfarande bunden endast till loopback.
   Lägg till enhetens adress i **Extra bindningar** och tryck på **Spara och starta om**.
-- **SFTP/scp misslyckas men skalet fungerar.** Filöverföringsverktygen är byggda för Android 9 och senare och är bara
-  tillgängliga för `root`. WebUI:ets status visar den upptäckta ABI:n.
+- **SFTP/scp misslyckas men skalet fungerar.** Filöverföringsverktygen är byggda för Android 9 och senare. De fungerar även för `shell` och `system`: en sådan session börjar i `/` och använder fullständiga sökvägar. WebUI:ets status visar den upptäckta ABI:n.
 
 <!-- doc-footer -->
 

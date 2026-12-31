@@ -98,7 +98,8 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 /data/adb/vddropbear/
   config                    the live configuration you (or the WebUI) edit
   config.good               the last configuration that started
-  bin/                      links to the bundled scp, rsync, sftp-server for this ABI (made at each start)
+  bin/                      copies of the bundled scp, rsync, sftp-server for this ABI (checked at each start; links
+                            when there is no room for copies)
   state/daemon.log          the daemon log
   state/start.lock          held while a start, stop, save or key/account change runs (pid and boot id of the holder)
   state/vddropbear.pid      pid of the listening daemon (sessions are its children), written by Dropbear (-P)
@@ -119,7 +120,7 @@ UPSTREAM_VERSION            the pinned upstream Dropbear tag
 ```
 
 The runtime config and secrets are intentionally kept when you uninstall, so a reinstall keeps your
-settings and keys. To wipe them, remove those directories by hand. The daemon log and the updater's working files (downloads, rollback copies) are removed. The updater's own settings stay.
+settings and keys. To wipe them, remove those directories by hand. The daemon log and the updater's working files (downloads, rollback copies) are removed, and so are the copies of the tools in `bin/`. The updater's own settings stay.
 
 <!-- doc-footer -->
 

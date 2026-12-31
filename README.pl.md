@@ -167,7 +167,7 @@ Binarka serwera jest budowana z **upstream [mkj/dropbear](https://github.com/mkj
 audytowalnym zestawem patchy (zobacz [`patches/`](patches/)): neutralny/konfigurowalny ciąg tożsamości, sterowane
 konfiguracją ścieżki dla `authorized_keys` i pliku haseł, poprawka katalogu domowego i powłoki logowania sesji,
 `/system/bin/sh` akceptowana na Androidzie jako powłoka logowania oraz cudzysłów ze znakiem ucieczki
-w `command="..."` w `authorized_keys`, który nie kończy już listy opcji.
+w `command="..."` w `authorized_keys`, który nie kończy już listy opcji. Ponadto: katalog dołączonych narzędzi, przekazywany jako otwarty deskryptor sesji, która nie jest rootem i nie może wejść do `/data/adb`.
 Binarki są przebudowywane lokalnie za pomocą `scripts/build.sh` i commitowane wraz z ich sha256 w `module/bin/PROVENANCE.json`, które CI sprawdza przed złożeniem zipa. Zobacz
 [`.github/workflows/`](.github/workflows/) i [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
