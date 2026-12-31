@@ -76,6 +76,17 @@ if [ -x .github/scripts/provenance-check.sh ]; then
     || bad "a bundled binary lacks naming provenance (see provenance-check.sh)"
 fi
 
+# fork: build() copies the updater's curl into the zip and refuses one that is not the one named there.
+if [ -f .forgejo/vdlu/PROVENANCE.json ]; then
+  python3 - <<'PY' && ok "the updater's curl matches .forgejo/vdlu/PROVENANCE.json" || bad "curl differs from .forgejo/vdlu/PROVENANCE.json (see above)"
+import json,hashlib,os,sys
+def sha(p): return hashlib.sha256(open(p,'rb').read()).hexdigest() if os.path.isfile(p) else 'missing'
+bad=[k for k,v in json.load(open('.forgejo/vdlu/PROVENANCE.json'))['files'].items() if k.startswith('curl/') and sha('.forgejo/vdlu/'+k)!=v['sha256']]
+for x in bad: print('    ',x)
+sys.exit(1 if bad else 0)
+PY
+fi
+
 # service.sh repeats these because the feed never updates vdlu/: the two must not drift apart.
 for kv in $(sed -n 's/^    for _kv in \(.*\); do$/\1/p' module/service.sh); do
   grep -qxF "$kv" module/vdlu/config.default || bad "service.sh repairs the updater config with $kv, config.default says otherwise"
