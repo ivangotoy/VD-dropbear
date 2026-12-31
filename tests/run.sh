@@ -12160,6 +12160,10 @@ t_vdlu_boot_waits_lost_transfer() {
         echo "$1 $2" > "$W/bad"; echo 'rm "$W/bad"' > "$W/s2"; wt_boot || return 1
         wt_waited 2 "curl ends with $_k" && fl_ends 3 "$_k" || _r=1
     done
+    # option off, and planning again loses the manifest as well: the update is still begun
+    wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1; echo wifi > "$W/net"
+    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"' > "$W/s3"; wt_boot || return 1
+    wt_waited 3 "blobs, then the manifest" && fl_ends 3 "blobs, then the manifest" || _r=1
     return $_r
 }
 # U1: at boot the certificate store of the system is still empty, so curl ends with 77, and it is filled during the second
