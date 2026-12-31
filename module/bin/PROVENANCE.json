@@ -35,20 +35,20 @@
       "note": "patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear; built by this fork with NDK r30",
       "abi": {
         "arm64-v8a": {
-          "sha256": "f8fe17f4cc8de2b09c67eeeb2bfb4018026bb7b61d81fa5ec581b5053503b0b7",
-          "bytes": 272928
+          "sha256": "b6b83b4c0880b2684afa8cf94fea11b18c96e74c2dde3ddff03ccca3b37e40eb",
+          "bytes": 273496
         },
         "armeabi-v7a": {
-          "sha256": "71237601f88602be112931a36f2f32f164de6a867bddd78f62dae3c7e1eeae3f",
-          "bytes": 232868
+          "sha256": "fc97160d4bd4a8f9a45cbea39b5b2bd3c3fc1f415e57f9cee1153454fade4cea",
+          "bytes": 233488
         },
         "x86": {
-          "sha256": "d039b6e58be675e71351233cc59a061d541616689ef44476ef050fd1148c51f9",
-          "bytes": 301252
+          "sha256": "7d065dc4af3da16933bdbc0174cb2b89342f75c272059ab0bc2d0e7ff0dbc246",
+          "bytes": 301824
         },
         "x86_64": {
-          "sha256": "b37b367f923d0a275796cbb395aaef542ff2f2cb4a77c09a8513ddb8ab577ac6",
-          "bytes": 281376
+          "sha256": "55f814bd67b530d876bba9258b27e8ce746e2136a5050e2caf557b85d0c911a1",
+          "bytes": 282000
         }
       }
     },

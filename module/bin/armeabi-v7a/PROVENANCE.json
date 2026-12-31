@@ -8,8 +8,8 @@
       "source": "https://github.com/mkj/dropbear",
       "version": "DROPBEAR_2026.95",
       "license": "MIT-style",
-      "sha256": "71237601f88602be112931a36f2f32f164de6a867bddd78f62dae3c7e1eeae3f",
-      "bytes": 232868,
+      "sha256": "fc97160d4bd4a8f9a45cbea39b5b2bd3c3fc1f415e57f9cee1153454fade4cea",
+      "bytes": 233488,
       "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote); libtomcrypt+libtommath vendored in dropbear",
       "toolchain": "Android NDK r30 (16248370), API 24",
       "reproduce": "NDK=r30 bash scripts/build.sh"
