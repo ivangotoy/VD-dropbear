@@ -95,7 +95,7 @@
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
   var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
-  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
+  var srcEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
   // queue), so every call has a deadline. The long jobs run detached: 60 s only covers a stuck bridge.
@@ -160,11 +160,13 @@
     // is over two minutes old: then it died there, which is also when the engine itself takes the lock back.
     // Gone: the same command reads the journal once more (goneRaw), the engine may have ended properly after the
     // caller's read. A command of its own would be the third of one poll, too many for a slow phone (see tick).
-    var L = C.vdluDir + '/lock.d', J = q(C.vdluDir + '/journal.json');
+    // Alive: `updating` says whether the holder is an update or only a check (its command line, read without the NULs).
+    var L = C.vdluDir + '/lock.d', J = q(C.vdluDir + '/journal.json'); updating = false;
     return ex('if [ -d ' + q(L) + ' ] && { p=$(cat ' + q(L + '/pid') + ' 2>/dev/null); if [ -n "$p" ]; then kill -0 "$p" 2>/dev/null && { s=$(cat ' + q(L + '/start') + ' 2>/dev/null); [ -z "$s" ] || { t=$(cat "/proc/$p/stat" 2>/dev/null); [ -z "$t" ] || { t=${t##*) }; set -- $t; [ "${20}" = "$s" ]; }; }; }; else [ -z "$(find ' + q(L) + ' -maxdepth 0 -mmin +2 2>/dev/null)" ]; fi; }'
-      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then echo R; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
+      + ' && { b=$(cat ' + q(L + '/boot') + ' 2>/dev/null); [ -z "$b" ] || [ "$b" = "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; }; then { c=$(cat "/proc/$p/cmdline"); } 2>/dev/null; case "$c" in *.shrun|*.shresume|*.shboot) echo RU ;; *) echo R ;; esac; else echo G; if [ -e ' + J + ' ]; then cat ' + J + ' 2>/dev/null; else echo __VDLU_ABSENT__; fi; fi').then(function (o) {
         o = String(o).trim(); goneRaw = o.slice(0, 2) === 'G\n' ? o.slice(2).trim() : '';
-        return o === 'R';
+        updating = o === 'RU';
+        return updating || o === 'R';
       }, function () { return true; });   // no answer is not a death certificate: ask again later
   }
 
@@ -638,10 +640,13 @@
     });
   }
 
+  function showStarting() {
+    renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
+  }
   function startUpdate() {
     if (running) { showToast(); return Promise.resolve(); }
     running = true; cancelRequested = false; lastJournal = null; toastClosed = false;   // the x closed the message of an earlier run
-    renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
+    showStarting();
     return prepare(doStartUpdate);
   }
 
@@ -929,17 +934,20 @@
         // transaction, never banner/resume a bogus v0; let autoUpdate run as a clean idle state.
         var stale = staleTarget(j);
         lastJournal = (j && !stale) ? j : null;
-        if (j && !isTerminal(j.state)) {
-          var raw = lastRaw;
-          return engineRunning().then(function (alive) {
-            if (running) return j;                        // the user started one meanwhile: its message is not ours to touch
-            if (!alive && (!goneRaw || goneRaw === raw)) { offerResume(j, stale, cfg); return j; }
-            lastJournal = j; running = true; startPoll(); return j;   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
-          });
-        }
         if (!stale && j && j.state === 'PENDING_REBOOT') showBanner(j.target);
-        autoOpen(cfg, !!j && j.state === 'DEFERRED');   // a deferred one is downloaded already (fetch 0) and only waits for a trigger
-        return j;
+        // the journal of a run that has ended: one that works now has not written its own yet
+        var raw = lastRaw, ended = !j || isTerminal(j.state) || j.cancelled === true;
+        return engineRunning().then(function (alive) {
+          if (running) return j;                          // the user started one meanwhile: its message is not ours to touch
+          if ((ended ? updating : alive) || (goneRaw && goneRaw !== raw)) {   // a boot/previous-session run is still working, or ended after the read above: follow it to its end
+            running = true; lastJournal = ended ? null : j;
+            if (ended) { baseRaw = j ? raw : null; showStarting(); }
+            startPoll(); return j;
+          }
+          if (j && !isTerminal(j.state)) offerResume(j, stale, cfg);
+          else autoOpen(cfg, !!j && j.state === 'DEFERRED');   // a deferred one is downloaded already (fetch 0) and only waits for a trigger
+          return j;
+        });
       });
     });
   }

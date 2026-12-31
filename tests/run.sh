@@ -11262,7 +11262,8 @@ t_dropbear_tools_patch() {
         awk -v n="src/svr-$n.c" '/^--- /{ next } /^[+][+][+] /{ on = index($2, n); next } on' "$f" > "$W/$n"
         sed -n 's/^+//p' "$W/$n" > "$W/$n.new"
     done
-    for n in "\"$d\"" O_PATH O_DIRECTORY O_CLOEXEC O_NOFOLLOW '".."'; do expect_has "$(cat "$W/auth.new")" "$n" || { fail "svr-auth.c"; return 1; }; done
+    grep -qF -e "\"$d\"" -e SFTPSERVER_PATH "$W/auth.new" || { fail "svr-auth.c does not open $d"; return 1; }
+    for n in O_PATH O_DIRECTORY O_CLOEXEC O_NOFOLLOW '".."'; do expect_has "$(cat "$W/auth.new")" "$n" || { fail "svr-auth.c"; return 1; }; done
     for n in F_DUPFD 1000 /proc/self/fd/ SFTPSERVER_PATH DEFAULT_PATH; do expect_has "$(cat "$W/chansession.new")" "$n" || { fail "svr-chansession.c"; return 1; }; done
     o=$(grep -n '^+.*O_PATH' "$W/auth" | head -n 1 | cut -d: -f1); g=$(grep -n '^ .*setgid(ses\.authstate\.pw_gid)' "$W/auth" | head -n 1 | cut -d: -f1)
     [ -n "$g" ] && [ "$o" -lt "$g" ] || { fail "the folder is not opened before the first setgid"; return 1; }

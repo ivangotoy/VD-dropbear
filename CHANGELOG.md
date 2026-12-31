@@ -158,7 +158,8 @@ module (`module.prop`) and on GitHub Releases.
   added. A number in the Updates panel stays too, when saving the one before it fails.
 - **"Update now" shows its progress again after the message of an earlier update was closed with the x.** Only the end
   was shown.
-- **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume".
+- **An update that ends in the moment the WebUI opens is shown as applied**, not as pending with "Resume". One that has
+  just started, or downloads while an earlier one waits for the reboot, is followed too.
 - **`sftp`, `scp` and `rsync` work for the accounts `shell` and `system`.** They worked for root only, as the tools
   lie in folders closed to every other account. Those folders stay closed: the server hands such a session the tools
   and nothing else (patches/0007). `/data/adb/vddropbear/bin` now holds copies of the tools instead of links; a start
