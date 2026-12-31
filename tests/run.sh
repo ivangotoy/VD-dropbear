@@ -738,8 +738,8 @@ t_webui_unterminated_last_line() {
     h='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
     printf 'root:%s\nshell:%s' "$h" "$h" > "$CE/passwd"
     expect_eq "$(webui list-pw | wc -l | tr -d ' ')" 2 || return 1
-    expect_eq "$(webui_in "$h" set-pw system)" ok || return 1
-    expect_eq "$(cut -d: -f1 "$CE/passwd" | tr '\n' ' ')" "root shell system " || return 1
+    expect_eq "$(webui_in "$h" set-pw u0_a123)" ok || return 1
+    expect_eq "$(cut -d: -f1 "$CE/passwd" | tr '\n' ' ')" "root shell u0_a123 " || return 1
     printf 'root:%s\nshell:%s' "$h" "$h" > "$CE/passwd"
     expect_eq "$(webui del-pw root)" ok || return 1
     expect_eq "$(cut -d: -f1 "$CE/passwd" | tr '\n' ' ')" "shell "
@@ -13097,6 +13097,316 @@ page(async () => {
 JS
 }
 
+# --- cases: no password login as the Android account system (S1) ----------------------------------
+# /data belongs to system, so its session can put a folder of its own in the place of the module's: no password login for it.
+# mixed <store>: a password file there with lines for uid 1000 (system, and u0_system, u00_system: the user number is read with
+# strtoul, https://android.googlesource.com/platform/bionic/+/refs/tags/android-16.0.0_r1/libc/bionic/grp_pwd.cpp) between
+# others that stay, some of them alike; the last line has no line end. What is to be left of it is in $W/want.
+mixed() {
+    mkdir -p "$1"; chmod 700 "$1"; _cr=$(printf '\r')
+    cat > "$W/lines" <<EOF
++# accounts: root, system \\n 50% \\
+-system:$PW
++root:$PW
++
++#system:$PW
+-u0_system:$PW
++u10_system:$PW
++system2:$PW
++	# Zoë  
+-u00_system:$PW
+-system:$PW$_cr
++extra:$PW$_cr
++u0_systemd:$PW
++my_system:$PW
+-system:pbkdf2-sha256\$1\$aa\$bb
++shell:$PW  
+EOF
+    { sed 's/^.//' "$W/lines"; printf '  # the end'; } > "$1/passwd"; chmod 600 "$1/passwd"
+    { sed -n 's/^+//p' "$W/lines"; printf '  # the end'; } > "$W/want"
+}
+# seeing_daemon [line]: the fake daemon keeps the password file as it finds it, in $FAKE/seen; the line comes before that
+seeing_daemon() { daemon_first "${1:-:}; rm -f '$FAKE/seen'; cat \"\$DROPBEAR_PASSWD_FILE\" > '$FAKE/seen' 2>/dev/null"; }
+# start_by <script and verb>: a start, and another server than the last one runs. named: the lines of the log that name system
+start_by() { _was=$(listener); sh "$MOD/"$1 < /dev/null > /dev/null 2>&1; next_daemon "$_was" && settled || { fail "$1: no server"; return 1; }; }
+named() { sed "s#$BASE##g" "$DATA/state/daemon.log" 2>/dev/null | grep -cw system; }
+# is <file> <wanted file> <what>: the same bytes; says which accounts are there
+is() { cmp -s "$1" "$2" || { fail "$3: not the lines that are to be there; accounts: $(sed 's/:.*//;/^[[:blank:]]*#/d;/^$/d' "$1" 2>/dev/null | tr '\n' ' ')"; r=1; }; }
+# pw_login <on or off> <what>: whether the last server was told to take passwords (-s: it takes none)
+pw_login() { case "$1: $(last_argv | tr '\n' ' ')" in on:*" -s "*) ;; on:*|off:*" -s "*) return 0 ;; esac; fail "$2: the password login is not $1"; r=1; }
+STARTS="service.sh
+action.sh
+common/vddb-webui.sh start
+common/vddb-webui.sh restart"
+
+# set-pw takes no password for uid 1000, whatever name of it is used: an error, and the store is as it was
+t_set_pw_system_refused() {
+    r=0
+    for u in system u0_system u00_system u0000_system; do
+        rm -rf "$CE"
+        out=$(webui_in "$PW" set-pw $u) && { fail "$u: exit 0"; r=1; }
+        expect_has "$out" "err: " || { fail "$u: the answer is [$out]"; r=1; }
+        [ ! -s "$CE/passwd" ] || { fail "$u: an account was written"; r=1; }
+        mixed "$CE"; s=$(secrets)
+        out=$(webui_in "$PW" set-pw $u) && { fail "$u, there already: exit 0"; r=1; }
+        expect_has "$out" "err: " || { fail "$u, there already: the answer is [$out]"; r=1; }
+        expect_eq "$(secrets)" "$s" || { fail "$u, there already: the store was changed"; r=1; }
+    done
+    return $r
+}
+# The accounts that are not uid 1000 get their password as before, also those whose names are alike
+t_set_pw_names_like_system() {
+    r=0
+    for u in root shell u10_system u1_system u0_systemd system2 my_system u_system u0system u0_a123; do
+        rm -rf "$CE"; expect_eq "$(webui_in "$PW" set-pw $u)" ok || { fail "$u"; r=1; }
+        expect_eq "$(cat "$CE/passwd")" "$u:$PW" || r=1
+    done
+    return $r
+}
+# The page offers root and shell, not system: in its source, and in a browser if there is one
+t_webui_page_offers_accounts() {
+    r=0
+    o=$(tr '\n' ' ' < "$MOD/webroot/index.html" | sed 's/.*<select id="pwUser"//;s/<\/select>.*//' | grep -o '<option[^>]*>' | sed 's/.*value="\([^"]*\)".*/\1/' | tr '\n' ' ')
+    expect_eq "$o" "root shell " || { fail "index.html"; r=1; }
+    page_run <<'JS'
+page(async () => {
+  await tab("pw"); check("the page offers", await ev('[...document.querySelector("#pwUser").options].map(o=>o.value)'), ["root", "shell"]);
+  check("chosen", await val("#pwUser"), "root");
+});
+JS
+    case $? in 0|77) ;; *) r=1 ;; esac
+    return $r
+}
+# As long as a line for system is there it is listed, and can be removed, each name for itself; nothing else changes
+t_system_line_listed_and_removed() {
+    r=0; mixed "$CE"
+    names() { webui list-pw | while read -r x; do printf '%s' "$x" | base64 -d; echo; done | grep -xE 'system|u0+_system' | tr '\n' ' '; }
+    expect_eq "$(names)" "system u0_system u00_system system system " || r=1
+    expect_eq "$(webui del-pw u0_system) $(names)" "ok system u00_system system system " || r=1
+    expect_eq "$(webui del-pw system) $(names)" "ok u00_system " || r=1
+    expect_eq "$(webui del-pw u00_system) $(names)" "ok " || r=1
+    echo >> "$W/want"; is "$CE/passwd" "$W/want" "after the three"
+    expect_eq "$(mode_of "$CE/passwd")" "-rw-------" || r=1
+    return $r
+}
+# The same on the page: its row is there, and Remove takes it out
+t_webui_page_system_line_removed() {
+    cfg PORT=2299; accounts root system
+    page_run <<'JS'
+page(async () => {
+  const rows = () => ev('[...document.querySelectorAll("#pwList li .mono")].map(e=>e.textContent)');
+  await tab("pw"); check("listed", await rows(), ["root", "system"]);
+  await click("#pwList li:nth-child(2) button"); await until(() => !/^system:/m.test(read(PASSWD)), "the removal"); await quiet();
+  check("removed", await rows(), ["root"]); check("the other one stays", /^root:/.test(read(PASSWD)));
+});
+JS
+}
+# Each kind of start takes the lines for system out of the store it uses, before its server is there, and says so in one line of
+# the log. The other lines stay byte for byte, the file is 0600, passwords are taken as before; the next start leaves the file alone.
+t_system_line_taken_out() {
+    r=0; seeing_daemon
+    row() { # store, start, config...
+        _d=$1 _c=$2; shift 2; cfg PORT=2299 "$@"; _w="$_c, $*"
+        rm -rf "$CE" "$DE"; mixed "$_d"; chmod 644 "$_d/passwd"; n=$(named)
+        start_by "$_c" || { r=1; return; }
+        is "$FAKE/seen" "$W/want" "$_w: what the server finds"
+        is "$_d/passwd" "$W/want" "$_w: afterwards"
+        expect_eq "$(mode_of "$_d/passwd")" "-rw-------" || { fail "$_w: the mode"; r=1; }
+        expect_eq "$(ls -ln "$_d/passwd" | awk '{ print $3 }')" "$(id -u)" || { fail "$_w: the owner"; r=1; }
+        expect_eq "$(($(named) - n))" 1 || { fail "$_w: lines about it in the log"; r=1; }
+        case "$*" in *PASSWORD_AUTH=1*) pw_login on "$_w" ;; *) pw_login off "$_w" ;; esac
+        expect_eq "$(ls -A "$_d" | tr '\n' ' ')" "hostkey_ed25519 passwd " || { fail "$_w: what else is in the store"; r=1; }
+        touch -t 202001020304 "$_d/passwd"; l=$(ls -lin "$_d/passwd"); n=$(named)
+        start_by "common/vddb-webui.sh restart" || r=1
+        expect_eq "$(ls -lin "$_d/passwd") $(($(named) - n))" "$l 0" || { fail "$_w: the start after it wrote again"; r=1; }
+        webui stop > /dev/null
+    }
+    while IFS= read -r c; do row "$CE" "$c" PASSWORD_AUTH=1; done <<EOF
+$STARTS
+EOF
+    row "$DE" service.sh PASSWORD_AUTH=1 START_IN_BFU=1
+    row "$DE" action.sh PASSWORD_AUTH=1 START_IN_BFU=1
+    row "$CE" "common/vddb-webui.sh start" PASSWORD_AUTH=0
+    ! grep -qF -e "${PW##*\$}" -e '$aa$bb' "$DATA/state/daemon.log" || { fail "a hash is in the log"; r=1; }
+    return $r
+}
+# The line for system is the first, the last without a line end, or the only one
+t_system_line_at_the_edges() {
+    r=0; seeing_daemon; cfg PORT=2299 PASSWORD_AUTH=1; mkdir -p "$CE"; chmod 700 "$CE"
+    row() { # what, the file, what is left
+        printf '%s' "$2" > "$CE/passwd"; chmod 600 "$CE/passwd"; printf '%s' "$3" > "$W/want"
+        start_by "common/vddb-webui.sh restart" || { r=1; return; }
+        [ -e "$CE/passwd" ] || [ -n "$3" ] || : > "$CE/passwd"   # nothing left: an empty file or none
+        is "$FAKE/seen" "$W/want" "$1: what the server finds"; is "$CE/passwd" "$W/want" "$1"
+    }
+    nl='
+'
+    row "the last, no line end" "root:$PW${nl}system:$PW" "root:$PW$nl"
+    row "the first, the other without a line end" "system:$PW${nl}root:$PW" "root:$PW"
+    row "the only one" "system:$PW$nl" ""
+    row "the only one, no line end" "u0_system:$PW" ""
+    return $r
+}
+# No line for system: no kind of start writes the file, not even with the same content; one that is not there is not made; the
+# server is told what it was told before, and the log says nothing of it
+t_no_system_line_not_written() {
+    r=0; seeing_daemon; mixed "$CE"; cp "$W/want" "$W/others"
+    row() { # what, start, config...
+        _w="$1, $2, $3"; cfg PORT=2299 "$3"
+        case "$1" in none) rm -f "$CE/passwd" ;; empty) : > "$CE/passwd" ;; others) cat "$W/others" > "$CE/passwd" ;; esac
+        : > "$W/want"; [ "$1" = none ] || { touch -t 202001020304 "$CE/passwd"; cp "$CE/passwd" "$W/want"; }
+        l=$(ls -lin "$CE/passwd" 2>&1)
+        start_by "$2" || { r=1; return; }
+        is "$FAKE/seen" "$W/want" "$_w: what the server finds"
+        expect_eq "$(ls -lin "$CE/passwd" 2>&1)" "$l" || { fail "$_w: the file was written"; r=1; }
+        [ "$1" = none ] || is "$CE/passwd" "$W/want" "$_w"
+        pw_login "$([ "$3" = PASSWORD_AUTH=1 ] && echo on || echo off)" "$_w"
+        expect_eq "$(sed -n 's/^DROPBEAR_PASSWD_FILE=//p' "$FAKE/env.$(listener)")" "$CE/passwd" || { fail "$_w"; r=1; }
+        webui stop > /dev/null
+    }
+    while IFS= read -r c; do row others "$c" PASSWORD_AUTH=1; done <<EOF
+$STARTS
+EOF
+    for f in none empty; do row $f service.sh PASSWORD_AUTH=1; row $f "common/vddb-webui.sh restart" PASSWORD_AUTH=0; done
+    row others action.sh PASSWORD_AUTH=0
+    expect_eq "$(named)" 0 || { fail "the log speaks of system"; r=1; }
+    return $r
+}
+# kept_whole <what>: the lines could not be taken out: the file is whole, and the server that runs takes no password, but keys
+kept_whole() {
+    is "$FAKE/seen" "$W/before" "$1: what the server finds"; pw_login off "$1"
+    expect_eq "$(cat "$FAKE/keys" 2>/dev/null)" "$KA" || { fail "$1: the keys the server reads"; r=1; }
+    ! grep -qE '^PASSWORD_AUTH=.?0' "$DATA/config" || { fail "$1: the config was changed"; r=1; }
+}
+# On a full disk the lines cannot be taken out. A line in the log says so, where there is room for one. With space again the
+# next start takes them out, and passwords are taken as the config says.
+t_system_line_full_disk() {
+    r=0; cfg PORT=2299 PASSWORD_AUTH=1; keys "$KA"
+    seeing_daemon "ulimit -S -f unlimited; cat \"\$DROPBEAR_AUTHKEYS\" > '$FAKE/keys'"
+    start_by action.sh || return 1; webui stop > /dev/null   # the host key is there
+    for b in 0 8; do   # not a byte; 4 KiB per file: the log fits, the list does not
+        for c in "common/vddb-webui.sh restart" service.sh; do
+            mixed "$CE"; { filler 9000; echo; cat "$CE/passwd"; } > "$W/before"; cat "$W/before" > "$CE/passwd"
+            { filler 9000; echo; cat "$W/want"; } > "$W/left"
+            : > "$DATA/state/daemon.log"; rm -f "$FAKE/keys"
+            disk_left $b start_by "$c" || { r=1; continue; }
+            is "$CE/passwd" "$W/before" "$c, $b blocks left"; kept_whole "$c, $b blocks left"
+            expect_eq "$(ls -A "$CE" | tr '\n' ' ')" "authorized_keys hostkey_ed25519 passwd " || { fail "$c, $b blocks left: what else is in the store"; r=1; }
+            [ $b = 0 ] || [ "$(named)" -gt 0 ] || { fail "$c: the log says nothing of system"; r=1; }
+            start_by "common/vddb-webui.sh restart" || { r=1; continue; }
+            is "$CE/passwd" "$W/left" "$c, with space again"; pw_login on "$c, with space again"
+            webui stop > /dev/null
+        done
+    done
+    return $r
+}
+# The same when the store cannot be written at all. Needs unshare with user namespaces and mount (else SKIP).
+t_system_line_read_only() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    r=0; cfg PORT=2299 PASSWORD_AUTH=1; keys "$KA"; mixed "$CE"; cp "$CE/passwd" "$W/before"; echo FAKEKEY > "$CE/hostkey_ed25519"
+    seeing_daemon "cat \"\$DROPBEAR_AUTHKEYS\" > '$FAKE/keys'"
+    cat > "$W/ondisk" <<'EOF'
+cp -Rp "$CE" "$W/store" && mount -t tmpfs -o mode=700 none "$CE" && cp -p "$W/store/"* "$CE/" && mount -o remount,bind,ro "$CE" || exit 99
+! touch "$CE/x" 2>/dev/null || exit 99
+sh "$MOD/common/vddb-webui.sh" restart > /dev/null 2>&1
+cat "$CE/passwd" > "$W/left"
+EOF
+    W=$W CE=$CE MOD=$MOD unshare -Urm sh "$W/ondisk" > "$W/said" 2>&1; rc=$?
+    [ "$rc" != 99 ] || { fail "the store was not made: $(cat "$W/said")"; return 1; }
+    next_daemon "" || { fail "no server"; return 1; }
+    is "$W/left" "$W/before" "the file"; kept_whole "a store that is read-only"
+    [ "$(named)" -gt 0 ] || { fail "the log says nothing of system"; r=1; }
+    return $r
+}
+# The store moves (START_IN_BFU), by the page and back, by hand, over old files in the other store, and back after a start that
+# failed: no server finds a line for system again, and the other lines come along
+t_system_line_store_moves() {
+    r=0; seeing_daemon 'case "$*" in *:2300*) exit 1 ;; esac'
+    save() { expect_eq "$(webui_in "$(printf '%s\n' PASSWORD_AUTH=1 "$@")" set-config)" ok || { fail "save $*"; r=1; }; }
+    look() { # what, store in use
+        start_by "common/vddb-webui.sh restart" || { r=1; return; }
+        is "$FAKE/seen" "$W/want" "$1: what the server finds"; is "$2/passwd" "$W/want" "$1"
+    }
+    cfg PORT=2299 PASSWORD_AUTH=1; mixed "$CE"
+    save START_IN_BFU=1 PORT=2299; look "moved to DE" "$DE"
+    save START_IN_BFU=0 PORT=2299; look "moved back to CE" "$CE"
+    mixed "$DE"; save START_IN_BFU=1 PORT=2299; look "over an old file on DE" "$DE"
+    mixed "$CE"; save START_IN_BFU=0 PORT=2299; look "over an old file on CE" "$CE"
+    mixed "$DE"; cfg PORT=2299 PASSWORD_AUTH=1 START_IN_BFU=1; look "1 by hand" "$DE"
+    mixed "$CE"; cfg PORT=2299 PASSWORD_AUTH=1 START_IN_BFU=0; look "0 by hand" "$CE"
+    webui stop > /dev/null; mixed "$CE"; start_by action.sh || r=1; mixed "$CE"; _was=$(listener)
+    save START_IN_BFU=1 PORT=2300
+    expect_eq "$(webui restart)" "err: previous settings restored" || { fail "the start that fails"; r=1; }
+    next_daemon "$_was" || { fail "no server after the start that failed"; r=1; }
+    is "$FAKE/seen" "$W/want" "after a start that failed: what the server finds"; is "$CE/passwd" "$W/want" "after a start that failed"
+    [ ! -e "$DE/passwd" ] || { fail "after a start that failed: a password file is left on DE"; r=1; }
+    return $r
+}
+# Three starts at the same moment: one server is left, it finds no line for system, the other lines are there, and the log says it once
+t_system_line_starts_same_moment() {
+    r=0; cfg PORT=2299 PASSWORD_AUTH=1; seeing_daemon; mixed "$CE"; slow 0.4 "mv cp chmod" "$CE/passwd"
+    webui restart > /dev/null 2>&1 & p1=$!
+    webui start > /dev/null 2>&1 & p2=$!
+    sh "$MOD/action.sh" > /dev/null 2>&1; wait $p1 $p2
+    expect_eq "$(fake_pids)" "$(listener)" || { fail "servers"; r=1; }
+    is "$FAKE/seen" "$W/want" "what the server finds"; is "$CE/passwd" "$W/want" "afterwards"
+    expect_eq "$(named)" 1 || { fail "lines about it in the log"; r=1; }
+    no_lock_left "all three"; return $r
+}
+# pw_beside_start <accounts before>: shell gets a new password while a start is half way through, begun before and after it: it is
+# there afterwards, and root keeps his
+pw_beside_start() {
+    r=0; cfg PORT=2299 PASSWORD_AUTH=1; new="pbkdf2-sha256\$600000\$aabbccdd\$${H2}"; printf 'root:%s\nshell:%s\n' "$PW" "$new" > "$W/want"
+    accounts $1; start_underway : sh "$WEBUI" restart || return 1
+    expect_eq "$(webui_in "$new" set-pw shell)" ok || r=1
+    wait "$UNDER"; settled; met || r=1; is "$CE/passwd" "$W/want" "set while a start has the lock"
+    slow 1 "mv cp chmod" "$CE/passwd"
+    accounts $1; rm -f "$W/slow"; n=$(count); webui restart > /dev/null 2>&1 & p1=$!
+    wait_for '[ -e "$W/slow" ] || [ "$(count)" -gt "$n" ]' || { fail "the start did not begin"; r=1; }
+    expect_eq "$(webui_in "$new" set-pw shell)" ok || r=1
+    wait $p1; is "$CE/passwd" "$W/want" "the start first"
+    accounts $1; rm -f "$W/slow"; webui_in "$new" set-pw shell > "$W/a1" & p1=$!
+    wait_for '[ -e "$W/slow" ]' || { fail "set-pw did not begin"; r=1; }
+    webui restart > /dev/null 2>&1; wait $p1
+    expect_eq "$(cat "$W/a1")" ok || r=1; is "$CE/passwd" "$W/want" "set-pw first"
+    return $r
+}
+t_set_pw_beside_start() { pw_beside_start "root shell"; }
+# The same when that start has a line for system to take out: neither change undoes the other
+t_set_pw_beside_start_system_line() { pw_beside_start "root system shell"; }
+
+# No text names system beside shell as an account to log in with, in any language ("`shell`, `system`", "`shell` and `system`"); shell
+# is still named. In patches/README.md the row of patch 0007 may say that /data/adb is closed to both.
+t_docs_no_system_password() {
+    r=0; bad=""
+    for f in "$REPO"/README*.md "$REPO/SECURITY.md" "$REPO"/docs/*.md "$REPO"/docs/*/*.md; do
+        case "${f##*/}" in README*|CONFIGURATION.md) grep -qF '`shell`' "$f" || { fail "${f#"$REPO"/} does not name shell"; r=1; } ;; esac
+        # as one line: a sentence may be broken anywhere, in a quote with "> "
+        ! sed 's/^> *//' "$f" | tr -s '\n ' '  ' | LC_ALL=C grep -qE '`shell`( ?[^] .;:()`[]+ ?|, )`system`' || bad="$bad ${f#"$REPO"/}"
+    done
+    [ -z "$bad" ] || { fail "system is named as an account in $(echo $bad | wc -w | tr -d ' ') files:$bad"; r=1; }
+    ! grep -F '`system`' "$REPO/patches/README.md" | grep -qF "password account of theirs" || { fail "patches/README.md: a password account of system"; r=1; }
+    return $r
+}
+# SECURITY.md says in one sentence that system gets no password login, and why: /data is that account's
+t_docs_system_why() {
+    sed 's/^> *//;s/^$/./' "$REPO/SECURITY.md" | tr -s '\n ' '  ' | sed 's/[.] /.\
+/g' | grep -F '`system`' | grep -i password | grep -qF /data || fail "SECURITY.md: no sentence names system, the password and /data"
+}
+# The changelog: under Unreleased a line says it, and the entry about sftp, if it is there, no longer promises it to system;
+# the entries of the versions before stay
+t_changelog_system_password() {
+    r=0; c=$REPO/CHANGELOG.md
+    # one entry per line
+    sed '1,/^## \[Unreleased\]/d;/^## /,$d' "$c" | sed 's/^- /\
+/;s/^###.*//' | awk 'NF { l = l " " $0; next } l != "" { print l; l = "" } END { print l }' > "$W/new"
+    grep -w system "$W/new" | grep -v sftp | grep -qi password || { fail "Unreleased: no entry names system and the password"; r=1; }
+    ! grep -F '`sftp`' "$W/new" | tr -s ' ' | grep -qE 'accounts? `shell` and `system`' || { fail "Unreleased: sftp for system"; r=1; }
+    sed '1,/^## \[Unreleased\]/d' "$c" | sed '1,/^## /d' > "$W/old"
+    grep -qF 'or a lower-privilege Android account (`shell`, `system`).' "$W/old" && grep -qF 'the accounts Android resolves (`root`, `shell`, `system`,' "$W/old" || { fail "an old entry was changed"; r=1; }
+    return $r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -13140,7 +13450,9 @@ t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left 
 t_webui_page_no_address_refused t_action_no_address_not_listed t_secrets_not_in_arguments t_secrets_not_in_arguments_sh t_webui_page_secrets_not_in_arguments t_webui_page_key_line_not_in_arguments
 t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_moves t_broken_config_bfu_on_keeps_lists t_broken_config_move_fails t_broken_config_both_or_none
 t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_links_inner_and_added t_webui_page_link_address_quoted t_webui_page_link_not_opened t_webui_page_links_no_other_way
-t_webui_scripts_open_nothing t_webui_page_links_stay_links"
+t_webui_scripts_open_nothing t_webui_page_links_stay_links
+t_set_pw_system_refused t_set_pw_names_like_system t_webui_page_offers_accounts t_system_line_listed_and_removed t_webui_page_system_line_removed t_system_line_taken_out t_system_line_at_the_edges t_no_system_line_not_written t_system_line_full_disk
+t_system_line_read_only t_system_line_store_moves t_system_line_starts_same_moment t_set_pw_beside_start t_set_pw_beside_start_system_line t_docs_no_system_password t_docs_system_why t_changelog_system_password"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
