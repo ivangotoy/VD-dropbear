@@ -5824,13 +5824,448 @@ print("".join("%08X" % x for x in struct.unpack("<%dI" % (len(b) // 4), b)) + ":
     return $_r
 }
 
+# --- the key and the account list: a full disk, two changes at once -----------------
+KA="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+KB="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N two@example"
+KC="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz three@example"
+KD="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIERERERERERERERERERERERERERERERERERERERERERE four@example"
+PW='pbkdf2-sha256$600000$00112233$0011223344556677889900112233445566778899001122334455667788990011'
+# keys / accounts: write the list, one argument per line; users: the accounts as the page lists them, sorted
+keys() { mkdir -p "$CE"; chmod 700 "$CE"; printf '%s\n' "$@" > "$CE/authorized_keys"; chmod 600 "$CE/authorized_keys"; }
+accounts() { mkdir -p "$CE"; chmod 700 "$CE"; for _u; do printf '%s:%s\n' "$_u" "$PW"; done > "$CE/passwd"; chmod 600 "$CE/passwd"; }
+users() { webui list-pw | while read -r _u; do printf '%s' "$_u" | base64 -d; echo; done | sort | tr '\n' ' '; }
+# listed <key>: how often the page lists that line
+listed() { webui list-keys | cut -f2 | grep -cxF "$(b64 "$1")"; }
+# disk_left <n> <command>: a disk that takes n blocks of 512 bytes per file and not a byte more, for root too. A write
+# that does not fit whole is cut and the next one fails, as with "No space left" (https://man7.org/linux/man-pages/man2/write.2.html)
+disk_left() { _n=$1; shift; ( trap '' XFSZ; ulimit -S -f "$_n"; "$@" ) }
+# secrets: names, modes and contents in the store
+secrets() { (cd "$CE" && ls -lA | sed 1d | cut -c1-10 && ls -A && cksum ./*) | tr '\n' ' '; }
+# refused <blocks left> <stdin> <verb> [argument...]: "err: write failed", a failure exit, and the store is as it was
+refused() {
+    _b=$1 _in=$2; shift 2; _s=$(secrets)
+    _out=$(b64 "$_in" | disk_left "$_b" sh "$WEBUI" "$@" 2>/dev/null) && { fail "$1 ${2:-}, $_b blocks left: exit 0"; r=1; }
+    expect_eq "$_out" "err: write failed" || { fail "$1 ${2:-}, $_b blocks left: the answer"; r=1; }
+    expect_eq "$(secrets)" "$_s" || { fail "$1 ${2:-}, $_b blocks left: the store was changed"; r=1; }
+}
+# filler <n>: a comment line of n bytes, its line end counted but not printed
+filler() { printf '#%0*d' "$(($1 - 2))" 0; }
+
+# F55: the last key or account of the list is removed on a full disk, or on one where the rest of the list does not
+# fit by one byte: an error, and every key and account is still there
+t_full_disk_last_line_kept() {
+    r=0
+    keys "$KA" "$KB"; accounts root shell
+    refused 0 x del-key 2 "$(b64 "$KB")"
+    keys "$KA" "$KB"; accounts root shell
+    refused 0 x del-key 2
+    refused 0 x del-pw shell
+    keys "$(filler $((512 - ${#KA})))" "$KA" "$KB"
+    { filler $((507 - ${#PW})); echo; printf '%s:%s\n' root "$PW" shell "$PW"; } > "$CE/passwd"
+    expect_eq "$(sed '$d' "$CE/authorized_keys" | wc -c | tr -d ' ') $(sed '$d' "$CE/passwd" | wc -c | tr -d ' ')" "513 513" || return 1
+    refused 1 x del-key 3
+    refused 1 x del-pw shell
+    return $r
+}
+# F55: a key that does not fit whole is not added in part: an error, and the list is as it was, also when its last line
+# has no line end. With space again the same key is added.
+t_full_disk_key_not_cut() {
+    r=0
+    keys "$(filler $((511 - ${#KA} - ${#KB})))" "$KA"   # 513 bytes with the new line
+    refused 1 "$KB" add-key
+    { filler $((510 - ${#KA})); echo; printf '%s' "$KA"; } > "$CE/authorized_keys"   # 510 bytes: the line end fits, the key does not
+    refused 1 "$KB" add-key
+    printf '%s' "$KA" > "$CE/authorized_keys"
+    refused 0 "$KB" add-key
+    expect_eq "$(webui_in "$KB" add-key)" ok || r=1
+    expect_eq "$(listed "$KA") $(listed "$KB")" "1 1" || { fail "with space again"; r=1; }
+    return $r
+}
+# On a full disk every other change is refused whole too. The server restarts there with both keys, and with space again
+# the same removal works.
+t_full_disk_change_refused() {
+    r=0; cfg PORT=2299; daemon_first 'ulimit -S -f unlimited'
+    keys "$KA" "$KB"; accounts root shell
+    webui start > /dev/null; next_daemon "" || { fail "no server"; return 1; }
+    p=$(listener)
+    refused 0 x del-key 1 "$(b64 "$KA")"
+    refused 0 x del-pw root
+    refused 0 "$PW" set-pw system
+    refused 0 "$PW" set-pw root
+    refused 0 "$PW" set-pw shell
+    disk_left 0 sh "$WEBUI" restart > /dev/null 2>&1
+    next_daemon "$p" || { fail "no server after a restart on the full disk"; return 1; }
+    expect_eq "$(cat "$(sed -n 's/^DROPBEAR_AUTHKEYS=//p' "$FAKE/env.$(listener)")")" "$KA
+$KB" || { fail "the keys the server reads"; r=1; }
+    expect_eq "$(webui del-key 1 "$(b64 "$KA")") $(webui del-pw root)" "ok ok" || r=1
+    expect_eq "$(cat "$CE/authorized_keys") $(users)" "$KB shell " || r=1
+    return $r
+}
+# The only key and the only account can be removed on a full disk: an empty list is left, 0600, and no other file
+t_full_disk_only_one_removed() {
+    r=0
+    keys "$KA"; accounts root
+    expect_eq "$(disk_left 0 sh "$WEBUI" del-key 1 "$(b64 "$KA")" 2>/dev/null)" ok || r=1
+    expect_eq "$(disk_left 0 sh "$WEBUI" del-pw root 2>/dev/null)" ok || r=1
+    expect_eq "$(webui list-keys)$(webui list-pw)" "" || r=1
+    expect_eq "$(cat "$CE/authorized_keys" "$CE/passwd" | wc -c | tr -d ' ') $(ls -A "$CE" | tr '\n' ' ')" "0 authorized_keys passwd " || r=1
+    expect_eq "$(mode_of "$CE/authorized_keys") $(mode_of "$CE/passwd")" "-rw------- -rw-------" || r=1
+    printf '%s' "$KA" > "$CE/authorized_keys"
+    expect_eq "$(disk_left 0 sh "$WEBUI" del-key 1 2>/dev/null)$(wc -c < "$CE/authorized_keys" | tr -d ' ')" ok0 || { fail "a line without a line end"; r=1; }
+    expect_eq "$(webui_in "$KB" add-key)$(listed "$KB")" ok1 || r=1
+    return $r
+}
+# A new list that fits to the last byte is written, one byte more is refused
+t_change_fills_the_disk() {
+    r=0
+    fits() { # file, stdin, verb...
+        _f=$CE/$1 _in=$2; shift 2
+        expect_eq "$(b64 "$_in" | disk_left 1 sh "$WEBUI" "$@" 2>/dev/null)" ok || { fail "$1 ${2:-} with exactly the space it needs"; r=1; }
+        expect_eq "$(wc -c < "$_f" | tr -d ' ')" 512 || { fail "$1 ${2:-}: the size of the list"; r=1; }
+    }
+    accounts root
+    keys "$(filler $((511 - ${#KA})))" "$KA" "$KB"; fits authorized_keys x del-key 3
+    keys "$KB" "$(filler $((511 - ${#KA})))" "$KA"; fits authorized_keys x del-key 1
+    keys "$KB" "$(filler $((512 - ${#KA})))" "$KA"; refused 1 x del-key 1
+    keys "$(filler $((510 - ${#KA} - ${#KB})))" "$KA"; fits authorized_keys "$KB" add-key
+    expect_eq "$(listed "$KB")" 1 || r=1
+    n=$((512 - 14 - ${#PW} * 2))   # beside the two specs: "root:", "system:" and two line ends
+    { filler $n; echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; fits passwd "$PW" set-pw system
+    expect_eq "$(users)" "root system " || r=1
+    { filler $((n + 1)); echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"; refused 1 "$PW" set-pw system
+    { filler $((506 - ${#PW})); echo; printf '%s:%s\n' root "$PW" shell "$PW"; } > "$CE/passwd"; fits passwd x del-pw shell
+    return $r
+}
+# Comments, blank lines, blanks at the ends of a line, backslashes and the order stay, byte for byte; a last line without
+# a line end gets one; the file is 0600 after each of the four verbs
+t_change_keeps_other_lines() {
+    r=0; t=$(printf '\t'); c="$KC  "; mkdir -p "$CE"; chmod 700 "$CE"
+    top="# my keys \\n \\
+
+  # indented
+$KB
+$t"
+    same() { # file, what it holds now
+        printf '%s\n' "$2" > "$W/want"
+        cmp "$W/want" "$CE/$1" || { fail "$1: other lines were changed"; r=1; }
+        expect_eq "$(mode_of "$CE/$1")" "-rw-------" || r=1
+    }
+    printf '%s\n%s\n%s' "$top" "$KA" "$c" > "$CE/authorized_keys"; chmod 644 "$CE/authorized_keys"
+    expect_eq "$(webui del-key 6)" ok || r=1
+    same authorized_keys "$top
+$c"
+    printf '%s\n%s' "$top" "$c" > "$CE/authorized_keys"; chmod 644 "$CE/authorized_keys"
+    expect_eq "$(webui_in "$KA" add-key)" ok || r=1
+    same authorized_keys "$top
+$c
+$KA"
+    top="# accounts \\n
+
+shell:$PW"
+    printf '%s\nroot:%s\n # end' "$top" "$PW" > "$CE/passwd"; chmod 644 "$CE/passwd"
+    expect_eq "$(webui del-pw root)" ok || r=1
+    same passwd "$top
+ # end"
+    printf '%s\nroot:%s\n # end' "$top" "$PW" > "$CE/passwd"; chmod 644 "$CE/passwd"
+    expect_eq "$(webui_in "$PW" set-pw root)" ok || r=1
+    same passwd "$top
+ # end
+root:$PW"
+    return $r
+}
+
+# hold_lock: a live process ($HOLDER) has the start lock, as a start or a save half way through. Who waits for it does so
+# for 40 s: the limits of 20 s below tell that from a slow machine.
+hold_lock() { sleep 60 & HOLDER=$!; printf '%s %s\n' "$HOLDER" "$(cat /proc/sys/kernel/random/boot_id)" > "$DATA/state/start.lock"; }
+# slow <seconds> <tools> <file>...: each of those tools (of mv, chmod, tail) leaves $W/slow and takes so much longer on
+# one of those files: two changes started together are both half way through at the same moment
+slow() {
+    _s=$1 _k=$2; shift 2; _c=""; for _f; do _c="$_c${_c:+|}*'$_f'*"; done
+    for _t in $_k; do
+        _p=$(PATH=${PATH#*:}; command -v "$_t")
+        printf '#!/bin/sh\ncase "$*" in %s) : > "%s/slow"; sleep %s ;; esac\nexec %s "$@"\n' "$_c" "$W" "$_s" "$_p" > "$STUB/$_t"
+        "$(PATH=${PATH#*:}; command -v chmod)" 755 "$STUB/$_t"
+    done
+}
+# no_lock_left <what>: nothing of the lock is left behind
+no_lock_left() { [ -z "$(ls "$DATA/state" | grep '^start\.lock')" ] || { fail "$1: the lock was not given back"; r=1; }; }
+
+# F58: while a start or a save has the lock, no key and no account is changed; the change then goes by what the lists
+# hold after the wait
+t_change_waits_and_reads_again() {
+    r=0; keys "$KA" "$KB" "$KC"; accounts root shell; s=$(secrets)
+    hold_lock
+    webui del-key 2 "$(b64 "$KB")" > "$W/a1" & p1=$!
+    webui_in "$KD" add-key > "$W/a2" & p2=$!
+    webui_in "$PW" set-pw system > "$W/a3" & p3=$!
+    webui del-pw shell > "$W/a4" & p4=$!
+    sleep 1.5
+    expect_eq "$(secrets)" "$s" || { fail "changed while another had the lock"; r=1; }
+    expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4")" "" || { fail "answered while another had the lock"; r=1; }
+    # what the holder does: key 1 goes, key D comes with another comment, one account more
+    keys "$KB" "$KC" "${KD% *} other@example"; accounts root shell extra
+    rm -f "$DATA/state/start.lock"; wait $p1 $p2 $p3 $p4; kill "$HOLDER"
+    expect_eq "$(cat "$W/a1")" "err: key list changed, reload" || { fail "del-key"; r=1; }
+    expect_eq "$(cat "$W/a2")" "err: key already present (remove it first)" || { fail "add-key"; r=1; }
+    expect_eq "$(cat "$W/a3" "$W/a4" | tr '\n' ' ')" "ok ok " || { fail "set-pw and del-pw"; r=1; }
+    expect_eq "$(cat "$CE/authorized_keys")" "$KB
+$KC
+${KD% *} other@example" || r=1
+    expect_eq "$(users)" "extra root system " || r=1
+    return $r
+}
+# F58: two changes in the same moment: what was answered with ok is so afterwards, nothing else is lost
+t_two_changes_same_moment() {
+    r=0; mkdir -p "$CE"; slow 0.4 "mv chmod tail" "$CE/authorized_keys" "$CE/passwd"
+    a=$(b64 "$KA"); b=$(b64 "$KB"); reload="err: key list changed, reload"
+    gone_if_ok() { # answer, key
+        case "$1:$(listed "$2")" in "ok:0"|"$reload:1") ;; *) fail "two removals: answer [$1], ${2##* } is listed $(listed "$2") times"; r=1 ;; esac
+    }
+    keys "$KA" "$KB" "$KC"
+    webui del-key 1 "$a" > "$W/a1" & webui del-key 2 "$b" > "$W/a2"; wait $!
+    gone_if_ok "$(cat "$W/a1")" "$KA"; gone_if_ok "$(cat "$W/a2")" "$KB"
+    expect_has "$(cat "$W/a1" "$W/a2")" ok || r=1
+    expect_eq "$(listed "$KC")" 1 || r=1
+
+    keys "$KA" "$KB" "$KC"
+    webui del-key 1 "$a" > "$W/a1" & webui del-key 1 "$a" > "$W/a2"; wait $!
+    expect_eq "$(sort "$W/a1" "$W/a2" | tr '\n' ' ')" "$reload ok " || { fail "the same key removed twice"; r=1; }
+    expect_eq "$(listed "$KA") $(listed "$KB") $(listed "$KC")" "0 1 1" || r=1
+
+    keys "$KA" "$KB"
+    webui del-key 1 "$a" > "$W/a1" & webui_in "$KD" add-key > "$W/a2"; wait $!
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(listed "$KA") $(listed "$KB") $(listed "$KD")" "ok ok 0 1 1" || { fail "a removal beside an add"; r=1; }
+
+    keys "$KB"
+    webui_in "$KD" add-key > "$W/a1" & webui_in "$KD" add-key > "$W/a2"; wait $!
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(listed "$KB") $(listed "$KD")" "ok ok 1 1" || { fail "the same key added twice"; r=1; }
+
+    accounts root shell
+    webui_in "$PW" set-pw system > "$W/a1" & webui del-pw root > "$W/a2"; wait $!
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(users)" "ok ok shell system " || { fail "set-pw beside del-pw"; r=1; }
+    return $r
+}
+# F58: a key or an account is changed while a save moves the store (START_IN_BFU), each of the two first: the store in
+# use afterwards has the change, and the other one holds no list
+t_change_beside_store_switch() {
+    r=0; cfg START_IN_BFU=0 PORT=2299; keys "$KA" "$KB"; accounts root shell
+    slow 1 mv "$DATA/config"
+    webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config > "$W/a1" & p1=$!
+    wait_for '[ -e "$W/slow" ]' || { fail "the save did not get there"; return 1; }
+    webui del-key 1 "$(b64 "$KA")" > "$W/a2" & p2=$!
+    webui_in "$KD" add-key > "$W/a3" & p3=$!
+    webui_in "$PW" set-pw system > "$W/a4" & p4=$!
+    wait $p1 $p2 $p3 $p4
+    expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4" | tr '\n' ' ')" "ok ok ok ok " || r=1
+    expect_eq "$(listed "$KA") $(listed "$KB") $(listed "$KD") $(users)" "0 1 1 root shell system " || { fail "the save first: keys A B D and the accounts in use"; r=1; }
+    [ -s "$DE/authorized_keys" ] && [ ! -e "$CE/authorized_keys" ] && [ ! -e "$CE/passwd" ] || { fail "the save first: a list is left in the old store"; r=1; }
+
+    rm -f "$W/slow"; mkdir -p "$DE"; chmod 700 "$DE"; keys "$KA" "$KB"; accounts root shell
+    mv "$CE/authorized_keys" "$CE/passwd" "$DE/"; cfg START_IN_BFU=1 PORT=2299
+    slow 1 "mv chmod" "$DE/authorized_keys"
+    webui del-key 1 "$(b64 "$KA")" > "$W/a1" & p1=$!
+    wait_for '[ -e "$W/slow" ]' || { fail "the removal did not get there"; return 1; }
+    webui_in "$(printf 'START_IN_BFU=0\nPORT=2299')" set-config > "$W/a2"; wait $p1
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(listed "$KA") $(listed "$KB") $(users)" "ok ok 0 1 root shell " || { fail "the removal first: keys A B and the accounts in use"; r=1; }
+    [ ! -e "$DE/authorized_keys" ] && [ ! -e "$DE/passwd" ] || { fail "the removal first: a list is left readable before the unlock"; r=1; }
+    return $r
+}
+# F58: Save pressed twice with START_IN_BFU changed: the second save finds the store moved already and leaves it there
+t_two_saves_same_moment() {
+    r=0; cfg START_IN_BFU=0 PORT=2299; keys "$KA" "$KB"; accounts root shell
+    slow 1 mv "$DATA/config"
+    webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config > "$W/a1" & p1=$!
+    wait_for '[ -e "$W/slow" ]' || { fail "the save did not get there"; return 1; }
+    webui_in "$(printf 'START_IN_BFU=1\nPORT=2299')" set-config > "$W/a2"; wait $p1
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')" "ok ok " || r=1
+    expect_eq "$(listed "$KA") $(listed "$KB") $(users)" "1 1 root shell " || { fail "keys A B and the accounts after the two saves"; r=1; }
+    return $r
+}
+# Two different keys added in the same moment are both there, each on its own line
+t_two_adds_same_moment() {
+    mkdir -p "$CE"; slow 0.4 "mv chmod tail" "$CE/authorized_keys"; r=0
+    keys "$KA"
+    webui_in "$KB" add-key > "$W/a1" & webui_in "$KC" add-key > "$W/a2"; wait $!
+    expect_eq "$(cat "$W/a1" "$W/a2" | tr '\n' ' ')$(listed "$KA") $(listed "$KB") $(listed "$KC")" "ok ok 1 1 1" || r=1
+    return $r
+}
+# The lists and the status are read at once while a start or a save has the lock
+t_reads_never_wait() {
+    r=0; cfg PORT=2299; keys "$KA" "$KB"; accounts root shell; hold_lock
+    t0=$(date +%s)
+    expect_eq "$(listed "$KA") $(listed "$KB") $(users)" "1 1 root shell " || r=1
+    expect_has "$(webui status)" "port=2299
+" || r=1
+    t1=$(date +%s); [ $((t1 - t0)) -le 20 ] || { fail "the reads took $((t1 - t0)) s"; r=1; }
+    kill -0 "$HOLDER" && expect_eq "$(cut -d' ' -f1 "$DATA/state/start.lock")" "$HOLDER" || { fail "the lock was taken from its holder"; r=1; }
+    kill "$HOLDER"; return $r
+}
+# Whatever a change answers, the lock is free afterwards, and the restart the page calls next does not wait
+t_change_gives_lock_back() {
+    cfg PORT=2299; fail_stubs || return 1; r=0
+    row() { # answer (its start), stdin, verb...
+        _w=$1 _in=$2; shift 2
+        case "$(b64 "$_in" | sh "$WEBUI" "$@" 2>/dev/null)" in "$_w"*) ;; *) fail "$*: not [$_w]"; r=1 ;; esac
+        no_lock_left "$* ($_w)"
+    }
+    row "err: no keys" x del-key 1
+    row ok x del-pw root
+    row ok "$KA" add-key
+    row ok "$KA" add-key
+    row "err: key already present (remove it first)" "${KA% *} other@example" add-key
+    row "err: not a public key" "not a key" add-key
+    row "err: bad key data" "ssh-ed25519 AAAA one@example" add-key
+    row "err: no such key" x del-key 7
+    row "err: key list changed, reload" x del-key 1 "$(b64 "$KB")"
+    row "err: bad index" x del-key x
+    row ok "$PW" set-pw root
+    row "err: bad hash spec" x set-pw root
+    row "err: bad user" "$PW" set-pw "a b"
+    row "err: bad user" x del-pw ""
+    FAIL_MV=$CE/authorized_keys; export FAIL_MV; row "err: " x del-key 1
+    FAIL_MV=$CE/passwd; row "err: " x del-pw root; row "err: " "$PW" set-pw shell; unset FAIL_MV
+    # the lock can be written, the list cannot
+    keys "$KA" "$(filler 600)" "$KB"; { filler 600; echo; printf 'root:%s\n' "$PW"; } > "$CE/passwd"
+    refused 1 x del-key 1; no_lock_left "del-key, disk full"
+    refused 1 "$PW" set-pw shell; no_lock_left "set-pw, disk full"
+    disk_left 1 sh "$WEBUI" del-pw root > /dev/null 2>&1; no_lock_left "del-pw, disk full"
+    b64 "$KC" | disk_left 1 sh "$WEBUI" add-key > /dev/null 2>&1; no_lock_left "add-key, disk full"
+    t0=$(date +%s); out=$(webui restart); t1=$(date +%s)
+    expect_has "$out" "running=1" || r=1
+    [ $((t1 - t0)) -le 20 ] || { fail "the restart took $((t1 - t0)) s"; r=1; }
+    return $r
+}
+# A lock whose holder is dead or from an earlier boot, or that names nobody, and a lock that cannot be written: every
+# change is made at once
+t_change_with_dead_lock() {
+    r=0; b=$(cat /proc/sys/kernel/random/boot_id); sh -c 'exit 0' & d=$!; wait $d
+    four() { # what, the lock before each change
+        keys "$KA" "$KB"; accounts root shell
+        for _i in 1 2 3 4; do
+            [ -z "$2" ] || printf '%s\n' "$2" > "$DATA/state/start.lock"
+            t0=$(date +%s)
+            case $_i in 1) out=$(webui del-key 1 "$(b64 "$KA")") ;; 2) out=$(webui_in "$KC" add-key) ;; 3) out=$(webui_in "$PW" set-pw system) ;; 4) out=$(webui del-pw root) ;; esac
+            t1=$(date +%s)
+            expect_eq "$out" ok && [ $((t1 - t0)) -le 20 ] || { fail "$1, change $_i: $((t1 - t0)) s"; r=1; }
+        done
+        expect_eq "$(cat "$CE/authorized_keys") $(users)" "$KB
+$KC shell system " || { fail "$1"; r=1; }
+    }
+    four "a dead holder" "$d $b"
+    four "an earlier boot" "$$ earlier-boot"
+    four "no holder" garbled
+    rm -f "$DATA/state/start.lock"; [ "$(id -u)" != 0 ] || return $r
+    chmod 555 "$DATA/state"; four "a lock that cannot be written" ""; chmod 755 "$DATA/state"
+    return $r
+}
+# A key and an account are changed while the server starts: both changes are made, one server runs
+t_change_beside_start() {
+    r=0; cfg PORT=2299; keys "$KA" "$KB"; accounts root shell; echo 1 > "$FAKE/setsid-delay"
+    webui restart > "$W/a1" & p1=$!
+    sleep 0.4
+    webui del-key 1 "$(b64 "$KA")" > "$W/a2" & p2=$!
+    webui_in "$PW" set-pw system > "$W/a3"; wait $p1 $p2
+    expect_has "$(cat "$W/a1")" "running=1" || r=1
+    expect_eq "$(cat "$W/a2" "$W/a3" | tr '\n' ' ')$(cat "$CE/authorized_keys") $(users)" "ok ok $KB root shell system " || r=1
+    expect_eq "$(fake_pids | wc -l | tr -d ' ')" 1 || r=1
+    no_lock_left "all three"
+    return $r
+}
+
+# --- a port with a leading zero ------------------------------------------------------
+# zero_ports: free ports on 127.0.0.1: $PD with an 8 or 9 in it (no octal number), $PO of the digits 0-7 only; $PH, whose
+# octal digits $PX are a port of their own, which $BLOCK2 holds. The server reads a port as a decimal number (getaddrinfo:
+# strtoul(p, &ep, 10), https://android.googlesource.com/platform/bionic/+/refs/heads/main/libc/dns/net/getaddrinfo.c)
+zero_ports() {
+    cat > "$W/zero.py" <<'EOF'
+import random, signal, socket, sys
+def take(p):
+    s = socket.socket()
+    try: s.bind(("127.0.0.1", p)); return s
+    except OSError: s.close()
+def find(ok):
+    while True:
+        p = random.randrange(20000, 27000); s = ok(p) and take(p)
+        if s: s.close(); return p
+odd = lambda p: bool(set("89") & set(str(p)))
+d = find(odd); o = find(lambda p: not odd(p)); b = None
+while not b: h = find(lambda p: p not in (d, o)); b = take(int("%o" % h))
+b.listen(1); open(sys.argv[1], "w").write("%d %d %d %o\n" % (d, o, h, h)); signal.pause()
+EOF
+    "$_py" "$W/zero.py" "$W/zero" & BLOCK2=$!
+    wait_for '[ -s "$W/zero" ]' || { fail "no ports"; return 1; }
+    read -r PD PO PH PX < "$W/zero"
+}
+# PORT0: the server listens on its address with a port written 08022: nothing is missing, the start at boot is the only
+# one and is recorded as good
+t_port_leading_zero_boot() {
+    real_daemon || return $?; zero_ports || return 1; r=0
+    printf '#!/bin/sh\necho "1: lo    inet 127.0.0.1/8 scope host lo"\n' > "$STUB/ip"; chmod 755 "$STUB/ip"
+    cfg "PORT=0$PD" START_IN_BFU=1 LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.1
+    sh "$MOD/service.sh" 2>/dev/null
+    wait_for '[ -s "$FAKE/started" ]' || { fail "no start"; kill "$BLOCK" "$BLOCK2"; return 1; }
+    sleep 7   # the first retry comes after 5 s
+    expect_eq "$(missing 2>/dev/null)" "" || { fail "it listens on 127.0.0.1, PORT=0$PD"; r=1; }
+    expect_eq "$(starts)" 1 || { fail "the server was started again"; r=1; }
+    [ -f "$DATA/config.good" ] && [ ! -e "$DATA/state/boot-retry" ] || { fail "not recorded as good, or the boot retry goes on"; r=1; }
+    kill "$BLOCK" "$BLOCK2"; return $r
+}
+# PORT0: the same for more zeros, for a port that would be another one as an octal number, and for a port in
+# LISTEN_ADDRESSES; one that is missing is named although its digits, read as octal, are a port that is held. The
+# server is found by such a port when the pid file is lost.
+t_port_leading_zero_addresses() {
+    real_daemon || return $?; zero_ports || return 1; r=0
+    row() { # missing addresses, their ports without leading zeros; config...
+        _w=$1; shift; cfg LISTEN_LOOPBACK=0 "$@"
+        expect_eq "$(missing restart 2>/dev/null | sed 's/:0*/:/g')" "$_w" || { fail "missing with $*"; r=1; }
+    }
+    row "" "PORT=0$PO" LISTEN_ADDRESSES=127.0.0.1
+    row "" "PORT=00$PD" LISTEN_ADDRESSES=127.0.0.1
+    row "" "PORT=$P1" "LISTEN_ADDRESSES=127.0.0.1:0$PO,127.0.0.2:0$PD"
+    row "127.0.0.1:$PX" "PORT=$PH" "LISTEN_ADDRESSES=127.0.0.1,127.0.0.1:0$PX"
+    row "192.0.2.9:$PD" "PORT=0$PD" LISTEN_ADDRESSES=127.0.0.1,192.0.2.9
+    found() {
+        cfg LISTEN_LOOPBACK=0 "$@"; webui restart > /dev/null 2>&1; rm -f "$DATA/state/vddropbear.pid"
+        expect_eq "$(status_pid 2>/dev/null)" "1 $(listener) " || { fail "pid file lost with $*"; r=1; }
+        kill_fakes
+    }
+    found "PORT=0$PD" LISTEN_ADDRESSES=127.0.0.1
+    [ -z "$(cat /proc/net/if_inet6 2>/dev/null)" ] || found "PORT=$P1" "LISTEN_ADDRESSES=[::1]:0$PO"
+    kill "$BLOCK" "$BLOCK2"; return $r
+}
+# The smallest and the largest port, 8022 and an empty one (2222): an address is missing only when it cannot be bound
+# (tried before with python), and the forms of an address are read as python reads them
+t_port_edges_as_before() {
+    real_daemon || return $?; r=0
+    o=127.83.$(($$ % 250 + 1)).$(($(od -An -N1 -tu1 /dev/urandom) % 250 + 1))   # an address of this run's own
+    for p in 1 8022 65535 ""; do
+        n=${p:-2222}
+        w=$("$_py" -c 'import socket, sys
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try: s.bind((sys.argv[2], int(sys.argv[1]))); s.listen(1)
+except OSError: print("%s:%s," % (sys.argv[2], sys.argv[1]), end="")' "$n" "$o")
+        cfg "PORT=$p" LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=127.0.0.1:$P1,$o,192.0.2.9"
+        expect_eq "$(missing restart)" "${w}192.0.2.9:$n" || { fail "PORT=[$p]"; r=1; }
+        for a in 192.0.2.9 0.0.0.0 :: ::1 2001:db8::5 1:2:3:4:5:6:7:8; do
+            expect_eq "$(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; _vddb_hex "$a" "$n")" "$("$_py" -c '
+import socket, struct, sys
+b = socket.inet_pton(socket.AF_INET6 if ":" in sys.argv[1] else socket.AF_INET, sys.argv[1])
+print("".join("%08X" % x for x in struct.unpack("<%dI" % (len(b) // 4), b)) + ":%04X" % int(sys.argv[2]))' "$a" "$n")" || { fail "$a port $n"; r=1; }
+        done
+    done
+    kill "$BLOCK"; return $r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
 t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release
 t_config_crlf_blank_before_end t_config_lf_blanks_kept t_config_crlf_below_lf t_login_shell_folder_gone t_login_shell_read_no_log t_login_shell_locked_any_app t_action_magisk_blank_home t_action_other_relative_call t_action_path_as_called t_extra_env_name_inside_value t_gate_damaged_baseline_header_refused t_build_zip_any_file_order t_gate_busybox_options t_webui_page_number_edges t_webui_page_language_with_typo t_vdlu_net_unknown_names t_vdlu_net_ipv6_only_below_vpn
 t_listen_wildcard_covers_address t_boot_retry_binds_missing t_no_awk_listener t_vdlu_no_awk t_webui_page_add_key_options
-t_remote_forward_not_listener t_lost_pidfile_finds_listener"
+t_remote_forward_not_listener t_lost_pidfile_finds_listener
+t_full_disk_last_line_kept t_full_disk_key_not_cut t_full_disk_change_refused t_full_disk_only_one_removed t_change_fills_the_disk t_change_keeps_other_lines
+t_change_waits_and_reads_again t_two_changes_same_moment t_change_beside_store_switch t_two_saves_same_moment t_two_adds_same_moment t_reads_never_wait
+t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_leading_zero_boot t_port_leading_zero_addresses t_port_edges_as_before"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
