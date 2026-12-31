@@ -28,11 +28,8 @@
 #  chrome (status bar + Android nav bar, dark theme, 396x882 @ 3x) and captures
 #  the four documented panels to screenshots/ (flat, EN).
 #
-#  EN-ONLY: VD Dropbear's WebUI is hardcoded English (no lang/*.json, strings
-#  live in index.html), so there is NO 22-language loop here. This script
-#  captures a single locale (en) and writes the four PNGs the README points at.
-#  Keeping it as a loop over ["en"] documents that choice and leaves one obvious
-#  seam should the UI ever gain translations.
+#  EN-ONLY: the WebUI has 22 languages (module/webroot/lang/), every README
+#  shows the same four English PNGs, so LANGS holds "en" alone.
 #
 #  Why this lives in the repo:
 #   - every label, the banner header and the panel layout come from the live
@@ -60,7 +57,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WEBROOT = os.path.join(ROOT, "module", "webroot")
 OUTDIR = os.path.join(ROOT, "screenshots")
-LANGS = ["en"]   # EN-only WebUI: one locale, no 22-language variants.
+LANGS = ["en"]   # the READMEs share the English PNGs.
 # (tab button id, output basename)
 SCREENS = [
     ("status", "status"),
@@ -96,9 +93,10 @@ def build_fixtures(version):
         "abi=arm64-v8a",
         "secret_dir=/data/misc_ce/0/vddropbear/secret",
         "version=" + version,
+        "listen=loopback port 2222",
         "hostkey_fp=SHA256:Jd0p7qF2nR8sWkL4mZ1xV9cB3tY6uH5aQw0eD7iK2g",
     ])
-    # Config keys the Settings panel reads (TOGGLES + FIELDS in index.html).
+    # Config keys the Settings panel reads (TOGGLES + FIELDS in scripts.js).
     config = {
         "ENABLED": "1",
         "START_IN_BFU": "0",
