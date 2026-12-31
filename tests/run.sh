@@ -9344,6 +9344,129 @@ JS
 v2 applied · all verified"
 }
 
+# F32: the check that is to say what is true now is only slow: a loaded phone takes 90 polls for it (vdlu.js, pollCheckFile).
+# Until it has answered the page shows no error and offers nothing, then the answer. killed: the updater was killed while it
+# compared. followed: the page follows the run of a boot, which finds nothing new and drops its journal
+upd_slow_check() {
+    upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1
+    [ "$1" = followed ] || upd_die_at DIFFING 1
+    expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  var asked = 0; ASK = function (cmd) { if (/update\.sh\S* check /.test(cmd)) { asked = now(); hold('manifest'); } return null; };
+  if (AT === 'followed') {
+    hold('manifest'); shell("VDLU_DIR='" + VD + "' MODULE_DIR='" + MD + "' MODID=vddropbear sh '" + MD + "/vdlu/update.sh' boot >/dev/null 2>&1 &");
+    await until(function () { return there(W + '/curl.log'); }); VDLU.onWebUIOpen();
+    if (!await until(function () { return /^Analyzing/.test(line()); })) return bye('the run is not followed: ' + line());
+    go('manifest');
+  } else VDLU.startUpdate();
+  if (!await until(function () { return asked; })) return bye('no check: ' + line());
+  if (await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, 75 * POLL)) return bye('after ' + Math.round((now() - asked) / POLL) + ' polls, the check still runs: ' + line());
+  go('manifest'); await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line());
+})();
+JS
+    } | upd_page 100)" "Up to date · nothing new"
+}
+t_vdlu_page_slow_check_waited() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_slow_check killed followed
+}
+# F32, stays: a check that hangs, or that is killed as well, does not keep the page waiting for good: an error with "Retry" or
+# "Resume" before the page has asked 250 times for the answer (a check that lives takes up to 90 polls)
+upd_dead_check() {
+    upd_setup || return 1; upd_die_at DIFFING 1; : > "$W/$1"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var asked = 0; ASK = function (cmd) { if (/^cat .*check\.json/.test(cmd)) asked++; return null; };
+  VDLU.startUpdate(); if (!await until(function () { return /manifest/.test(rd(W + '/curl.log')); })) return bye('no check: ' + line());
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i) || asked > 250; }, 23000);
+  bye(/^(Error|Offline|No response)/.test(line()) && button(/^(Resume|Retry)$/) ? 'an error' : 'asked ' + asked + ' times: ' + line());
+})();
+JS
+)" "an error"
+}
+t_vdlu_page_dead_check_ends() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_dead_check hold-manifest kill-check
+}
+# F32: "Retry" does what it says. slow: the check takes long and then says that there is an update; "Retry" is pressed as soon as
+# the page offers it. hung: the same after the page gave that check up; the check ends a little later. In both the
+# update is installed, whether the page offers "Retry" while the check holds the updater's lock or only after it
+upd_retry() {
+    upd_setup || return 1; upd_die_at DIFFING 1
+    expect_eq "$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  hold('manifest'); VDLU.startUpdate(); if (!await until(function () { return there(W + '/reached') && /manifest/.test(rd(W + '/curl.log')); })) return bye('no check: ' + line());
+  var ended = await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, AT === 'slow' ? 75 * POLL : 22000);
+  if (AT === 'hung' && !ended) return bye('no error: ' + line());
+  var n = POLLS, pressed = press(/^(Resume|Retry)$/), held = there(VD + '/lock.d');
+  if (pressed) await until(function () { return POLLS - n > 10; }, 2000);
+  go('manifest');
+  if (!pressed) { await until(function () { return button(/^(Resume|Retry)$/); }); held = false; if (!press(/^(Resume|Retry)$/)) return bye('no Retry: ' + line()); }
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); });
+  bye(line() + (inPlace('a.txt') ? '' : ', not installed, Retry was pressed ' + (held ? 'while the check ran' : 'after the check')));
+})();
+JS
+    } | upd_page $2)" "v2 applied · all verified"
+}
+t_vdlu_page_retry_slow_check() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_retry slow 100
+}
+t_vdlu_page_retry_hung_check() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_retry hung 20
+}
+# F32: a phone on which each command of the page takes 5.5 polls (5 to 7 s): the page gives a poll up after 15, so two commands fit
+# into one and three do not. A killed update ends in the error there too, before 300 polls (about 150 are needed)
+UPD_LAZY="ASK = function (cmd) { return Promise.all([/update\\.sh' (run|resume) /.test(cmd) ? start(cmd) : shell(cmd), wait(5.5 * POLL)]).then(function (r) { return r[0]; }); };"
+upd_lazy_killed() {
+    upd_setup || return 1
+    case $1 in FETCHING) upd_die_at "$1" 2 ;; *) upd_die_at "$1" 1 ;; esac
+    expect_eq "$({ printf '%s\n' "$UPD_LAZY"; cat <<'JS'
+(async function () {
+  VDLU.startUpdate(); if (!await until(function () { return there(W + '/reached'); })) return bye('not killed');
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, 300 * POLL);
+  bye(button(/^(Resume|Retry)$/) ? line().split(' ')[0] + ' to go on' : 'after 300 polls: ' + line());
+})();
+JS
+    } | upd_page 80)" "Error to go on"
+}
+t_vdlu_page_killed_slow_phone() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_lazy_killed FETCHING DIFFING
+}
+# F32, stays: on that phone the update ends properly in the moment in which the page asks whether it is still alive: applied
+t_vdlu_page_ended_slow_phone() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$({ printf '%s\n' "$UPD_LAZY"; cat <<'JS'
+(async function () {
+  var lazy = ASK, met = false; hold('blobs'); VDLU.startUpdate(); await until(function () { return /^Downloading/.test(line()); });
+  ASK = function (cmd) { if (met || !/lock\.d/.test(cmd)) return lazy(cmd);
+    met = true; go('blobs'); return until(function () { return journal().state === 'DONE' && !there(VD + '/lock.d'); }).then(function () { return lazy(cmd); }); };
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }, 30000); say(met ? 'asked' : 'never asked'); bye(line());
+})();
+JS
+    } | upd_page 80)" "asked
+v2 applied · all verified"
+}
+# F32, stays: while a run works, a poll is one command; the question for the lock comes with every 20th at most
+t_vdlu_page_one_command_per_poll() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page 50 <<'JS'
+(async function () {
+  var n = 0; hold('blobs'); VDLU.startUpdate(); await until(function () { return /^Downloading/.test(line()); });
+  ASK = function () { n++; return null; }; var t = now(), r = POLLS;
+  await until(function () { return POLLS - r >= 60 || !/^Downloading/.test(line()); }); var most = Math.ceil((now() - t) / POLL * 1.05) + 4;
+  say(line().split(' ')[0] + ', ' + (n <= most ? 'one each' : n + ' commands, ' + most + ' at most')); ASK = null; go('blobs');
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); bye(line());
+})();
+JS
+)" "Downloading, one each
+v2 applied · all verified"
+}
+
 # F34. boot_setup: the module with its real service.sh and the real updater, no server, a feed that is behind the installed
 # version. boot_asks: does a boot with this config look for an update (on), or not (off)? The boot has ended when it
 # answers: descriptor 9 stays open until its last process is gone.
@@ -9518,6 +9641,177 @@ auto_on_reboot=true
 auto_on_reboot=1\nauto_on_reboot=0
 EOF
     return $_r
+}
+# F34: after every save from the page the switch "On reboot" shows what the boot does with the file as it now is. other, number,
+# source: another switch, a number and the source are saved in a config with Windows line ends, which the save drops:
+# off before, on after. dropped: the same with a manager that drops these line ends on the way to the page. edited: the
+# config was changed by hand (0 to 1) since the page was opened
+boot_saved() {
+    { cat "$W/base"; [ "$1" = edited ] && echo auto_on_reboot=0 || echo auto_on_reboot=1; } > "$VD/config"
+    [ "$1" = edited ] || sed -i 's/$/\r/' "$VD/config"
+    s=$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  if (AT === 'dropped') ASK = function (cmd) { return shell(cmd).then(function (o) { return o.replace(/\r\n?/g, '\n'); }); };
+  var p = el(), said = ''; VDLU._config.toast = function (m) { said = m; };
+  await VDLU.mountUpdatesPanel(p); var s = sw(p, 'auto_on_reboot'); say(state(s));
+  if (AT === 'edited') fs.writeFileSync(VD + '/config', rd(VD + '/config').replace('auto_on_reboot=0', 'auto_on_reboot=1'));
+  if (AT === 'number') { sw(p, 'boot_retry_interval').value = '10'; sw(p, 'boot_retry_interval').fire('change'); }
+  else if (AT === 'source') { sw(p, 'source').value = 'https://feed.example.com/f/'; sw(p, 'source').fire('input'); p.querySelector('[data-a=save]').fire('click'); }
+  else sw(p, 'silent_update').fire('click');
+  await until(function () { return said; }); if (!/saved/.test(said) || /\r/.test(rd(VD + '/config'))) return bye('not saved: ' + said);
+  await until(function () { return state(s) === 'on'; }, 2000); await wait(100); bye(state(s));
+})();
+JS
+    } | upd_page | tr '\n' ' ')
+    _b=$(boot_asks)
+    expect_eq "$s, the boot: $_b" "off on , the boot: on" || fail "saved: $1"
+}
+t_vdlu_page_boot_switch_after_other_save() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; _r=0
+    for _k in other number source dropped edited; do boot_saved "$_k" || _r=1; done
+    return $_r
+}
+# F34, stays: when the save of another setting fails (the file cannot be written), the config is as it was and so is the switch
+t_vdlu_page_boot_switch_other_save_failed() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; echo auto_on_reboot=1 >> "$VD/config"; cp "$VD/config" "$W/lf"; sed 's/$/\r/' "$W/lf" > "$W/crlf"
+    mkdir "$VD/config.tmp"                                    # the new file is written there first
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var said; VDLU._config.toast = function (m) { said = m; };
+  for (var c of ['lf', 'crlf']) for (var k of ['silent_update', 'boot_retry_interval', 'source']) {
+    fs.copyFileSync(W + '/' + c, VD + '/config'); var p = el(); await VDLU.mountUpdatesPanel(p);
+    var s = sw(p, 'auto_on_reboot'), f = sw(p, k), old = state(s); said = '';
+    if (k === 'silent_update') f.fire('click'); else { f.value = k === 'source' ? 'https://feed.example.com/g' : '10'; f.fire(k === 'source' ? 'input' : 'change'); }
+    if (k === 'source') p.querySelector('[data-a=save]').fire('click');
+    await until(function () { return said; }); await wait(100);
+    say(c + ' ' + k + ': ' + said + ', ' + old + ' ' + state(s) + (rd(VD + '/config') === rd(W + '/' + c) ? '' : ', the config was written'));
+  }
+  end();
+})();
+JS
+)" "lf silent_update: save failed, on on
+lf boot_retry_interval: save failed, on on
+lf source: save failed, on on
+crlf silent_update: save failed, off off
+crlf boot_retry_interval: save failed, off off
+crlf source: save failed, off off"
+}
+# F34, stays: a tap on "On reboot" while another setting is being saved: that save ends while the tap is still under way, with the
+# old value in the file. The switch stays where the user put it, before and after its own save
+t_vdlu_page_boot_switch_tap_beside_save() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; echo auto_on_reboot=1 >> "$VD/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(), asked = 0, free = 0; await VDLU.mountUpdatesPanel(p); var s = sw(p, 'auto_on_reboot'); say(state(s));
+  ASK = function (cmd) { if (!/config\.tmp/.test(cmd)) return null; var n = ++asked; return until(function () { return free >= n; }).then(function () { return shell(cmd); }); };
+  sw(p, 'silent_update').fire('click'); await until(function () { return asked === 1; }); s.fire('click'); free = 1;
+  if (!await until(function () { return asked === 2; })) return bye('no second save');
+  await wait(300); say((/^silent_update=1$/m.test(rd(VD + '/config')) && /^auto_on_reboot=1$/m.test(rd(VD + '/config')) ? 'the other is saved: ' : 'not saved: ') + state(s));
+  free = 2; await until(function () { return /^auto_on_reboot=0$/m.test(rd(VD + '/config')); }, 5000); await wait(200); bye(state(s));
+})();
+JS
+)" "on
+the other is saved: off
+off" && expect_eq "$(grep auto_on_reboot "$VD/config")" auto_on_reboot=0
+}
+# F34: a tap while the panel is built anew (a change of the language) and its read of the config is still on the way: that
+# read is from before the tap, its answer does not put the switch back while the tap is being saved
+t_vdlu_page_boot_switch_tap_beside_read() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; echo auto_on_reboot=1 >> "$VD/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(), read = 0, write = false, free = 0; await VDLU.mountUpdatesPanel(p); say(state(sw(p, 'auto_on_reboot')));
+  ASK = function (cmd) {
+    if (/config\.tmp/.test(cmd)) { write = true; return until(function () { return free > 1; }).then(function () { return shell(cmd); }); }
+    if (read++) return null;
+    return shell(cmd).then(function (o) { return until(function () { return free > 0; }).then(function () { return o; }); }); };
+  var built = VDLU.mountUpdatesPanel(p), s = sw(p, 'auto_on_reboot'); await until(function () { return read; });
+  s.fire('click'); if (!await until(function () { return write; })) return bye('no save');
+  free = 1; await built; await wait(100); say('the tap is under way: ' + state(s));
+  free = 2; await until(function () { return /^auto_on_reboot=0$/m.test(rd(VD + '/config')); }, 5000); await wait(200); bye(state(s));
+})();
+JS
+)" "on
+the tap is under way: off
+off"
+}
+# F34: the page comes with an update, the updater only with a flash. upd_old_engine <version>: what counts of the updaters of v1.21
+# (engine 11) and older: `boot` looks for an update without asking auto_on_reboot, so a boot does whenever service.sh
+# starts it: when any line begins with auto_on_reboot=1
+upd_old_engine() {
+    cat > "$MD/vdlu/update.sh" <<EOF
+#!/bin/sh
+ENGINE_VERSION=$1            # same-version is NEVER applied over the installed tree
+EOF
+    cat >> "$MD/vdlu/update.sh" <<'EOF'
+cfg() { # key default
+	local v
+	v=$(grep -E "^$1=" "$VDLU_DIR/config" 2>/dev/null | tail -n1 | cut -d= -f2-)
+	[ -n "$v" ] && printf '%s' "$v" || printf '%s' "$2"
+}
+dl_manifest() { curl -fsSL -o "$VDLU_DIR/manifest.tmp" "$(cfg source "")/manifest.json"; }
+do_diff() { dl_manifest || { echo "VDLU: manifest download failed" >&2; return 2; }; return 5; }
+cmd_boot() { do_diff 1; }
+cmd_check() { do_diff 0; printf '{"update":false,"from":1,"to":1}\n'; }
+case "$1" in
+	check)  cmd_check ;;
+	boot)   cmd_boot ;;
+	*) echo "usage: update.sh {check|run|resume|boot|status|cancel|install-tool <abi>}" >&2; exit 64 ;;
+esac
+EOF
+}
+# F34: with such an updater the switch is on for every line that begins with auto_on_reboot=1
+t_vdlu_page_boot_switch_old_updater() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; _r=0
+    for _v in 11 9; do
+        upd_old_engine $_v; rm -rf "$W/c"
+        boot_switch <<'EOF' && expect_eq "$SEEN" "on on on on on on on " || { fail "engine $_v"; _r=1; }
+auto_on_reboot=1\040
+auto_on_reboot=1\t
+auto_on_reboot=1\r
+auto_on_reboot=10
+auto_on_reboot=1x
+auto_on_reboot=1\nauto_on_reboot=0
+auto_on_reboot=1\nauto_on_reboot=true
+EOF
+    done
+    return $_r
+}
+# F34, stays: the lines that every updater reads the same way
+t_vdlu_page_boot_switch_old_updater_same() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; upd_old_engine 11
+    boot_switch <<'EOF' && expect_eq "$SEEN" "on off off off off off off on on "
+auto_on_reboot=1
+auto_on_reboot=0
+auto_on_reboot=
+-
+auto_on_reboot=true
+ auto_on_reboot=1
+auto_on_reboot= 1
+auto_on_reboot=0\nauto_on_reboot=1
+auto_on_reboot=1\nauto_on_reboot=
+EOF
+}
+# F34: with such an updater also after another setting was saved, and after a tap whose save fails
+t_vdlu_page_boot_switch_old_updater_after_save() {
+    node -e "" >/dev/null 2>&1 || return 77
+    boot_setup || return 1; upd_old_engine 11; { cat "$W/base"; echo auto_on_reboot=1x; } > "$VD/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(), said = ''; VDLU._config.toast = function (m) { said = m; }; await VDLU.mountUpdatesPanel(p); var s = sw(p, 'auto_on_reboot'); say(state(s));
+  sw(p, 'silent_update').fire('click'); await until(function () { return said; }); await wait(200); say(said + ' ' + state(s));
+  ASK = function () { return Promise.reject('rc=1'); }; said = ''; s.fire('click'); await until(function () { return said; }); await wait(200); bye(said + ' ' + state(s));
+})();
+JS
+)" "on
+saved on
+save failed on" && expect_eq "$(boot_asks)" on
 }
 # F34, stays: the switch for the check when the page opens shows what the opening page does: also for true, yes, on and blanks
 upd_open_switch() {
@@ -9846,7 +10140,9 @@ t_vdlu_mode_only_change_delivered t_vdlu_mode_with_file_for_reboot t_vdlu_mode_p
 t_release_address_late_says_on_main t_release_push_reply_lost_says_on_main t_release_push_unknown_says_so t_release_push_refused_says_old t_release_finding_out_only_reads t_release_other_ends_say_as_before
 t_vdlu_page_cancelled_bar_and_language t_vdlu_page_ended_for_reboot_same_moment t_vdlu_page_journal_gone_check_hangs t_vdlu_page_new_verdict_stays t_vdlu_page_boot_switch_failed_after_saved t_vdlu_page_boot_switch_line_end_dropped t_vdlu_page_config_line_ends_cleaned
 t_action_missing_edited_since t_status_listen_no_loopback_made_up t_status_listen_same_address_other_port t_listen_all_proc_net_unreadable t_listen_text_family_off_values t_session_env_name_without_value t_session_env_no_ssh_session
-t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old"
+t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old
+t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
+t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
