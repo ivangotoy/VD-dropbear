@@ -458,7 +458,9 @@
         noAnswer();
       });
     }
-    emptyTicks = 0; lastJournal = j; followed = null;
+    if (followed && j.phase === 'diff' && isTerminal(j.state)) return endQuietly();
+    emptyTicks = 0; lastJournal = j;
+    if (j.phase !== 'diff') followed = null;    // it has something to do: from here on its end is told
 
     if (j.state === 'ERROR' || j.error) { finishError(j); return; }
     if (j.state === 'DEFERRED') { finishDeferred(j); return; }
@@ -486,8 +488,8 @@
     renderToast(j, { buttons: progressButtons() });
   }
 
-  // The page was opened while a run of the boot had not written anything yet, and that run found nothing to do (it leaves
-  // no journal then): nobody asked for it, so the page goes on as if it had been opened a moment later.
+  // The page was opened while a run of the boot had not written anything yet, and that run found nothing to do or no
+  // network (it leaves no journal then, or takes it away again): nobody asked for it, so the page goes on as if it had been opened a moment later.
   function endQuietly() {
     var go = followed;
     stopPoll(); running = false; cancelRequested = false; hideToast(); toastClosed = false;
