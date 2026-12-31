@@ -133,7 +133,7 @@ Karta **Aktualizacje** trzyma własne ustawienia w `/data/adb/vddropbear/vdlu/co
 | Klucz | Domyślnie | Znaczenie |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Sprawdzaj aktualizacje i instaluj je przy otwarciu WebUI. |
-| `auto_on_reboot` | `1` | To samo przy każdym rozruchu, nawet gdy demon jest wyłączony. Przy `0` aktualizacja, która już czeka na ponowne uruchomienie lub została przerwana, i tak zostaje dokończona. |
+| `auto_on_reboot` | `1` | To samo przy każdym rozruchu, nawet gdy demon jest wyłączony. Przy `0` aktualizacja, która już czeka na ponowne uruchomienie, i tak zostaje dokończona. |
 | `silent_update` | `0` | Nie pokazuj paska ponownego uruchomienia. |
 | `boot_retry_interval` | `30` | Liczba sekund między próbami, gdy urządzenie uruchamia się offline. |
 | `boot_retry_minutes` | `1440` | Jak długo ponawiać próby. `0` wyłącza ponawianie. |

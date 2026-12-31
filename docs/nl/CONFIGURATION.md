@@ -122,7 +122,7 @@ Het tabblad **Updates** bewaart zijn eigen instellingen in `/data/adb/vddropbear
 | Sleutel | Standaard | Betekenis |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Zoek naar updates, en installeer ze, wanneer de WebUI wordt geopend. |
-| `auto_on_reboot` | `1` | Hetzelfde bij elke keer opstarten, ook als de daemon is uitgeschakeld. Met `0` wordt een update die al op een herstart wacht, of werd onderbroken, toch voltooid. |
+| `auto_on_reboot` | `1` | Hetzelfde bij elke keer opstarten, ook als de daemon is uitgeschakeld. Met `0` wordt een update die al op een herstart wacht toch voltooid. |
 | `silent_update` | `0` | Toon de herstartbalk niet. |
 | `boot_retry_interval` | `30` | Seconden tussen pogingen wanneer het toestel offline opstart. |
 | `boot_retry_minutes` | `1440` | Hoe lang er geprobeerd blijft worden. `0` schakelt het opnieuw proberen uit. |

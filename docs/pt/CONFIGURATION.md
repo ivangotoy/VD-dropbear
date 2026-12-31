@@ -132,7 +132,7 @@ A aba **Atualizações** guarda suas próprias configurações em `/data/adb/vdd
 | Chave | Padrão | Significado |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Procura atualizações, e as instala, quando a WebUI é aberta. |
-| `auto_on_reboot` | `1` | O mesmo a cada boot, mesmo com o daemon desativado. Com `0`, uma atualização que já espera um reboot, ou que foi interrompida, ainda é concluída. |
+| `auto_on_reboot` | `1` | O mesmo a cada boot, mesmo com o daemon desativado. Com `0`, uma atualização que já espera um reboot ainda é concluída. |
 | `silent_update` | `0` | Não mostra a barra de reboot. |
 | `boot_retry_interval` | `30` | Segundos entre as tentativas quando o dispositivo inicia offline. |
 | `boot_retry_minutes` | `1440` | Por quanto tempo continuar tentando. `0` desativa as novas tentativas. |

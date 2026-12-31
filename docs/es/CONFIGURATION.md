@@ -133,7 +133,7 @@ La pestaña **Actualizaciones** guarda sus propios ajustes en `/data/adb/vddropb
 | Clave | Por defecto | Significado |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Busca actualizaciones, y las instala, cuando se abre la WebUI. |
-| `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio, o que se interrumpió, se completa igualmente. |
+| `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio se completa igualmente. |
 | `silent_update` | `0` | No muestra la barra de reinicio. |
 | `boot_retry_interval` | `30` | Segundos entre intentos cuando el dispositivo arranca sin conexión. |
 | `boot_retry_minutes` | `1440` | Durante cuánto tiempo seguir intentándolo. `0` deshabilita los reintentos. |

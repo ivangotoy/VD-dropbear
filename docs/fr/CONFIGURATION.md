@@ -134,7 +134,7 @@ L'onglet **Mises à jour** conserve ses propres réglages dans `/data/adb/vddrop
 | Clé | Défaut | Signification |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Recherche les mises à jour, et les installe, à l'ouverture de la WebUI. |
-| `auto_on_reboot` | `1` | La même chose à chaque démarrage, même quand le démon est désactivé. Avec `0`, une mise à jour qui attend déjà un redémarrage, ou qui a été interrompue, est quand même terminée. |
+| `auto_on_reboot` | `1` | La même chose à chaque démarrage, même quand le démon est désactivé. Avec `0`, une mise à jour qui attend déjà un redémarrage est quand même terminée. |
 | `silent_update` | `0` | Ne pas afficher la barre de redémarrage. |
 | `boot_retry_interval` | `30` | Secondes entre les tentatives quand l'appareil démarre hors ligne. |
 | `boot_retry_minutes` | `1440` | Pendant combien de temps continuer à essayer. `0` désactive les nouvelles tentatives. |

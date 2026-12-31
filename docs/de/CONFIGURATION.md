@@ -133,7 +133,7 @@ Der Tab **Aktualisierungen** hält seine eigenen Einstellungen in `/data/adb/vdd
 | Schlüssel | Standard | Bedeutung |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Beim Öffnen der WebUI nach Updates suchen und sie installieren. |
-| `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet oder unterbrochen wurde, trotzdem abgeschlossen. |
+| `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet, trotzdem abgeschlossen. |
 | `silent_update` | `0` | Die Neustart-Leiste nicht anzeigen. |
 | `boot_retry_interval` | `30` | Sekunden zwischen den Versuchen, wenn das Gerät offline bootet. |
 | `boot_retry_minutes` | `1440` | Wie lange weiter versucht wird. `0` deaktiviert die Wiederholung. |

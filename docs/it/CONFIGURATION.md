@@ -134,7 +134,7 @@ La scheda **Aggiornamenti** conserva le proprie impostazioni in `/data/adb/vddro
 | Chiave | Predefinito | Significato |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Cerca aggiornamenti, e li installa, quando si apre la WebUI. |
-| `auto_on_reboot` | `1` | Lo stesso a ogni boot, anche quando il daemon è disabilitato. Con `0`, un aggiornamento che attende già un riavvio, o che è stato interrotto, viene comunque completato. |
+| `auto_on_reboot` | `1` | Lo stesso a ogni boot, anche quando il daemon è disabilitato. Con `0`, un aggiornamento che attende già un riavvio viene comunque completato. |
 | `silent_update` | `0` | Non mostra la barra di riavvio. |
 | `boot_retry_interval` | `30` | Secondi tra un tentativo e il successivo quando il dispositivo si avvia offline. |
 | `boot_retry_minutes` | `1440` | Per quanto tempo continuare a provare. `0` disabilita i nuovi tentativi. |

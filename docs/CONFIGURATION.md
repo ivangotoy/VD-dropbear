@@ -140,7 +140,7 @@ The **Updates** tab keeps its own settings in `/data/adb/vddropbear/vdlu/config`
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Check for updates, and install them, when the WebUI opens. |
-| `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot, or was interrupted, is still finished. |
+| `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot is still finished. |
 | `silent_update` | `0` | Do not show the reboot bar. |
 | `boot_retry_interval` | `30` | Seconds between tries when the device boots offline. |
 | `boot_retry_minutes` | `1440` | How long to keep trying. `0` disables the retry. |

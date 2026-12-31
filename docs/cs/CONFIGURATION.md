@@ -132,7 +132,7 @@ Karta **Aktualizace** má vlastní nastavení v `/data/adb/vddropbear/vdlu/confi
 | Klíč | Výchozí | Význam |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Zkontrolovat aktualizace a nainstalovat je při otevření WebUI. |
-| `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart nebo byla přerušena, přesto dokončí. |
+| `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart, přesto dokončí. |
 | `silent_update` | `0` | Nezobrazovat lištu restartu. |
 | `boot_retry_interval` | `30` | Počet sekund mezi pokusy, když zařízení nastartuje offline. |
 | `boot_retry_minutes` | `1440` | Jak dlouho to zkoušet. `0` opakování vypne. |

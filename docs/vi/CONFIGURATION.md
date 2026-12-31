@@ -132,7 +132,7 @@ Thẻ **Cập nhật** giữ các thiết lập riêng trong `/data/adb/vddropbe
 | Khóa | Mặc định | Ý nghĩa |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Kiểm tra bản cập nhật và cài đặt chúng khi mở WebUI. |
-| `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại hoặc bị gián đoạn vẫn được hoàn tất. |
+| `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại vẫn được hoàn tất. |
 | `silent_update` | `0` | Không hiển thị thanh khởi động lại. |
 | `boot_retry_interval` | `30` | Số giây giữa các lần thử khi thiết bị khởi động lúc ngoại tuyến. |
 | `boot_retry_minutes` | `1440` | Thử lại trong bao lâu. `0` tắt việc thử lại. |

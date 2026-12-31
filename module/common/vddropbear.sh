@@ -416,7 +416,44 @@ _vddb_held() {
         case "$_inos" in *" $_hi "*) echo "$_hl" ;; esac
     done
 }
-_vddb_listens() { [ -n "$(_vddb_held "$1")" ]; }
+# An address and port in that form: each 32 bits in the byte order of the CPU, little-endian on every Android ABI.
+# Only ":PORT" for what is no plain numeric address (a host name, or none). For use in $( ) only: it sets IFS.
+_vddb_hex() { # addr port
+    _o=":$(printf '%04X' "$2" 2>/dev/null)"; _a="${1%%[%]*}" _h=""; set -f
+    case "$_a" in
+        *[!0-9A-Fa-f:.]*|*:*.*|*.*:*|*:::*|*::*::*) ;;
+        *:*)
+            IFS=:
+            case "$_a" in *::*)
+                set -- ${_a%%::*} ${_a#*::}; _z=""
+                while [ "$#" -lt 8 ]; do set -- "$@" 0; _z="$_z:0"; done
+                _a="${_a%%::*}$_z:${_a#*::}"; _a="${_a#:}"; _a="${_a%:}" ;;
+            esac
+            set -- $_a
+            [ "$#" = 8 ] && while [ "$#" -gt 0 ]; do
+                _h="$_h$(printf '%02X%02X%02X%02X' $((0x$2 & 255)) $((0x$2 >> 8)) $((0x$1 & 255)) $((0x$1 >> 8)))"; shift 2
+            done ;;
+        *.*)
+            IFS=.; set -- $_a
+            [ "$#" = 4 ] && _h="$(printf '%02X%02X%02X%02X' "$4" "$3" "$2" "$1" 2>/dev/null)" || _h="" ;;
+    esac
+    echo "$_h$_o"
+}
+# True when a process holds an address of its own -p arguments. An open session has the command line of the listener it
+# came from and can own listening sockets too, but only those of its remote forwards (ssh -R): other ports, or the same
+# port on another address (a forward without an address takes 127.0.0.1 and [::1], whichever is free).
+_vddb_is_listener() { # pid
+    _held=" $(_vddb_held "$1" | tr '\n' ' ')"
+    [ "$_held" != " " ] || return 1
+    set -f   # an IPv6 bind holds [ ]
+    for _b in $(cat "/proc/$1/cmdline" 2>/dev/null | tr '\0' '\n' | sed -n '/^-p$/{n;p;}'); do
+        _ba="${_b%:*}"; [ "$_ba" != "$_b" ] || _ba=""
+        _ba="${_ba#[[]}"; _x="$(_vddb_hex "${_ba%[]]}" "${_b##*:}")"
+        case "$_x" in :*) ;; *) _x=" $_x" ;; esac
+        case "$_held" in *"$_x "*) set +f; return 0 ;; esac
+    done
+    set +f; return 1
+}
 
 # Pid of the listener, empty when it is down.
 vddb_pid() {
@@ -428,10 +465,10 @@ vddb_pid() {
                 echo "$_lp"; return 0
             fi ;;
     esac
-    # Pid file lost or stale: identify the listener by its socket.
+    # Pid file lost or stale: identify the listener by its sockets.
     for _lp in $(pgrep -x "$VDDB_PROC" 2>/dev/null); do
         [ "$(_vddb_comm "$(_vddb_ppid "$_lp")")" = "$VDDB_PROC" ] && continue
-        _vddb_listens "$_lp" && { echo "$_lp"; return 0; }
+        _vddb_is_listener "$_lp" && { echo "$_lp"; return 0; }
     done
 }
 vddb_is_running() { [ -n "$(vddb_pid)" ]; }
@@ -461,9 +498,8 @@ vddb_missing_binds() {
     for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
         case "$_b" in *:*:*|\[*) continue ;; *:*) _bp="${_b##*:}"; _ba="${_b%:*}" ;; *) _bp="$PORT"; _ba="$_b" ;; esac
         case "$_ba.$_bp" in *[!0-9.]*) continue ;; esac
-        _IFS="$IFS"; IFS=.; set -f; set -- $_ba; set +f; IFS="$_IFS"
-        [ "$#" = 4 ] || continue
-        _hex="$(printf '%02X%02X%02X%02X:%04X' "$4" "$3" "$2" "$1" "$_bp" 2>/dev/null)" || continue
+        _hex="$(_vddb_hex "$_ba" "$_bp")"
+        case "$_hex" in :*) continue ;; esac
         case "$_held" in *" $_hex "*|*" 00000000:${_hex#*:} "*) continue ;; esac
         _miss="$_miss${_miss:+,}$_ba:$_bp"
     done

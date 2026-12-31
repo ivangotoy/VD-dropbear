@@ -132,7 +132,7 @@ Host key'i, `authorized_keys`'i ve `passwd` özet dosyasını barındırır. Par
 | Anahtar | Varsayılan | Anlam |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | WebUI açıldığında güncellemeleri denetle ve kur. |
-| `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen ya da yarıda kalmış bir güncelleme yine de tamamlanır. |
+| `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen bir güncelleme yine de tamamlanır. |
 | `silent_update` | `0` | Yeniden başlatma çubuğunu gösterme. |
 | `boot_retry_interval` | `30` | Cihaz çevrimdışı açıldığında denemeler arasındaki saniye sayısı. |
 | `boot_retry_minutes` | `1440` | Denemeye ne kadar devam edileceği. `0` yeniden denemeyi kapatır. |

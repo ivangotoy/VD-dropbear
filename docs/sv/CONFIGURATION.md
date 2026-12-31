@@ -133,7 +133,7 @@ Fliken **Uppdateringar** har sina egna inställningar i `/data/adb/vddropbear/vd
 | Nyckel | Standard | Betydelse |
 |-----|---------|---------|
 | `auto_on_webui_open` | `1` | Sök efter uppdateringar, och installera dem, när WebUI:et öppnas. |
-| `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart eller som avbröts. |
+| `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart. |
 | `silent_update` | `0` | Visa inte omstartsfältet. |
 | `boot_retry_interval` | `30` | Sekunder mellan försöken när enheten startar offline. |
 | `boot_retry_minutes` | `1440` | Hur länge försöken ska fortsätta. `0` inaktiverar nya försök. |

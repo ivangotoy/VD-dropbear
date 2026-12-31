@@ -5584,6 +5584,8 @@ EOF
 # --- the listener's real sockets, a system without awk, keys with restrictions ------
 # real_daemon: the stand-in for the server binds real sockets as Dropbear does (SO_REUSEADDR, IPv6 only on
 # [::], a bind that fails is skipped, the pid file is written after the binds) and notes its pid in $FAKE/started
+# With an address:port in $FAKE/forward it has one open session: a fork with the same command line that gives up the
+# server's sockets, listens there (ssh -R) and notes its pid in $FAKE/session
 real_daemon() {
     _py=$(command -v python3) || return 77
     cat > "$B/vddropbear" <<EOF
@@ -5600,6 +5602,14 @@ for i, x in enumerate(a):
     except OSError as e: s.close(); print("Failed listening on '%s': %s" % (a[i + 1], e), file=sys.stderr, flush=True)
 if not held: sys.exit("No listening ports available.")
 open(pidfile, "w").write("%d\n" % os.getpid())
+if os.path.exists("$FAKE/forward") and os.fork() == 0:
+    for s in held: s.close()
+    f = open("$FAKE/forward").read().strip(); os.unlink("$FAKE/forward"); h, p = f.rsplit(":", 1); six = h.startswith("[")
+    s = socket.socket(socket.AF_INET6 if six else socket.AF_INET); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if six: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+    s.bind((h.strip("[]"), int(p))); s.listen(5)
+    open("$FAKE/session", "w").write("%d\n" % os.getpid())
+    while True: signal.pause()
 open("$FAKE/started", "a").write("%d\n" % os.getpid())
 signal.signal(signal.SIGTERM, lambda *_: (os.path.exists(pidfile) and os.unlink(pidfile), os._exit(0)))
 while True: signal.pause()
@@ -5642,7 +5652,7 @@ t_listen_wildcard_covers_address() {
     webui stop > /dev/null
     cfg "PORT=$P1" LISTEN_LOOPBACK=0 LISTEN_ALL=1 LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.1"
     expect_eq "$(missing restart)" "127.0.0.1:$P2" || { fail "another port"; _r=1; }
-    if [ -s /proc/net/if_inet6 ]; then
+    if [ -n "$(cat /proc/net/if_inet6 2>/dev/null)" ]; then
         cfg "PORT=$P2" LISTEN_LOOPBACK=0 LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_ADDRESSES=127.0.0.1
         expect_eq "$(missing restart)" "127.0.0.1:$P2" || { fail "only [::] is held"; _r=1; }
     fi
@@ -5735,12 +5745,92 @@ restrict ssh-ed25519 ${b}Hd3d3"; do add E:keys_invalid "$k" ""; done
     return $r
 }
 
+# forward_session <address:port>: restart the server with the config as it is, one session with that remote forward open
+forward_session() {
+    rm -f "$FAKE/session"; echo "$1" > "$FAKE/forward"
+    webui restart > "$W/restart.out"
+    wait_for '[ -s "$FAKE/session" ]' || { fail "no session with the forward $1: $(cat "$W/restart.out")"; return 1; }
+    S=$(cat "$FAKE/session")
+}
+status_pid() { webui status | sed -n 's/^running=//p;s/^pid=//p' | tr '\n' ' '; }
+# A session with a remote forward (ssh -R) owns a listening socket too and outlives the listener: it is not the server,
+# also when it forwards the server's own port on another address. With the listener gone the status says stopped and
+# Action starts the server; a port that cannot be bound is not recorded as good, and the last one that worked is back.
+t_remote_forward_not_listener() {
+    real_daemon || return $?; _r=0
+    row() { # forward, config...
+        _f=$1; shift; cfg "PORT=$P1" ALLOW_REMOTE_FORWARD=1 "$@"
+        forward_session "$_f" || { _r=1; return; }
+        _l=$(listener); kill -9 "$_l"; wait_for '! alive "$_l"'
+        expect_eq "$(status_pid)" "0  " || { fail "$_f with $*: the session $S is taken for the server"; _r=1; }
+        out=$(sh "$MOD/action.sh" 2>&1)
+        [ "$(listener)" != "$_l" ] && expect_eq "$(status_pid)" "1 $(listener) " || { fail "$_f with $*: Action: $out"; _r=1; }
+        alive "$S" || { fail "$_f with $*: the session was ended"; _r=1; }
+        webui stop > /dev/null
+    }
+    row 127.0.0.1:0 LISTEN_IPV6=0
+    row "127.0.0.1:$P1" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.2
+    if [ -n "$(cat /proc/net/if_inet6 2>/dev/null)" ]; then
+        row "[::1]:$P1" LISTEN_IPV6=0
+        row "[::]:$P1" LISTEN_ALL=1 LISTEN_IPV6=0
+        row "127.0.0.1:$P1" LISTEN_IPV4=0
+    fi
+    cfg "PORT=$P1" ALLOW_REMOTE_FORWARD=1 LISTEN_IPV6=0
+    forward_session 127.0.0.1:0 || return 1
+    cfg "PORT=$P2" ALLOW_REMOTE_FORWARD=1 LISTEN_IPV6=0
+    webui restart > "$W/restart.out"
+    alive "$S" || { fail "the session did not outlive the restart"; return 1; }
+    ! grep -q "^PORT=$P2" "$DATA/config.good" || { fail "PORT=$P2 is taken, recorded as good"; _r=1; }
+    expect_eq "$(status_pid)" "1 $(listener) " || { fail "after the restart"; _r=1; }
+    alive "$(listener)" && expect_has "$(tr '\0' ' ' < "/proc/$(listener)/cmdline")" "-p 127.0.0.1:$P1 " || { fail "not back on the port that worked"; _r=1; }
+    kill "$BLOCK"; return $_r
+}
+# The pid file is lost while the server runs and an older session with a remote forward is open: the server is found,
+# whatever it listens on.
+t_lost_pidfile_finds_listener() {
+    real_daemon || return $?; _r=0
+    row() { # config...
+        cfg "PORT=$P1" ALLOW_REMOTE_FORWARD=1 LISTEN_IPV6=0
+        forward_session 127.0.0.1:0 || { _r=1; return; }
+        cfg "PORT=$P1" ALLOW_REMOTE_FORWARD=1 "$@"
+        webui restart > /dev/null; rm -f "$DATA/state/vddropbear.pid"
+        alive "$S" && alive "$(listener)" || { fail "$*: session or server not there"; _r=1; }
+        expect_eq "$(status_pid)" "1 $(listener) " || { fail "$*: the session is $S"; _r=1; }
+        webui stop > /dev/null
+        [ -z "$(fake_pids)" ] || { fail "$*: Stop left $(fake_pids | tr '\n' ' ')"; _r=1; kill_fakes; }
+    }
+    row LISTEN_IPV6=0
+    row LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=127.0.0.2,127.0.0.3:$P1"
+    row LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=192.0.2.9,127.0.0.1:$P2,127.0.0.2"
+    row LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=localhost
+    row LISTEN_ALL=1 LISTEN_IPV6=0
+    if [ -n "$(cat /proc/net/if_inet6 2>/dev/null)" ]; then
+        row LISTEN_IPV4=0
+        row LISTEN_ALL=1
+        row LISTEN_ALL=1 LISTEN_IPV4=0
+        row LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=[2001:db8::9]:$P1,0:0:0:0:0:0:0:1"
+    fi
+    kill "$BLOCK"
+    # an address as the kernel lists it in /proc/net/tcp6, against python's own reading of it
+    for _a in ::1 :: 2001:db8::5 2001:db8:0:1:: 1:2:3:4:5:6:7:8 2001:DB8::a00:1 fe80::12:3%wlan0 ::2:3:4:5:6:7:8 192.0.2.9; do
+        expect_eq "$(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; _vddb_hex "$_a" 2222)" "$("$_py" -c '
+import socket, struct, sys
+a = sys.argv[1].split("%")[0]; b = socket.inet_pton(socket.AF_INET6 if ":" in a else socket.AF_INET, a)
+print("".join("%08X" % x for x in struct.unpack("<%dI" % (len(b) // 4), b)) + ":08AE")' "$_a")" || { fail "$_a"; _r=1; }
+    done
+    for _a in localhost cafe "" 1:2:3 1::2::3 ::ffff:192.0.2.9 192.0.2; do
+        expect_eq "$(MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; _vddb_hex "$_a" 2222 2>&1)" ":08AE" || { fail "[$_a]"; _r=1; }
+    done
+    return $_r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
 t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release
 t_config_crlf_blank_before_end t_config_lf_blanks_kept t_config_crlf_below_lf t_login_shell_folder_gone t_login_shell_read_no_log t_login_shell_locked_any_app t_action_magisk_blank_home t_action_other_relative_call t_action_path_as_called t_extra_env_name_inside_value t_gate_damaged_baseline_header_refused t_build_zip_any_file_order t_gate_busybox_options t_webui_page_number_edges t_webui_page_language_with_typo t_vdlu_net_unknown_names t_vdlu_net_ipv6_only_below_vpn
-t_listen_wildcard_covers_address t_boot_retry_binds_missing t_no_awk_listener t_vdlu_no_awk t_webui_page_add_key_options"
+t_listen_wildcard_covers_address t_boot_retry_binds_missing t_no_awk_listener t_vdlu_no_awk t_webui_page_add_key_options
+t_remote_forward_not_listener t_lost_pidfile_finds_listener"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
