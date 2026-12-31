@@ -6439,6 +6439,263 @@ t_port_leading_zero_running_server() {
     kill "$BLOCK"; return $r
 }
 
+# --- the words of "listening on", the variables of one session ----------------------
+# says [verb]: "listen" and "listen_missing" of the status, each in [ ]
+says() { webui "${1:-status}" > "$W/says"; printf '[%s][%s]' "$(sed -n 's/^listen=//p' "$W/says")" "$(sed -n 's/^listen_missing=//p' "$W/says")"; }
+# acts: the addresses Action lists; all it printed is in $W/act
+acts() { sh "$MOD/action.sh" > "$W/act"; sed -n 's/^  listen : //p' "$W/act"; }
+# F36: the status names an address the server could not bind only as missing, after a restart and when polled; its
+# neighbours stay (the same address on another port, one that begins alike, an IPv6 one nobody judges)
+t_status_listen_without_unbound() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.11:$P2,192.0.2.9,[2001:db8::9],127.0.0.2"
+    w="[loopback,127.0.0.11:$P2,[2001:db8::9],127.0.0.2 port $P1][127.0.0.1:$P2,192.0.2.9:$P1]"
+    expect_eq "$(says restart)" "$w" || { fail "the answer of restart"; r=1; }
+    expect_eq "$(says)" "$w" || { fail "status"; r=1; }
+    kill "$BLOCK"; return $r
+}
+# F36: so does Action, when it starts the server and when it finds it running; both times the sentence names them
+t_action_listen_without_unbound() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.11:$P2,192.0.2.9,127.0.0.2"
+    for s in "VD Dropbear is running." "VD Dropbear is already running."; do
+        expect_eq "$(acts)" "127.0.0.1:$P1, 127.0.0.11:$P2, 127.0.0.2:$P1" || { fail "$s"; r=1; }
+        grep -qxF "$s" "$W/act" || { fail "Action does not say: $s"; r=1; }
+        expect_eq "$(grep -cxF "It could not listen on 127.0.0.1:$P2,192.0.2.9:$P1: that address is not on the device right now." "$W/act")" 1 || { fail "$s The sentence"; r=1; }
+    done
+    kill "$BLOCK"; return $r
+}
+# F36: an address that is there again while the server still runs without it is not named: nobody listens there yet
+t_listen_back_but_not_bound() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2"
+    webui restart > /dev/null; kill "$BLOCK"; wait "$BLOCK" 2>/dev/null
+    expect_eq "$(says)" "[loopback port $P1][127.0.0.1:$P2]" || { fail "status"; r=1; }
+    expect_eq "$(acts)" "127.0.0.1:$P1" || { fail "Action"; r=1; }
+    return $r
+}
+# F37: "all interfaces" with both families off: the text names what the server is bound to, the loopback of the safety net
+# or the addresses beside it
+t_listen_text_all_families_off() {
+    real_daemon || return $?; r=0
+    row() { # listen, listen_missing, addresses
+        cfg "PORT=$P1" LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_IPV6=0 "LISTEN_ADDRESSES=$3"
+        expect_eq "$(says restart)" "[$1 port $P1][$2]" || { fail "with the addresses [$3]; bound: $(acts)"; r=1; }
+        expect_eq "$(says)" "[$1 port $P1][$2]" || r=1
+    }
+    row loopback "" ""
+    row 127.0.0.2 "" 127.0.0.2
+    row "127.0.0.2:$P2" "192.0.2.9:$P1" "192.0.2.9,127.0.0.2:$P2"
+    kill "$BLOCK"; return $r
+}
+# F37: the loopback switch with both families off binds nothing beside an address: the text does not name it
+t_listen_text_loopback_families_off() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV4=0 LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.2
+    expect_eq "$(says restart)" "[127.0.0.2 port $P1][]" || { fail "bound: $(acts)"; r=1; }
+    kill "$BLOCK"; return $r
+}
+# Everything is bound: the texts of the status and of Action, for each kind of address; one that 0.0.0.0 serves on the
+# same port counts as bound
+t_listen_text_all_bound() {
+    real_daemon || return $?; r=0
+    row() { # status, Action, config...
+        _s=$1 _w=$2; shift 2; cfg "PORT=$P1" "$@"
+        expect_eq "$(says restart)" "[$_s port $P1][]" || { fail "status with $*"; r=1; }
+        expect_eq "$(acts)" "$_w" || { fail "Action with $*"; r=1; }
+        expect_not "$(cat "$W/act")" "could not listen" || { fail "Action with $*"; r=1; }
+    }
+    row loopback "127.0.0.1:$P1" LISTEN_IPV6=0
+    row loopback "127.0.0.1:$P1" LISTEN_LOOPBACK=0
+    row loopback "127.0.0.1:$P1" LISTEN_IPV4=0 LISTEN_IPV6=0
+    row "loopback,127.0.0.2:$P2" "127.0.0.1:$P1, 127.0.0.2:$P2" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.2:$P2"
+    row "127.0.0.2,127.0.0.3:$P2" "127.0.0.2:$P1, 127.0.0.3:$P2" LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=127.0.0.2,127.0.0.3:$P2"
+    row all-interfaces,127.0.0.1 "0.0.0.0:$P1, 127.0.0.1:$P1" LISTEN_ALL=1 LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.1
+    kill "$BLOCK"; return $r
+}
+# One family on is enough for "all-interfaces"
+t_listen_text_all_one_family() {
+    real_daemon || return $?; r=0
+    row() { # config...
+        cfg "PORT=$P1" LISTEN_ALL=1 "$@"
+        expect_eq "$(says restart)" "[all-interfaces port $P1][]" || { fail "$*"; r=1; }
+    }
+    row LISTEN_IPV6=0
+    if [ -n "$(cat /proc/net/if_inet6 2>/dev/null)" ]; then row LISTEN_IPV4=0; row LISTEN_IPV4=1; fi
+    kill "$BLOCK"; return $r
+}
+# Addresses nobody judges, IPv6 and link-local with its interface, are named although nothing listens there
+t_listen_unjudged_named() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=[2001:db8::9]:$P2,2001:db8::a,fe80::9%wlan0"
+    expect_eq "$(says restart)" "[loopback,[2001:db8::9]:$P2,2001:db8::a,fe80::9%wlan0 port $P1][]" || r=1
+    expect_eq "$(acts)" "127.0.0.1:$P1, [2001:db8::9]:$P2, [2001:db8::a]:$P1, [fe80::9%wlan0]:$P1" || r=1
+    expect_not "$(cat "$W/act")" "could not listen" || r=1
+    kill "$BLOCK"; return $r
+}
+# A phone whose /proc/net cannot be read (here: the scripts look where there is none) judges nothing: an address the
+# server does listen on stays named
+t_listen_proc_net_unreadable() {
+    real_daemon || return $?; r=0
+    for f in "$MOD/action.sh" "$MOD"/common/*.sh; do sed 's#/proc/net/#/proc/no-net/#g' "$f" > "$W/f" && cat "$W/f" > "$f"; done
+    cfg "PORT=$P1" LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.2
+    webui restart > /dev/null
+    expect_has "$(says)" "[loopback,127.0.0.2 port $P1][" || { fail "status"; r=1; }
+    expect_eq "$(acts)" "127.0.0.1:$P1, 127.0.0.2:$P1" || { fail "Action"; r=1; }
+    kill "$BLOCK"; return $r
+}
+# The server is stopped (never started, Stop, killed with its pid file left behind): the configured addresses, none missing
+t_listen_text_stopped() {
+    real_daemon || return $?; r=0
+    rows() {
+        while read -r _s _c; do
+            cfg "PORT=$P1" $_c
+            expect_eq "$(says)" "[$_s port $P1][]" || { fail "$1: $_c"; r=1; }
+        done <<'ROWS'
+loopback LISTEN_LOOPBACK=1
+all-interfaces LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_IPV6=0
+loopback,192.0.2.9 LISTEN_IPV4=0 LISTEN_IPV6=0 LISTEN_ADDRESSES=192.0.2.9
+all-interfaces,192.0.2.9:22 LISTEN_ALL=1 LISTEN_ADDRESSES=192.0.2.9:22
+ROWS
+    }
+    up() { cfg "PORT=$P1" LISTEN_IPV6=0 LISTEN_ADDRESSES=192.0.2.9; expect_eq "$(missing restart)" "192.0.2.9:$P1" || r=1; }
+    rows "never started"
+    up; webui stop > /dev/null; rows "after Stop"
+    up; p=$(listener); kill -9 "$p"; wait_for '! alive "$p"'; [ -s "$DATA/state/vddropbear.pid" ] || { fail "no pid file left"; r=1; }
+    rows killed
+    kill "$BLOCK"; return $r
+}
+# An address that was missing and is bound by a restart is named again, by both, also when the pid file is lost then
+t_listen_bound_again() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2"
+    expect_eq "$(missing restart)" "127.0.0.1:$P2" || r=1
+    kill "$BLOCK"; wait "$BLOCK" 2>/dev/null
+    w="[loopback,127.0.0.1:$P2 port $P1][]"
+    expect_eq "$(says restart)" "$w" || { fail "after the restart"; r=1; }
+    rm "$DATA/state/vddropbear.pid"
+    expect_eq "$(says)" "$w" || { fail "pid file lost"; r=1; }
+    expect_eq "$(acts)" "127.0.0.1:$P1, 127.0.0.1:$P2" || { fail "Action"; r=1; }
+    expect_not "$(cat "$W/act")" "could not listen" || r=1
+    return $r
+}
+# The config was edited since the start, to another port or to other addresses: Action lists those of the running server
+t_action_listen_edited_since() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.2
+    webui restart > /dev/null; p=$(listener)
+    row() {
+        cfg "$@"
+        expect_eq "$(acts)" "127.0.0.1:$P1, 127.0.0.2:$P1" || { fail "$*"; r=1; }
+        expect_eq "$(sed -n 's/^  p[a-z]* *: //p' "$W/act" | tr '\n' ' ')" "$p $P1 " || { fail "pid and port with $*"; r=1; }
+    }
+    row "PORT=$P2" LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.2
+    row "PORT=$P1" LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.3
+    row "PORT=$P1" LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_IPV6=0
+    kill "$BLOCK"; return $r
+}
+# The page polls the status: with an address missing it writes no line to the log and does not wait
+t_status_listen_quiet() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.2"
+    webui restart > /dev/null; cp "$DATA/state/daemon.log" "$W/log"
+    printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$W/slept" "$(command -v sleep)" > "$STUB/sleep"; chmod 755 "$STUB/sleep"
+    for i in 1 2 3; do expect_eq "$(missing)" "127.0.0.1:$P2" || r=1; done
+    cmp "$W/log" "$DATA/state/daemon.log" || { fail "a status read writes to the log"; r=1; }
+    [ ! -e "$W/slept" ] || { fail "a status read waits: sleep $(tr '\n' ' ' < "$W/slept")"; r=1; }
+    kill "$BLOCK"; return $r
+}
+
+# What Dropbear sets for one session, some only when they apply (svr-chansession.c execchild, svr-agentfwd.c, svr-x11fwd.c
+# at https://github.com/mkj/dropbear/tree/DROPBEAR_2026.95/src). The server is started with -e: what its environment
+# holds of them reaches every later login that has none of its own.
+# in_session <command>: run it as in an SSH session with a terminal, a forced command, an agent and X11
+in_session() {
+    env TERM=madeup-term DISPLAY=madeup:10.0 SSH_TTY=/dev/pts/madeup "SSH_CONNECTION=192.0.2.1 50000 192.0.2.2 madeup" "SSH_CLIENT=192.0.2.1 50000 madeup" \
+        "SSH_ORIGINAL_COMMAND=restart madeup
+madeup" SSH_PUBKEYINFO=madeup@example.com SSH_AUTH_SOCK=/tmp/madeup/auth LANG=en_US.UTF-8 "$@"
+}
+SESSION_NAMES="TERM DISPLAY SSH_TTY SSH_CONNECTION SSH_CLIENT SSH_ORIGINAL_COMMAND SSH_PUBKEYINFO SSH_AUTH_SOCK"
+# server_has: the names of that list the running server was started with
+server_has() { for _n in $SESSION_NAMES; do server_env | grep -q "^$_n=" && printf '%s ' "$_n"; done; }
+# restarted <command>: run it and wait for the new server
+restarted() { p=$(listener); "$@" > "$W/answer" 2>&1; next_daemon "$p" || { fail "no new server: $*"; return 1; }; }
+# F40: whoever starts the server from a session, none of them reaches it; LANG does
+t_session_env_not_handed_on() {
+    r=0; cfg PORT=2299 START_IN_BFU=1
+    row() {
+        restarted in_session sh "$@" || { r=1; return; }
+        expect_eq "$(server_has)" "" || { fail "$*: variables of the session"; r=1; }
+        expect_not "$(server_env)" madeup || { fail "$*: values of the session"; r=1; }
+        expect_has "$(server_env)" "LANG=en_US.UTF-8" || { fail "$*"; r=1; }
+    }
+    row "$MOD/action.sh"
+    row "$WEBUI" restart
+    row "$WEBUI" start
+    webui stop > /dev/null; row "$MOD/service.sh"; settled
+    return $r
+}
+# F40: a name of the list that the owner drops from EXTRA_ENV is gone, also when the session that restarts the server
+# has a value of its own for it
+t_session_env_dropped_wish() {
+    echo 1 > "$FAKE/sessions"
+    cfg PORT=2299 "EXTRA_ENV='TERM=xterm-wish;FOO=1'"
+    restarted in_session sh "$WEBUI" restart && expect_has "$(server_env)" "TERM=xterm-wish" || return 1
+    cfg PORT=2299 "EXTRA_ENV='FOO=1'"
+    restarted in_session sh "$WEBUI" restart || return 1
+    expect_has "$(server_env)" "FOO=1" && expect_eq "$(server_env | grep '^TERM=')" ""
+}
+# F40: only a pair of that very name is the owner's wish, not a name inside a value or one that looks alike
+t_session_env_name_inside_value() {
+    cfg PORT=2299 "EXTRA_ENV='FOO=one TERM=x;BAZ=two
+DISPLAY=y;MYTERM=1;SSH_TTYS=2'"
+    restarted in_session sh "$WEBUI" restart || return 1
+    e=$(server_env)
+    for v in "FOO=one TERM=x" "BAZ=two
+DISPLAY=y" MYTERM=1 SSH_TTYS=2; do expect_has "$e" "$v" || return 1; done
+    expect_not "$e" madeup || fail "$(printf '%s\n' "$e" | grep madeup | tr '\n' ' ')"
+}
+# A name of the list in EXTRA_ENV, an empty value too, reaches the server as the owner wrote it: at a first start, and
+# from a session with other values, with the same ones and after a change; dropped, it is gone from a session that has it
+t_session_env_wish_reaches() {
+    unset $SESSION_NAMES; echo 1 > "$FAKE/sessions"; r=0
+    wish() { # when, TERM, command...
+        _w=$1 _t=$2; shift 2; restarted "$@" || { r=1; return; }
+        expect_eq "$(server_env | grep -E '^(TERM|DISPLAY|SSH_AUTH_SOCK)=' | sort | tr '\n' ' ')" "DISPLAY= SSH_AUTH_SOCK=/made/up/wish TERM=$_t " || { fail "$_w"; r=1; }
+    }
+    cfg PORT=2299 "EXTRA_ENV='TERM=xterm-wish;DISPLAY=;SSH_AUTH_SOCK=/made/up/wish'"
+    wish "first start" xterm-wish sh "$MOD/action.sh"
+    wish "from a session" xterm-wish in_session sh "$WEBUI" restart
+    wish "from a later session" xterm-wish env TERM=xterm-wish DISPLAY= SSH_AUTH_SOCK=/made/up/wish sh "$WEBUI" restart
+    cfg PORT=2299 "EXTRA_ENV='TERM=other=wish;DISPLAY=;SSH_AUTH_SOCK=/made/up/wish'"
+    wish changed other=wish env TERM=xterm-wish DISPLAY= SSH_AUTH_SOCK=/made/up/wish sh "$WEBUI" restart
+    cfg PORT=2299
+    restarted env TERM=other=wish DISPLAY= SSH_AUTH_SOCK=/made/up/wish sh "$WEBUI" restart || return 1
+    expect_eq "$(server_has)" "" || { fail "dropped"; r=1; }
+    return $r
+}
+# Every other variable of the one who starts the server stays, names that look like the list too; a start without any of
+# the list adds none
+t_session_env_others_stay() {
+    unset $SESSION_NAMES; cfg PORT=2299; r=0
+    set -- LANG=en_US.UTF-8 ANDROID_ROOT=/system BOOTCLASSPATH=/made/up.jar TERMINFO=/made/up/ti MYTERM=1 term=2 DISPLAY_X=3 XDISPLAY=4 SSH_TTYS=5 SSH_ASKPASS=/made/up/ask SSH=6 "FOO=TERM=x y"
+    for c in action.sh "common/vddb-webui.sh restart"; do
+        restarted env "$@" sh "$MOD/"$c || return 1
+        for v; do server_env | grep -qxF "$v" || { fail "$c: $v is gone"; r=1; }; done
+        expect_eq "$(server_has)" "" || { fail "$c"; r=1; }
+    done
+    return $r
+}
+# The session that restarts the server gets the status of the new one and keeps its own variables
+t_session_restart_answers() {
+    cfg PORT=2299; webui start > /dev/null; next_daemon "" || { fail "no start"; return 1; }
+    restarted in_session sh -c 'env | grep madeup > "$2.a"; sh "$1" restart; env | grep madeup > "$2.b"' sh "$WEBUI" "$W/env" || return 1
+    expect_has "$(cat "$W/answer")" "running=1
+pid=$(listener)
+" || return 1
+    expect_eq "$(grep -c madeup "$W/env.a")" 9 && cmp "$W/env.a" "$W/env.b"
+}
+
 # --- the way back of the updater ---------------------------------------------------
 # wb_start <"" | staged>: v1 is installed, the feed is at v2: a.txt, common/srv.sh (the big one, v2 is smaller),
 # module.prop and webroot/z.js changed, common/new.sh is new; with "staged" sepolicy.rule, swapped in at boot, too.
@@ -8922,7 +9179,10 @@ t_vdlu_no_cut_copy_left t_vdlu_no_cut_text_left t_vdlu_ca_bundle_full_disk t_vdl
 t_webui_save_untouched_unusable t_webui_save_pair_judged
 t_vdlu_page_cancel_in_download t_vdlu_page_cancel_in_apply t_vdlu_page_cancel_without_items t_vdlu_page_progress_numbers t_vdlu_page_resume_after_cancel
 t_vdlu_page_killed_check_hangs t_vdlu_page_killed_check_killed t_vdlu_page_ended_same_moment t_vdlu_page_killed_any_state t_vdlu_page_slow_run_not_dead t_vdlu_page_gone_pid_lives_again t_vdlu_page_new_run_not_touched
-t_vdlu_page_boot_switch_words t_vdlu_page_boot_switch_blanks_twice t_vdlu_page_boot_switch_failed_save t_vdlu_page_boot_switch_values t_vdlu_page_boot_switch_tap t_vdlu_page_open_switch"
+t_vdlu_page_boot_switch_words t_vdlu_page_boot_switch_blanks_twice t_vdlu_page_boot_switch_failed_save t_vdlu_page_boot_switch_values t_vdlu_page_boot_switch_tap t_vdlu_page_open_switch
+t_status_listen_without_unbound t_action_listen_without_unbound t_listen_back_but_not_bound t_listen_text_all_families_off t_listen_text_loopback_families_off
+t_listen_text_all_bound t_listen_text_all_one_family t_listen_unjudged_named t_listen_proc_net_unreadable t_listen_text_stopped t_listen_bound_again t_action_listen_edited_since t_status_listen_quiet
+t_session_env_not_handed_on t_session_env_dropped_wish t_session_env_name_inside_value t_session_env_wish_reaches t_session_env_others_stay t_session_restart_answers"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
