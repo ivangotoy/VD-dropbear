@@ -81,7 +81,14 @@ VDDB_CE_SECRET="${VDDB_ROOT:-}/data/misc_ce/0/$VDDB_NAME/secret"
 vddb_log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" 2>/dev/null >> "$VDDB_LOG"; }
 
 # True once user 0's credential-encrypted storage is available (i.e. after unlock).
-vddb_ce_ready() { [ "$(getprop sys.user.0.ce_available 2>/dev/null)" = "true" ]; }
+# Android sets the property last, and never when one folder of the user cannot be prepared. vold makes its own
+# folder there at every unlock, before those that can fail (Android 9 and later), and without the key a listing
+# shows encoded names only. So it is looked for in the listing, by a pattern: old f2fs kernels remember "not
+# there" for a name that was asked for before the unlock. With set -f on the answer is no.
+vddb_ce_ready() {
+    _prop="$(getprop sys.user.0.ce_available 2>/dev/null)" || return 1
+    [ "$_prop" = "true" ] || [ -d "${VDDB_ROOT:-}"/data/misc_ce/0/vol[d] ]
+}
 
 # True when a login shell path is no executable file: every session would end at once. Not judged while
 # the storage is locked: the file may be there after the unlock (Termux). A relative path is never used.
@@ -241,7 +248,10 @@ vddb_authkeys_link() {
 # Emits the dropbear argv (one token per line) from the loaded config.
 # The patched binary honours DROPBEAR_AUTHKEYS / DROPBEAR_PASSWD_FILE / DROPBEAR_IDENT
 # via the environment (exported by vddb_export_env), so paths stay config-driven.
-vddb_build_args() {
+# In a subshell, like every function that splits LISTEN_ADDRESSES: an entry can hold [ ], * or ?, and the
+# set -f that keeps it from becoming a file name ends with the function.
+vddb_build_args() (
+    set -f
     _sdir="$(vddb_secret_dir)"
     # host key
     printf '%s\n' -r "$(vddb_hostkey_path)"
@@ -288,7 +298,7 @@ vddb_build_args() {
     [ "$IDLE_TIMEOUT" -gt 0 ] 2>/dev/null && printf '%s\n' -I "$IDLE_TIMEOUT"
     [ "$KEEPALIVE" -gt 0 ] 2>/dev/null && printf '%s\n' -K "$KEEPALIVE"
     [ -n "$RECEIVE_WINDOW" ] && printf '%s\n' -W "$RECEIVE_WINDOW"
-}
+)
 
 # EXTRA_ENV pairs a start exported, one NAME=VALUE per line: a pair later dropped from EXTRA_ENV
 # must not outlive a restart run from an SSH session (that session passes the old daemon's
@@ -495,7 +505,8 @@ _vddb_kill() {
 # runs. An address is served as well when the listener holds 0.0.0.0 on the same port: its own
 # bind fails then, and no restart changes that. IPv6 entries are not checked. Returns 1 when no socket of the
 # listener can be read (/proc/net): the list then says nothing.
-vddb_missing_binds() {
+vddb_missing_binds() (
+    set -f
     _p="$(vddb_pid)"; [ -n "$_p" ] || return 0
     _held=" $(_vddb_held "$_p" | tr '\n' ' ')"
     _miss=""
@@ -509,7 +520,7 @@ vddb_missing_binds() {
     done
     echo "$_miss"
     [ "$_held" != " " ]
-}
+)
 # True when one of those addresses is on the device now, so a restart can bind it.
 _vddb_addr_present() { # addr:port,addr:port
     command -v ip >/dev/null 2>&1 || return 0
@@ -685,14 +696,14 @@ vddb_drop_secrets() {
 # A short human summary of where the daemon listens, for logs and the manager. Without an argument: what the config
 # names. With one, for a daemon that runs: only what vddb_build_args binds, without the addresses in the argument
 # (those of vddb_missing_binds); empty when none is left.
-vddb_listen_summary() { # [addr:port,addr:port]
+vddb_listen_summary() ( # [addr:port,addr:port]
+    set -f
     _ls="" _la="$LISTEN_ADDRESSES"
     if [ -n "${1:-}" ]; then
-        _la=""; set -f   # an IPv6 bind holds [ ]
+        _la=""
         for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
             case ",$1," in *",$_b,"*|*",$_b:$PORT,"*) ;; *) _la="${_la:+$_la,}$_b" ;; esac
         done
-        set +f
     fi
     if [ "$#" -gt 0 ] && [ "$LISTEN_IPV4" != "1" ] && [ "$LISTEN_IPV6" != "1" ]; then
         :
@@ -704,7 +715,7 @@ vddb_listen_summary() { # [addr:port,addr:port]
     [ -n "$_la" ] && _ls="${_ls:+$_ls,}$_la"
     [ -n "$_ls" ] || [ -n "$LISTEN_ADDRESSES" ] || _ls="loopback"
     [ -z "$_ls" ] || printf '%s port %s' "$_ls" "$PORT"
-}
+)
 
 # --- freezer isolation -----------------------------------------------------
 # Android's CachedAppOptimizer freezes a cached app together with every process left
@@ -772,11 +783,13 @@ vddb_spawn() {
     # would otherwise be glob-expanded against the cwd.
     # Login sessions inherit the umask of the daemon, so it must not depend on who started it.
     umask 022
-    set -f
-    set -- "$VDDB_TOYBOX" setsid "$VDDB_DROPBEAR" $(vddb_build_args | tr '\n' ' ')
-    set +f
     # The whole command line is fixed before the environment is touched.
-    ( vddb_export_env; exec "$@" ) </dev/null >>"$VDDB_LOG" 2>&1 &
+    (
+        set -f
+        set -- "$VDDB_TOYBOX" setsid "$VDDB_DROPBEAR" $(vddb_build_args | tr '\n' ' ')
+        set +f
+        vddb_export_env; exec "$@"
+    ) </dev/null >>"$VDDB_LOG" 2>&1 &
     vddb_log "spawned daemon (port $PORT, listen $(vddb_listen_summary ""), mode $([ "$START_IN_BFU" = 1 ] && echo BFU || echo AFU))"
 }
 

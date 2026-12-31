@@ -146,6 +146,12 @@ module (`module.prop`) and on GitHub Releases.
 - **The status no longer says `all-interfaces` when IPv4 and IPv6 are both off**: it names what the server is bound to.
 - **A restart from an SSH session no longer passes that session's variables on to later logins** (`SSH_AUTH_SOCK`,
   `SSH_ORIGINAL_COMMAND`, `SSH_TTY`, `TERM` and the like). One you set in `EXTRA_ENV` still reaches them.
+- **The server starts at boot on phones where Android never reports the storage as unlocked** (seen on LineageOS and
+  HyperOS). It waited for the first unlock for good, and the WebUI refused to change "Start before first unlock".
+- **Action no longer replaces a server that another start has just brought up.** It waited for that start and then
+  closed the port for a moment for nothing.
+- **An address with `[ ]`, `*` or `?` in `LISTEN_ADDRESSES` is always read as written.** A file with a fitting name in
+  the current folder could take its place.
 
 ## [v1.21] (2026-12-22)
 

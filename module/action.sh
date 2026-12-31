@@ -77,7 +77,11 @@ if [ "$ENABLED" != "1" ]; then
 fi
 
 echo "VD Dropbear: starting the daemon..."
-vddb_start; _rc=$?
+# Another start can be on its way (boot, WebUI): look again once the lock is held, and leave its listener alone.
+vddb_lock
+vddb_load_config
+if vddb_is_running; then _rc=0; else _vddb_start; _rc=$?; fi
+vddb_unlock
 case "$_rc" in
     0|3)
         [ "$_rc" = 3 ] && echo "The new port or addresses could not start: listening on the previous ones again."
