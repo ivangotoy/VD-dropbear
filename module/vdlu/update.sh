@@ -1041,7 +1041,20 @@ prune_rollback() {
 	done
 }
 
+# fork: the mode the release names, for the files that were not written because their content is right. Only here, when the
+# update is through and nothing is put back any more. The mode is asked first: only a file that differs is read again.
+set_modes() {
+	local class st mode enc sha size path live
+	while IFS="$TAB" read -r class st mode enc sha size path; do
+		live="$MODULE_DIR/$path"
+		[ "$st" = skipped ] && [ "$class" != reboot ] && [ -f "$live" ] && [ ! -L "$live" ] || continue
+		[ "$(stat -c %a "$live" 2>/dev/null)" != "${mode#0}" ] || continue
+		[ "$(sha256f "$live")" = "$sha" ] && contained "$live" "$MODULE_DIR" && chmod "$mode" "$live" 2>/dev/null
+	done <"$PLAN"
+}
+
 write_current() {
+	set_modes    # before the record and its sync: a run cut before that does it again
 	if cp -f "$1" "$CURRENT.tmp" 2>/dev/null && cmp -s "$1" "$CURRENT.tmp"; then sync 2>/dev/null; mv -f "$CURRENT.tmp" "$CURRENT" 2>/dev/null
 	else rm -f "$CURRENT.tmp"; fi    # disk full: the old record, whole, is better than half of the new one
 	rm -f "$REPAIR" "$SETTLED"       # the files are in place either way, and that version must not be applied over itself again

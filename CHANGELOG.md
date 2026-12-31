@@ -125,6 +125,8 @@ module (`module.prop`) and on GitHub Releases.
   longer restarts the server because of it.
 - **A full disk during an update no longer leaves a module file cut short**, the start script of the server
   included. A file that cannot be put back stays the new, whole one, and a later run finishes the update.
+- **An update also sets the permissions of files whose content did not change.** Before, a version that corrected only
+  a file's permissions was installed without them.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
 - **Save & restart writes only what you changed on the page.** A setting edited over SSH while the page was open
   got its old value back, so password login could be on again.
