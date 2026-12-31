@@ -6171,6 +6171,163 @@ t_change_beside_start() {
     no_lock_left "all three"
     return $r
 }
+# lock_waits [seconds]: the stand-in toybox notes in $W/waits who asks it for a pause and for how long: who waits for the
+# lock does. With seconds a pause takes no time until its caller has asked for that many in all; the one after that lasts
+# until $W/free is there: a long wait without the time it takes.
+lock_waits() {
+    { printf '#!/bin/sh\n[ "$1" != sleep ] || echo "$PPID $2" >> "%s/waits"\n' "$W"
+      [ -z "${1:-}" ] || cat <<EOF
+if [ "\$1" = sleep ]; then
+    awk -v p=\$PPID '\$1 == p { t += \$2 } END { exit t > $1 - 0.01 }' "$W/waits" && exit 0
+    while [ -d "$W" ] && [ ! -e "$W/free" ]; do sleep 0.1; done; exit 0
+fi
+EOF
+      sed 1d "$B/toybox"; } > "$W/toybox.new"; cat "$W/toybox.new" > "$B/toybox"
+}
+# waited <n> <seconds>: n processes have asked for that much and more
+waited() { [ "$(awk -v s="$2" '{ t[$1] += $2 } END { for (p in t) if (t[p] > s - 0.01) n++; print n + 0 }' "$W/waits" 2>/dev/null)" = "$1" ]; }
+
+# F55: a list that is there but cannot be read is not taken for an empty one: a key or an account added is an error, and
+# the list stays. Root reads every file: SKIP there.
+t_change_unreadable_list() {
+    [ "$(id -u)" != 0 ] || return 77
+    r=0; keys "$KA" "$KB"; accounts root shell; s=$(secrets)
+    chmod 000 "$CE/authorized_keys" "$CE/passwd"
+    a=$(webui_in "$KC" add-key 2>/dev/null); b=$(webui_in "$PW" set-pw root 2>/dev/null)
+    chmod 600 "$CE"/*
+    case "$a" in err:*) ;; *) fail "add-key: [$a]"; r=1 ;; esac
+    case "$b" in err:*) ;; *) fail "set-pw: [$b]"; r=1 ;; esac
+    expect_eq "$(secrets)" "$s" || { fail "the lists were changed"; r=1; }
+    return $r
+}
+# F55: letters that take more than one byte, in a key's comment or a comment line, do not stand in the way of the four
+# changes, and stay. Needs a UTF-8 locale in which this sh counts letters, not bytes (else SKIP).
+t_change_comment_not_ascii() {
+    for l in C.UTF-8 C.utf8 en_US.UTF-8 en_US.utf8; do LC_ALL=$l; export LC_ALL; [ "$(sh -c 'x=é; echo ${#x}' 2>/dev/null)" != 1 ] || break; done
+    [ "$(sh -c 'x=é; echo ${#x}' 2>/dev/null)" = 1 ] || return 77
+    r=0; ku="${KC% *} Zoë-Müller@example"
+    holds() { # what, answer, file, content
+        expect_eq "$2" ok || { fail "$1"; r=1; }
+        printf '%s\n' "$4" | cmp -s - "$CE/$3" || { fail "$1: the list is not what it should be"; r=1; }
+    }
+    keys "$KA" "$KB" "$ku"
+    holds "a key removed beside such a comment" "$(webui del-key 1 "$(b64 "$KA")" 2>/dev/null)" authorized_keys "$KB
+$ku"
+    holds "a key with such a comment removed" "$(webui del-key 2 "$(b64 "$ku")" 2>/dev/null)" authorized_keys "$KB"
+    holds "a key with such a comment added" "$(webui_in "$ku" add-key 2>/dev/null)" authorized_keys "$KB
+$ku"
+    holds "a key added after it" "$(webui_in "$KA" add-key 2>/dev/null)" authorized_keys "$KB
+$ku
+$KA"
+    printf '# Zoë\nroot:%s\n' "$PW" > "$CE/passwd"
+    holds "an account added below such a comment" "$(webui_in "$PW" set-pw shell 2>/dev/null)" passwd "# Zoë
+root:$PW
+shell:$PW"
+    holds "an account removed below such a comment" "$(webui del-pw root 2>/dev/null)" passwd "# Zoë
+shell:$PW"
+    return $r
+}
+# F55: while a list is changed no copy of a key or a password hash is outside the store: with START_IN_BFU=0 they belong on
+# encrypted storage, and the module's data folder is readable before the first unlock. Each tool that copies, moves,
+# compares or removes looks there before it does its work, so a copy is seen that is gone afterwards.
+t_change_no_copy_outside_store() {
+    r=0; cfg START_IN_BFU=0; keys "$KA" "$KB"; accounts root shell
+    for t in cp mv ln rm cmp dd sync chmod; do
+        p=$(PATH=${PATH#*:}; command -v "$t") || continue
+        printf '#!/bin/sh\ngrep -rqF -e "%s" -e @example "%s" 2>/dev/null && : > "%s/seen"\nexec "%s" "$@"\n' "${PW##*\$}" "$DATA" "$W" "$p" > "$STUB/$t"
+    done
+    "$p" 755 "$STUB"/*   # chmod is the last of them
+    inside() { # verb, answer
+        expect_eq "$2" ok || { fail "$1"; r=1; }
+        [ ! -e "$W/seen" ] || { fail "$1: the list was in ${DATA#"$ROOT"} meanwhile"; r=1; }
+        rm -f "$W/seen"
+    }
+    inside del-key "$(webui del-key 1 "$(b64 "$KA")")"
+    inside add-key "$(webui_in "$KC" add-key)"
+    inside set-pw "$(webui_in "$PW" set-pw system)"
+    inside del-pw "$(webui del-pw root)"
+    return $r
+}
+# F55: on a disk that is really full (a tmpfs of one or three pages is the store) a key that does not fit leaves the list
+# as it was, and no other file: no page is free for a list that needs one more, or there is room for one new list but not
+# for a second writing of it over the old one. Needs unshare with user namespaces and mount (else SKIP).
+t_full_disk_store_of_pages() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    r=0; g=$(getconf PAGESIZE 2>/dev/null) || g=4096
+    keys "$(filler $((g - 8 - ${#KA} - ${#KB})))" "$KA" "$KB"   # 6 bytes less than a page
+    cp "$CE/authorized_keys" "$W/before"; { cat "$W/before"; printf '%s\n' "$KC"; } > "$W/after"
+    expect_eq "$(wc -c < "$W/before" | tr -d ' ')" $((g - 6)) || return 1
+    cat > "$W/ondisk" <<'EOF'
+mount -t tmpfs -o "size=$1,mode=700" none "$CE" || exit 99
+cat "$W/before" > "$CE/authorized_keys" && chmod 600 "$CE/authorized_keys" && cmp -s "$W/before" "$CE/authorized_keys" || exit 99
+a=$(printf '%s' "$2" | base64 | tr -d '\n' | sh "$WEBUI" add-key 2>/dev/null)
+case "$a" in
+    ok) cmp -s "$W/after" "$CE/authorized_keys" || echo "[ok], but the list is not the old one and the key" ;;
+    err:*) cmp -s "$W/before" "$CE/authorized_keys" || echo "[$a], but the list was changed: $(wc -c < "$CE/authorized_keys") bytes of $(wc -c < "$W/before")" ;;
+    *) echo "the answer: [$a]" ;;
+esac
+[ "$(ls -A "$CE")" = authorized_keys ] || echo "another file is left: $(ls -A "$CE" | tr '\n' ' ')"
+EOF
+    for n in 1 3; do
+        out=$(W=$W CE=$CE WEBUI=$WEBUI unshare -Urm sh "$W/ondisk" $((n * g)) "$KC" 2>&1); rc=$?
+        [ "$rc" != 99 ] || { fail "the store was not made: $out"; return 1; }
+        [ -z "$out" ] || { fail "a store of $n pages: $out"; r=1; }
+    done
+    return $r
+}
+# F58: a change that is ended while it waits for the lock (TERM, or HUP: the manager app or the shell is closed) is over: it is
+# not made once the lock is free. A suite started with nohup hands on that HUP is ignored, which a shell cannot take back:
+# python3 does (else SKIP).
+t_change_ended_while_waiting() {
+    _py=$(command -v python3) || return 77
+    r=0; lock_waits; hup='import os, signal, sys; signal.signal(signal.SIGHUP, signal.SIG_DFL); os.execvp("sh", ["sh"] + sys.argv[1:])'
+    for s in TERM HUP; do
+        keys "$KA" "$KB"; accounts root shell; _s=$(secrets); rm -f "$W/waits"; hold_lock
+        "$_py" -c "$hup" "$WEBUI" del-key 1 "$(b64 "$KA")" > "$W/a1" & p1=$!
+        "$_py" -c "$hup" "$WEBUI" del-pw root > "$W/a2" & p2=$!
+        wait_for 'waited 2 0.1' || { fail "$s: the changes do not wait for the lock"; r=1; }
+        kill -"$s" $p1 $p2; rm -f "$DATA/state/start.lock"; { wait $p1 $p2; } 2>/dev/null; kill "$HOLDER"
+        expect_eq "$(secrets)" "$_s" || { fail "ended by $s while they waited, and made afterwards: keys $(listed "$KA") $(listed "$KB"), accounts $(users)"; r=1; }
+    done
+    return $r
+}
+# F58: a start with a roll back has the lock for about 18 s: for so long no list is changed and nothing is answered, and then
+# each of the four changes is made. The 18 s are those the waiting asks for, not those it takes.
+t_change_waits_long() {
+    r=0; lock_waits 18; keys "$KA" "$KB"; accounts root shell; s=$(secrets); hold_lock
+    webui del-key 1 "$(b64 "$KA")" > "$W/a1" & p1=$!
+    webui_in "$KC" add-key > "$W/a2" & p2=$!
+    webui_in "$PW" set-pw system > "$W/a3" & p3=$!
+    webui del-pw root > "$W/a4" & p4=$!
+    _i=0; while [ $_i -lt 6 ] && ! wait_for 'waited 4 18 || [ -s "$W/a1" ] || [ -s "$W/a2" ] || [ -s "$W/a3" ] || [ -s "$W/a4" ]'; do _i=$((_i + 1)); done
+    expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4")" "" || { fail "answered while another had the lock"; r=1; }
+    waited 4 18 || { fail "not all four wait for 18 s: $(awk '{ t[$1] += $2 } END { for (p in t) printf "%s ", t[p] }' "$W/waits")"; r=1; }
+    expect_eq "$(secrets)" "$s" || { fail "a list was changed while another had the lock"; r=1; }
+    rm -f "$DATA/state/start.lock"; : > "$W/free"; wait $p1 $p2 $p3 $p4; kill "$HOLDER"
+    expect_eq "$(cat "$W/a1" "$W/a2" "$W/a3" "$W/a4" | tr '\n' ' ')" "ok ok ok ok " || r=1
+    expect_eq "$(cat "$CE/authorized_keys") $(users)" "$KB
+$KC shell system " || { fail "the lists afterwards"; r=1; }
+    return $r
+}
+# F58: a verb whose input has not come yet (add-key in a root shell, nothing typed) does not hold the lock: a restart
+# beside it is done at once, and the verb does its work when the input comes
+t_no_lock_before_input() {
+    r=0; cfg ENABLED=0; keys "$KA"; accounts root   # with ENABLED=0 a restart takes the lock and starts no server
+    printf '#!/bin/sh\n[ "$1" != -d ] || : > "%s/reads"\nexec "%s" "$@"\n' "$W" "$(command -v base64)" > "$STUB/base64"; chmod 755 "$STUB/base64"
+    for v in add-key "set-pw system" set-config; do
+        rm -f "$W/in" "$W/reads"; mkfifo "$W/in"
+        sh "$WEBUI" $v < "$W/in" > "$W/a1" & p1=$!
+        exec 3> "$W/in"; wait_for '[ -e "$W/reads" ]'
+        webui restart > "$W/a2" 3>&- & p2=$!
+        wait_for '[ -s "$W/a2" ]' || wait_for '[ -s "$W/a2" ]' || { fail "$v waits for its input: a restart beside it is not done after 10 s"; r=1; }
+        expect_eq "$(cat "$W/a1")" "" || { fail "$v did not wait for its input"; r=1; }
+        case $v in add-key) b64 "$KC" ;; set-config) b64 ENABLED=0 ;; *) b64 "$PW" ;; esac >&3
+        exec 3>&-; wait $p1 $p2
+        expect_eq "$(cat "$W/a1") $(head -n 1 "$W/a2")" "ok running=0" || { fail "$v and the restart"; r=1; }
+    done
+    expect_eq "$(listed "$KC") $(users)" "1 root system " || r=1
+    return $r
+}
 
 # --- a port with a leading zero ------------------------------------------------------
 # zero_ports: free ports on 127.0.0.1: $PD with an 8 or 9 in it (no octal number), $PO of the digits 0-7 only; $PH, whose
@@ -6253,6 +6410,30 @@ b = socket.inet_pton(socket.AF_INET6 if ":" in sys.argv[1] else socket.AF_INET, 
 print("".join("%08X" % x for x in struct.unpack("<%dI" % (len(b) // 4), b)) + ":%04X" % int(sys.argv[2]))' "$a" "$n")" || { fail "$a port $n"; r=1; }
         done
     done
+    kill "$BLOCK"; return $r
+}
+# PORT0: only the port is decimal: in an IPv4 address a number with a leading zero is octal, as the server reads it
+# (inet_aton, in the same getaddrinfo.c). On 127.0.0.010 it listens on 127.0.0.8, and nothing is missing.
+t_port_leading_zero_octal_address() {
+    real_daemon || return $?; r=0
+    for p in "$P1" "0$P1"; do
+        cfg "PORT=$p" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.010
+        m=$(missing restart 2>/dev/null)
+        grep -q " 0800007F:$(printf %04X "$P1") 00000000:0000 0A " /proc/net/tcp || { fail "the stand-in does not listen on 127.0.0.8"; r=1; break; }
+        expect_eq "$m" "" || { fail "PORT=$p: it listens there, reported as missing"; r=1; }
+    done
+    kill "$BLOCK"; return $r
+}
+# PORT0: a server started before the module was updated has the leading zero in its command line; with its pid file lost it
+# is found all the same
+t_port_leading_zero_running_server() {
+    real_daemon || return $?; r=0
+    cfg "PORT=0$P1" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.1
+    "$B/vddropbear" -p "127.0.0.1:0$P1" -F -P "$DATA/state/vddropbear.pid" 2>/dev/null &
+    wait_for '[ -s "$FAKE/started" ]' || { fail "no server"; kill "$BLOCK"; return 1; }
+    rm "$DATA/state/vddropbear.pid"
+    expect_eq "$(status_pid)" "1 $(listener) " || { fail "-p 127.0.0.1:0$P1 without a pid file"; r=1; }
+    expect_eq "$(missing)" "" || r=1
     kill "$BLOCK"; return $r
 }
 
@@ -6609,6 +6790,121 @@ t_vdlu_way_back_and_cancel() {
     rm "$W/arm"; wb_run run; wb_run run
     expect_eq "$(wb_state)" DONE && expect_eq "$(wb_list "$MD")" "$(wb_list "$W/v3")" || fail "$(cat "$W/run.out")"
 }
+# wb_mv <file> <command>: from now on the stand-in mv runs the command each time that module file was put in its place
+wb_mv() {
+    printf '#!/bin/sh\n"%s" "$@"; rc=$?\nfor d; do :; done\n[ "$d" != "%s" ] || { %s; }\nexit $rc\n' "$(PATH=${PATH#*:}; command -v mv)" "$MD/$1" "$2" > "$W/mv"
+    chmod 755 "$W/mv"; "$_cp" -p "$W/mv" "$STUB/mv"
+}
+# wb_cut <pattern> <word file>: one more copy ("from>to") that the stand-in cp cuts in silence, as toybox does, while
+# that file ($W/arm, $W/save) holds a word
+wb_cut() {
+    { sed '/^case "\$s>\$d" in$/q' "$STUB/cp"; printf '    %s) [ ! -s "%s" ] || short toybox ;;\n' "$1" "$2"; sed '1,/^case "\$s>\$d" in$/d' "$STUB/cp"; } > "$W/cp"
+    cat "$W/cp" > "$STUB/cp"
+}
+# One saved file does not fit back: it alone stays the new, whole one, and `status` says so. Every other file goes back,
+# those after it in the plan too (module.prop would go on naming the version that is not installed), and what is new in
+# this version goes. With room the update ends.
+t_vdlu_way_back_one_does_not_fit() {
+    wb_tools; wb_start; _r=0; echo full > "$W/arm"; echo full > "$W/back"
+    wb_run run
+    expect_eq "$(wb_state)" ERROR || { fail "$(cat "$W/run.out")"; return 1; }
+    cmp -s "$MD/common/srv.sh" "$W/v2/common/srv.sh" || { fail "common/srv.sh is not the new, whole one"; _r=1; }
+    for _f in a.txt module.prop webroot/z.js; do cmp -s "$MD/$_f" "$W/v1/$_f" || { fail "$_f fits back and is not the old one"; _r=1; }; done
+    [ ! -e "$MD/common/new.sh" ] || { fail "common/new.sh, new in this version, is still there"; _r=1; }
+    wb_told "one does not fit" || _r=1
+    wb_ends run 3 "$W/v2" "one does not fit" || _r=1
+    return $_r
+}
+# Two events: the big old file does not fit back, and the power goes after any single step of that way back (each cp, mv, rm,
+# ln and chmod). The next run, the disk still full, goes back again. Each module file is whole at both moments: a saved
+# copy that was used up the first time would make its file pass for new in this version, and the second way back removes it.
+t_vdlu_way_back_full_disk_and_power() {
+    wb_tools
+    for _t in mv rm ln chmod; do
+        printf '#!/bin/sh\n"%s" "$@"; rc=$?\n[ ! -s "%s/left" ] || . "%s/tick"\nexit $rc\n' "$(command -v $_t)" "$W" "$W" > "$W/$_t"
+    done
+    chmod 755 "$W/mv" "$W/rm" "$W/ln" "$W/chmod"; "$_cp" -p "$W/mv" "$W/rm" "$W/ln" "$W/chmod" "$STUB/"
+    cat > "$W/tick" <<EOF
+n=\$((\$(cat "$W/left") - 1)); echo \$n > "$W/left"
+[ \$n -gt 0 ] || { : > "$W/left"; kill -9 \$PPID \$(cat "$VD/lock.d/pid" 2>/dev/null); }
+EOF
+    step=0
+    while :; do
+        step=$((step + 1)); [ "$step" -lt 80 ] || { fail "no end"; return 1; }
+        : > "$W/left"; wb_start; echo full > "$W/arm"; echo full > "$W/back"; echo $step > "$W/stop"
+        wb_run run; _more=1; [ ! -s "$W/left" ] || _more=0
+        : > "$W/left"; rm -f "$W/stop"
+        wb_whole "gone after step $step" || return 1
+        [ $_more = 1 ] || break
+        wb_run run
+        wb_whole "gone after step $step, back again" && expect_eq "$(wb_state)" ERROR || return 1
+    done
+    [ "$step" -gt 6 ] || fail "only $step steps seen"
+}
+# A file swapped in at boot that fails its check, with room on the disk: the old one comes back as it was saved, with its
+# mode, owner, group and time, not with the mode of the new version and the time of the boot; the next boots end the update
+t_vdlu_swap_back_as_saved() {
+    wb_misread "$W/installed/sepolicy.rule" "$W/v2/sepolicy.rule"; wb_start staged; f=$MD/sepolicy.rule; _r=0
+    for _g in $(id -G); do [ "$_g" = "$(id -g)" ] || chgrp "$_g" "$f" 2>/dev/null; done
+    chmod 0600 "$f"; touch -t 202001020304 "$f" "$W/then"; _m=$(ls -ln "$f")
+    wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT && expect_eq "$(ls -ln "$f")" "$_m" || { fail "before the boot"; return 1; }
+    : > "$W/misread"; wb_run boot
+    [ ! -e "$W/misread" ] || { fail "the swap was not checked"; return 1; }
+    cmp -s "$f" "$W/v1/sepolicy.rule" || { fail "not put back"; return 1; }
+    expect_eq "$(ls -ln "$f")" "$_m" || _r=1
+    [ ! "$f" -nt "$W/then" ] && [ ! "$f" -ot "$W/then" ] || { fail "put back with another time"; _r=1; }
+    wb_ends boot 3 "$W/v2" "put back" || _r=1
+    return $_r
+}
+# A run cancelled halfway is resumed on a disk so full that the plan's flattened manifest is cut, and awk says so: the
+# version of the update is not known then, its saved copies are not found, and a way back that goes on would remove the
+# live files. The run ends with ERROR, each file is whole, and with room it is finished.
+t_vdlu_way_back_version_not_read() {
+    wb_tools; wb_start; _r=0; _awk=$(command -v awk)
+    wb_mv common/srv.sh ": > \"$VD/cancel\""; wb_run run; rm "$STUB/mv"
+    expect_eq "$(cat "$MD/a.txt")" "a 2" || { fail "not cancelled halfway: $(cat "$W/run.out")"; return 1; }
+    cat > "$STUB/awk" <<EOF
+#!/bin/sh
+if [ "\$(readlink /proc/\$\$/fd/1)" = "$VD/.work/manifest.flat" ]; then : > "$W/cut"; "$_awk" "\$@" | head -n 3; exit 2; fi
+exec "$_awk" "\$@"
+EOF
+    chmod 755 "$STUB/awk"; echo full > "$W/arm"
+    wb_run run
+    [ -e "$W/cut" ] || { fail "the manifest was not cut"; return 1; }
+    wb_whole "resumed on the full disk" || _r=1
+    expect_eq "$(wb_state)" ERROR || _r=1
+    rm "$STUB/awk"; [ $_r = 1 ] || wb_ends run 3 "$W/v2" "resumed on the full disk" || _r=1
+    return $_r
+}
+# An update waits for the reboot (every live file checked) when a live file is damaged and cannot be written again: way
+# back, and the power goes right after a.txt is the old one again. The boots after it finish the update: a.txt is not taken
+# for a file the user changed since, and kept.
+t_vdlu_way_back_settled_cut_off() {
+    wb_tools; wb_start staged; wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "$(cat "$W/run.out")"; return 1; }
+    : > "$MD/webroot/z.js"; echo full > "$W/arm"
+    wb_run boot
+    wb_mv a.txt ": > \"$W/gone\"; kill -9 \$PPID \$(cat \"$VD/lock.d/pid\")"; wb_run boot; rm "$STUB/mv"
+    [ -e "$W/gone" ] && expect_eq "$(cat "$MD/a.txt")" "a 1" || { fail "the way back was not cut off after a.txt: $(cat "$W/run.out")"; return 1; }
+    wb_ends boot 3 "$W/v2" "settled, cut off"
+}
+# Half applied (cancelled after the big file), and target.json is damaged: its copy is put in its place, but the full disk
+# cuts that in silence, and the update fails later on. Each file is whole, and with room the update ends.
+t_vdlu_target_restored_cut() {
+    wb_tools; wb_start; wb_mv common/srv.sh ": > \"$VD/cancel\""; wb_run run; rm "$STUB/mv"
+    expect_eq "$(cat "$MD/a.txt")" "a 2" || { fail "not cancelled halfway: $(cat "$W/run.out")"; return 1; }
+    wb_cut "*\">$VD/target.json.tmp\"" "$W/arm"
+    head -c 100 "$VD/target.bak" > "$VD/target.json"; echo full > "$W/arm"
+    wb_run run; wb_whole "target cut" || return 1
+    wb_ends run 3 "$W/v2" "target cut"
+}
+# A new file has the content of one that is installed, and is taken from there: the full disk cuts that copy in silence. With
+# room the update ends: the cut copy is not kept as the download.
+t_vdlu_copy_from_live_cut() {
+    wb_tools; wb_start; cp "$W/v1/common/srv.sh" "$W/v2/common/copy.sh"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+    wb_cut "\"$MD/common/srv.sh>$VD/blobs/\"*" "$W/save"; echo full > "$W/save"
+    wb_run run; wb_whole "copy cut" || return 1
+    wb_ends run 3 "$W/v2" "copy cut"
+}
 
 # --- cases: Save on a page that is open for a while, values over lines, "%" in an answer (F20, F21, F22) ------
 # page_in <plain|decoding> < JS: page_run with a manager that hands an answer to the page as the real ones do, and
@@ -6823,6 +7119,96 @@ page(async () => {
 });
 JS
 }
+# F20: Save waits for a start that is under way; what is edited over SSH in that time is kept: the config is read when it
+# is written, not when Save is tapped
+t_webui_page_save_waits_hand_edit() {
+    cfg PORT=2299 PASSWORD_AUTH=1 IDLE_TIMEOUT=600; lock_waits; hold_lock
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); await flip("ALLOW_LOCAL_FORWARD"); const n = CMDS.length; await click("#btnSave"); await until(() => fs.existsSync(W + "/waits"), "a save that waits");
+  check("the save waits", CMDS.slice(n).filter(c => c.verb === "set-config").map(c => c.done), [false]);
+  const hand = { PORT: "8022", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300" }; byHand(hand); fs.unlinkSync(DATA + "/state/start.lock"); await quiet();
+  const want = { ...hand, ALLOW_LOCAL_FORWARD: "1" }; check("the config after the save", worths(want), want); check("the form", await form(want), want);
+});
+JS
+    _rc=$?; kill "$HOLDER"; return $_rc
+}
+# F20: the form after a save during which the user typed: his field and the focus stay, every other one shows the config,
+# the drop-down too. A config the shell cannot read when Save is tapped (an open quote) is not saved over; after Reload the
+# page shows the defaults, a save writes what it shows, and the next one again only what was changed
+t_webui_page_save_typing_and_broken_file() {
+    cfg PORT=2299 PASSWORD_AUTH=1 IDLE_TIMEOUT=600
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  let free; HOLD.restart = new Promise(x => free = x); const n = CMDS.length; await click("#btnSave"); await until(() => CMDS.slice(n).some(c => c.verb === "restart"), "restart");
+  byHand({ PORT: "8022", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300", HOSTKEY_TYPE: "ecdsa" }); await type(fld("KEEPALIVE"), "45"); free(); await quiet(); delete HOLD.restart;
+  let want = { PORT: "8022", PASSWORD_AUTH: "0", IDLE_TIMEOUT: "300", HOSTKEY_TYPE: "ecdsa", KEEPALIVE: "45" };
+  check("the form after a save with typing in between", await form(want), want); check("the focus", await ev("document.activeElement.dataset.k"), "KEEPALIVE");
+  check("the drop-down", await ev(el(fld("HOSTKEY_TYPE")) + ".parentNode.querySelector('.cs-trigger').textContent"), "ecdsa");
+  await press("#btnSave"); check("the next save", worths(want), want);
+  const broken = "PORT=8022\nHOME_DIR='/data/adb\nPASSWORD_AUTH=0\n"; fs.writeFileSync(DATA + "/config", broken);
+  await flip("GATEWAY_PORTS"); let r = await press("#btnSave"); check("broken meanwhile", [r.toasts, config() === broken], [[{ text: EN.err_config, err: true }], true]);
+  await click("#btnReload"); await quiet(); await flip("GATEWAY_PORTS"); r = await press("#btnSave"); want = { PORT: "2222", PASSWORD_AUTH: "0", GATEWAY_PORTS: "1", ENABLED: "1", HOME_DIR: "/data/adb" };
+  check("written anew", [saved(r), worths(want)], [true, want]);
+  byHand({ ...want, PORT: "8023" }); await flip("PASS_ENV"); await press("#btnSave"); check("and after it only what is changed", [worth("PORT"), worth("PASS_ENV")], ["8023", "0"]);
+});
+JS
+}
+# F20: a number written by hand that the server cannot use, in a setting the user did not touch, before or after the page was
+# opened: Save is refused and names it, nothing is written, no restart. Put right in the form, also to the value the
+# server used in its place, it is saved
+t_webui_page_save_untouched_bad_number() {
+    cfg PORT=2299
+    page_form <<'JS'
+page(async () => {
+  await tab("settings");
+  for (const [k, v, good] of [["IDLE_TIMEOUT", "1.5", "0"], ["RECEIVE_WINDOW", "256k", ""], ["MAX_AUTH_TRIES", "abc", "3"]]) {
+    byHand({ PORT: "2299", [k]: v }); if (k !== "IDLE_TIMEOUT") { await load(); await tab("settings"); }
+    await flip("GATEWAY_PORTS"); const was = config(), n = starts().length, r = await press("#btnSave");
+    check(k + ": an error that names it (said: " + r.said + ")", names(r.said, k, EN) && !saved(r)); check(k + ": the config", config(), was); check(k + ": no restart", starts().length, n);
+    await load(); await tab("settings"); await type(fld(k), good); const g = await press("#btnSave");
+    check(k + ": put right (said: " + g.said + ")", [saved(g), worth(k)], [true, good]);
+  }
+});
+JS
+}
+# F20: password login is switched off over SSH while the page is open, then key login in the form: nobody could log in after
+# that save, so it asks for the second tap; a save of another setting afterwards does not
+t_webui_page_save_lockout_hand_edit() {
+    keys "$KA"; accounts root; cfg PORT=2299 PASSWORD_AUTH=1 PUBKEY_AUTH=1
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); byHand({ PORT: "2299", PASSWORD_AUTH: "0", PUBKEY_AUTH: "1" }); await flip("PUBKEY_AUTH");
+  const was = config(), r = await press("#btnSave"); check("first tap: the warning", r.toasts, [{ text: EN.err_lockout, err: true }]); check("first tap: the config", config(), was);
+  await sleep(900); const s = await press("#btnSave"); check("second tap: saved", [saved(s), worth("PUBKEY_AUTH"), worth("PASSWORD_AUTH")], [true, "0", "0"]);
+  await flip("PUBKEY_AUTH"); await press("#btnSave"); await flip("GATEWAY_PORTS"); const g = await press("#btnSave"); check("another setting: no warning", g.toasts, [{ text: EN.toast_saving, err: false }]);
+});
+JS
+}
+# F21: a config written by hand whose last line has no line end (printf, some editors): after a save each setting of it holds
+# and so does the one changed in the form, also one that is named in a line of another value
+t_webui_page_save_no_last_line_end() {
+    printf "PORT=2299\nEXTRA_ENV='FOO=one\nGATEWAY_PORTS=1'\nKEEPALIVE=30" > "$DATA/config"
+    page_form <<'JS'
+page(async () => {
+  await tab("settings"); await flip("GATEWAY_PORTS"); await flip("GATEWAY_PORTS"); await type(fld("IDLE_TIMEOUT"), "900"); await flip("ALLOW_LOCAL_FORWARD");
+  const r = await press("#btnSave"), want = { PORT: "2299", EXTRA_ENV: "FOO=one\nGATEWAY_PORTS=1", KEEPALIVE: "30", IDLE_TIMEOUT: "900", ALLOW_LOCAL_FORWARD: "1", GATEWAY_PORTS: "0" };
+  check("saved (said: " + r.said + ")", saved(r)); check("the config", worths(want), want);
+  await flip("GATEWAY_PORTS"); await press("#btnSave"); want.GATEWAY_PORTS = "1"; check("a setting named in a line of the value", worths(want), want);
+});
+JS
+}
+# F21: a value the user did not touch stays byte for byte: a byte that is no UTF-8, a CR inside a line, blank lines at its end
+t_webui_page_save_bytes_kept() {
+    printf "PORT=2299\nEXTRA_ENV='FOO=caf\351;BAZ=a\rb\nQUX=2\n\n\n'\n" > "$DATA/config"
+    bytes() { sh -c '. "$1"; printf %s. "$EXTRA_ENV"' sh "$DATA/config" | od -An -tx1 | tr -d ' \n'; }
+    _b=$(bytes)
+    page_form <<'JS' || return
+page(async () => { await tab("settings"); await flip("ALLOW_LOCAL_FORWARD"); const r = await press("#btnSave"); check("saved (said: " + r.said + ")", [saved(r), worth("ALLOW_LOCAL_FORWARD")], [true, "1"]); });
+JS
+    expect_eq "$(bytes)" "$_b" || fail "EXTRA_ENV was changed"
+}
 
 # F21: a value written by hand over lines, the closing quote on a line of its own, stays as it is when another setting
 # is saved, and the server gets the same addresses and environment; one that is changed in the form is saved as the
@@ -7025,6 +7411,57 @@ page(async () => {
   check("saved", [r.toasts, conf("KEEPALIVE"), conf("HOME_DIR"), conf("EXTRA_ENV")], [[{ text: EN.toast_saving, err: false }], "30", ...want]); check("the form after it", await got(), want);
 });
 JS
+}
+# F22: a server started from the page hands nothing on to its sessions that changes what "vddb-webui.sh status" prints there
+t_webui_page_session_status() {
+    daemon_first "[ \"\$1\" = __session ] || cat /proc/self/environ > '$FAKE/environ'"
+    cfg PORT=2299 "LISTEN_ADDRESSES='[fe80::1%22]:2222'"
+    page_form <<'JS' || return
+page(async () => { await press("#btnRestart"); check("running", await shown("#sMain"), "Running"); });
+JS
+    [ -s "$FAKE/environ" ] || { fail "the server's environment was not noted"; return 1; }
+    s=$(webui status); e=$(tr '\0' '\n' < "$FAKE/environ" | grep '^VD[A-Z_]*=' | grep -v '^VDDB_ROOT=')
+    expect_eq "$(for v in $e; do export "$v"; done; webui status)" "$s" || fail "with what the server hands on: $(echo $e)"
+}
+# F22: a command that fails without a word is a failure for the page, on both managers: the status is unavailable, not
+# "Stopped", and a switch of the Updates tab that could not be written is not "saved". Root writes everywhere: SKIP there.
+t_webui_page_silent_failure() {
+    [ "$(id -u)" != 0 ] || return 77
+    cp "$REPO"/module/webroot/vdlu.* "$MOD/webroot/" || return 1; mkdir -p "$DATA/vdlu"; r=0; cfg PORT=2299
+    printf 'source=https://192.0.2.1/feed\nauto_on_webui_open=0\nsilent_update=0\n' > "$DATA/vdlu/config"
+    for m in plain decoding; do
+        page_in $m <<'JS'
+page(async () => {
+  await manager(); const f = MOD + "/common/vddb-webui.sh"; fs.renameSync(f, f + ".off"); const r = await press("#btnRefresh"); fs.renameSync(f + ".off", f);
+  check(BACK + ": the status", await shown("#sMain"), EN.status_unavailable); check(BACK + ": an error is shown", r.toasts.some(x => x.err));
+  await click("#btnRefresh"); await until('document.querySelector("#sMain").textContent==="Stopped"', null, 4000); check(BACK + ": after it", await shown("#sMain"), "Stopped");
+  await tab("updates"); await quiet();
+  const flips = async () => (await press("[data-cfg=silent_update]")).toasts.map(x => /saved/i.test(x.text));
+  fs.chmodSync(DATA + "/vdlu", 0o500); const no = await flips(); fs.chmodSync(DATA + "/vdlu", 0o700);
+  check(BACK + ": a write that failed, one that did not: 'saved'", [no, await flips()], [[false], [true]]);
+});
+JS
+        _rc=$?; [ "$_rc" != 77 ] || return 77; [ "$_rc" = 0 ] || r=1
+    done
+    return $r
+}
+# F22: a hand edit the shell complains about (a blank after the comma, no quotes) puts a %22 into the error output: the
+# answer reaches both managers
+t_webui_page_percent_error_output() {
+    r=0
+    for m in plain decoding; do
+        cfg PORT=2298
+        page_percent $m <<'JS'
+page(async () => {
+  await manager(); await known(); fs.writeFileSync(DATA + "/config", "PORT=2299\nLISTEN_ADDRESSES=192.0.2.5, [fe80::1%22]\n");
+  check("the shell complains", require("child_process").spawnSync("sh", [MOD + "/common/vddb-webui.sh", "status"], { encoding: "utf8" }).stderr.includes("%22"));
+  await click("#btnRefresh"); await until('document.querySelector("#sPort").textContent==="2299"', null, 5000);
+  check(BACK + ": the status", [await shown("#sMain"), await shown("#sPort")], ["Stopped", "2299"]);
+});
+JS
+        _rc=$?; [ "$_rc" != 77 ] || return 77; [ "$_rc" = 0 ] || r=1
+    done
+    return $r
 }
 # the addresses the server could not listen on are named, in their row and in the message, on both managers
 t_webui_page_listen_missing() {
@@ -7458,6 +7895,47 @@ t_release_tag_really_wrong() {
         forge_once "$_k" || return 1
     done
 }
+# F15: two, then four fetches of main in a row fail after the publish: a later one of the five attempts brings
+# update.json and the feed onto main.
+t_release_fetch_failed_in_a_row() {
+    forge_setup || return $?
+    _bad=0
+    for _k in 2 4; do
+        FAULTS="public 0 $_k 502 GET $FETCH" forge_run "row-$_k" || return 1
+        expect_eq "$(grep -c "$FETCH 502 " "$F/http")" "$_k" || return 1
+        forge_out "$_k in a row" "$RVC" || _bad=1
+    done
+    return $_bad
+}
+# F16: the forge publishes, the reply is lost, and the next 1 to 8 reads of the release get 503. Whichever read is the
+# first good one, the step's own or the one of cleanup, the run goes on to its end or says how update.json and the feed
+# get in line; it never deletes the release or says to. The eight runs go side by side.
+t_release_publish_reply_lost_late_read() {
+    forge_setup || return $?
+    late() {
+        FAULTS="any 0 1 reset PATCH /releases/
+public 0 $1 503 GET /api/.*/releases/" forge_run "late-$1" || return 1
+        forge_met "$1" ' 503 ' || return 1
+        grep -q '^DELETE ' "$F/http" && { fail "($1) the published release was deleted"; return 1; }
+        if [ "$RR" = 0 ]; then forge_out "$1 x 503" "$RVC"; else forge_way_out "$1 x 503"; fi
+    }
+    for _k in 1 2 3 4 5 6 7 8; do ( late $_k && : > "$W/good$_k" ) > "$W/said$_k" 2>&1 & done
+    wait
+    cat "$W"/said?; expect_eq "$(ls "$W" | grep -c '^good')" 8
+}
+# F16, stays: when the published tag is missing (404) or at another commit the release is wrong: the log says to delete
+# it, and does not offer its update.json for main.
+t_release_tag_wrong_says_delete() {
+    forge_setup || return $?
+    _bad=0
+    for _k in 404 othertag; do
+        FAULTS="public 0 all $_k GET /api/.*/tags/" forge_run "say-$_k" || return 1
+        forge_met "$_k" " $_k " || return 1
+        [ "$RR" != 0 ] && grep -q "delete release $RTAG and tag $RTAG" "$RD/out.log" || { fail "($_k) rc $RR, does not say to delete the release: $(flog)"; _bad=1; }
+        ! grep -q '"versionCode"' "$RD/out.log" || { fail "($_k) offers update.json of the wrong release"; _bad=1; }
+    done
+    return $_bad
+}
 # F16, stays: a POST, PATCH or DELETE that fails, or whose reply is lost, is never sent again; a draft goes only
 # after the forge has said that it is one.
 t_release_writes_sent_once() {
@@ -7593,6 +8071,21 @@ t_release_notes_number_limits() {
         forge_out "notes at $_k" "$_w" || return 1
     done
 }
+# F17: only a line that is nothing but "versionCode N" names the number: with other text on the line the run stops before
+# anything is published, and a sentence that names an older number beside the line is no second number.
+t_release_notes_number_in_a_sentence() {
+    forge_setup || return $?
+    _num=$((RVC + 3)) _i=0 _bad=0
+    for _line in "versionCode $_num (beta)" "Built with versionCode $_num"; do
+        _i=$((_i + 1)); forge_notes "$(printf 'Edited.\r\n%s\r\nsha256 x\r\n' "$_line")"
+        forge_run "s$_i" || return 1
+        forge_nothing "[$_line]" || _bad=1
+    done
+    forge_notes "$(printf 'Repairs what versionCode %s broke.\r\nversionCode %s\r\nsha256 x\r\n' "$((_num - 1))" "$_num")"
+    forge_run both || return 1
+    forge_out "a line and a sentence" "$((_num + 1))" || _bad=1
+    return $_bad
+}
 
 # forge_feed <dir> "<files>" "<delete[]>": a feed as main holds it, its manifest naming these paths
 forge_feed() {
@@ -7694,7 +8187,12 @@ t_change_gives_lock_back t_change_with_dead_lock t_change_beside_start t_port_le
 t_vdlu_way_back_cut_copy t_vdlu_swap_back_cut_copy t_vdlu_way_back_from_cut_save t_vdlu_way_back_full_disk
 t_vdlu_way_back_power_any_step t_vdlu_way_back_as_saved t_vdlu_way_back_label t_vdlu_swap_damaged_full_disk t_vdlu_way_back_and_cancel
 t_webui_page_save_keeps_hand_edit t_webui_page_save_untouched_form t_webui_page_save_after_repaint t_webui_page_save_pair_hand_edit t_webui_page_save_one_refused t_webui_page_bfu_moves_secrets t_webui_page_save_never_read t_webui_page_typed_kept t_webui_page_save_rolled_back t_webui_page_multiline_kept t_webui_page_multiline_setting_lines t_webui_config_all_keys t_webui_page_special_characters t_webui_page_pasted_lines t_webui_page_percent_listen t_webui_page_percent_log t_webui_page_percent_save t_webui_page_percent_updater_source t_webui_page_percent_plain t_webui_page_percent_lists t_webui_page_listen_missing t_webui_status_root_shell t_webui_page_texts_in_every_language
-t_release_fetch_failed_once t_release_fetch_failed_after_push_refused t_release_push_refused_to_the_limit t_release_fetch_never_works t_release_read_failed_once t_release_publish_reply_lost_read_failed t_release_good_release_not_condemned t_release_tag_really_wrong t_release_writes_sent_once t_release_late_answers t_release_dead_forge_ends_in_time t_release_notes_edited t_release_notes_two_numbers t_release_notes_no_number t_release_notes_same_number t_release_notes_number_limits t_release_file_to_folder_stops t_release_folder_to_file_stops t_release_deleted_path_other_kind_stops t_release_alike_names_go_out t_release_delete_list_kept"
+t_release_fetch_failed_once t_release_fetch_failed_after_push_refused t_release_push_refused_to_the_limit t_release_fetch_never_works t_release_read_failed_once t_release_publish_reply_lost_read_failed t_release_good_release_not_condemned t_release_tag_really_wrong t_release_writes_sent_once t_release_late_answers t_release_dead_forge_ends_in_time t_release_notes_edited t_release_notes_two_numbers t_release_notes_no_number t_release_notes_same_number t_release_notes_number_limits t_release_file_to_folder_stops t_release_folder_to_file_stops t_release_deleted_path_other_kind_stops t_release_alike_names_go_out t_release_delete_list_kept
+t_change_unreadable_list t_change_comment_not_ascii t_change_no_copy_outside_store t_full_disk_store_of_pages t_change_ended_while_waiting t_change_waits_long t_no_lock_before_input
+t_port_leading_zero_octal_address t_port_leading_zero_running_server
+t_vdlu_way_back_one_does_not_fit t_vdlu_way_back_full_disk_and_power t_vdlu_swap_back_as_saved t_vdlu_way_back_version_not_read t_vdlu_way_back_settled_cut_off t_vdlu_target_restored_cut t_vdlu_copy_from_live_cut
+t_webui_page_save_waits_hand_edit t_webui_page_save_typing_and_broken_file t_webui_page_save_untouched_bad_number t_webui_page_save_lockout_hand_edit t_webui_page_save_no_last_line_end t_webui_page_save_bytes_kept t_webui_page_session_status t_webui_page_silent_failure t_webui_page_percent_error_output
+t_release_fetch_failed_in_a_row t_release_publish_reply_lost_late_read t_release_tag_wrong_says_delete t_release_notes_number_in_a_sentence"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
