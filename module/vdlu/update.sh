@@ -365,15 +365,16 @@ flat_get() { grep -m1 "^$1$TAB" "$WORK/manifest.flat" 2>/dev/null | cut -f2; }
 # fork: runs a download and ends as it does. Within about a second it stops one when the file <stop> is there (Cancel) and
 # when this updater is gone (killed). Start it with & and `wait` for it: only then a TERM is heard while it runs. The wait
 # is a `read`, which ends at once when the download is over; a `sleep` would be left behind, or cost each file its second.
+# An empty line says that it is over: a read that runs out of time can lose a part of a longer one, here the exit code.
 load() { # stop command...
-	local stop="$1" p rc=; shift
-	{ { "$@" >&3 3>&- & echo $!; wait $! 2>/dev/null; echo $?; } | {
+	local stop="$1" p rc= T; shift
+	{ { "$@" >&3 3>&- & echo $!; wait $! 2>/dev/null; rc=$?; echo; echo $rc; } | {
 		read -r p
-		until read -r -t 1 rc; do
-			kill -0 "$p" 2>/dev/null || { read -r rc; break; }
+		until read -r -t 1 T; do
+			kill -0 "$p" 2>/dev/null || { read -r T; break; }
 			[ ! -f "$stop" ] && kill -0 $$ 2>/dev/null || kill "$p" 2>/dev/null
 		done
-		exit "${rc:-1}"
+		read -r rc; exit "${rc:-1}"
 	}; } 3>&1
 }
 fetch_url() { # url dest [stop] -> sets FETCH_RC (transport exit code) and returns it
