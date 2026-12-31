@@ -904,9 +904,13 @@ stage_file() { # path sha mode
 
 # Put back what an update replaced: the live file is the new one until the old one, whole, takes its place by rename.
 # The saved copy stays: a way back that is cut off is made again, and without it the file would pass for a new one.
-put_back() { # path: 1 = the old file could not be put back (disk full), the live one is untouched
+# No saved copy: new in this version, or, in an update an earlier engine has begun, one that was there with this very content.
+was_there() { # path sha: the record says so, or there is none that could tell
+	[ ! -f "$CURRENT" ] || grep -qF "\"path\":\"$1\",\"sha256\":\"$2\"" "$CURRENT"
+}
+put_back() { # path sha ("" = it is new for certain): 1 = the old file could not be put back (disk full), the live one is untouched
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1" tmp
-	[ -e "$rb" ] || { rm -f "$live"; return 0; }    # new in this version
+	[ -e "$rb" ] || { [ -n "$2" ] && was_there "$1" "$2" || rm -f "$live"; return 0; }
 	tmp="$live.vdlu-tmp"
 	copy_whole "$rb" "$tmp" && relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
 	rm -f "$tmp"; echo "VDLU: cannot put the old file back (disk full?): $1" >&2
@@ -924,7 +928,7 @@ rollback_tx() { # [path]: one that is in place though its row could not be writt
 			[ "$st" = applied ] || [ "$path" = "${1:-}" ] || continue
 			[ $pass != new ] || [ ! -e "$ROLLBACK/$TGTVER/$path" ] || continue
 			# a file that stays the new, whole one is still applied
-			put_back "$path" || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
+			if [ "$path" = "${1:-}" ]; then put_back "$path" ""; else put_back "$path" "$sha"; fi || [ "$(sha256f "$MODULE_DIR/$path")" != "$sha" ] || continue
 			set_st "$path" pending
 		done <"$PLAN"
 	done
@@ -1062,7 +1066,7 @@ swap_staged() {
 			# the next boot stages and swaps it again: fetched when the cached blob still verifies (no
 			# download, so no network needed), else pending (downloaded again). When the old file does not fit back
 			# and the new one reads whole now, it stays, applied
-			if ! put_back "$path" && [ "$(sha256f "$live")" = "$sha" ]; then set_st "$path" applied
+			if ! put_back "$path" "$sha" && [ "$(sha256f "$live")" = "$sha" ]; then set_st "$path" applied
 			elif [ -f "$BLOBS/$sha" ] && [ "$(sha256f "$BLOBS/$sha")" = "$sha" ]; then set_st "$path" fetched; else set_st "$path" pending; fi
 			echo "VDLU: post-swap verify failed: $path (finished at the next boot)" >&2; return 1
 		fi
