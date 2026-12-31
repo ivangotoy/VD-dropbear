@@ -867,6 +867,7 @@ put_back() { # path: 1 = the old file could not be put back (disk full), the liv
 
 rollback_tx() {
 	local class st mode enc sha size path
+	rm -f "$SETTLED"    # or the next run takes a file that was put back for one the user changed, and keeps it
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ "$st" = applied ] || continue
 		# a file that stays the new, whole one is still applied
