@@ -11579,6 +11579,724 @@ failed
 on"
 }
 
+# --- the updater: damaged downloads, saved copies, a flash in between, the wait after a boot -----
+# fl_trees [rule] [abis]: the module in versions 1 to 4 ($W/v1 ...) and a feed of each ($W/f1 ...). a.txt, common/b.sh,
+# module.prop, webroot/y.js and webroot/z.js (the last live file) differ in each, gone.txt never does, common/new.sh is new
+# in 3. With "rule" a.rule and z.rule, swapped in at boot; with "abis" a program for two ABIs (the phone here is x86_64).
+fl_trees() {
+    for _v in 1 2 3 4; do
+        _d=$W/v$_v; vdlu_tree "$_d" $_v; printf '#!/bin/sh\necho b %s\n' $_v > "$_d/common/b.sh"
+        mkdir "$_d/webroot"; echo "y $_v" > "$_d/webroot/y.js"; echo "z $_v" > "$_d/webroot/z.js"
+        [ $_v -lt 3 ] || echo "new in 3" > "$_d/common/new.sh"
+        case " $* " in *" rule "*) echo "a $_v" > "$_d/a.rule"; echo "z $_v" > "$_d/z.rule" ;; esac
+        case " $* " in *" abis "*) for _a in arm64-v8a x86_64; do mkdir -p "$_d/bin/$_a"; echo "$_a $_v" > "$_d/bin/$_a/tool"; done ;; esac
+        vfeed "$_d" "$W/f$_v" $_v
+    done
+}
+fl_feed() { rm -rf "$W/feed"; cp -R "$W/f$1" "$W/feed"; }
+# fl_put <version> <module folder>: the files of that version, of the ABIs only the one of this phone
+fl_put() { (cd "$W/v$1" && tar -cf - .) | (cd "$2" && tar -xf -); rm -rf "$2/bin/arm64-v8a"; }
+# fl_phone: a phone with version 1 where the managers have it, its record in place; the feed is at 3
+fl_phone() {
+    fl_off; rm -rf "$ROOT/data/adb/modules" "$ROOT/data/adb/modules_update" "$DATA/vdlu" "$W/installed" "$W/vd"
+    vdlu_setup; mkdir -p "$ROOT/data/adb/modules"
+    mv "$MD" "$ROOT/data/adb/modules/vddropbear"; mv "$VD" "$DATA/vdlu"; MD=$ROOT/data/adb/modules/vddropbear VD=$DATA/vdlu
+    fl_put 1 "$MD"; cp "$W/f1/manifest.json" "$VD/current.json"; fl_feed 3
+}
+# fl_flash <version> [nobase]: what Magisk, KernelSU and APatch do with a zip while the phone runs: it goes to
+# modules_update, its customize.sh runs (the module's own, with the lines the build adds), module.prop is copied into the
+# running old tree. https://github.com/topjohnwu/Magisk/blob/master/scripts/util_functions.sh (install_module),
+# https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/installer.sh,
+# https://github.com/bmax121/APatch/blob/main/apd/assets/installer.sh
+# fl_reboot: the flashed tree takes the place of the old one, and a lock is from the boot before
+# (one with no pid counts as taken for two minutes, which are over)
+fl_flash() {
+    NEW=$ROOT/data/adb/modules_update/vddropbear; rm -rf "$NEW"; mkdir -p "$NEW"
+    cp -R "$MOD/common" "$MOD/.vd" "$MOD/customize.sh" "$NEW/"; cp -R "$MD/vdlu" "$NEW/vdlu"; rm -f "$NEW/vdlu/flashed" "$NEW/vdlu/baseline.json"
+    grep -q '^# fork: VDLU feed and key on every flash' "$NEW/customize.sh" || cat "$REPO/.forgejo/vdlu/customize-fork.sh" >> "$NEW/customize.sh"
+    grep -E '^(profile|source|channel|key_id|pubkey_dir|net_policy)=' "$VD/config" > "$NEW/vdlu/config.default"
+    [ "${2:-}" = nobase ] || cp "$W/f$1/manifest.json" "$NEW/vdlu/baseline.json"
+    fl_put "$1" "$NEW"; find "$NEW" -name '*.sha256' -exec rm -f {} +
+    (MODPATH=$NEW; ui_print() { echo "$1"; }; grep_prop() { sed -n "s/^$1=//p" "$2"; }
+     set_perm() { :; }; set_perm_recursive() { :; }; . "$NEW/customize.sh") > "$W/flash.out" 2>&1 || { fail "the flash: $(tail -n 2 "$W/flash.out")"; return 1; }
+    rm -f "$NEW/customize.sh"; : > "$MD/update"; cp -af "$NEW/module.prop" "$MD/module.prop"
+}
+fl_reboot() { rm -rf "$MD"; mv "$ROOT/data/adb/modules_update/vddropbear" "$MD"; fl_newboot; }
+fl_newboot() {
+    [ -d "$VD/lock.d" ] || return 0
+    echo 00000000-0000-0000-0000-000000000000 > "$VD/lock.d/boot"; [ -s "$VD/lock.d/pid" ] || touch -t 202001010000 "$VD/lock.d"
+}
+# fl_at <file> <what>: from now on, when the updater moves that file (of the module, or an absolute path) into place:
+# refuse = it cannot; cut = the power goes right after it, once; cancel = the user cancels right after it, once;
+# damage = gone.txt is damaged right after it, once. $W/at tells that it came to that. fl_off: no more of it.
+fl_at() {
+    case "$1" in /*) _p=$1 ;; *) _p=$MD/$1 ;; esac
+    _mv=$(PATH=${PATH#*:}; command -v mv); fl_off
+    case "$2" in
+        refuse) _do=": > \"$W/at\"; echo 'mv: No space left on device' >&2; exit 1" ;;
+        cut) _do="[ -e \"$W/at\" ] || { \"$_mv\" \"\$@\"; : > \"$W/at\"; kill -9 \$PPID \$(cat \"$VD/lock.d/pid\"); exit 1; }" ;;
+        cancel) _do="[ -e \"$W/at\" ] || { : > \"$W/at\"; : > \"$VD/cancel\"; }" ;;
+        damage) _do="[ -e \"$W/at\" ] || { : > \"$W/at\"; echo x >> \"$MD/gone.txt\"; }" ;;
+    esac
+    printf '#!/bin/sh\nfor d; do :; done\n[ "$d" != "%s" ] || { %s; }\nexec "%s" "$@"\n' "$_p" "$_do" "$_mv" > "$W/mv.new"
+    chmod 755 "$W/mv.new"; "$_mv" "$W/mv.new" "$STUB/mv"
+}
+fl_off() { rm -f "$STUB/mv" "$W/at"; }
+# fl_met <when>: it came to that, and the stand-in is gone
+fl_met() { [ -e "$W/at" ] || { fail "$1: not reached: $(tail -n 2 "$W/run.out")"; return 1; }; fl_off; }
+# fl_is <version> <when>: every module file is the one of that version, and nothing that is new in a later one is there.
+# If not, it tells for each file the versions whose content it has.
+fl_is() {
+    _o="" _w=0
+    for _f in $(cd "$W/v4" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); do
+        _h=; for _v in 1 2 3 4; do ! cmp -s "$MD/$_f" "$W/v$_v/$_f" 2>/dev/null || _h=$_h$_v; done
+        [ -n "$_h" ] || { [ -e "$MD/$_f" ] && _h=damaged || _h=missing; }
+        _o="$_o $_f:$_h"; _want=$1; [ -e "$W/v$1/$_f" ] || _want=missing
+        case "$_f" in bin/arm64-v8a/*) _want=missing ;; esac
+        case "$_h" in *"$_want"*) ;; *) _w=1 ;; esac
+    done
+    [ $_w = 0 ] || fail "$2: not the files of version $1:$_o"
+}
+fl_blob() { sha256sum "$W/v$1/$2" | cut -d' ' -f1; }
+# fl_ends <version> <when>: that update is through
+fl_ends() { expect_eq "$(wb_state)" DONE || { fail "$2: $(tail -n 2 "$W/run.out")"; return 1; }; [ ! -e "$VD/target.json" ] || { fail "$2: still begun"; return 1; }; fl_is "$1" "$2"; }
+
+# U2: a file that was downloaded and is then damaged on the phone (emptied or cut by a power cut, gone) is loaded again by
+# the next run, that file only, and the update goes through; a file that waits for the reboot too
+t_vdlu_damaged_download_fetched_again() {
+    fl_trees rule; _r=0
+    for _k in "emptied run a.txt" "cut boot common/b.sh" "gone run module.prop" "emptied boot z.rule"; do
+        set -- $_k; fl_phone; wt_net wifi; echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"; wb_run run; rm "$W/busy"
+        _b=$VD/blobs/$(fl_blob 3 "$3"); expect_eq "$(wb_state)" DEFERRED && [ -s "$_b" ] || { fail "$_k: not downloaded: $(cat "$W/run.out")"; return 1; }
+        case $1 in emptied) : > "$_b" ;; cut) head -c 3 "$_b" > "$W/half"; cat "$W/half" > "$_b" ;; gone) rm "$_b" ;; esac
+        : > "$W/req"; wb_run "$2"
+        case "$2:$(wb_state)" in run:PENDING_REBOOT|boot:DONE) ;; *) fail "$_k: $(wb_state), $(tail -n 1 "$W/run.out")"; _r=1; continue ;; esac
+        expect_eq "$(grep blobs/ "$W/req" | sed 's|.*blobs/||')" "$(fl_blob 3 "$3")" || { fail "$_k: what was loaded"; _r=1; }
+        [ $2 = boot ] || wb_run boot; fl_ends 3 "$_k" || _r=1
+    done
+    return $_r
+}
+# U2: a damaged download is not loaded again over a network the policy does not allow, whatever its row says ("fetched",
+# or "pending" after a way back): the update waits, and goes through on an allowed one. A whole one still needs no network.
+t_vdlu_damaged_download_waits_for_network() {
+    fl_trees; _r=0
+    for _k in "fetched damaged" "pending damaged" "pending whole"; do
+        set -- $_k; fl_phone; wt_net wifi; sed -i 's/^net_policy=.*/net_policy=wifi/' "$VD/config"
+        echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"; wb_run run; rm "$W/busy"
+        _b=$VD/blobs/$(fl_blob 3 a.txt); expect_eq "$(wb_state)" DEFERRED && [ -s "$_b" ] || { fail "$_k: not downloaded"; return 1; }
+        awk -F'\t' -v s="$1" 'BEGIN { OFS = FS } $7 == "a.txt" { $2 = s } { print }' "$VD/plan.tsv" > "$W/plan" && cat "$W/plan" > "$VD/plan.tsv"
+        [ $2 = whole ] || : > "$_b"
+        echo mobile > "$W/net"; : > "$W/req"; wb_run run
+        expect_eq "$(grep -c blobs/ "$W/req")" 0 || { fail "$_k: loaded over mobile data"; _r=1; }
+        if [ $2 = whole ]; then fl_ends 3 "$_k" || _r=1; continue; fi
+        expect_eq "$(wb_state)" DEFERRED && expect_has "$(cat "$VD/journal.json")" "waiting for wifi network" && fl_is 1 "$_k, mobile data" \
+            || { fail "$_k: $(tail -n 1 "$W/run.out")"; _r=1; continue; }
+        echo wifi > "$W/net"; wb_run run; fl_ends 3 "$_k, Wi-Fi" || _r=1
+    done
+    return $_r
+}
+# U5: a file that is the same in both versions fails the check at the end, is whole again at the next run, and that run
+# fails at a later file: the way back leaves it where it is. Its row says skipped: this update did not write it.
+t_vdlu_unchanged_file_survives_way_back() {
+    fl_trees; fl_phone
+    fl_at module.prop damage; wb_run run; fl_met "the first run" || return 1
+    expect_has "$(cat "$VD/journal.json")" "commit verify failed: gone.txt" || return 1
+    cp "$W/v1/gone.txt" "$MD/gone.txt"; fl_at webroot/z.js refuse; wb_run run; fl_met "the second run" || return 1
+    expect_eq "$(wb_state)" ERROR || return 1; _r=0
+    fl_is 1 "after the way back" || _r=1
+    veng status 2>/dev/null | tr '{' '\n' > "$W/items"
+    expect_eq "$(sed -n 's|^"path":"gone.txt".*"st":"\([a-z]*\)".*|\1|p' "$W/items")" skipped || { fail "the row of gone.txt"; _r=1; }
+    wb_run run; fl_ends 3 "the third run" || _r=1
+    return $_r
+}
+# U5: the updaters before this one wrote "applied" for such a file, with no saved copy. The way back of an update they have
+# begun leaves it too, with the record of the installed version and without one; what has a copy is the old one again.
+t_vdlu_way_back_keeps_unknown() {
+    fl_trees; _r=0
+    for _k in record "no record"; do
+        fl_phone; fl_at module.prop cut; wb_run run; fl_met "$_k" || return 1; fl_newboot
+        awk -F'\t' 'BEGIN { OFS = FS } $7 == "gone.txt" { $2 = "applied" } { print }' "$VD/plan.tsv" > "$W/plan" && cat "$W/plan" > "$VD/plan.tsv"
+        [ "$_k" = record ] || rm "$VD/current.json"
+        fl_at webroot/z.js refuse; wb_run run; fl_met "$_k, second run" || return 1
+        cmp -s "$MD/gone.txt" "$W/v1/gone.txt" || { fail "$_k: gone.txt, the same in both versions, was removed"; _r=1; }
+        for _f in a.txt common/b.sh module.prop webroot/y.js webroot/z.js; do cmp -s "$MD/$_f" "$W/v1/$_f" || { fail "$_k: $_f is not the old one"; _r=1; }; done
+    done
+    return $_r
+}
+# U4: the copies an earlier update to the same version saved are not used by a new one. Update 1 to 3 (it fails and goes
+# back, or goes through), then version 2 (by a flash, or its folder is put back by hand), then the update to 3 fails: the
+# files are those of 2. Also when the power goes in the moment the new plan is saved. After that the update goes through.
+t_vdlu_copies_of_earlier_update_dropped() {
+    fl_trees; _r=0
+    for _k in "fails flash whole" "through flash whole" "fails hand whole" "through hand whole" "through hand cut"; do
+        set -- $_k; fl_phone
+        [ $1 = through ] || fl_at webroot/z.js refuse
+        wb_run run; [ $1 = through ] || fl_met "$_k" || return 1
+        [ $1 = through ] && _is=3 || _is=1; fl_is $_is "$_k, the first update" || return 1
+        [ -e "$VD/rollback/3/a.txt" ] || { fail "$_k: no saved copy to begin with"; return 1; }
+        if [ $2 = flash ]; then fl_flash 2 && fl_reboot || return 1
+        else rm -rf "$MD/common" "$VD/target.json" "$VD/target.bak" "$VD"/plan.* "$VD/journal.json"; fl_put 2 "$MD"; cp "$W/f2/manifest.json" "$VD/current.json"; fi
+        if [ $3 = cut ]; then fl_at "$VD/target.json" cut; wb_run run; fl_met "$_k, the plan" || return 1; fl_newboot; fi
+        fl_at webroot/z.js refuse; wb_run boot; fl_met "$_k, the second update" || return 1
+        fl_is 2 "$_k, the second update went back" || _r=1
+        wb_run run; fl_ends 3 "$_k, with room again" || _r=1
+    done
+    return $_r
+}
+# U4: an update that is taken up again keeps its copies, also when its plan was lost and is made again. And with no flash
+# in between it is never dropped: cut off after module.prop, taken up (the journal then says "from 3"), the way back cut
+# off after module.prop is the old one again, and once more no room: version 1, whole. With room: version 3, offline too.
+t_vdlu_resumed_update_keeps_copies() {
+    fl_trees
+    fl_phone; fl_at module.prop cut; wb_run run; fl_met "cut off" || return 1; fl_newboot; rm "$VD/plan.tsv"
+    fl_at webroot/z.js refuse; wb_run run; fl_met "plan lost" || return 1
+    cmp -s "$VD/rollback/3/a.txt" "$W/v1/a.txt" || { fail "plan lost: the saved copy of a.txt is gone"; return 1; }
+    wb_run run; wb_run run; fl_ends 3 "plan lost, with room" || return 1
+    fl_phone; fl_at module.prop cut; wb_run run; fl_met "cut off" || return 1; fl_newboot
+    fl_at webroot/z.js refuse; sed "s|^for d.*|&\n[ ! -e \"$W/at\" ] \|\| [ \"\$d\" != \"$MD/module.prop\" ] \|\| { \"$_mv\" \"\$@\"; : > \"$W/back\"; kill -9 \$PPID \$(cat \"$VD/lock.d/pid\"); exit 1; }|" "$STUB/mv" > "$W/mv.new"
+    cat "$W/mv.new" > "$STUB/mv"; wb_run boot; fl_met "way back" || return 1; fl_newboot
+    [ -e "$W/back" ] && cmp -s "$MD/module.prop" "$W/v1/module.prop" || { fail "the way back was not cut off after module.prop"; return 1; }
+    fl_at webroot/z.js refuse; wb_run boot; fl_met "third run" || return 1
+    fl_is 1 "no room three times" || return 1
+    mv "$W/feed" "$W/feed.off"; wb_run boot; fl_ends 3 "with room, no feed"
+}
+
+# U3: version 2 is flashed, and before the reboot the page updates the old tree to 3. After the reboot the record says 3
+# while 2 is installed: `check` offers 3, run and boot install it with the file that is new in it, and version 4 after it
+# is whole too. Whatever is started first in the flashed tree.
+t_vdlu_flash_update_before_reboot() {
+    fl_trees; _r=0
+    for _k in check run boot; do
+        fl_phone; fl_flash 2 || return 1
+        wb_run run; fl_ends 3 "$_k: the old tree" || return 1
+        fl_reboot; fl_is 2 "$_k: the reboot" || return 1
+        if [ $_k = check ]; then expect_has "$(veng check 2>/dev/null)" '{"update":true,"from":2,"to":3,' || _r=1; wb_run run
+        else wb_run $_k; fi
+        fl_ends 3 "$_k first after the reboot" || _r=1
+        fl_feed 4; wb_run run; fl_ends 4 "$_k: the version after it" || _r=1
+    done
+    return $_r
+}
+# U4: version 2 is flashed, the update of the old tree to 3 is cut off halfway (the reboot itself does it), and the reboot
+# brings 2: the half update is not taken up over the flashed files. The boot run installs 3 whole; with auto_on_reboot=0
+# it leaves 2 whole, and the update by hand installs 3.
+t_vdlu_flash_over_half_update() {
+    fl_trees; _r=0
+    for _k in "a.txt 1" "common/b.sh 0" "common/new.sh 1" "module.prop 0" "webroot/y.js 1" "webroot/y.js 0"; do
+        set -- $_k; fl_phone; fl_flash 2 || return 1; echo "auto_on_reboot=$2" >> "$VD/config"
+        fl_at "$1" cut; wb_run run; fl_met "$_k" || return 1
+        fl_reboot; fl_is 2 "$_k: the reboot" || return 1; wb_run boot
+        if [ "$2" = 0 ]; then
+            fl_is 2 "cut off after $1, auto_on_reboot=0, boot" || _r=1
+            [ ! -e "$VD/target.json" ] || { fail "$_k: an update is still begun"; _r=1; }
+            wb_run run
+        fi
+        fl_ends 3 "cut off after $1, auto_on_reboot=$2" || _r=1
+    done
+    return $_r
+}
+# U3/U4: version 2 is flashed and the update of the old tree to 3 waits for the reboot, which brings 2. Nothing waits any
+# more then: the boot run makes 3 of it, the files for the reboot too; with auto_on_reboot=0 `check` offers 3, the page
+# is not told to reboot, and the update by hand and the boot after it bring 3.
+t_vdlu_flash_waiting_for_reboot() {
+    fl_trees rule; _r=0
+    for _k in 1 0; do
+        fl_phone; fl_flash 2 || return 1; echo "auto_on_reboot=$_k" >> "$VD/config"
+        wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "the old tree: $(cat "$W/run.out")"; return 1; }
+        fl_reboot; wb_run boot
+        if [ $_k = 0 ]; then
+            fl_is 2 "auto_on_reboot=0, the first boot" || _r=1
+            expect_not "$(veng status 2>/dev/null)" PENDING_REBOOT || _r=1
+            expect_has "$(veng check 2>/dev/null)" '{"update":true,"from":2,"to":3,' || _r=1
+            wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || _r=1; wb_run boot
+        fi
+        fl_ends 3 "auto_on_reboot=$_k" || _r=1
+    done
+    return $_r
+}
+# fl_clean <when>: nothing of an update made before the flash is left, the record is the one the flashed zip brought
+fl_clean() {
+    _w=0
+    for _f in target.json target.bak plan.tsv plan.del journal.json repair; do [ ! -e "$VD/$_f" ] || { fail "$1: $_f is still there"; _w=1; }; done
+    for _f in staged rollback; do [ -z "$(find "$VD/$_f" -type f 2>/dev/null)" ] || { fail "$1: files are still in $_f/"; _w=1; }; done
+    if [ -e "$MD/vdlu/baseline.json" ]; then cmp -s "$MD/vdlu/baseline.json" "$VD/current.json" || { fail "$1: current.json is not baseline.json"; _w=1; }
+    else [ ! -e "$VD/current.json" ] || { fail "$1: there is a record without a baseline.json"; _w=1; }; fi
+    return $_w
+}
+# fl_dirty: version 2 flashed, the old tree half at 3 (a file staged, live files written and saved), then the reboot
+fl_dirty() { fl_phone; fl_flash 2 "${1:-}" || return 1; fl_at webroot/y.js cut; wb_run run; fl_met "half update" || return 1; [ -s "$VD/staged/a.rule.vdlu-new" ] && [ -s "$VD/rollback/3/a.txt" ] || { fail "fixture"; return 1; }; fl_reboot; }
+# U3/U4: the installer leaves the empty file vdlu/flashed in the flashed tree, not in the running one. The first of check,
+# run, resume and boot clears up and removes it; status and cancel take no lock and touch nothing, nor does a start that
+# finds the lock taken. The downloads and the config stay, and `check` answers as on a phone that never had another tree.
+t_vdlu_flash_mark_every_verb() {
+    fl_trees rule; _r=0
+    fl_phone; rm -rf "$MD"; mkdir -p "$MD"; cp -R "$REPO/module/vdlu" "$MD/vdlu"; cp "$W/keys/test-2026.pub" "$MD/vdlu/keyring/"; printf '#!/bin/sh\nexit 0\n' > "$MD/vdlu/ed25519-mini"; chmod 755 "$MD/vdlu/ed25519-mini"
+    fl_put 2 "$MD"; cp "$W/f2/manifest.json" "$VD/current.json"; _plain=$(veng check 2>/dev/null)
+    fl_dirty || return 1; cp -Rp "$MD" "$W/snap-m"; cp -Rp "$VD" "$W/snap-d"
+    [ -f "$MD/vdlu/flashed" ] && [ ! -s "$MD/vdlu/flashed" ] || { fail "the flashed tree has no empty file vdlu/flashed"; return 1; }
+    for _k in check run resume boot status cancel busy; do
+        rm -rf "$MD" "$VD"; cp -Rp "$W/snap-m" "$MD"; cp -Rp "$W/snap-d" "$VD"; echo auto_on_reboot=0 >> "$VD/config"; cp "$VD/config" "$W/config"; ls "$VD/blobs" > "$W/blobs"
+        if [ $_k = busy ]; then
+            rm -rf "$VD/lock.d"; mkdir "$VD/lock.d"; echo $$ > "$VD/lock.d/pid"; cat /proc/sys/kernel/random/boot_id > "$VD/lock.d/boot"
+            expect_eq "$(veng check 2>/dev/null)" '{"ok":false,"error":"busy"}' || _r=1
+        else veng $_k > "$W/out" 2>"$W/run.out"; fi
+        cmp -s "$VD/config" "$W/config" || { fail "$_k: the config was changed"; _r=1; }
+        case $_k in
+            status|cancel|busy) [ -e "$MD/vdlu/flashed" ] && [ -e "$VD/target.json" ] && [ -e "$VD/rollback/3/a.txt" ] || { fail "$_k: something was cleared"; _r=1; }; continue ;;
+        esac
+        [ ! -e "$MD/vdlu/flashed" ] || { fail "$_k: vdlu/flashed is still there"; _r=1; }
+        case $_k in
+            run) wb_run boot; fl_ends 3 "run, and the boot after it" || _r=1 ;;
+            *) fl_is 2 "$_k" || _r=1; rm -f "$VD/cancel"; [ $_k != resume ] || expect_not "$(cat "$VD/journal.json" 2>/dev/null)" '"target":3' && rm -f "$VD/journal.json" || _r=1
+               fl_clean "$_k" || _r=1; expect_eq "$(ls "$VD/blobs")" "$(cat "$W/blobs")" || { fail "$_k: the downloads"; _r=1; } ;;
+        esac
+        [ $_k != check ] || expect_eq "$(sed 's/"fetch":[0-9]*/"fetch":N/' "$W/out")" "$(printf '%s' "$_plain" | sed 's/"fetch":[0-9]*/"fetch":N/')" || _r=1
+    done
+    return $_r
+}
+# U3/U4: the power goes after any single step of that clearing up (each cp, mv, rm, ln, mkdir, chmod and sync): vdlu/flashed goes last,
+# so it is still there or everything is done, and the next boot brings version 3 whole. The same when the copy of the
+# record is cut in the middle, by the power or in silence by a full disk.
+t_vdlu_flash_clean_up_power_any_step() {
+    fl_trees rule; fl_dirty || return 1
+    [ -e "$MD/vdlu/flashed" ] || { fail "the installer left no vdlu/flashed"; return 1; }
+    cp -Rp "$MD" "$W/snap-m"; cp -Rp "$VD" "$W/snap-d"; _cp=$(PATH=${PATH#*:}; command -v cp)
+    cat > "$W/tick" <<EOF
+if [ -e "$MD/vdlu/flashed" ] || [ ! -e "$W/last" ]; then
+    [ -e "$MD/vdlu/flashed" ] || : > "$W/last"
+    n=\$((\$(cat "$W/left") - 1)); echo \$n > "$W/left"
+    [ \$n -gt 0 ] || { : > "$W/left"; kill -9 \$PPID \$(cat "$VD/lock.d/pid" 2>/dev/null); }
+fi
+EOF
+    for _t in cp mv rm ln mkdir chmod sync; do
+        printf '#!/bin/sh\n' > "$W/t-$_t"
+        [ $_t != cp ] || cat >> "$W/t-cp" <<EOF
+s= d=; for a; do s=\$d; d=\$a; done
+case "\$d" in "$VD/current.json"*) if [ -s "$W/half" ]; then
+    h=\$(cat "$W/half"); : > "$W/half"; head -c 100 "\$s" > "\$d"; [ \$h != power ] || kill -9 \$PPID \$(cat "$VD/lock.d/pid"); exit 0
+fi ;; esac
+EOF
+        printf '"%s" "$@"; rc=$?\n[ ! -s "%s/left" ] || . "%s/tick"\nexit $rc\n' "$(PATH=${PATH#*:}; command -v $_t)" "$W" "$W" >> "$W/t-$_t"
+    done
+    chmod 755 "$W"/t-*; for _t in mv rm ln mkdir sync chmod cp; do "$_cp" -p "$W/t-$_t" "$STUB/$_t"; done
+    : > "$W/left"; step=0 _half="power silent" _r=0
+    while :; do
+        rm -rf "$MD" "$VD" "$W/last"; cp -Rp "$W/snap-m" "$MD"; cp -Rp "$W/snap-d" "$VD"; : > "$W/half"
+        if [ -n "$_half" ]; then _k="the record is cut (${_half%% *})"; echo ${_half%% *} > "$W/half"; case "$_half" in *" "*) _half=${_half#* } ;; *) _half= ;; esac
+        else step=$((step + 1)); [ $step -lt 120 ] || { fail "no end"; return 1; }; _k="the power went after step $step"; echo $step > "$W/left"; fi
+        wb_run boot; _more=1; [ ! -s "$W/left" ] || _more=0; : > "$W/left"
+        [ ! -s "$W/half" ] || { fail "the record was not copied"; return 1; }
+        case "$_k" in *silent*) ;; *) [ $_more = 0 ] || [ -e "$MD/vdlu/flashed" ] || fl_clean "$_k, vdlu/flashed is gone" || return 1 ;; esac
+        [ $_more = 1 ] || break
+        fl_newboot; wb_run boot; [ ! -e "$MD/vdlu/flashed" ] || { fail "$_k: vdlu/flashed is still there"; return 1; }
+        fl_is 3 "$_k" && [ ! -e "$VD/target.json" ] || { fail "$_k: $(tail -n 2 "$W/run.out")"; return 1; }
+    done
+    [ -e "$W/last" ] || { fail "vdlu/flashed was never removed"; return 1; }
+    fl_ends 3 "never cut" || return 1
+    [ "$step" -gt 6 ] || fail "only $step steps seen"
+}
+# U3: the flashed zip has no baseline.json: there is no record then, and every file the tree lacks is loaded, those of
+# other ABIs stay away. Also when the update is stopped and its plan is lost: the plan made again knows it as well.
+t_vdlu_flash_without_baseline() {
+    fl_trees abis; _r=0
+    for _k in "whole boot" "whole run" "lost run"; do
+        set -- $_k; fl_phone; fl_flash 2 nobase || return 1; wb_run run; fl_ends 3 "$_k: the old tree" || return 1
+        fl_reboot; rm "$MD/webroot/y.js"    # one more file that is not there
+        out=$(veng check 2>/dev/null); expect_has "$out" '{"update":true,"from":2,"to":3,' || _r=1
+        [ ! -e "$VD/current.json" ] || { fail "$_k: a record without a baseline"; _r=1; }
+        if [ $1 = lost ]; then
+            : > "$VD/cancel"; wb_run run; [ -s "$VD/target.json" ] && expect_has "$(cat "$VD/journal.json")" '"cancelled":true' || { fail "$_k: not stopped"; return 1; }
+            rm "$VD/plan.tsv"
+        fi
+        wb_run $2; fl_ends 3 "$_k" || _r=1
+    done
+    return $_r
+}
+# U3/U4: phones with an updater of engine 10 to 13. Those of 10 and 11 write no target.bak and no plan.count, 10 no more than
+# the pid into the lock. An update they have begun is finished as before when no zip was flashed; between a flash and the
+# reboot it is dropped with everything else, through the first start of the flashed tree.
+t_vdlu_flash_over_old_engines() {
+    fl_trees rule; _r=0
+    for _k in "10 begun" "13 begun" "10 flash" "11 flash" "13 flash"; do
+        set -- $_k; fl_phone; [ $2 = begun ] || fl_flash 2 || return 1
+        fl_at webroot/y.js cut; wb_run run; fl_met "$_k" || return 1
+        [ $1 = 13 ] || rm -f "$VD/target.bak" "$VD/plan.count" "$VD/plan.settled" "$VD/lock.d/start"
+        [ $1 = 10 ] && rm -f "$VD/lock.d/boot"
+        if [ $2 = flash ]; then fl_reboot; [ $1 = 10 ] && rm -f "$VD/lock.d/boot"; wb_run boot
+        else wb_run boot; fi
+        fl_ends 3 "engine $_k" || _r=1
+    done
+    return $_r
+}
+# U6: a row of the plan cannot be written while the files are put in place (full disk): the file it is about is put back
+# and the update goes back, whole. Only that row, every row from there on, and the row of a file that waits for the
+# reboot. With room again the update goes through.
+t_vdlu_row_not_written_goes_back() {
+    fl_trees rule; _r=0; _awk=$(PATH=${PATH#*:}; command -v awk)
+    cat > "$STUB/awk" <<EOF
+#!/bin/sh
+case "\$(readlink /proc/\$\$/fd/1)" in "$DATA/vdlu/plan.tsv"?*) ;; *) exec "$_awk" "\$@" ;; esac
+"$_awk" "\$@" > "$W/rows"; rc=\$?
+if [ -s "$W/norow" ] && { [ -e "$W/all" ] || grep -q "\$(cat "$W/norow")" "$W/rows"; }; then
+    : > "$W/at"; [ ! -e "$W/then" ] || : > "$W/all"; head -c 40 "$W/rows"; echo "awk: No space left on device" >&2; exit 2
+fi
+cat "$W/rows"; exit \$rc
+EOF
+    chmod 755 "$STUB/awk"; _tab=$(printf '\t')
+    for _k in "common/b.sh applied" "common/new.sh applied" "common/b.sh applied then" "z.rule staged"; do
+        set -- $_k; : > "$W/norow"; rm -f "$W/all" "$W/then"; fl_phone; [ -z "${3:-}" ] || : > "$W/then"
+        printf '%s\n' "^[a-z]*$_tab$2$_tab.*$_tab$1\$" > "$W/norow"
+        wb_run run; fl_met "$_k" || return 1
+        expect_eq "$(wb_state)" ERROR || { fail "$_k: $(tail -n 1 "$W/run.out")"; _r=1; }
+        fl_is 1 "the row of $1 cannot be written${3:+, nor any after it}" || _r=1
+        : > "$W/norow"; _i=0
+        while [ $_i -lt 3 ] && [ "$(wb_state)" != DONE ]; do _i=$((_i + 1)); wb_run boot; done
+        fl_ends 3 "$_k, with room again" || _r=1
+    done
+    return $_r
+}
+# U6: the way back starts with removing the updater's own scratch files, so that the old files find more room: when the
+# first of them is copied back, less than half of what lay in .work when the update failed is left
+t_vdlu_way_back_clears_scratch() {
+    fl_trees; fl_phone; fl_at webroot/z.js refuse; _cp=$(PATH=${PATH#*:}; command -v cp)
+    _size="cat \"$VD/.work/\"* 2>/dev/null | wc -c"
+    sed "s#^for d.*#&\n[ \"\$d\" != \"$MD/webroot/z.js\" ] || $_size > \"$W/before\"#" "$STUB/mv" > "$W/mv.new"; cat "$W/mv.new" > "$STUB/mv"
+    printf '#!/bin/sh\ncase "$*" in *"%s/rollback/3/"*" %s/"*) [ ! -s "%s/before" ] || [ -s "%s/after" ] || %s > "%s/after" ;; esac\nexec "%s" "$@"\n' "$VD" "$MD" "$W" "$W" "$_size" "$W" "$_cp" > "$W/cp.new"
+    chmod 755 "$W/cp.new"; "$_cp" -p "$W/cp.new" "$STUB/cp"
+    wb_run run; fl_met "the update" || return 1; fl_is 1 "gone back" || return 1
+    [ -s "$W/before" ] && [ -s "$W/after" ] || { fail "the way back was not seen"; return 1; }
+    _b=$(($(cat "$W/before"))) _a=$(($(cat "$W/after"))); [ $_b -gt 1000 ] || { fail "fixture: $_b bytes"; return 1; }
+    [ $((_a * 2)) -lt $_b ] || { fail "$_b bytes of scratch files when it failed, still $_a when the first file is put back"; return 1; }
+    rm "$STUB/cp"; wb_run run; fl_ends 3 "with room again"
+}
+# U6, on a disk that is really full (a tmpfs of a fixed size): an update fails for room and the power goes in its way back;
+# then (filled) others take what was left, to the last byte. The next boot may leave versions mixed, each file whole, but
+# it does not take the healthy target.json for damaged and does not forget the update. With room again it goes through from
+# what is on the phone, with no feed. Needs unshare with user namespaces and mount (else SKIP).
+t_vdlu_full_disk_begun_update_kept() {
+    mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
+    vdlu_setup
+    for _v in 1 3; do
+        mkdir -p "$W/v$_v"; printf 'id=vddropbear\nversionCode=%s\n' $_v > "$W/v$_v/module.prop"
+        for _f in a b c d; do head -c 49152 /dev/zero | tr '\0' $_v > "$W/v$_v/$_f.bin"; echo $_f >> "$W/v$_v/$_f.bin"; done
+    done
+    head -c 49152 /dev/zero | tr '\0' n > "$W/v3/aa.bin"
+    cp -R "$W/v1/." "$MD/"; vfeed "$W/v1" "$W/f1" 1; cp "$W/f1/manifest.json" "$VD/current.json"; vfeed "$W/v3" "$W/feed" 3
+    echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"; wb_run run; rm "$W/busy"
+    expect_eq "$(wb_state)" DEFERRED || { fail "$(cat "$W/run.out")"; return 1; }
+    cat > "$W/ondisk" <<'EOS2'
+D=$W/disk; mount -t tmpfs -o size=8m none "$D" || exit 99
+cp -R "$W/installed" "$D/m" && cp -R "$W/vd" "$D/vd" && mkdir "$W/bin.$1.$2.$3" || exit 99
+MODULE_DIR=$D/m VDLU_DIR=$D/vd MODID=vddropbear; export MODULE_DIR VDLU_DIR MODID
+B=$W/bin.$1.$2.$3 when="$1, room $2, $3"
+used() { df -Pk "$D" | awk 'END { print $3 }'; }
+state() { sed -n 's/^[^[]*"state":"\([A-Z_]*\)".*/\1/p' "$D/vd/journal.json"; }
+which() { for f in a.bin aa.bin b.bin c.bin d.bin module.prop; do
+    if cmp -s "$D/m/$f" "$W/v1/$f" 2>/dev/null; then o=1; elif cmp -s "$D/m/$f" "$W/v3/$f" 2>/dev/null; then o=3; elif [ -e "$D/m/$f" ]; then o=cut; else o=missing; fi
+    printf '%s:%s ' $f $o; done; }
+# one: loaded and put in place in one run, so no scratch file of an earlier run is there to be written again
+s=$(($(used) + $2)); case $3 in *one) grep -v apply_busy_file "$D/vd/config" > "$W/config"; rm -rf "$D/vd"; mkdir "$D/vd"; cp "$W/config" "$D/vd/config"; cp "$W/f1/manifest.json" "$D/vd/current.json" ;; esac
+# the power goes before the first step of the way back (the new file is removed), or right before b.bin is put back
+printf '#!/bin/sh\nfor d; do :; done\n[ "%s $d" != "first %s/aa.bin" ] || [ -e "%s/cut" ] || { : > "%s/cut"; kill -9 $PPID $(cat "%s/lock.d/pid"); exit 1; }\nexec "%s" "$@"\n' $1 "$D/m" "$B" "$B" "$D/vd" "$(command -v rm)" > "$B/rm"
+printf '#!/bin/sh\nfor d; do :; done\nif [ "%s $d" = "mid %s/b.bin" ]; then [ ! -e "%s/b1" ] || [ -e "%s/cut" ] || { : > "%s/cut"; kill -9 $PPID $(cat "%s/lock.d/pid"); exit 1; }; : > "%s/b1"; fi\nexec "%s" "$@"\n' $1 "$D/m" "$B" "$B" "$B" "$D/vd" "$B" "$(command -v mv)" > "$B/mv"
+chmod 755 "$B/rm" "$B/mv"
+mount -o remount,size=${s}k,uid=0,gid=0 none "$D" || exit 99
+{ PATH=$B:$PATH sh "$D/m/vdlu/update.sh" run > "$W/run.out" 2>&1; } 2>/dev/null
+[ -e "$B/cut" ] || { echo "$when: the way back was not cut off: $(tail -n 2 "$W/run.out")"; exit 0; }
+[ -s "$D/vd/target.json" ] || echo "$when: no begun update to look at"
+rm -rf "$D/vd/lock.d"
+case $3 in filled*) false ;; esac || cat /dev/zero > "$D/other" 2>/dev/null
+sh "$D/m/vdlu/update.sh" boot > "$W/run.out" 2>&1
+t=$(which); case "$t" in *cut*|a.bin:missing*|*[bcd].bin:missing*|*prop:missing*) echo "$when, next boot: $t" ;; esac
+grep damaged "$W/run.out" | sed "s/^/$when, next boot: /"
+[ -s "$D/vd/target.json" ] || echo "$when, next boot: the begun update is forgotten: $t"
+rm -rf "$D/other" "$D/vd/lock.d"; mount -o remount,size=$(($(used) + 600))k,uid=0,gid=0 none "$D"
+mv "$W/feed" "$W/feed.off"
+for i in 1 2 3; do [ "$(state)" = DONE ] || sh "$D/m/vdlu/update.sh" boot > "$W/run.out" 2>&1; done
+mv "$W/feed.off" "$W/feed"
+t=$(which); [ "$(state) $t" = "DONE a.bin:3 aa.bin:3 b.bin:3 c.bin:3 d.bin:3 module.prop:3 " ] || echo "$when, with room again: $(state) $t$(tail -n 1 "$W/run.out")"
+exit 0
+EOS2
+    _r=0
+    for _k in "first 200 left" "first 200 filled-one" "mid 260 left-one" "mid 260 filled" "mid 260 filled-one"; do
+        out=$(W=$W unshare -Urm sh "$W/ondisk" $_k 2>&1); rc=$?
+        [ "$rc" = 0 ] || { fail "$_k: the disk was not made: $out"; return 1; }
+        [ -z "$out" ] || { fail "$out"; _r=1; }
+    done
+    return $_r
+}
+
+# wt_net <wifi|mobile|none>: an https feed. `curl` serves $W/<path of the url>, `ip` shows the route of the network named in
+# $W/net. $W/req: "<network> <path>" per request. $W/bad: lines "<exit code of curl> <part of the path>", as long as they are
+# there; 18 leaves half of the file. $W/took: seconds each request takes, by the clock below. $W/onreq is run before each answer.
+wt_net() {
+    echo "$1" > "$W/net"; : > "$W/req"; rm -f "$W/bad" "$W/took" "$W/onreq"
+    sed -i 's|^source=.*|source=https://feed.example.com/feed|' "$VD/config"
+    cat > "$STUB/curl" <<EOF
+#!/bin/sh
+W="$W" MD="$MD" VD="$VD"
+for a; do [ "\$p" != -o ] || o=\$a; p=\$a; u=\$a; done
+u=\${u#https://feed.example.com/}; net=\$(cat "\$W/net"); echo "\$net \$u" >> "\$W/req"
+[ ! -s "\$W/took" ] || "\$W/clock" "\$(cat "\$W/took")" 0
+[ ! -s "\$W/onreq" ] || . "\$W/onreq"
+[ "\$net" != none ] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+[ ! -s "\$W/bad" ] || while read -r c m; do case "\$u" in *"\$m"*)
+    [ "\$c" != 18 ] || head -c \$((\$(wc -c < "\$W/\$u") / 2)) "\$W/\$u" > "\$o"
+    echo "curl: (\$c) made up" >&2; exit "\$c" ;; esac; done < "\$W/bad"
+[ -f "\$W/\$u" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+cat "\$W/\$u" > "\$o"
+EOF
+    printf '#!/bin/sh\ncase "$(cat "%s/net")" in none) ;; mobile) echo "192.0.2.1 dev rmnet_data0 src 192.0.2.5" ;; *) echo "192.0.2.1 dev wlan0 src 192.0.2.5" ;; esac\n' "$W" > "$STUB/ip"
+    chmod 755 "$STUB/curl" "$STUB/ip"
+}
+# wt_phone <network> [config line]...: version 1, the https feed at 3, the wait of the boot run on: 1 minute, every 5 seconds
+wt_phone() {
+    fl_phone; wt_net "$1"; shift; rm -f "$W"/s[0-9]* "$W"/w[0-9]* "$W/slept" "$W/held" "$W/nap" "$W/endless"
+    printf '%s\n' boot_retry_interval=5 boot_retry_minutes=1 "$@" >> "$VD/config"
+}
+# wt_boot: `boot` with a sleep that takes no time. What happens in the n-th wait is the shell text in $W/s<n> ($W, $MD, $VD;
+# page <verb> is the updater started by the page); $W/w<n> is what `status` said then, $W/slept the seconds asked for, one
+# line per wait, $W/held a wait in which the lock was held. The clock the updater can ask (date +%s, /proc/uptime, and
+# /proc/timer_list, which stands still in deep sleep) goes on by what is slept and by $W/took; $W/nap: seconds of deep
+# sleep in each wait. mksh has a sleep of its own, so the updater is started from a copy that calls the stand-in by its path.
+wt_boot() {
+    _date=$(PATH=${PATH#*:}; command -v date); echo "0 0 $("$_date" +%s)" > "$W/time"; : > "$W/slept"; rm -f "$W/endless"
+    cat > "$W/clock" <<EOF
+#!/bin/sh
+read -r up nap base < "$W/time"; up=\$((up + \$1)); nap=\$((nap + \$2)); echo "\$up \$nap \$base" > "$W/time"
+echo "\$((up + nap + 100)).00 1.00" > "$W/uptime"; echo "now at \$((up + 100))000000000 nsecs" > "$W/timer_list"
+EOF
+    chmod 755 "$W/clock"; "$W/clock" 0 0
+    printf '#!/bin/sh\n[ "$*" = +%%s ] || exec "%s" "$@"\nread -r up nap base < "%s/time"; echo $((base + up + nap))\n' "$_date" "$W" > "$STUB/date"
+    cat > "$STUB/sleep" <<EOF
+#!/bin/sh
+W="$W" MD="$MD" VD="$VD"
+page() { VDLU_DIR=\$VD MODULE_DIR=\$MD MODID=vddropbear sh "\$MD/vdlu/update.sh" "\$@" > "\$W/page.out" 2> "\$W/page.err"; }
+echo "\$1" >> "\$W/slept"; n=\$(wc -l < "\$W/slept" | tr -d ' ')
+[ "\$n" -lt 40 ] || { : > "\$W/endless"; kill -9 \$PPID; exit 1; }
+nap=0; [ ! -s "\$W/nap" ] || nap=\$(cat "\$W/nap")
+"\$W/clock" "\$1" "\$nap"
+[ ! -e "\$VD/lock.d" ] || echo "wait \$n" >> "\$W/held"
+page status; cat "\$W/page.out" > "\$W/w\$n"
+[ ! -s "\$W/s\$n" ] || . "\$W/s\$n"
+EOF
+    chmod 755 "$STUB/date" "$STUB/sleep"
+    sed "/^[[:space:]]*#/!s#\(^\|[[:space:];&|({]\)sleep \([\"\$0-9]\)#\1\"$STUB/sleep\" \2#g; s#/proc/uptime#$W/uptime#g; s#/proc/timer_list#$W/timer_list#g" "$MD/vdlu/update.sh" > "$W/boot.sh"
+    grep -qF "\"$STUB/sleep\" " "$W/boot.sh" || { fail "the wait of the updater was not found"; return 1; }
+    wt_engine > "$W/run.out" 2>&1; rc=$?
+    rm -f "$STUB/date" "$STUB/sleep"
+    [ ! -e "$W/endless" ] || { fail "the boot run waits without an end"; return 1; }
+}
+wt_engine() { VDLU_DIR=$VD MODULE_DIR=$MD MODID=vddropbear sh "$W/boot.sh" boot; }
+wt_waits() { wc -l < "$W/slept" | tr -d ' '; }
+# wt_waited <n> <when>: it waited that often, and held no lock while it did
+wt_waited() { expect_eq "$(wt_waits)" "$1" || { fail "$2: how often the boot run waited; $(tail -n 1 "$W/run.out")"; return 1; }; [ ! -e "$W/held" ] || { fail "$2: the lock was held in $(head -n 1 "$W/held")"; return 1; }; }
+# wt_begin <how>: an update to 3 is begun and not finished: deferred (Wi-Fi only, on mobile data), noroute, killed (the
+# power goes in the download). The network is gone after it.
+wt_begin() {
+    case $1 in
+        deferred) sed -i 's/^net_policy=.*/net_policy=wifi/' "$VD/config"; echo mobile > "$W/net"; wb_run run; expect_eq "$(wb_state)" DEFERRED || return 1 ;;
+        noroute) printf 'case "$u" in *manifest.json) echo none > "$W/net" ;; esac\n' > "$W/onreq"; wb_run run; expect_eq "$(wb_state)" DEFERRED || return 1 ;;
+        killed) printf 'case "$u" in *blobs/*) kill -9 $PPID $(cat "$VD/lock.d/pid"); exit 28 ;; esac\n' > "$W/onreq"; wb_run run; fl_newboot ;;
+    esac
+    echo none > "$W/net"; : > "$W/req"; rm -f "$W/onreq"
+    [ -s "$VD/target.json" ] || { fail "$1: no update was begun: $(tail -n 2 "$W/run.out")"; return 1; }
+}
+
+# U1: an update was begun before the reboot (it waits for Wi-Fi, for any network, or the power went in the download), and
+# at boot there is no network yet: the boot run waits as it does with nothing begun, asks nothing over a network the
+# policy does not allow, and finishes on the first allowed one. With auto_on_reboot=0 too: that only stops the look for new ones.
+t_vdlu_boot_waits_for_begun_update() {
+    fl_trees; _r=0
+    for _k in "nothing 1" "deferred 1" "deferred 0" "noroute 1" "killed 1" "killed 0"; do
+        set -- $_k; wt_phone wifi "auto_on_reboot=$2"
+        if [ $1 = nothing ]; then echo none > "$W/net"; else wt_begin $1 || return 1; fi
+        _n=2; [ $1 != deferred ] || { _n=3; echo 'echo mobile > "$W/net"' > "$W/s2"; }
+        echo 'echo wifi > "$W/net"' > "$W/s$_n"; wt_boot || return 1
+        wt_waited $_n "$_k" && fl_ends 3 "$_k" || { _r=1; continue; }
+        expect_eq "$(grep -c '^mobile' "$W/req")" 0 || { fail "$_k: asked over mobile data"; _r=1; }
+    done
+    return $_r
+}
+# U1: at boot the transfer of the manifest or of a file is lost, or cut short (18), or the clock is not set yet (60), or
+# the certificates are not there yet (77): tried again until it is there. With auto_on_reboot=0 the file of a begun update.
+t_vdlu_boot_waits_lost_transfer() {
+    fl_trees; _r=0
+    for _k in "6 manifest" "7 blobs" "18 manifest" "18 blobs" "28 blobs" "35 blobs" "52 blobs" "56 manifest" "56 blobs" "60 manifest" "60 blobs" "77 manifest" "77 blobs" "56 blobs begun"; do
+        set -- $_k; wt_phone wifi
+        [ -z "${3:-}" ] || { wt_begin deferred || return 1; echo wifi > "$W/net"; echo auto_on_reboot=0 >> "$VD/config"; }
+        echo "$1 $2" > "$W/bad"; echo 'rm "$W/bad"' > "$W/s2"; wt_boot || return 1
+        wt_waited 2 "curl ends with $_k" && fl_ends 3 "$_k" || _r=1
+    done
+    return $_r
+}
+# U1: at boot the certificate store of the system is still empty, so curl ends with 77, and it is filled during the second
+# wait: the boot run hands curl the certificates that are there now, not the bundle it made at its start
+t_vdlu_boot_waits_for_certificates() {
+    fl_trees; wt_phone wifi; mkdir "$W/ca"; sed -i "s|/apex/com.android.conscrypt/cacerts|$W/ca|g" "$MD/vdlu/update.sh"
+    echo 'c=; q=; for a; do [ "$q" != --cacert ] || c=$a; q=$a; done; grep -q "made up" "$c" 2>/dev/null || { echo "curl: (77) error setting certificate file" >&2; exit 77; }' > "$W/onreq"
+    echo 'echo "made up" > "$W/ca/1"' > "$W/s2"; wt_boot || return 1
+    wt_waited 2 "no certificates yet" && fl_ends 3 "the certificates are there"
+}
+# Stays (U1): what waiting cannot mend is not waited for: an error of the server, a file curl cannot write, a wrong
+# signature, a download with other content, a full disk (its answer of the plan is a 6, as "no such host" of curl), a module that
+# is busy, a file that cannot be put in its place after the look at the feed had failed for the network.
+t_vdlu_boot_waits_not_for() {
+    fl_trees; _r=0
+    for _k in "22 manifest" "22 blobs" "23 manifest" "23 blobs" signature content plan busy "after offline"; do
+        set -- $_k; wt_phone wifi
+        case "$_k" in
+            2*) echo "$1 $2" > "$W/bad" ;;
+            signature) printf '#!/bin/sh\nexit 1\n' > "$MD/vdlu/ed25519-mini" ;;
+            content) echo other > "$W/feed/blobs/$(fl_blob 3 a.txt)" ;;
+            plan) printf '#!/bin/sh\nfor d; do :; done\ncase "$d" in "%s/plan.tsv"*) echo "cp: No space left on device" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' "$VD" "$(command -v cp)" > "$W/cp.new"; chmod 755 "$W/cp.new"; mv "$W/cp.new" "$STUB/cp" ;;
+            busy) echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy" ;;
+            after*) fl_at a.txt cancel; wb_run run; fl_met "$_k" || return 1
+                sed -i 's/"phase":"apply","state":"[A-Z_]*"/"phase":"fetch","state":"ERROR"/; s/"cancelled":true/"cancelled":false/' "$VD/journal.json"
+                expect_eq "$(wb_state)" ERROR || return 1; echo "6 manifest" > "$W/bad"; fl_at webroot/z.js refuse ;;
+        esac
+        wt_boot; _b=$?; rm -f "$STUB/cp"; [ $_b = 0 ] || return 1
+        [ "$1" != after ] || fl_met "$_k" || return 1
+        wt_waited 0 "$_k" && fl_is 1 "$_k" || _r=1
+        [ ! -d "$VD/lock.d" ] || { fail "$_k: the lock is still held"; _r=1; }
+        fl_feed 3
+    done
+    # the same after a wait: the network is there now, and the server says no
+    wt_phone none; echo 'echo wifi > "$W/net"; echo "22 blobs" > "$W/bad"' > "$W/s1"; wt_boot || return 1
+    wt_waited 1 "22 after a wait" || _r=1
+    return $_r
+}
+# Stays (U1): `check` and `run` answer at once and as before: offline for a network that is not there, not for 18, 60 and 77
+t_vdlu_page_answers_as_before() {
+    fl_trees; _r=0
+    while read -r _c _check _run; do
+        wt_phone wifi; echo "$_c manifest" > "$W/bad"
+        expect_eq "$(veng check 2>/dev/null)" "{\"ok\":false,\"error\":\"$_check\"}" || { fail "check, curl ends with $_c"; _r=1; }
+        wb_run run; expect_eq "$(wb_state)" ERROR && expect_has "$(cat "$VD/journal.json")" "\"error\":\"$_run\"" || { fail "run, curl ends with $_c"; _r=1; }
+        expect_eq "$(grep -c manifest "$W/req")" 2 || { fail "$_c: asked again"; _r=1; }
+    done <<'EOF'
+6 offline offline
+56 offline offline
+18 check_failed manifest download failed
+22 check_failed manifest download failed
+60 check_failed manifest download failed
+77 check_failed manifest download failed
+EOF
+    return $_r
+}
+# U1: while it waits the boot run holds nothing and says nothing that is not so: no lock, `check` of the page is answered,
+# and `status` tells how the last attempt ended (or idle), never that something is going on.
+t_vdlu_boot_wait_is_quiet() {
+    fl_trees; _r=0
+    for _k in manifest blobs begun; do
+        wt_phone wifi
+        case $_k in begun) wt_begin deferred || return 1 ;; *) echo "56 $_k" > "$W/bad" ;; esac
+        echo 'page check; cat "$W/page.out" > "$W/checked"; echo "56 manifest" > "$W/bad"' > "$W/s2"; echo 'echo wifi > "$W/net"; rm -f "$W/bad"' > "$W/s4"
+        wt_boot || return 1; wt_waited 4 "$_k" || { _r=1; continue; }
+        expect_not "$(cat "$W/checked")" busy || { fail "$_k: the check of the page"; _r=1; }
+        for _n in 1 2 3 4; do
+            _s=$(sed -n 's/^[^[]*"state":"\([A-Za-z_]*\)".*/\1/p' "$W/w$_n")
+            case "$_s" in idle|ERROR|DEFERRED) ;; *) fail "$_k: in wait $_n status says $_s"; _r=1 ;; esac
+        done
+        case $_k in begun) _s=DEFERRED ;; blobs) _s="fetch failed" ;; *) _s=state ;; esac; expect_has "$(cat "$W/w1")" "$_s" || { fail "$_k: how the first attempt ended"; _r=1; }
+        fl_ends 3 "$_k" || _r=1
+    done
+    return $_r
+}
+# U1: the boot run waits and meanwhile the user starts the update from the page. What came of it is the user's: an update
+# that waits for the reboot is not swapped into the running session, a cancelled one and one that failed in the module's
+# files are not taken up, a cancel is not run over; the boot run ends. With nothing begun before the boot, and with a begun one.
+t_vdlu_boot_wait_user_decides() {
+    fl_trees rule; _r=0
+    for _b in nothing begun; do for _k in reboot cancelled failed cancel; do
+        wt_phone wifi; if [ $_b = begun ]; then wt_begin noroute || return 1; else echo none > "$W/net"; fi
+        case $_k in
+            reboot) echo 'echo wifi > "$W/net"; page run; page status; cat "$W/page.out" > "$W/user"' > "$W/s1" ;;
+            cancel) echo ': > "$VD/cancel"; echo wifi > "$W/net"; page status; cat "$W/page.out" > "$W/user"' > "$W/s1" ;;
+            *) [ $_k = cancelled ] && fl_at common/b.sh cancel || fl_at webroot/z.js refuse
+               echo 'echo wifi > "$W/net"; page run; page status; cat "$W/page.out" > "$W/user"; rm -f "'"$STUB"'/mv"' > "$W/s1" ;;
+        esac
+        wt_boot || return 1; wt_waited 1 "$_b, $_k" || { _r=1; continue; }
+        _u=$(cat "$W/user"); case $_k in reboot) _s='"state":"PENDING_REBOOT"' ;; cancelled) _s='"cancelled":true' ;; failed) _s='"phase":"apply","state":"ERROR"' ;; cancel) _s=state ;; esac
+        expect_has "$_u" "$_s" || { fail "$_b, $_k: the run of the user"; return 1; }
+        [ $_k = cancel ] || expect_eq "$(veng status 2>/dev/null)" "$_u" || { fail "$_b, $_k: the boot run went on with it"; _r=1; }
+        cmp -s "$MD/a.rule" "$W/v1/a.rule" || { fail "$_b, $_k: a.rule was swapped into the running session"; _r=1; }
+        [ $_k != cancel ] || fl_is 1 "$_b, $_k" || _r=1
+        [ $_k != cancel ] || expect_eq "$(grep -c '^wifi' "$W/req")" 0 || { fail "$_b, $_k: it asked the feed"; _r=1; }
+    done; done
+    return $_r
+}
+# U1: the boot run goes on waiting when the user's run ended for the network as well (no allowed one, a file lost), and
+# when another run holds the lock in the moment it comes back; it finishes when both are over.
+t_vdlu_boot_wait_goes_on() {
+    fl_trees; _r=0
+    for _b in nothing begun; do for _k in deferred lost busy; do
+        wt_phone wifi; if [ $_b = begun ]; then wt_begin noroute || return 1; else echo none > "$W/net"; fi
+        _u='page run; page status; cat "$W/page.out" > "$W/user"'
+        case $_k in
+            deferred) echo 'sed -i "s/^net_policy=.*/net_policy=wifi/" "$VD/config"; echo mobile > "$W/net"; '"$_u" > "$W/s1"; _s=DEFERRED ;;
+            lost) echo 'echo wifi > "$W/net"; echo "56 blobs" > "$W/bad"; '"$_u" > "$W/s1"; _s='"phase":"fetch","state":"ERROR"' ;;
+            busy) echo 'echo wifi > "$W/net"; mkdir "$VD/lock.d"; echo '$$' > "$VD/lock.d/pid"; cat /proc/sys/kernel/random/boot_id > "$VD/lock.d/boot"' > "$W/s1" ;;
+        esac
+        echo 'rm -rf "$W/held" "$W/bad"; [ ! -d "$VD/lock.d" ] || rm -r "$VD/lock.d"; echo wifi > "$W/net"' > "$W/s2"
+        wt_boot || return 1; wt_waited 2 "$_b, $_k" || { _r=1; continue; }
+        [ $_k = busy ] || expect_has "$(cat "$W/user")" "$_s" || { fail "$_b, $_k: the run of the user"; return 1; }
+        fl_ends 3 "$_b, $_k" || _r=1
+    done; done
+    return $_r
+}
+# U1: what the user changes in the config while the boot run waits counts when it comes back: the source, the interval, the
+# minutes (0 = no more waiting) and auto_on_reboot=0 (nothing begun: no look for updates, the feed is not even asked).
+t_vdlu_boot_wait_reads_config_again() {
+    fl_trees; _r=0
+    wt_phone none; echo 'sed -i "s|^source=.*|source=https://feed.example.com/f4|" "$VD/config"; echo wifi > "$W/net"' > "$W/s1"; wt_boot || return 1
+    wt_waited 1 source && fl_ends 4 "source of version 4" || _r=1
+    wt_phone none; echo 'echo boot_retry_interval=7 >> "$VD/config"' > "$W/s1"; echo 'echo wifi > "$W/net"' > "$W/s3"; wt_boot || return 1
+    expect_eq "$(tr '\n' ' ' < "$W/slept")" "5 7 7 " || { fail "the interval"; _r=1; }; fl_ends 3 interval || _r=1
+    wt_phone none; echo 'echo boot_retry_minutes=0 >> "$VD/config"' > "$W/s2"; wt_boot || return 1
+    [ "$(wt_waits)" -le 3 ] || { fail "boot_retry_minutes=0 since wait 2, it waited $(wt_waits) times"; _r=1; }
+    wt_phone none; echo 'echo auto_on_reboot=0 >> "$VD/config"; echo wifi > "$W/net"' > "$W/s2"; wt_boot || return 1
+    wt_waited 2 auto_on_reboot=0 && fl_is 1 auto_on_reboot=0 || _r=1; expect_eq "$(grep -c '^wifi' "$W/req")" 0 || { fail "auto_on_reboot=0: the feed was asked"; _r=1; }
+    wt_phone none auto_on_reboot=0; wt_boot || return 1
+    wt_waited 0 "auto_on_reboot=0 from the start" && expect_eq "$(cat "$W/req")" "" || _r=1
+    return $_r
+}
+# U1: the boot run comes back from waiting and is killed while it asks the feed again: `status` does not go on telling that
+# it works. With nothing begun, after a file was lost, and with an update begun before the boot.
+t_vdlu_boot_wait_killed_in_second_look() {
+    fl_trees; _r=0
+    for _k in manifest blobs begun; do
+        wt_phone wifi; case $_k in begun) wt_begin deferred || return 1 ;; *) echo "56 $_k" > "$W/bad" ;; esac
+        echo 'echo wifi > "$W/net"; rm -f "$W/bad"; echo ": > \"\$W/killed\"; kill -9 \$PPID \$(cat \"\$VD/lock.d/pid\"); exit 7" > "$W/onreq"' > "$W/s1"
+        wt_boot || return 1; [ -e "$W/killed" ] || { fail "$_k: it did not ask again"; _r=1; continue; }; rm "$W/killed"
+        # a begun update whose files are being loaded says so to the page, which finds out by itself that the run is gone
+        _s=$(wb_state); case "$_k:$_s" in *:|*:ERROR|*:DEFERRED|begun:FETCHING) ;; *) fail "$_k: status says $_s"; _r=1 ;; esac
+        wt_net wifi; rm -f "$W/s1"; wt_boot || return 1; fl_ends 3 "$_k, the next boot" || _r=1
+    done
+    return $_r
+}
+# U1: how long: boot_retry_minutes of the time the phone is awake. One minute, every 5 seconds: about 12 waits when an
+# attempt takes no time, a few when each request takes 10 or 20 seconds, and deep sleep does not count. Then the boot run ends: a
+# begun update stays begun, the module as it was, no lock is left.
+t_vdlu_boot_wait_budget() {
+    fl_trees; _r=0
+    while read -r _k _took _nap _min _max; do
+        wt_phone wifi; case $_k in begun) wt_begin deferred || return 1 ;; none) echo none > "$W/net" ;; *) echo "28 $_k" > "$W/bad" ;; esac
+        [ $_took = 0 ] || echo $_took > "$W/took"; [ $_nap = 0 ] || echo $_nap > "$W/nap"
+        wt_boot || { _r=1; continue; }; _n=$(wt_waits)
+        [ "$_n" -ge $_min ] && [ "$_n" -le $_max ] || { fail "$_k, a request takes $_took s, deep sleep $_nap s: $_n waits, expected $_min to $_max"; _r=1; }
+        fl_is 1 "$_k" && [ ! -d "$VD/lock.d" ] || _r=1; [ $_k != begun ] || [ -s "$VD/target.json" ] || { fail "$_k: the begun update is gone"; _r=1; }
+    done <<'EOF'
+none 0 0 10 13
+begun 0 0 10 13
+blobs 0 0 10 13
+none 0 3600 10 13
+manifest 20 0 1 4
+blobs 10 0 1 3
+EOF
+    return $_r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -11616,7 +12334,8 @@ t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_sav
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
-t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read"
+t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_unknown t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
