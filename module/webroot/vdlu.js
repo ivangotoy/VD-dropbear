@@ -524,14 +524,15 @@
   }
   // Toolchain first, then `go`, unless the user cancelled while it was being prepared (the engine never starts).
   // A check of this page that has not answered yet may hold the engine's lock, and a run beside it would end without a
-  // word: wait until the lock is free. Twice in a row, as a check that has just started takes it a moment later.
+  // word: wait until the lock is free. Twice in a row, as a check that has just started takes it a moment later. Not
+  // longer than a check can take, or a lock that stays and a bridge that is gone would leave "Starting" for good.
   function prepare(go) {
-    var g = ++prepGen, gone = 0; preparing = true;
+    var g = ++prepGen, gone = 0, asked = 0; preparing = true;
     var free = function () {
       if (g !== prepGen || !checkOpen) return;
       return engineRunning().then(function (alive) {
         gone = alive ? 0 : gone + 1;
-        if (gone > 1) { checkOpen = false; return; }          // that check was killed
+        if (gone > 1 || ++asked > 100) return;
         return new Promise(function (r) { setTimeout(r, C.pollMs); }).then(free);
       });
     };
@@ -653,6 +654,7 @@
 
   function cancel() {
     if (preparing) { cancelledEarly(); return Promise.resolve(); }
+    if (checkLate) { checkLate(); return Promise.resolve(); }   // the run is gone, only its reason is still asked for: nothing to stop
     cancelRequested = true;
     renderToast(lastJournal || {}, { line: function () { return '<b>' + esc(T('cancelling')) + '</b> · ' + esc(T('cancellingSub')); }, buttons: [] });
     return ex('umask 022; touch ' + q(C.vdluDir + '/cancel')).then(function () {}, function () { cancelRequested = false; });   // not requested after all: the next tick offers Cancel again
@@ -710,7 +712,7 @@
         var overdue = past;
         var none = function () {
           if (overdue && checkLate) checkLate();
-          if (!checkOpen || ++tries > max) reject(new Error(T('checkFail'))); else setTimeout(tick, C.pollMs);
+          if (++tries > max) reject(new Error(T('checkFail'))); else setTimeout(tick, C.pollMs);
         };
         ex('cat ' + q(f) + ' 2>/dev/null').then(function (out) {
           var raw = String(out || '').trim(); lost = 0;
