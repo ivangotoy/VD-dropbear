@@ -7307,17 +7307,16 @@ EOS
     [ "$rc" != 99 ] || { fail "mount"; return 1; }
     [ -z "$out" ] || fail "$out"
 }
-# rb_disk <KiB> [<shell text> [<shell text>]]: v1 is installed and v2 in the feed on a disk that is really full (a tmpfs of 8 MiB in a user
+# rb_disk <KiB> [<shell text>]: v1 is installed and v2 in the feed on a disk that is really full (a tmpfs of 8 MiB in a user
 # and mount namespace of its own): other data leaves that much room at the moment the old webroot/z.js, the last file, is
 # saved, and it does not fit. Each file must be the old one again, what is new in v2 gone, no cut copy left; with room
-# the update ends. The texts run before and right after the update that fails ($D/vd is the updater's folder).
+# the update ends. The text runs right after the update that fails ($D/vd is the updater's folder).
 rb_disk() {
     cat > "$W/ondisk" <<'EOS'
 D=$W/disk; mount -t tmpfs -o size=8m none "$D" || exit 99
 cp -R "$W/installed" "$D/m" && cp -R "$W/vd" "$D/vd" && mkdir "$D/bin" || exit 99
 MODULE_DIR=$D/m VDLU_DIR=$D/vd MODID=vddropbear; export MODULE_DIR VDLU_DIR MODID
 state() { sed -n 's/^[^[]*"state":"\([A-Z_]*\)".*/\1/p' "$D/vd/journal.json"; }
-eval "$2"
 cat > "$D/bin/cp" <<EOT
 #!/bin/sh
 case "\$*" in *"$D/vd/rollback/2/webroot/z.js"*) [ -e "$D/other" ] || head -c \$(((\$(df -Pk "$D" | awk 'END { print \$4 }') - $1) * 1024)) /dev/zero > "$D/other" ;; esac
@@ -7329,13 +7328,13 @@ PATH=$D/bin:$PATH sh "$D/m/vdlu/update.sh" run > "$W/run.out" 2>&1
 for f in $(cd "$W/v1" && find . -type f); do cmp -s "$D/m/$f" "$W/v1/$f" || echo "$f is not the old one"; done
 for f in $(cd "$W/v2" && find . -type f); do [ -e "$W/v1/$f" ] || [ ! -e "$D/m/$f" ] || echo "$f, new in this version, is still there"; done
 for f in $(find "$D/m" "$D/vd" -name '*tmp'); do echo "${f#"$D/"} is left"; done
-eval "$3"
+eval "$2"
 rm "$D/other"
 for i in 1 2 3; do [ "$(state)" = DONE ] || sh "$D/m/vdlu/update.sh" boot > "$W/run.out" 2>&1; done
 [ "$(state)" = DONE ] || echo "with room again: $(state), $(tail -n 1 "$W/run.out")"
 for f in $(cd "$W/v2" && find . -type f); do cmp -s "$D/m/$f" "$W/v2/$f" || echo "with room again: $f is not the new one"; done
 EOS
-    out=$(W=$W unshare -Urm sh "$W/ondisk" "$1" "$2" "$3" 2>&1); rc=$?
+    out=$(W=$W unshare -Urm sh "$W/ondisk" "$1" "$2" 2>&1); rc=$?
     [ "$rc" != 99 ] || { fail "mount"; return 1; }
     [ -z "$out" ] || fail "$out"
 }
@@ -7366,9 +7365,9 @@ t_vdlu_way_back_frees_first() {
     mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
     _r=0; _kept='[ -n "$(ls "$D/vd/blobs")" ] || echo "the downloads are gone"'
     rb_trees common/a.sh 900 4 common/c.sh 0 300 webroot/z.js 1200 8
-    rb_disk 700 "" "$_kept" || { fail "^ a new file"; _r=1; }
+    rb_disk 700 "$_kept" || { fail "^ a new file"; _r=1; }
     rb_trees common/a.sh 900 4 common/c.sh 8 500 webroot/z.js 1200 8
-    rb_disk 450 "" "$_kept" || { fail "^ a later file"; _r=1; }
+    rb_disk 450 "$_kept" || { fail "^ a later file"; _r=1; }
     return $_r
 }
 
@@ -10163,6 +10162,425 @@ EOF
     expect_eq "$(find "$MD" -type f -perm /7022)" ""
 }
 
+# --- cases: storage that is open without Android's word for it --------------------------
+# Android sets sys.user.0.ce_available after vold has prepared every folder of the user
+# (https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/services/core/java/com/android/server/pm/UserDataPreparer.java);
+# vold makes misc_ce/0/vold on the way there
+# (https://android.googlesource.com/platform/system/vold/+/refs/tags/android-14.0.0_r1/vold_prepare_subdirs.cpp).
+# Without the key a listing holds encoded names only (https://docs.kernel.org/filesystems/fscrypt.html).
+# ce_state <property> <open|locked|empty|none>: the property, and what a listing of misc_ce/0 shows. One of the encoded
+# names has "vold" in it. What the module itself has there stays, but for "none".
+ce_state() {
+    _u=$ROOT/data/misc_ce/0
+    rm -rf "$_u/vold" "$_u/storaged" "$_u/Avold5kT0qLw2ZxN8rYcHg" "$_u/3RzVQkW8bYtL0mXeD2aHcA"
+    case $2 in
+        open) mkdir -p "$_u/vold" "$_u/storaged" ;;
+        locked) mkdir -p "$_u/Avold5kT0qLw2ZxN8rYcHg" "$_u/3RzVQkW8bYtL0mXeD2aHcA" ;;
+        empty) mkdir -p "$_u" ;;
+        none) rm -rf "$ROOT/data/misc_ce/0" ;;
+    esac
+    unlocked "$1"
+}
+# ready [<shell text>]: the answer of the library in a shell of its own, after that text; an error message counts too
+ready() { MODDIR=$MOD sh -c '. "$MODDIR/common/vddropbear.sh"; '"${1:-:}"'; if vddb_ce_ready; then echo yes; else echo no; fi' 2>&1; }
+boot() { sh "$MOD/service.sh" </dev/null >/dev/null 2>&1; }
+waits() { grep -q "waiting for the first unlock" "$DATA/state/daemon.log" 2>/dev/null; }
+# booted <old pid>: the boot has started another daemon than that one; no, once it says that it waits for the storage
+booted() { _old=$1; wait_for '[ "$(listener)" != "$_old" ] || waits'; [ "$(listener)" != "$_old" ]; }
+# end_boot: ends a service.sh that still waits for the storage, and its sleep
+end_boot() {
+    _e=""
+    for _d in /proc/[0-9]*; do
+        case "$(tr '\0' ' ' 2>/dev/null < "$_d/cmdline")" in *"$MOD/service.sh"*) _e="$_e ${_d#/proc/}" ;; esac
+    done 2>/dev/null
+    for _q in $_e; do
+        _e="$_e $(grep -l "^PPid:[[:space:]]*$_q\$" /proc/[0-9]*/status 2>/dev/null | sed 's#^/proc/##;s#/status$##' | tr '\n' ' ')"
+    done
+    [ -z "$_e" ] || kill -9 $_e 2>/dev/null
+    return 0
+}
+# count_asked: from now on asked prints how often the property was asked for
+count_asked() { sed "1a echo \"\$1\" >> \"$W/asked\"" "$STUB/getprop" > "$W/getprop.new"; cat "$W/getprop.new" > "$STUB/getprop"; }
+asked() { grep -c ce_available "$W/asked" 2>/dev/null; }
+
+# The property is not set, the folder vold shows: the storage is open; the property alone is enough, as before
+t_ce_ready_by_folder() {
+    r=0
+    while read -r _w _p _f; do
+        [ "$_p" != - ] || _p=""
+        ce_state "$_p" "$_f"
+        expect_eq "$(ready)" "$_w" || { fail "property [$_p], folder $_f"; r=1; }
+    done <<'ROWS'
+yes true open
+yes true locked
+yes true none
+yes - open
+yes false open
+ROWS
+    return $r
+}
+# Before the first unlock the answer is no: encoded names, an empty folder, none; nor is another name or a file taken for it
+t_ce_ready_not_before_unlock() {
+    r=0; u=$ROOT/data/misc_ce/0
+    for f in locked empty none; do for p in "" false; do
+        ce_state "$p" $f; expect_eq "$(ready)" no || { fail "property [$p], folder $f"; r=1; }
+    done; done
+    ce_state "" empty; mkdir "$u/voldx" "$u/xvold" "$u/vol" "$u/Vold"
+    expect_eq "$(ready)" no || { fail "names that look alike"; r=1; }
+    ce_state "" empty; : > "$u/vold"
+    expect_eq "$(ready)" no || { fail "a file named vold"; r=1; }
+    return $r
+}
+# Nobody can tell: no, without a word on stderr. With set -f, which stays on; with a folder that cannot be listed, although
+# its vold could be asked for by name; without getprop on a locked phone. The property is enough in the first two.
+t_ce_ready_cannot_tell() {
+    r=0; ce_state "" open
+    expect_eq "$(ready 'set -f')" no || { fail "set -f"; r=1; }
+    expect_eq "$(MODDIR=$MOD sh -c '. "$MODDIR/common/vddropbear.sh"; set -f; vddb_ce_ready; echo /*')" "/*" || { fail "set -f is off afterwards"; r=1; }
+    unlocked true; expect_eq "$(ready 'set -f')" yes || { fail "set -f, the property is there"; r=1; }
+    if [ "$(id -u)" != 0 ]; then
+        chmod 311 "$ROOT/data/misc_ce/0"
+        [ -d "$ROOT/data/misc_ce/0/vold" ] || { fail "vold cannot be asked for by name"; r=1; }
+        expect_eq "$(ready)" yes || { fail "not to be listed, the property is there"; r=1; }
+        unlocked ""; expect_eq "$(ready)" no || { fail "not to be listed"; r=1; }
+        chmod 755 "$ROOT/data/misc_ce/0"
+    fi
+    mv "$STUB/getprop" "$W/getprop.away"
+    for f in locked none; do
+        ce_state "" $f; expect_eq "$(ready)" no || { fail "no getprop, folder $f"; r=1; }
+    done
+    return $r
+}
+# Before the unlock the name itself is never asked for: an f2fs of an old kernel remembers "not there" for it
+# (https://github.com/torvalds/linux/blob/v4.14/fs/f2fs/namei.c#L328). Shown by the shell's own trace, in which a pattern
+# without a match stays as it is written.
+t_ce_ready_never_by_name() {
+    r=0
+    for f in locked none; do
+        ce_state "" $f; ready 'set -x' > "$W/trace"
+        grep -q getprop "$W/trace" || { fail "no trace: $(cat "$W/trace")"; return 1; }
+        expect_eq "$(tail -n 1 "$W/trace")" no || r=1
+        expect_not "$(sed 's#Avold5kT0qLw2ZxN8rYcHg##g' "$W/trace")" vold || { fail "folder $f: $(cat "$W/trace")"; r=1; }
+    done
+    return $r
+}
+# One shell asks again and again: each answer is that of the moment, nothing on the storage is written, no property is set
+t_ce_ready_nothing_kept() {
+    r=0
+    for t in setprop resetprop; do printf '#!/bin/sh\necho "%s $*" >> "%s/setprop"\n' "$t" "$W" > "$STUB/$t"; chmod 755 "$STUB/$t"; done
+    MODDIR=$MOD; . "$MOD/common/vddropbear.sh"
+    while read -r _w _p _f; do
+        [ "$_p" != - ] || _p=""
+        ce_state "$_p" "$_f"; s=$(snapshot)
+        if vddb_ce_ready; then g=yes; else g=no; fi
+        expect_eq "$g" "$_w" || { fail "property [$_p], folder $_f"; r=1; }
+        expect_eq "$(snapshot)" "$s" || { fail "property [$_p], folder $_f: something was written"; r=1; }
+    done <<'ROWS'
+no - locked
+yes - open
+no - locked
+yes true locked
+no - none
+yes - open
+no - empty
+ROWS
+    [ ! -e "$W/setprop" ] || { fail "$(cat "$W/setprop")"; r=1; }
+    return $r
+}
+# No screen lock, or unlocked before service.sh runs, and the property never comes: the server starts at the boot, also at
+# the first one after the install (no config, no store), and nothing says that it waits
+t_boot_open_without_property() {
+    r=0; ce_state "" open
+    for b in first later; do
+        [ $b = first ] || cfg PORT=2299 START_IN_BFU=0
+        p=$(listener); rm -f "$DATA/state/daemon.log"; boot
+        if booted "$p"; then
+            settled; expect_has "$(last_argv | tr '\n' ' ')" "-r $CE/hostkey_ed25519 " || r=1
+            ! waits || { fail "$b boot: it waited"; r=1; }
+        else
+            fail "$b boot: the storage is open, no server; daemon.log: $(cat "$DATA/state/daemon.log" 2>/dev/null)"; r=1
+        fi
+        end_boot; webui stop > /dev/null
+    done
+    return $r
+}
+# Locked at the boot, opened later, the property never comes: nothing starts before, the server does within the next polls
+t_boot_opens_later_without_property() {
+    ce_state "" locked; count_asked; cfg PORT=2299; boot
+    wait_for waits || { fail "the wait is not logged"; end_boot; return 1; }
+    n=$(asked); wait_for '[ "$(asked)" -ge $((n + 2)) ]' || { fail "no poll"; end_boot; return 1; }
+    [ ! -s "$FAKE/started" ] && [ ! -e "$FAKE/keygen.log" ] || { fail "started while the storage was locked"; end_boot; return 1; }
+    ce_state "" open; n=$(asked)
+    # the first poll that begins from now on finds it open: after three more there is a server, or never
+    for i in 1 2 3 4; do wait_for '[ -n "$(listener)" ] || [ "$(asked)" -ge $((n + 3)) ]' && break; done
+    next_daemon "" || { fail "the storage is open since three polls, no server"; end_boot; return 1; }
+    settled; end_boot
+    expect_has "$(last_argv | tr '\n' ' ')" "-r $CE/hostkey_ed25519 "
+}
+# Before the first unlock a boot that waits, the page's status and lists and a refused switch of the store leave the CE store
+# alone: no key is made, nothing is written, and no tool is even called for a path in it. The DE store stays too.
+t_ce_locked_nothing_tried() {
+    r=0; count_asked; mkdir -p "$DE" "$W/watch"; echo "made-up leftover" > "$DE/authorized_keys"
+    for t in mkdir chmod chown cp mv rm ln touch; do
+        printf '#!/bin/sh\ncase "$*" in *misc_ce*) echo "%s $*" >> "%s/tried" ;; esac\nexec %s "$@"\n' $t "$W" "$(command -v $t)" > "$W/watch/$t"
+    done
+    chmod 755 "$W/watch"/*; path=$PATH
+    ce_list() { (cd "$ROOT/data/misc_ce" && find . -exec ls -di {} \; | sort -k 2); }
+    for f in locked none; do
+        cfg PORT=2299 START_IN_BFU=0; ce_state "" $f; rm -f "$DATA/state/daemon.log"; s=$(ce_list)
+        PATH=$W/watch:$path
+        boot; wait_for waits || { fail "$f: the wait is not logged"; r=1; }
+        n=$(asked); wait_for '[ "$(asked)" -ge $((n + 2)) ]' || { fail "$f: no poll"; r=1; }
+        expect_has "$(webui status)" "ce_ready=0" || { fail "$f: status"; r=1; }
+        webui list-keys > /dev/null; webui list-pw > /dev/null
+        expect_eq "$(webui_in "$(printf 'PORT=2299\nSTART_IN_BFU=1')" set-config)" "err: unlock the device first" || { fail "$f"; r=1; }
+        end_boot; PATH=$path
+        expect_eq "$(cat "$DATA/config")" "PORT=2299
+START_IN_BFU=0" || { fail "$f: the config"; r=1; }
+        [ ! -e "$W/tried" ] || { fail "$f: tried in the CE store: $(cat "$W/tried")"; r=1; }
+        expect_eq "$(ce_list)" "$s" || { fail "$f: written in the CE store"; r=1; }
+        [ ! -e "$FAKE/keygen.log" ] && [ ! -s "$FAKE/started" ] || { fail "$f: a key or a server was made"; r=1; }
+    done
+    expect_eq "$(cat "$DE/authorized_keys")" "made-up leftover" || r=1
+    return $r
+}
+# An Action before the first unlock, on a store in which nothing can be made without the key: no server, no key, exit 1
+t_action_storage_locked() {
+    [ "$(id -u)" = 0 ] && return 77
+    r=0; cfg PORT=2299; ce_state "" locked; chmod 555 "$ROOT/data/misc_ce/0"; s=$(ls -A "$ROOT/data/misc_ce/0")
+    out=$(sh "$MOD/action.sh"); rc=$?
+    expect_eq "$rc" 1 && expect_has "$out" FAILED || r=1
+    [ ! -s "$FAKE/started" ] || { fail "a server was started"; r=1; }
+    expect_eq "$(ls -A "$ROOT/data/misc_ce/0")" "$s" || r=1
+    chmod 755 "$ROOT/data/misc_ce/0"; return $r
+}
+# ce_says: what each part of the module takes the storage for. boot: started or waits; status: ce_ready; save: the switch of
+# the store; page: a login shell that is not there is refused; action: such a shell is named by the start
+ce_says() {
+    p=$(listener); rm -rf "$DE"; rm -f "$DATA/state/daemon.log"; cfg PORT=2299
+    boot; if booted "$p"; then settled; printf 'boot=started '; else printf 'boot=waits '; fi
+    end_boot; webui stop > /dev/null
+    printf 'status=%s ' "$(webui status | sed -n 's/^ce_ready=//p')"
+    printf 'save=%s ' "$(webui_in "$(printf 'PORT=2299\nSTART_IN_BFU=1')" set-config)"
+    cfg PORT=2299 START_IN_BFU=1
+    printf 'page=%s ' "$(webui_in "$(printf 'PORT=2299\nSTART_IN_BFU=1\nLOGIN_SHELL=%s' "$W/s/missing")" set-config)"
+    cfg PORT=2299 START_IN_BFU=1 "LOGIN_SHELL=$W/s/missing"; p=$(listener); rm -f "$DATA/state/daemon.log"
+    sh "$MOD/action.sh" > /dev/null; next_daemon "$p" || printf 'action did not start '
+    if grep -q LOGIN_SHELL "$DATA/state/daemon.log"; then echo action=named; else echo action=silent; fi
+    webui stop > /dev/null
+}
+CE_OPEN="boot=started status=1 save=ok page=err: bad LOGIN_SHELL action=named"
+CE_SHUT="boot=waits status=0 save=err: unlock the device first page=ok action=silent"
+# The boot, the page and the Action all say the same: with the property, as before; before the unlock; by the folder alone
+t_ce_all_say_open_by_property() { ce_state true none; expect_eq "$(ce_says)" "$CE_OPEN"; }
+t_ce_all_say_locked() { ce_state "" none; expect_eq "$(ce_says)" "$CE_SHUT"; }
+t_ce_all_say_open_by_folder() { ce_state "" open; expect_eq "$(ce_says)" "$CE_OPEN"; }
+# All of them ask vddb_ce_ready and nothing else: with another answer put in its place they follow that one, whatever the
+# property and the folder say
+t_ce_one_way_of_asking() {
+    r=0; echo "vddb_ce_ready() { [ -e \"$W/is-open\" ]; }" >> "$MOD/common/vddropbear.sh"
+    ce_state true open; expect_eq "$(ce_says)" "$CE_SHUT" || { fail "vddb_ce_ready says no"; r=1; }
+    : > "$W/is-open"
+    ce_state "" locked; expect_eq "$(ce_says)" "$CE_OPEN" || { fail "vddb_ce_ready says yes"; r=1; }
+    return $r
+}
+# The secrets move between the stores, both ways, as soon as the storage is open, also without the property; before that
+# the switch is refused and nothing moves
+t_ce_move_without_property() {
+    one="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBERERERERERERERERERERERERERERERERERERERERER one@example"
+    r=0; cfg START_IN_BFU=0 PORT=2299; mkdir -p "$CE"; echo "$one" > "$CE/authorized_keys"
+    at() { # property folder, the switch, its answer, the store with the key, the one without it
+        ce_state "$1" "$2"
+        expect_eq "$(webui_in "$(printf 'START_IN_BFU=%s\nPORT=2299' "$3")" set-config)" "$4" || { fail "$2: START_IN_BFU=$3"; r=1; }
+        expect_eq "$(cat "$5/authorized_keys" 2>/dev/null)" "$one" && [ ! -e "$6/authorized_keys" ] || { fail "$2: START_IN_BFU=$3: the key is not in $5 alone"; r=1; }
+    }
+    at "" locked 1 "err: unlock the device first" "$CE" "$DE"
+    at "" open 1 ok "$DE" "$CE"
+    [ $r = 0 ] || return 1
+    at "" locked 0 "err: unlock the device first" "$DE" "$CE"
+    at "" open 0 ok "$CE" "$DE"
+    return $r
+}
+# What an earlier switch left on the DE store goes to the encrypted one once that is open, by the property as by the
+# folder, and stays where it is before
+t_ce_leftovers_without_property() {
+    r=0; cfg PORT=2299 START_IN_BFU=0; mkdir -p "$CE" "$DE"; echo "made-up key in use" > "$CE/authorized_keys"
+    row() { # moved or not, property, folder
+        ce_state "$2" "$3"; rm -f "$CE/passwd.bak"; echo "made-up leftover" > "$DE/passwd"
+        (MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config; vddb_clear_de_leftovers)
+        [ ! -e "$DE/passwd" ] || echo "on DE: $(cat "$DE/passwd")" > "$W/where"
+        [ ! -e "$CE/passwd.bak" ] || echo "on CE: $(cat "$CE/passwd.bak")" >> "$W/where"
+        expect_eq "$(cat "$W/where")" "$1: made-up leftover" || { fail "property [$2], folder $3"; r=1; }
+        rm -f "$W/where"
+    }
+    row "on DE" "" locked
+    row "on CE" true empty
+    row "on CE" "" open
+    return $r
+}
+
+# --- cases: an Action beside another start ----------------------------------------------
+# start_underway <what the key maker does then> <command...>: that start has the lock, sees no server and waits in the
+# middle, where it makes the host key, until somebody else tries to get the lock ($W/waiter). Its pid is in $UNDER.
+start_underway() {
+    rm -f "$W/midway" "$W/waiter" "$CE/hostkey_ed25519" "$DE/hostkey_ed25519"
+    [ -e "$W/ln" ] || { command -v ln > "$W/ln"; cp "$B/dropbearkey" "$W/dropbearkey"; }
+    printf '#!/bin/sh\nfor a; do l=$a; done\n[ "$l" != "%s" ] || [ ! -e "%s/midway" ] || : > "%s/waiter"\nexec %s "$@"\n' \
+        "$DATA/state/start.lock" "$W" "$W" "$(cat "$W/ln")" > "$STUB/ln"; chmod 755 "$STUB/ln"
+    { printf '#!/bin/sh\nif [ "$1" = -t ] && [ ! -e "%s/midway" ]; then\n: > "%s/midway"; n=0\n' "$W" "$W"
+      printf 'while [ ! -e "%s/waiter" ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done\n%s\nfi\n' "$W" "$1"
+      sed 1d "$W/dropbearkey"; } > "$B/dropbearkey"
+    shift; "$@" > /dev/null 2>&1 & UNDER=$!
+    wait_for '[ -e "$W/midway" ]' || { fail "the first start did not begin"; return 1; }
+}
+met() { [ -e "$W/waiter" ] || { fail "nobody waited for the lock"; return 1; }; }
+count() { cat "$FAKE/started" 2>/dev/null | wc -l | tr -d ' '; }
+# action_runs <text>: that is what an Action says of the server that runs now
+action_runs() {
+    printf '%s\n' "$1" | grep -q '^VD Dropbear is .*running\.$' && expect_has "$1
+" "  pid    : $(listener)
+" || { fail "Action says: $1"; return 1; }
+}
+
+# Action finds the server stopped while a start of the page or of the boot is on its way: it leaves the server of that start
+# alone, reports it as running, ends with 0 and gives the lock back
+t_action_leaves_started_server() {
+    r=0; cfg PORT=2299 START_IN_BFU=1
+    for c in "$WEBUI start" "$MOD/service.sh"; do
+        n=$(count); start_underway : sh $c || return 1
+        out=$(sh "$MOD/action.sh"); rc=$?; wait "$UNDER"; met || return 1
+        expect_eq "$(($(count) - n))" 1 || { fail "${c##*/}: the port was closed and the server replaced"; r=1; }
+        expect_eq "$rc" 0 || r=1
+        action_runs "$out" || r=1
+        alive "$(listener)" || { fail "${c##*/}: no server"; r=1; }
+        settled || { fail "${c##*/}: start.lock left behind"; r=1; }
+        webui stop > /dev/null
+    done
+    return $r
+}
+# Whoever asks for a restart gets one, also when another start was on its way: Restart and Start of the page, the boot
+t_restart_beside_a_start() {
+    r=0; cfg PORT=2299 START_IN_BFU=1
+    for c in "$WEBUI restart" "$WEBUI start" "$MOD/service.sh"; do
+        n=$(count); start_underway : sh "$WEBUI" start || return 1
+        sh $c > /dev/null 2>&1; wait "$UNDER"; settled; met || return 1
+        expect_eq "$(($(count) - n))" 2 || { fail "$c: the server was not replaced"; r=1; }
+        expect_eq "$(fake_pids)" "$(listener)" || r=1
+        webui stop > /dev/null
+    done
+    return $r
+}
+# The start before it failed: Action starts the server
+t_action_after_failed_start() {
+    cfg PORT=2299 START_IN_BFU=1
+    start_underway 'echo "made-up keygen failure" >&2; exit 1' sh "$WEBUI" start || return 1
+    out=$(sh "$MOD/action.sh"); rc=$?; wait "$UNDER"; met || return 1
+    expect_has "$(cat "$DATA/state/daemon.log")" "made-up keygen failure" || return 1
+    expect_eq "$rc" 0 && expect_eq "$(count)" 1 && action_runs "$out" && { alive "$(listener)" || fail "no server"; }
+}
+# The start before it came up and its server died before Action has the lock: Action starts it again
+t_action_after_server_died() {
+    cfg PORT=2299 START_IN_BFU=1; c=$(command -v cp)
+    # the first start copies its config to config.good once its server is up, with the lock still held
+    cat > "$W/cp.new" <<EOF
+#!/bin/sh
+case "\$*" in *config.good.new*) if [ ! -e "$W/died" ]; then
+    p=\$(cat "$FAKE/started"); echo "\$p" > "$W/died"; kill -9 "\$p"
+    while [ "\$(cat "/proc/\$p/comm" 2>/dev/null)" = vddropbear ]; do sleep 0.1; done
+fi ;; esac
+exec $c "\$@"
+EOF
+    chmod 755 "$W/cp.new"; mv "$W/cp.new" "$STUB/cp"
+    start_underway : sh "$WEBUI" start || return 1
+    out=$(sh "$MOD/action.sh"); rc=$?; wait "$UNDER"; met || return 1
+    [ -s "$W/died" ] || { fail "the first server did not die"; return 1; }
+    expect_eq "$rc" 0 && expect_eq "$(count)" 2 && action_runs "$out" && { alive "$(listener)" || fail "no server"; }
+}
+
+# --- cases: the entries of LISTEN_ADDRESSES are text ------------------------------------
+# text_files: a folder with files that the entries below would match as patterns
+text_files() { mkdir "$W/files"; for _f in 1 2 : 7:22 192.0.2.9 192.0.2.9:2200; do : > "$W/files/$_f"; done; }
+# in_files <on|off> <function...>: called in that folder with file name matching on or off; what it prints is in $W/said, and
+# whether matching is on afterwards is the answer
+in_files() { (
+    cd "$W/files"; MODDIR=$MOD; . "$MOD/common/vddropbear.sh"; vddb_load_config
+    [ "$1" = on ] || set -f
+    shift; "$@" > "$W/said"
+    case $- in *f*) echo off ;; *) echo on ;; esac
+); }
+# vddb_build_args: each entry becomes one -p, as written, and the caller's matching stays as it was
+t_listen_args_text() {
+    r=0; text_files
+    while read -r v w; do
+        cfg PORT=2299 LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES='$v'"
+        for m in on off; do
+            expect_eq "$(in_files $m vddb_build_args)" $m || { fail "$v: matching afterwards"; r=1; }
+            expect_eq "$(sed -n '/^-p$/{n;p;}' "$W/said" | tr '\n' ' ')" "$w " || { fail "$v, matching $m"; r=1; }
+        done
+    done <<'ROWS'
+[::1] [::1]:2299
+[2001:db8::7]:22 [2001:db8::7]:22
+* *:2299
+? ?:2299
+[12] [12]:2299
+192.0.2.?:2200 192.0.2.?:2200
+192.0.2.5,[::1],*,[2001:db8::7]:22 192.0.2.5:2299 [::1]:2299 *:2299 [2001:db8::7]:22
+ROWS
+    return $r
+}
+# A start from such a folder gives the server the entries as written, by Action and by the page
+t_listen_start_text() {
+    text_files; cfg PORT=2299 LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES='[::1],*,[2001:db8::7]:22'"
+    for c in "$MOD/action.sh" "$WEBUI restart"; do
+        p=$(listener); (cd "$W/files" && sh $c > /dev/null); next_daemon "$p" || { fail "$c: no start"; return 1; }
+        expect_has "$(last_argv | tr '\n' ' ')" "-p [::1]:2299 -p *:2299 -p [2001:db8::7]:22 -F " || { fail "$c"; return 1; }
+    done
+}
+# vddb_missing_binds and the page's status: an entry that is no address is not judged, and no file is named in its place; an
+# address that is missing still is
+t_listen_missing_text() {
+    r=0; text_files; cfg PORT=2299; webui restart > /dev/null; next_daemon "" || { fail "no start"; return 1; }
+    while read -r v w; do
+        [ "$w" != - ] || w=""
+        cfg PORT=2299 "LISTEN_ADDRESSES='$v'"
+        for m in on off; do
+            expect_eq "$(in_files $m vddb_missing_binds)" $m || { fail "$v: matching afterwards"; r=1; }
+            expect_eq "$(cat "$W/said")" "$w" || { fail "$v, matching $m"; r=1; }
+        done
+        s=$(cd "$W/files" && webui status)
+        expect_eq "$(printf '%s\n' "$s" | sed -n 's/^listen_missing=//p')" "$w" || { fail "$v: status"; r=1; }
+        expect_eq "$(printf '%s\n' "$s" | sed -n 's/^listen=//p')" "loopback,$v port 2299" || { fail "$v: status"; r=1; }
+    done <<'ROWS'
+192.0.2.? -
+* -
+[::1],[2001:db8::7]:22 -
+192.0.2.?,192.0.2.10 192.0.2.10:2299
+ROWS
+    return $r
+}
+# vddb_listen_summary without the missing ones: the others as written, and the caller's matching stays as it was
+t_listen_summary_text() {
+    r=0; text_files; cfg PORT=2299 "LISTEN_ADDRESSES='[::1],192.0.2.10,*,192.0.2.?'"
+    for m in on off; do
+        expect_eq "$(in_files $m vddb_listen_summary 192.0.2.10:2299)" $m || { fail "matching was $m before"; r=1; }
+        expect_eq "$(cat "$W/said")" "loopback,[::1],*,192.0.2.? port 2299" || { fail "matching $m"; r=1; }
+        expect_eq "$(in_files $m vddb_listen_summary)" $m || { fail "without an argument: matching was $m before"; r=1; }
+        expect_eq "$(cat "$W/said")" "loopback,[::1],192.0.2.10,*,192.0.2.? port 2299" || { fail "without an argument, matching $m"; r=1; }
+    done
+    return $r
+}
+# Action, called in such a folder, judges the addresses of the server's own command line as text (it is read under VDDB_ROOT
+# first): none that only a file's name spells is called missing
+t_action_listen_text() {
+    real_daemon || return $?
+    r=0; text_files; : > "$W/files/192.0.2.9:$P1"
+    cfg "PORT=$P1" LISTEN_IPV6=0; webui restart > /dev/null; p=$(listener); mkdir -p "$ROOT/proc/$p"
+    printf '%s\0' vddropbear -p "127.0.0.1:$P1" -p "192.0.2.?:$P1" -p "[::1]:$P1" -p "*:$P1" -F > "$ROOT/proc/$p/cmdline"
+    expect_eq "$(cd "$W/files" && acts)" "127.0.0.1:$P1, 192.0.2.?:$P1, [::1]:$P1, *:$P1" || r=1
+    expect_not "$(cat "$W/act")" "could not listen" || { fail "$(grep 'could not' "$W/act")"; r=1; }
+    kill "$BLOCK"; return $r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -10196,7 +10614,8 @@ t_vdlu_page_cancelled_bar_and_language t_vdlu_page_ended_for_reboot_same_moment 
 t_action_missing_edited_since t_status_listen_no_loopback_made_up t_status_listen_same_address_other_port t_listen_all_proc_net_unreadable t_listen_text_family_off_values t_session_env_name_without_value t_session_env_no_ssh_session
 t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
-t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save"
+t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
+t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
