@@ -263,8 +263,9 @@ async function loadKeys(){
   renderKeys(LAST_KEYS);
 }
 // true when somebody could still log in with this configuration and these credentials
-// (a list that could not be read counts as non-empty: no warning on a guess)
+// (a list that could not be read counts as non-empty: no warning on a guess; a line for system goes at the next start)
 function canLogin(cfg,keys,pw){
+  pw=pw&&pw.filter(r=>!/^(system|u0+_system)$/.test(b64dec(r)));
   return (cfg.PUBKEY_AUTH==="1" && !(keys&&!keys.length)) || (cfg.PASSWORD_AUTH==="1" && !(pw&&!pw.length));
 }
 // a change that would lock everybody out needs a second tap within a few seconds
@@ -326,7 +327,7 @@ async function loadPw(){
   renderPw(LAST_PW);
 }
 async function delPw(user){
-  if(!confirmLockout("pw"+user,CFG,LAST_KEYS,(LAST_PW||[]).slice(1))) return;
+  if(!confirmLockout("pw"+user,CFG,LAST_KEYS,(LAST_PW||[]).filter(r=>b64dec(r)!==user))) return;
   try{ ok(await api("del-pw",user)); toast(t("toast_account_removed")); }
   finally{ await loadPw(); }
 }
