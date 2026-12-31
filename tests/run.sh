@@ -8162,6 +8162,8 @@ exec "$(command -v curl)" -q -H "X-Bound: \$b" "\$@"
 EOF
     cat > "$_fb/git" <<EOF
 #!/bin/sh
+# no personal or system settings: http.postBuffer decides whether a push sends its probe first (forge_late)
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null; export GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
 printf 'git %s\\n' "\$*" >> "$_fs/argv"
 case " \$* " in *" fetch "*|*" pull "*|*" clone "*|*" ls-remote "*|*" push "*)
     : > "$_fs/tried"; echo "\${GIT_HTTP_LOW_SPEED_LIMIT:-0} \${GIT_HTTP_LOW_SPEED_TIME:-0}" >> "$_fs/lowspeed"
