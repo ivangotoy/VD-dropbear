@@ -1473,7 +1473,7 @@ awake_secs() {
 }
 # One attempt of a boot, with the lock held. NOFETCH=1 after it: it ended because something could not be fetched.
 boot_attempt() {
-	local rc
+	local rc begun
 	NOFETCH=0
 	clear_stale_journal || return 1    # self-heal a leftover target<=0 journal before any resume/diff
 	if [ -f "$TARGET" ]; then
@@ -1482,9 +1482,10 @@ boot_attempt() {
 	fi
 	# Nothing staged is left (a stale plan was just cleared, for one): with the option off, a boot never looks for a new
 	# version, except to go on with an update this run waited for. A config without the key keeps the old behavior.
-	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ -e "$WORK/begun" ] || return 0
+	begun=0; [ ! -e "$WORK/begun" ] || begun=1
+	[ "$(cfg auto_on_reboot 1)" = 1 ] || [ $begun = 1 ] || return 0
 	# no journal is left of a look that found nothing: gone before the lock is, after it the journal may be another run's
-	do_diff 1 || { rc=$?; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
+	do_diff 1 || { rc=$?; [ $begun = 0 ] || : > "$WORK/begun"; rm -f "$JOURNAL" 2>/dev/null; case "$rc" in 4|5) prune_blobs ;; esac; return "$rc"; }
 	if ! work_to_do; then
 		write_current "$WORK/manifest.json"
 		write_journal diff DONE ""
