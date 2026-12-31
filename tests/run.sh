@@ -5174,7 +5174,11 @@ EOF
 vnet_boot() {
     printf '%s\n' boot_retry_minutes=1 boot_retry_interval=5 >> "$VD/config"; vnet $1; shift; _i=0; for _p; do _i=$((_i + 1)); vnet ${_p% *} "$(case "$_p" in *' '*) echo "${_p#* }" ;; *) echo - ;; esac)" - 16 "net.s$_i"; done
     printf '#!/bin/sh\nn=$(($(cat "%s/slept" 2>/dev/null || echo 0) + 1)); echo $n > "%s/slept"\n[ ! -f "%s/net.s$n" ] || mv "%s/net.s$n" "%s/net"\n' "$W" "$W" "$W" "$W" "$W" > "$STUB/sleep"
-    chmod 755 "$STUB/sleep"; rm -f "$W/slept"; veng boot > "$W/o" 2>&1; rm -f "$STUB/sleep"
+    chmod 755 "$STUB/sleep"; rm -f "$W/slept"
+    # mksh has a sleep of its own, which no PATH replaces: the engine calls the stand-in by its path
+    sed "s#^\([[:space:]]*\)sleep \"#\1\"$STUB/sleep\" \"#" "$MD/vdlu/update.sh" > "$W/boot.sh"
+    grep -qF "\"$STUB/sleep\" \"\$interval\"" "$W/boot.sh" || { fail "the wait of the engine was not found"; return 1; }
+    VDLU_DIR=$VD MODULE_DIR=$MD MODID=vddropbear sh "$W/boot.sh" boot > "$W/o" 2>&1; rm -f "$STUB/sleep"
 }
 vnet_over() { cut -d' ' -f1 "$W/curl.log" | uniq | tr '\n' ' ' | sed 's/ $//'; }
 # net_policy=any loads over whatever has a route, also when nobody can tell what it is
