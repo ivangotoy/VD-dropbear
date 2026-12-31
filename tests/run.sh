@@ -6594,6 +6594,53 @@ t_action_listen_edited_since() {
     row "PORT=$P1" LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_IPV6=0
     kill "$BLOCK"; return $r
 }
+# F36: the config was edited since the start: Action judges the addresses the server was started with. The one it could not
+# bind stays unlisted, one that only the new config names was never tried and is not called missing
+t_action_missing_edited_since() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.2"
+    expect_eq "$(missing restart)" "127.0.0.1:$P2" || r=1
+    cfg "PORT=$P1" LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.3
+    expect_eq "$(acts)" "127.0.0.1:$P1, 127.0.0.2:$P1" || r=1
+    expect_not "$(grep 'could not listen on' "$W/act")" 127.0.0.3 || r=1
+    kill "$BLOCK"; return $r
+}
+# F36: loopback is off and every address the edited config names is missing: the status names neither them nor loopback,
+# where nobody listens
+t_status_listen_no_loopback_made_up() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.2
+    expect_eq "$(says restart)" "[127.0.0.2 port $P1][]" || r=1
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=192.0.2.9
+    l=$(says); expect_has "$l" "][192.0.2.9:$P1]" || r=1
+    expect_not "${l%%]*}" loopback && expect_not "${l%%]*}" 192.0.2.9 || r=1
+    kill "$BLOCK"; return $r
+}
+# F36: a missing address with its port does not hide the same address on PORT, which is its beginning
+t_status_listen_same_address_other_port() {
+    real_daemon || return $?; r=0
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.1"
+    expect_eq "$(says restart)" "[127.0.0.1 port $P1][127.0.0.1:$P2]" || r=1
+    kill "$BLOCK"; return $r
+}
+# F37: /proc/net cannot be read and the server listens on every interface: nobody can judge that, it stays named
+t_listen_all_proc_net_unreadable() {
+    real_daemon || return $?; r=0
+    sed -i 's#/proc/net/#/proc/no-net/#g' "$MOD/action.sh" "$MOD"/common/*.sh
+    cfg "PORT=$P1" LISTEN_ALL=1 LISTEN_IPV6=0
+    expect_has "$(says restart)" "[all-interfaces port $P1][" || r=1
+    grep -qx running=1 "$W/says" || { fail "no start"; r=1; }
+    kill "$BLOCK"; return $r
+}
+# F37: a family is off with every value but 1 (vddb_build_args), also with none or a word written by hand
+t_listen_text_family_off_values() {
+    real_daemon || return $?; r=0
+    for v in "" no 00; do
+        cfg "PORT=$P1" LISTEN_ALL=1 "LISTEN_IPV4=$v" "LISTEN_IPV6=$v"
+        expect_eq "$(says restart)" "[loopback port $P1][]" || { fail "families [$v]; bound: $(acts)"; r=1; }
+    done
+    kill "$BLOCK"; return $r
+}
 # The page polls the status: with an address missing it writes no line to the log and does not wait
 t_status_listen_quiet() {
     real_daemon || return $?; r=0
@@ -6654,6 +6701,18 @@ DISPLAY=y;MYTERM=1;SSH_TTYS=2'"
     for v in "FOO=one TERM=x" "BAZ=two
 DISPLAY=y" MYTERM=1 SSH_TTYS=2; do expect_has "$e" "$v" || return 1; done
     expect_not "$e" madeup || fail "$(printf '%s\n' "$e" | grep madeup | tr '\n' ' ')"
+}
+# F40: an entry without a value sets nothing (docs/CONFIGURATION.md: it is skipped), so it is no wish that keeps the value
+# of the session
+t_session_env_name_without_value() {
+    cfg PORT=2299 "EXTRA_ENV='TERM;FOO=1;SSH_AUTH_SOCK'"
+    restarted in_session sh "$WEBUI" restart || return 1
+    expect_has "$(server_env)" "FOO=1" && expect_eq "$(server_has)" ""
+}
+# F40: started from a terminal that is no SSH session (adb shell, a terminal app): its variables do not reach the server either
+t_session_env_no_ssh_session() {
+    unset $SESSION_NAMES; cfg PORT=2299
+    restarted env TERM=madeup-term DISPLAY=madeup:0 sh "$MOD/action.sh" && expect_eq "$(server_has)" ""
 }
 # A name of the list in EXTRA_ENV, an empty value too, reaches the server as the owner wrote it: at a first start, and
 # from a session with other values, with the same ones and after a change; dropped, it is gone from a session that has it
@@ -8599,6 +8658,16 @@ public 0 all hang GET ^/owner/repo/raw/" ;;
     }
     forge_beside old refused moved nofetch silent
 }
+# F44: all five fetches of main after the publish fail, so no push is ever sent; then git works again. main still has the
+# previous release and the log says so: the step's own HEAD being in main proves nothing, it is main's old commit
+t_release_never_pushed_says_old() {
+    forge_setup || return $?
+    _o=$((RVC - 1))
+    FAULTS="public 0 5 502 GET $FETCH" SEED_UPDATE_JSON="{\"version\": \"v0-ci1\", \"versionCode\": $_o}" forge_run never || return 1
+    [ "$RR" != 0 ] && [ -e "$F/public" ] && [ "$(fvc)" = "$_o" ] && [ "$(grep -c "$FETCH 502 " "$F/http")" = 5 ] \
+        || { fail "not reached: rc $RR, main $(fvc): $(flog)"; return 1; }
+    forge_says never old
+}
 # F44, stays: finding out what main has only reads and takes a bounded time, also when nothing answers: the run
 # fails, no write and no push is sent once more, main has one commit of the release, and the step ends within half
 # of the job's timeout-minutes.
@@ -9002,6 +9071,26 @@ JS
 one waits
 2/7"
 }
+# F24: only the number after a cancel says how many files are in place: the bar stays where the download was. And the
+# message follows a change of the language, as every other one does
+t_vdlu_page_cancelled_bar_and_language() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  hold('blobs', sha('new1.txt')); VDLU.startUpdate(); await until(function () { return /new1/.test(line()); });
+  press(/^Cancel$/); await until(function () { return there(VD + '/cancel'); }); go('blobs');
+  if (!await until(function () { return /^Cancelled/.test(line()); })) return bye('not cancelled: ' + line());
+  var j = journal(), want = Math.round(j.done / j.total * 100) + '%', w = shown().querySelector('.vdlu-bar i').style.width;
+  say(w === want ? 'the bar stays' : 'the bar: ' + w + ', the journal: ' + want);
+  (0, eval)(rd(process.env.PAGE.replace(/vdlu\.js$/, 'vdlu-i18n/de.js'))); var d = VDLU_I18N_DE;
+  VDLU.applyI18n(d); await wait(100);
+  bye(d.cancelled && line().indexOf(d.cancelled) === 0 && line().indexOf(d.applied) > 0 && line().indexOf(d.resumable) > 0 ? 'in German' : line());
+})();
+JS
+)" "the bar stays
+in German"
+}
 # F24: a cancelled journal without its list of files, or with one that cannot be read: how many are in place is not known, so
 # no number is given for it; the message and "Resume" are there all the same
 upd_no_items() {
@@ -9117,6 +9206,40 @@ t_vdlu_page_ended_same_moment() {
     node -e "" >/dev/null 2>&1 || return 77
     upd_each upd_ended blobs manifest
 }
+# F32: the same with a file that waits for the reboot: that end is shown, not an error
+t_vdlu_page_ended_for_reboot_same_moment() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    mkdir -p "$W/v2/app/zygisk"; echo so > "$W/v2/app/zygisk/x.so"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 2
+    expect_eq "$(upd_page <<'JS'
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: function () { return null; }, setItem: function () {} } });    // the page asks it here, node warns
+(async function () {
+  hold('blobs'); VDLU.startUpdate(); await until(function () { return /^Downloading/.test(line()); });
+  var met = false;
+  ASK = function (cmd) { if (met || !/lock\.d/.test(cmd)) return null;
+    var t = now(); met = true; Date.now = function () { return t; }; go('blobs');      // for the page it is one moment
+    return until(function () { return journal().state === 'PENDING_REBOOT' && !there(VD + '/lock.d'); }).then(function () { setTimeout(function () { Date.now = now; }, 500); return shell(cmd); }); };
+  await until(function () { return button(/^(OK|Resume|Retry|Close)$/i); }); say(journal().state);
+  bye(/^v2 applied \(live\)/.test(line()) ? 'applied' : line());
+})();
+JS
+)" "PENDING_REBOOT
+applied"
+}
+# F32: the updater is killed right after it removed its journal (a stale plan dropped), its lock stays, and the check that
+# is to say what is true now hangs: an error after at most 100 polls, no endless wait
+t_vdlu_page_journal_gone_check_hangs() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1
+    expect_eq "$(upd_page 100 <<'JS'
+(async function () {
+  hold('blobs'); VDLU.startUpdate(); if (!await until(function () { return /^Downloading/.test(line()); })) return bye('no download');
+  hold('manifest'); process.kill(Number(lockPid()), 'SIGKILL'); fs.unlinkSync(VD + '/journal.json');
+  bye(await until(function () { return button(/^(Resume|Retry)$/); }, 12000) ? 'an error' : 'after 100 polls: ' + line());
+})();
+JS
+)" "an error"
+}
 # F32, stays: killed in any state its journal can have, with the lock left behind, also after "Cancel": an error with "Resume"
 # after about 20 polls, not much earlier (while comparing: what a new check says, after about 5), and going on finishes the update
 upd_killed() {
@@ -9203,6 +9326,23 @@ JS
 )" "Downloading
 v2 applied · all verified"
 }
+# F32: the same, and the new update has ended well when the page gives up on the old check: "applied" stays
+t_vdlu_page_new_verdict_stays() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; upd_die_at DIFFING 1; : > "$W/kill-check"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var asked = now(); ASK = function (cmd) { if (/^cat .*check\.json/.test(cmd)) asked = now(); return null; };
+  VDLU.startUpdate(); if (!await until(function () { return button(/^(Resume|Retry)$/); })) return bye('no error: ' + line());
+  await until(function () { return /manifest/.test(rd(W + '/curl.log')); }, 3000); await wait(300);
+  fs.unlinkSync(W + '/kill-check'); press(/^(Resume|Retry)$/);
+  await until(function () { return /^v2 applied/.test(line()); }); say(line());
+  await until(function () { return now() - asked > 1000; }, 25000); await wait(200); bye(line());      // the old check is asked for no more
+})();
+JS
+)" "v2 applied · all verified
+v2 applied · all verified"
+}
 
 # F34. boot_setup: the module with its real service.sh and the real updater, no server, a feed that is behind the installed
 # version. boot_asks: does a boot with this config look for an update (on), or not (off)? The boot has ended when it
@@ -9287,6 +9427,48 @@ JS
 )" "$_b" || { fail "auto_on_reboot=$_v"; _r=1; }
     done
     return $_r
+}
+# F34: the same after another switch was saved on that page: the known config is then the one of that save
+t_vdlu_page_boot_switch_failed_after_saved() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; echo auto_on_reboot=1 >> "$VD/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(); await VDLU.mountUpdatesPanel(p); say(state(sw(p, 'auto_on_reboot')));
+  sw(p, 'silent_update').fire('click'); if (!await until(function () { return /^silent_update=1$/m.test(rd(VD + '/config')); }, 5000)) return bye('not saved');
+  await wait(200); ASK = function () { return Promise.reject('rc=1'); };
+  sw(p, 'auto_on_reboot').fire('click'); await wait(200); bye(state(sw(p, 'auto_on_reboot')));
+})();
+JS
+)" "on
+on" && expect_eq "$(grep auto_on_reboot "$VD/config")" auto_on_reboot=1
+}
+# F34: a Windows line end after the 1: no boot looks for an update (t_vdlu_page_boot_switch_blanks_twice). The managers read
+# the output line by line and drop that line end on its way to the page (libsu, readLine): the switch is off all the same
+t_vdlu_page_boot_switch_line_end_dropped() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; printf 'auto_on_reboot=1\r\n' >> "$VD/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  ASK = function (cmd) { return shell(cmd).then(function (o) { return o.replace(/\r\n?/g, '\n'); }); };
+  var p = el(); await VDLU.mountUpdatesPanel(p); bye(state(sw(p, 'auto_on_reboot')));
+})();
+JS
+)" off
+}
+# F34, stays: showing the panel leaves a config with Windows line ends as it is, the first save in it cleans it
+t_vdlu_page_config_line_ends_cleaned() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_setup || return 1; sed -i 's/$/\r/' "$VD/config"; cp "$VD/config" "$W/config"
+    expect_eq "$(upd_page <<'JS'
+(async function () {
+  var p = el(), c = rd(VD + '/config'); await VDLU.mountUpdatesPanel(p); say(rd(VD + '/config') === c ? 'as it was' : 'written by showing it');
+  sw(p, 'silent_update').fire('click'); if (!await until(function () { return /^silent_update=1$/m.test(rd(VD + '/config')); }, 5000)) return bye('not saved');
+  c = rd(VD + '/config'); bye(/\r|\n\n/.test(c) ? JSON.stringify(c) : 'clean');
+})();
+JS
+)" "as it was
+clean" && { grep -q "$(printf '\r')" "$W/config" || fail "fixture: no line end of Windows"; }
 }
 # F34, stays: on for 1, off for 0, nothing, no such key, a comment and values that only look like 1; of two lines the last one
 t_vdlu_page_boot_switch_values() {
@@ -9566,6 +9748,47 @@ t_vdlu_mode_left_alone() {
     expect_eq "$(cat "$MD/notes.txt") $(stat -c %a "$MD/notes.txt")" "by hand 600" || { fail "the edited file"; return 1; }
     [ ! -e "$MD/customize.sh" ] || fail "the pruned file was made"
 }
+# F42: a folder of the module is a symlink to one outside of it: no update writes through it (contained), and the mode of
+# the unchanged file behind it stays too. Needs realpath -m, by which the updater sees that (else SKIP).
+t_vdlu_mode_behind_linked_folder() {
+    realpath -m / >/dev/null 2>&1 || return 77
+    vm_start; mv "$MD/common" "$W/outside"; ln -s "$W/outside" "$MD/common"; chmod 0600 "$W/outside/b.sh"
+    wb_run run; expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+    expect_eq "$(stat -c %a "$W/outside/b.sh")" 600
+}
+# F42: an unchanged service.sh, of the class soft by the feed's word or derived when the feed names none, gets the mode
+# of the release as every file that does not wait for the reboot
+t_vdlu_mode_class_soft() {
+    _r=0
+    for _k in named derived; do
+        vm_start; for _d in "$W/v1" "$W/v2" "$MD"; do echo 'echo boot' > "$_d/service.sh"; done
+        chmod 0644 "$MD/service.sh"; vm_feeds
+        _c=; [ $_k = derived ] || _c='"class":"soft",'
+        sed -i "s|\"class\":\"live\",\(\"enc\":\"raw\",\"mode\":\"0755\",\"path\":\"service.sh\"\)|$_c\1|" "$W/feed/manifest.json"
+        expect_has "$(cat "$W/feed/manifest.json")" "{$_c\"enc\":\"raw\",\"mode\":\"0755\",\"path\":\"service.sh\"" || return 1
+        wb_run run; expect_eq "$(wb_state)" DONE || { fail "$_k: $(cat "$W/run.out")"; return 1; }
+        grep -q '"path":"service.sh","sha256":"[0-9a-f]*","class":"soft"' "$VD/journal.json" || { fail "$_k: the class is not soft"; return 1; }
+        expect_eq "$(stat -c %a "$MD/service.sh")" 755 || { fail "class $_k"; _r=1; }
+    done
+    return $_r
+}
+# F42: the power goes right after the last file is in place and damages target.json and its copy: the next boot finishes
+# that version from the feed with no file left to write, and the modes are those of the release
+t_vdlu_mode_target_lost() {
+    vm_start
+    cat > "$W/mv" <<EOF
+#!/bin/sh
+for d; do :; done
+"$(command -v mv)" "\$@" || exit 1
+[ "\$d" != "$MD/module.prop" ] || { : > "$W/cut"; kill -9 \$PPID \$(cat "$VD/lock.d/pid"); }
+EOF
+    chmod 755 "$W/mv"; mv "$W/mv" "$STUB/mv"; wb_run run; rm "$STUB/mv"
+    [ -e "$W/cut" ] && [ -s "$VD/target.json" ] && cmp -s "$MD/module.prop" "$W/v2/module.prop" || { fail "the cut was not reached: $(cat "$W/run.out")"; return 1; }
+    for _f in target.json target.bak; do head -c 200 "$VD/$_f" > "$W/half"; cat "$W/half" > "$VD/$_f"; done
+    wb_run boot
+    expect_has "$(cat "$W/run.out")" "finishing the interrupted update to 2" && expect_eq "$(wb_state)" DONE || { fail "$(cat "$W/run.out")"; return 1; }
+    vm_through "after the boot"
+}
 # Stays (F42): a mode that cannot be set does not fail the update (chmod says so, goes on with the next file and ends with 1:
 # https://github.com/landley/toybox/blob/0.8.11/toys/posix/chmod.c). And a feed that names write rights for group and
 # others does not bring them: after the next boot no file has them, nor a setuid, setgid or sticky bit.
@@ -9620,7 +9843,10 @@ t_status_listen_without_unbound t_action_listen_without_unbound t_listen_back_bu
 t_listen_text_all_bound t_listen_text_all_one_family t_listen_unjudged_named t_listen_proc_net_unreadable t_listen_text_stopped t_listen_bound_again t_action_listen_edited_since t_status_listen_quiet
 t_session_env_not_handed_on t_session_env_dropped_wish t_session_env_name_inside_value t_session_env_wish_reaches t_session_env_others_stay t_session_restart_answers
 t_vdlu_mode_only_change_delivered t_vdlu_mode_with_file_for_reboot t_vdlu_mode_power_any_step t_vdlu_mode_after_second_try t_vdlu_mode_differs_up_to_date t_vdlu_mode_no_process_per_file t_vdlu_mode_numbers t_vdlu_mode_old_until_through t_vdlu_mode_left_alone t_vdlu_mode_refused_or_too_open
-t_release_address_late_says_on_main t_release_push_reply_lost_says_on_main t_release_push_unknown_says_so t_release_push_refused_says_old t_release_finding_out_only_reads t_release_other_ends_say_as_before"
+t_release_address_late_says_on_main t_release_push_reply_lost_says_on_main t_release_push_unknown_says_so t_release_push_refused_says_old t_release_finding_out_only_reads t_release_other_ends_say_as_before
+t_vdlu_page_cancelled_bar_and_language t_vdlu_page_ended_for_reboot_same_moment t_vdlu_page_journal_gone_check_hangs t_vdlu_page_new_verdict_stays t_vdlu_page_boot_switch_failed_after_saved t_vdlu_page_boot_switch_line_end_dropped t_vdlu_page_config_line_ends_cleaned
+t_action_missing_edited_since t_status_listen_no_loopback_made_up t_status_listen_same_address_other_port t_listen_all_proc_net_unreadable t_listen_text_family_off_values t_session_env_name_without_value t_session_env_no_ssh_session
+t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost t_release_never_pushed_says_old"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
