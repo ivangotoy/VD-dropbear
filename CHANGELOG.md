@@ -119,6 +119,8 @@ module (`module.prop`) and on GitHub Releases.
 - **A password of more than 100 bytes is refused** in the WebUI: the server never accepts one.
 - **A mistyped number is refused** in the WebUI, with the name of the setting, instead of being dropped.
 - **`scp`, `sftp` and `rsync` work after the Action button in Magisk.**
+- **On Android 7 and 8 the updater says why it cannot work**: it needs `awk`, which those versions do not have.
+  Before, it only said that the check failed, or gave no answer.
 - **A start names the `EXTRA_ENV` entries that never reach a session** (`PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`).
 
 ## [v1.21] (2026-12-22)

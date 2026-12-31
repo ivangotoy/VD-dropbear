@@ -244,9 +244,12 @@ async function delKey(idx,b64){
 }
 // An OpenSSH public key is "<type> <base64>": the blob is a chain of length-prefixed fields that
 // starts with the same type and ends exactly at the last byte. A key cut short by a bad paste fails.
+// Restrictions may stand before it, up to the first blank outside quotes; the backend judges those.
 function validKey(line){
-  const [type,b64]=line.split(/\s+/);
-  if(!/^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp\d+|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)$/.test(type)||!b64) return false;
+  const types=/^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp\d+|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)$/;
+  let [type,b64]=line.split(/\s+/);
+  if(!types.test(type)) [type,b64]=line.replace(/^(?:[^\s"]|"(?:[^"\\]|\\.)*")+\s+/,"").split(/\s+/);
+  if(!types.test(type)||!b64) return false;
   let raw; try{ raw=atob(b64); }catch(e){ return false; }
   let p=0,n=0,first="";
   while(p+4<=raw.length){

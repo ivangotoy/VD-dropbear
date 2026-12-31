@@ -407,13 +407,16 @@ vddb_export_env() {
 _vddb_comm() { cat "/proc/$1/comm" 2>/dev/null; }
 _vddb_ppid() { sed -n 's/^PPid:[[:space:]]*//p' "/proc/$1/status" 2>/dev/null; }
 
-# True if the process owns a listening TCP socket (state 0A).
-_vddb_listens() {
-    for _ino in $(ls -l "/proc/$1/fd" 2>/dev/null | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p'); do
-        awk -v i="$_ino" '$4 == "0A" && $10 == i { f = 1 } END { exit !f }' /proc/net/tcp /proc/net/tcp6 2>/dev/null && return 0
+# The local addresses of the listening TCP sockets (state 0A) a process owns, one per line, as
+# /proc/net/tcp writes them. Without awk: Android 7 and 8 have none.
+_vddb_held() {
+    _inos=" $(ls -l "/proc/$1/fd" 2>/dev/null | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | tr '\n' ' ')"
+    sed -n 's/^ *[0-9]*: \([0-9A-F:]*\) [0-9A-F:]* 0A [^ ]* [^ ]* [^ ]* *[0-9]* *[0-9]* \([0-9]*\) .*/\1 \2/p' \
+        /proc/net/tcp /proc/net/tcp6 2>/dev/null | while read -r _hl _hi; do
+        case "$_inos" in *" $_hi "*) echo "$_hl" ;; esac
     done
-    return 1
 }
+_vddb_listens() { [ -n "$(_vddb_held "$1")" ]; }
 
 # Pid of the listener, empty when it is down.
 vddb_pid() {
@@ -449,10 +452,11 @@ _vddb_kill() {
 
 # The IPv4 addresses of LISTEN_ADDRESSES the listener does not hold, as addr:port. One
 # address can be absent (Wi-Fi down, tethering off) while the rest is up and the daemon
-# runs. IPv6 entries are not checked.
+# runs. An address is served as well when the listener holds 0.0.0.0 on the same port: its own
+# bind fails then, and no restart changes that. IPv6 entries are not checked.
 vddb_missing_binds() {
     _p="$(vddb_pid)"; [ -n "$_p" ] || return 0
-    _inos="$(ls -l "/proc/$_p/fd" 2>/dev/null | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | tr '\n' ' ')"
+    _held=" $(_vddb_held "$_p" | tr '\n' ' ')"
     _miss=""
     for _b in $(echo "$LISTEN_ADDRESSES" | tr ',' ' '); do
         case "$_b" in *:*:*|\[*) continue ;; *:*) _bp="${_b##*:}"; _ba="${_b%:*}" ;; *) _bp="$PORT"; _ba="$_b" ;; esac
@@ -460,9 +464,8 @@ vddb_missing_binds() {
         _IFS="$IFS"; IFS=.; set -f; set -- $_ba; set +f; IFS="$_IFS"
         [ "$#" = 4 ] || continue
         _hex="$(printf '%02X%02X%02X%02X:%04X' "$4" "$3" "$2" "$1" "$_bp" 2>/dev/null)" || continue
-        awk -v h="$_hex" -v inos="$_inos" 'BEGIN { n = split(inos, a, " "); for (i = 1; i <= n; i++) s[a[i]] = 1 }
-            $4 == "0A" && $2 == h && ($10 in s) { f = 1 } END { exit !f }' /proc/net/tcp 2>/dev/null \
-            || _miss="$_miss${_miss:+,}$_ba:$_bp"
+        case "$_held" in *" $_hex "*|*" 00000000:${_hex#*:} "*) continue ;; esac
+        _miss="$_miss${_miss:+,}$_ba:$_bp"
     done
     echo "$_miss"
 }

@@ -61,11 +61,12 @@ A configuration that never started and fails is started again with the launch se
 worked (`config.good`), at boot, from Action and from the WebUI alike. The binary is shipped as `vddropbear`, so its process name matches `pgrep -x` exactly (Android
 `mksh` has no `exec -a`). It is launched with `setsid` so it detaches from the caller's process group,
 which is what keeps the manager's Action from blocking. Dropbear forks one child per connection and
-the children keep that name, so the listener's pid is recorded in `state/daemon.pid` at spawn: a
+the children keep that name, so the listener's pid is the one in `state/vddropbear.pid`, which Dropbear
+writes itself (`-P`) once it listens: a
 restart stops only that pid and open SSH sessions survive it, while the WebUI's **Stop** also ends them.
 Starts and stops run one at a time under `state/start.lock` (pid and boot id of the holder): a start
 that finds the lock held waits, takes it over when the holder is dead or from an earlier boot (or after
-about 15 s), goes on unlocked after about 30 s in all (a stuck takeover), and runs unlocked when the lock
+about 40 s), goes on unlocked after about 60 s in all (a stuck takeover), and runs unlocked when the lock
 cannot be written at all (a full disk). A start returns once
 the launch has settled, so the Action and WebUI report the new daemon.
 

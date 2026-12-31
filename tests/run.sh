@@ -5581,11 +5581,166 @@ wifi rmnet_data1 tun0 - 16 waits
 EOF
 }
 
+# --- the listener's real sockets, a system without awk, keys with restrictions ------
+# real_daemon: the stand-in for the server binds real sockets as Dropbear does (SO_REUSEADDR, IPv6 only on
+# [::], a bind that fails is skipped, the pid file is written after the binds) and notes its pid in $FAKE/started
+real_daemon() {
+    _py=$(command -v python3) || return 77
+    cat > "$B/vddropbear" <<EOF
+#!$_py
+import os, signal, socket, sys
+a = sys.argv[1:]; held = []; pidfile = a[a.index("-P") + 1]
+for i, x in enumerate(a):
+    if x != "-p": continue
+    h, p = a[i + 1].rsplit(":", 1); six = h.startswith("[")
+    s = socket.socket(socket.AF_INET6 if six else socket.AF_INET)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if six: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+    try: s.bind((h.strip("[]"), int(p))); s.listen(5); held.append(s)
+    except OSError as e: s.close(); print("Failed listening on '%s': %s" % (a[i + 1], e), file=sys.stderr, flush=True)
+if not held: sys.exit("No listening ports available.")
+open(pidfile, "w").write("%d\n" % os.getpid())
+open("$FAKE/started", "a").write("%d\n" % os.getpid())
+signal.signal(signal.SIGTERM, lambda *_: (os.path.exists(pidfile) and os.unlink(pidfile), os._exit(0)))
+while True: signal.pause()
+EOF
+    # two free ports, the second one taken on 127.0.0.1 by $BLOCK until that is killed
+    cat > "$W/block.py" <<'EOF'
+import signal, socket, sys
+a = socket.socket(); a.bind(("", 0)); b = socket.socket(); b.bind(("127.0.0.1", 0)); b.listen(1)
+open(sys.argv[1], "w").write("%d %d\n" % (a.getsockname()[1], b.getsockname()[1])); a.close(); signal.pause()
+EOF
+    "$_py" "$W/block.py" "$W/ports" & BLOCK=$!
+    wait_for '[ -s "$W/ports" ]' || { fail "no ports"; return 1; }
+    read -r P1 P2 < "$W/ports"
+}
+missing() { webui "${1:-status}" | sed -n 's/^listen_missing=//p'; }
+starts() { wc -l < "$FAKE/started" 2>/dev/null | tr -d ' '; }
+# no_awk: a PATH with the tools the scripts use, as this run finds them, but no awk (Android 7 and 8)
+no_awk() {
+    mkdir -p "$W/noawk"
+    for _t in sh base64 basename cat chmod chown cmp cp cut date dirname env find grep gzip head id ip ln ls mkdir mktemp mv od printf \
+        readlink realpath rm rmdir sed sha256sum sleep sort stat sync tail touch tr uname wc; do
+        _IFS=$IFS; IFS=:; for _d in $PATH; do [ -x "$_d/$_t" ] && { ln -s "$_d/$_t" "$W/noawk/$_t"; break; }; done; IFS=$_IFS
+    done
+    PATH="$STUB:$W/noawk"
+    [ -z "$(sh -c 'command -v awk')" ] || { fail "awk is still there"; return 1; }
+}
+# LISTEN_ALL=1 with an address on the same port: 0.0.0.0 serves it, so its own failed bind is not reported and the
+# server is started once at boot and recorded as good. The wildcard of one port or family covers no other.
+t_listen_wildcard_covers_address() {
+    real_daemon || return $?
+    cfg "PORT=$P1" START_IN_BFU=1 LISTEN_LOOPBACK=0 LISTEN_ALL=1 LISTEN_IPV6=0 LISTEN_ADDRESSES=127.0.0.1
+    sh "$MOD/service.sh"
+    wait_for '[ -s "$FAKE/started" ]' || { fail "no start"; return 1; }
+    sleep 7   # the first retry comes after 5 s
+    _r=0
+    expect_eq "$(missing)" "" || { fail "served by 0.0.0.0, reported as missing"; _r=1; }
+    expect_eq "$(starts)" 1 || { fail "the server was started again"; _r=1; }
+    [ -f "$DATA/config.good" ] || { fail "config.good was not written"; _r=1; }
+    [ ! -e "$DATA/state/boot-retry" ] || { fail "the boot retry goes on"; _r=1; }
+    webui stop > /dev/null
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 LISTEN_ALL=1 LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2,127.0.0.1"
+    expect_eq "$(missing restart)" "127.0.0.1:$P2" || { fail "another port"; _r=1; }
+    if [ -s /proc/net/if_inet6 ]; then
+        cfg "PORT=$P2" LISTEN_LOOPBACK=0 LISTEN_ALL=1 LISTEN_IPV4=0 LISTEN_ADDRESSES=127.0.0.1
+        expect_eq "$(missing restart)" "127.0.0.1:$P2" || { fail "only [::] is held"; _r=1; }
+    fi
+    kill "$BLOCK"; return $_r
+}
+# the boot retry still does its work: an address that cannot be bound is named by the status and tried again; once it
+# is free it is bound, the config is recorded as good and the retry ends
+t_boot_retry_binds_missing() {
+    real_daemon || return $?
+    printf '#!/bin/sh\necho "1: lo    inet 127.0.0.1/8 scope host lo"\n' > "$STUB/ip"; chmod 755 "$STUB/ip"
+    cfg "PORT=$P1" START_IN_BFU=1 LISTEN_IPV6=0 "LISTEN_ADDRESSES=127.0.0.1:$P2"
+    sh "$MOD/service.sh"
+    wait_for '[ -e "$DATA/state/boot-retry" ]' || { fail "no retry"; return 1; }
+    expect_eq "$(missing)" "127.0.0.1:$P2" || return 1
+    [ ! -f "$DATA/config.good" ] || { fail "recorded as good"; return 1; }
+    kill "$BLOCK"; wait_for '[ ! -e "$DATA/state/boot-retry" ]' || wait_for '[ ! -e "$DATA/state/boot-retry" ]' || { fail "not bound"; return 1; }
+    expect_eq "$(missing)" "" || return 1
+    expect_eq "$(starts)" 2 || return 1
+    [ -f "$DATA/config.good" ] || fail "not recorded as good"
+}
+# without awk (Android 7 and 8) an address that is bound is not called missing, one that is not still is, and the
+# listener is found by its socket when the pid file is lost
+t_no_awk_listener() {
+    real_daemon || return $?; no_awk || return 1; _r=0
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 LISTEN_ADDRESSES=127.0.0.1
+    expect_eq "$(missing restart)" "" || { fail "a bound address"; _r=1; }
+    cfg "PORT=$P1" LISTEN_LOOPBACK=0 "LISTEN_ADDRESSES=127.0.0.1,192.0.2.9"
+    expect_eq "$(missing restart)" "192.0.2.9:$P1" || { fail "an address that is not there"; _r=1; }
+    rm "$DATA/state/vddropbear.pid"
+    expect_has "$(webui status)" "pid=$(listener)
+" || { fail "pid file lost"; _r=1; }
+    kill "$BLOCK"; return $_r
+}
+# without awk the updater says so, in its output and in the journal the page reads, and leaves a pending update as it
+# is (it took target.json for damaged and dropped it); status needs no awk; with awk the update is finished
+t_vdlu_no_awk() {
+    vdlu_setup; _path=$PATH; _r=0
+    vdlu_tree "$W/v2" 2; mkdir "$W/v2/system"; echo x > "$W/v2/system/x"; vfeed "$W/v2" "$W/feed" 2
+    no_awk || return 1
+    for _v in check run resume boot; do
+        rm -f "$VD/journal.json"
+        out=$(veng $_v 2>&1) && { fail "$_v: exit 0"; _r=1; }
+        expect_has "$out" "no awk" || { fail "$_v: $out"; _r=1; }
+        case $_v in run|resume) expect_has "$(cat "$VD/journal.json" 2>&1)" '"state":"ERROR"' && expect_has "$(veng status 2>/dev/null)" '"error":"no awk' || { fail "$_v: journal"; _r=1; } ;; esac
+    done
+    PATH=$_path; veng run >/dev/null 2>&1
+    expect_has "$(cat "$VD/journal.json")" '"state":"PENDING_REBOOT"' || return 1
+    s=$(cat "$VD/journal.json" "$VD/target.json" "$VD/plan.tsv" | cksum)
+    PATH="$STUB:$W/noawk"; for _v in run boot; do veng $_v >/dev/null 2>&1; done; PATH=$_path
+    expect_eq "$(cat "$VD/journal.json" "$VD/target.json" "$VD/plan.tsv" 2>&1 | cksum)" "$s" || { fail "the pending update was changed"; return 1; }
+    veng boot >/dev/null 2>&1
+    expect_has "$(cat "$VD/journal.json")" '"state":"DONE"' && expect_eq "$(cat "$MD/system/x")" x && return $_r
+}
+# Keys tab: "Add key" takes a key with restrictions before it (the user guide's own example; blanks and escaped quotes
+# inside command="..."), alone or among several; an incomplete key is refused also behind restrictions and nothing is
+# added; an option the server does not know is named by the backend. The page's addKey() against the real backend.
+t_webui_page_add_key_options() {
+    node -e "" >/dev/null 2>&1 || return 77
+    cat > "$W/p.js" <<'JS'
+const cp = require("child_process"), SH = process.argv[2], TOASTS = [], BOX = { value: process.argv[3] };
+const $ = q => q === "#newKey" ? BOX : {};
+const t = k => k, toast = (m, err) => TOASTS.push((err ? "E:" : "I:") + m);
+const loadKeys = async () => {}, b64enc = s => Buffer.from(s).toString("base64");
+async function exec(c) { const r = cp.spawnSync("sh", ["-c", c], { encoding: "utf8" }); return { errno: r.status, stdout: r.stdout, stderr: r.stderr }; }
+JS
+    sed -n '/^const shq = /p; /^function apiErr(/,/r\.stdout; }$/p; /^async function api(/,/^}/p; /^async function apiIn(/,/^}/p; /^const ERR_KEYS = /,/};$/p; /^function ok(/,/^}/p; /^function validKey(/,/^}/p; /^async function addKey(/,/^}/p' "$MOD/webroot/scripts.js" >> "$W/p.js"
+    echo 'addKey().catch(e => toast(e.message, true)).then(() => process.stdout.write(TOASTS.join("|")));' >> "$W/p.js"
+    b=AAAAC3NzaC1lZDI1NTE5AAAAI; r=0; : > "$W/want"
+    k1="ssh-ed25519 ${b}BERERERERERERERERERERERERERERERERERERERERER one@example"
+    k2="restrict,command=\"uptime\" ssh-ed25519 ${b}DMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz job@host"
+    k3="command=\"echo \\\"a\\\" b \\\"c\\\"\",no-pty ssh-ed25519 ${b}ERERERERERERERERERERERERERERERERERERERERERE three@example"
+    k4="command=\"ls -l /data\" ssh-ed25519 ${b}FVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV four@example"
+    k5="ssh-ed25519 ${b}GZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZm five@example"
+    k6="ssh-ed25519 ${b}Hd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3 six@example"
+    add() { # what the page says, the paste, the lines that are new in authorized_keys
+        [ -z "$3" ] || printf '%s\n' "$3" >> "$W/want"
+        expect_eq "$(node "$W/p.js" "$WEBUI" "$2" 2>&1)" "$1" || { fail "[$2]"; r=1; }
+        expect_eq "$(cat "$CE/authorized_keys" 2>/dev/null)" "$(cat "$W/want")" || { fail "[$2]: authorized_keys"; cat "$CE/authorized_keys" > "$W/want"; r=1; }
+    }
+    add I:toast_key_added "$k1" "$k1"
+    add I:toast_key_added "$k2" "$k2"
+    add I:toast_key_added "$k3" "$k3"
+    add I:toast_key_added "# mine
+$k4
+$k5" "$k4
+$k5"
+    for k in "ssh-ed25519 ${b}Hd3d3 six@example" "restrict ssh-ed25519 ${b}Hd3d3 six@example" 'restrict,command="uptime"' "command=\"uptime $k6" "$k6
+restrict ssh-ed25519 ${b}Hd3d3"; do add E:keys_invalid "$k" ""; done
+    add "E:err: unsupported key option" "from=\"192.0.2.1\" $k6" ""
+    return $r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
 t_service_disabled t_customize t_uninstall t_sha256_gate t_gen_sha256_failure t_build_zip_sha256 t_build_per_abi_provenance_checked t_build_zip_reproducible t_build_zip_vdlu_shipped t_customize_vdlu_migrates t_vdlu_engine_applies_feed t_vdlu_engine_signed_feed t_vdlu_sig_cut_injection t_vdlu_ca_bundle_replaced t_vdlu_lock_fresh_not_stolen t_vdlu_diff_failure_journal t_vdlu_pruned_target_recovers t_vdlu_fetched_target_applies_offline t_vdlu_stale_cancel_cleared t_vdlu_lost_plan_not_done t_vdlu_lost_plan_after_version t_vdlu_term_ends_run t_vdlu_engine_refuses_bad_feeds t_vdlu_webui_config_safe t_vdlu_webui_config_replaced t_vdlu_webui_toast_info_cleared t_vdlu_webui_check_error_shown t_vdlu_webui_previous_journal_skipped t_vdlu_webui_late_cancel_removed t_vdlu_webui_checks_share_answer t_vdlu_webui_language_switch t_vdlu_webui_boot_text t_vdlu_lock_from_earlier_boot t_vdlu_downgrade_without_current t_vdlu_lock_takeover_single_winner t_vdlu_lock_take_leftover_cleared t_vdlu_lock_age_without_find_mmin t_vdlu_blobs_cleared_when_done t_vdlu_failed_swap_restaged t_vdlu_failed_swap_restaged_offline t_vdlu_engine_https_bundled_curl t_vdlu_webui_no_tools_download t_build_fetch_partial t_build_fetch_pinned t_build_openssh_tag t_build_openssh_patch_checked t_release_cleanup_keeps_published t_release_end_to_end t_release_publish_reply_lost t_release_failure_after_publish t_release_update_push_race t_release_version_code_above_published t_release_floor_from_main_tip t_release_floor_from_published_release t_release_vdlu_key_required t_release_vdlu_verify_build_user t_release_children_no_token t_release_children_no_odd_env_name t_release_desc_read_whole t_release_prop_many_lines t_vdlu_release_feed_updates_device t_build_kills_build_user t_build_upstream_branch_missing t_build_upstream_unmerged_stops t_build_out_desc_link t_build_out_upstream_desc_link t_build_out_dir_link t_workflow_builds_dispatched_commit t_ci_validate_json t_ci_workflow_lint_failure t_ci_zip_smoke_failure t_preflight_docnav_count t_preflight_fork_baseline t_preflight_fork_drift_named t_preflight_release_pat t_repack_baseline_modes t_version_bump_atomic t_version_scheme_codes t_gen_update_json_checks t_wiki_sync_paths t_build_configure_no_utmp t_dropbear_android_shell t_build_rsync_host_probes_pinned t_build_configure_no_wtmp_lastlog t_vdlu_swap_interrupted_finishes t_vdlu_plan_save_interrupted t_vdlu_swap_backup_failure_kept t_config_crlf_boot t_config_crlf_restart t_config_crlf_values t_config_crlf_rollback t_config_rollback t_config_lf_forms t_config_open_quote t_config_full_disk t_config_read_is_current t_webui_login_shell_refused t_webui_page_login_shell_refused t_login_shell_unusable t_login_shell_unusable_starts t_webui_login_shell_saved t_login_shell_used t_login_shell_locked_storage t_action_magisk_tools t_action_absolute_paths t_action_magisk_running t_extra_env_session_names_logged t_extra_env_session_names_doc t_extra_env_session_names_handed t_extra_env_near_names t_vdlu_net_wifi_only_vpn_over_mobile t_vdlu_net_mobile_only_vpn_over_mobile t_vdlu_net_unisoc_is_mobile t_vdlu_net_unknown_below_vpn_waits t_vdlu_net_any_loads_everywhere t_vdlu_net_wifi_kinds t_vdlu_net_mobile_kinds t_vdlu_net_no_route t_vdlu_net_old_or_no_ip t_vdlu_net_check_and_file_source_free t_gate_damaged_file_refused t_gate_damaged_header_refused t_gate_damaged_release_refused t_gate_full_disk_refused t_gate_good_zip_all_managers t_gate_one_abi_zip t_gate_no_sha256sum_check t_gate_spaces_and_self_tests t_vdlu_feed_updates_published_release
-t_config_crlf_blank_before_end t_config_lf_blanks_kept t_config_crlf_below_lf t_login_shell_folder_gone t_login_shell_read_no_log t_login_shell_locked_any_app t_action_magisk_blank_home t_action_other_relative_call t_action_path_as_called t_extra_env_name_inside_value t_gate_damaged_baseline_header_refused t_build_zip_any_file_order t_gate_busybox_options t_webui_page_number_edges t_webui_page_language_with_typo t_vdlu_net_unknown_names t_vdlu_net_ipv6_only_below_vpn"
+t_config_crlf_blank_before_end t_config_lf_blanks_kept t_config_crlf_below_lf t_login_shell_folder_gone t_login_shell_read_no_log t_login_shell_locked_any_app t_action_magisk_blank_home t_action_other_relative_call t_action_path_as_called t_extra_env_name_inside_value t_gate_damaged_baseline_header_refused t_build_zip_any_file_order t_gate_busybox_options t_webui_page_number_edges t_webui_page_language_with_typo t_vdlu_net_unknown_names t_vdlu_net_ipv6_only_below_vpn
+t_listen_wildcard_covers_address t_boot_retry_binds_missing t_no_awk_listener t_vdlu_no_awk t_webui_page_add_key_options"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

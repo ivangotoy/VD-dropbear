@@ -62,8 +62,21 @@ bundled_bins_on_path() {
 	done
 }
 
-init_tools() {
+# fork: Android 7 and 8 have no awk, and manifest, plan and journal are read with it: without it a plan that is not
+# applied passes for done and a good target.json for a damaged one. Say so and touch no transaction.
+need_awk() { # verb
+	command -v awk >/dev/null 2>&1 && return 0
+	local e="no awk on this system (Android has it from version 9 on), the updater cannot work"
+	case "$1" in run|resume)    # the poller reads the reason from the journal; the one of a pending update stays
+		[ -f "$VDLU_DIR/target.json" ] || printf '{"schema":1,"module":"%s","target":0,"from":0,"phase":"diff","state":"ERROR","total":0,"done":0,"current":"","bytes":0,"reboot_pending":false,"cancelled":false,"error":"%s","updated":"%s","items":[]}\n' \
+			"$MODID" "$e" "$(now)" >"$VDLU_DIR/journal.json" ;;
+	esac
+	die "$e"
+}
+
+init_tools() { # verb
 	bundled_bins_on_path
+	case "$1" in check|run|resume|boot) need_awk "$1" ;; esac
 	if command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum"
 	elif command -v toybox >/dev/null 2>&1 && toybox sha256sum </dev/null >/dev/null 2>&1; then SHA="toybox sha256sum"
 	else die "no sha256sum"; fi
@@ -1487,7 +1500,7 @@ cmd_install_tool() { # <abi>
 
 # ---- main -----------------------------------------------------------------
 umask 022    # the manager runs module scripts with umask 0: without this every file and dir here is world-writable
-init_tools
+init_tools "$1"
 init_paths
 
 case "$1" in

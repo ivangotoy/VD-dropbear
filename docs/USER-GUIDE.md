@@ -46,8 +46,8 @@ WebUIs, such as KsuWebUIStandalone or WebUI X.
 ## 2. Add a key (recommended)
 
 In the WebUI, under **Authorized keys**, paste your public key (`ssh-ed25519 AAAA... you@host`) and
-press **Add key**. Keys are the default and the safest way in. Paste one key at a time: a paste of
-several lines is refused (`err: one key per line`).
+press **Add key**. Keys are the default and the safest way in. A paste of several keys, one per line,
+adds all of them; if one of them is incomplete, nothing is added.
 
 A key can carry restrictions in front of it, as in OpenSSH's `authorized_keys`, from the set the server
 supports: `restrict`, `command="..."`, `no-port-forwarding`, `no-agent-forwarding`, `no-X11-forwarding`,
@@ -153,9 +153,8 @@ passwords and host key to device-encrypted storage, which is readable before unl
 documented trade-off. Turning it off moves them back. See
 [Security model](../README.md#security-model) in the README.
 
-At boot the daemon waits up to 15 minutes for that first unlock. If you unlock later, start it with
-**Start** in the WebUI or the manager's **Action** button. `daemon.log` records the wait and, after 15
-minutes, that the server was not started, so the WebUI status says why.
+At boot the daemon waits for that first unlock without a time limit and starts once you unlock, however
+late. `daemon.log` records the wait, so the WebUI status says why it is not running yet.
 
 ## 7. Controlling the daemon
 
