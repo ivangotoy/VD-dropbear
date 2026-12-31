@@ -9154,7 +9154,7 @@ Downloading 2/6 · a.txt 33%
 Downloading 4/6 · new1.txt · 32 B 67%
 v2 applied · all verified"
 }
-# F24, stays: Resume after a cancel goes on where it was, on the same page and on one opened later: nothing is downloaded twice
+# F24, stays: Resume after a cancel goes on where it was, on the same page and on one opened later: no finished file is downloaded twice
 upd_resume() {
     upd_setup || return 1
     _js='(async function () {
@@ -9168,7 +9168,8 @@ upd_resume() {
         out=$(echo "(async function () { await VDLU.onWebUIOpen(); $_go" | upd_page)
     fi
     expect_eq "$out" "v2 applied · all verified" || return 1
-    expect_eq "$(grep -c /blobs/ "$W/curl.log") $(grep /blobs/ "$W/curl.log" | sort | uniq -d)" "4 "
+    # the file that Cancel met on its way may be asked for a second time, no other one
+    expect_eq "$(grep /blobs/ "$W/curl.log" | sort -u | grep -c .) $(grep /blobs/ "$W/curl.log" | sort | uniq -d | grep -v "$(sha256sum < "$W/v2/new1.txt" | cut -d' ' -f1)")" "4 "
 }
 t_vdlu_page_resume_after_cancel() {
     node -e "" >/dev/null 2>&1 || return 77
@@ -13407,6 +13408,384 @@ t_changelog_system_password() {
     return $r
 }
 
+# --- downloads: their size, Cancel in the middle, a slow line --------------------------------------
+# dl_server <curl|wget>: a feed on 127.0.0.1 that serves $W/feed, and that one real program to load it with ("wget": there
+# is no curl on PATH). $W/how says how a file is sent, $W/how.manifest how the manifest is: good (also without that word),
+#   flood    8 MiB, announced             endless  8 MiB, their length not announced
+#   drip     1000 bytes and more: 2 bytes a second       still    the same: the head of the answer, then nothing
+#   slow     1000 bytes and more: 100 bytes a second, to the end          pour     the same: 20000 bytes a second
+# $W/asked: a line for each request; $W/sent: "<name> <bytes the connection took>" when it is over. The server ends with the
+# case, by itself when that was killed. 77 without python3, curl or GNU wget (the options the updater gives wget are its).
+dl_server() {
+    dl_tools "$1" || return 77
+    unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY; TOOL=$1
+    [ "$1" != wget ] || dl_no_curl
+    cat > "$W/dl.py" <<'PY'
+import http.server, os, select, socket, sys, threading, time
+W, END, lock = sys.argv[1], time.time() + 150, threading.Lock()
+
+def word(name):
+    try:
+        with open(W + "/" + name) as f: return f.read().strip()
+    except OSError:
+        return "good"
+
+def note(name, line):
+    with lock, open(W + "/" + name, "a") as f: f.write(line + "\n")
+
+def watch():
+    while time.time() < END and os.path.isdir(W): time.sleep(0.5)
+    os._exit(0)
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def put(self, b):
+        self.wfile.write(b); self.wfile.flush(); self.n += len(b)
+    def do_GET(self):
+        name, self.n = self.path.rsplit("/", 1)[1], 0
+        note("asked", name)
+        self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+        try: self.send(name, word("how.manifest" if name == "manifest.json" else "how"))
+        except OSError: pass
+        note("sent", "%s %d" % (name, self.n)); self.close_connection = True
+    def send(self, name, how):
+        try:
+            with open(W + "/feed" + self.path[2:], "rb") as f: b = f.read()
+        except OSError:
+            self.send_error(404); return
+        many = how in ("flood", "endless")
+        self.send_response(200)
+        if how != "endless": self.send_header("Content-Length", str(8 << 20 if many else len(b)))
+        self.end_headers(); self.wfile.flush()
+        if many:
+            for _ in range(128): self.put(b"x" * 65536)
+        elif len(b) < 1000 or how == "good": self.put(b)
+        elif how == "still":
+            while not (select.select([self.connection], [], [], 1)[0] and not self.connection.recv(1)): pass
+        else:
+            k, t = {"drip": (1, 0.5), "slow": (25, 0.25), "pour": (5000, 0.25)}[how]
+            for i in range(0, len(b), k): self.put(b[i:i + k]); time.sleep(t)
+
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); s.daemon_threads = True
+threading.Thread(target=watch, daemon=True).start()
+with open(W + "/port.new", "w") as f: f.write(str(s.server_address[1]))
+os.rename(W + "/port.new", W + "/port"); s.serve_forever()
+PY
+    python3 -I "$W/dl.py" "$W" 2>/dev/null & DL_SRV=$!
+    trap 'dl_kill; kill "$DL_SRV" 2>/dev/null' EXIT
+    dl_within 20 '[ -s "$W/port" ]' || { fail "setup: the server did not start"; return 1; }
+    PORT=$(cat "$W/port"); dl_wifi
+}
+dl_tools() {
+    for _t in python3 gzip "$1"; do command -v "$_t" >/dev/null 2>&1 || return 1; done
+    [ "$1" != wget ] || wget --version 2>/dev/null | grep -q '^GNU Wget'
+}
+dl_wifi() { printf '#!/bin/sh\necho "1.1.1.1 via 192.0.2.1 dev wlan0 src 192.0.2.5"\n' > "$STUB/ip"; chmod 755 "$STUB/ip"; }
+# dl_no_curl: every command of PATH but curl
+dl_no_curl() {
+    mkdir "$W/cmds"; _ifs=$IFS; IFS=:; for _d in $PATH; do [ "$_d" = "$STUB" ] || ln -s "$_d"/* "$W/cmds/" 2>/dev/null; done; IFS=$_ifs
+    rm -f "$W/cmds/curl"; PATH=$STUB:$W/cmds; export PATH; hash -r 2>/dev/null; return 0
+}
+# dl_within <seconds> <shell condition>: asked again and again for that long
+dl_within() {
+    _end=$(($(date +%s) + $1))
+    until eval "$2"; do [ "$(date +%s)" -lt "$_end" ] || return 1; sleep 0.1; done
+}
+# dl_left: the processes of the updater under test and the downloads from this server, "<pid>:<name>"
+dl_left() {
+    for _d in /proc/[0-9]*; do
+        case "$({ tr '\0' ' ' < "$_d/cmdline"; } 2>/dev/null)" in *"127.0.0.1:$PORT/f/"*|*"$MD/vdlu/update.sh"*) echo "${_d#/proc/}:$(cat "$_d/comm" 2>/dev/null)" ;; esac
+    done
+}
+dl_kill() { for _p in $(dl_left); do kill -9 "${_p%%:*}" 2>/dev/null; done; }
+# dl_phone: version 1 is installed; the feed has the files of $W/v2 as version 2
+dl_phone() {
+    rm -rf "$W/installed" "$W/vd" "$W/feed" "$W/v1"; rm -f "$W/asked" "$W/sent" "$W/how" "$W/how.manifest" "$W/rc"; vdlu_setup
+    vdlu_tree "$W/v1" 1; (cd "$W/v1" && tar -cf - .) | (cd "$MD" && tar -xf -); vfeed "$W/v2" "$W/feed" 2
+    sed -i "s|^source=.*|source=http://127.0.0.1:${PORT:-1}/f|" "$VD/config"
+}
+# dl_big [bytes]: $W/v2 with b.bin, which comes after a.txt and before module.prop
+dl_big() { rm -rf "$W/v2"; vdlu_tree "$W/v2" 2; head -c "${1:-100000}" /dev/zero | tr '\0' y > "$W/v2/b.bin"; }
+dl_sha() { sha256sum "$W/v2/$1" | cut -d' ' -f1; }
+# dl_gz <path>: that file of the feed is sent packed
+dl_gz() {
+    _h=$(dl_sha "$1"); gzip -9 -n -c "$W/v2/$1" > "$W/feed/blobs/$_h.gz"; rm "$W/feed/blobs/$_h"
+    sed "s|\"enc\":\"raw\",\(\"mode\":\"[0-7]*\",\"path\":\"$1\"\)|\"enc\":\"gz\",\1|" "$W/feed/manifest.json" > "$W/m.json"
+    ! cmp -s "$W/m.json" "$W/feed/manifest.json" || { fail "setup: $1 is not packed"; return 1; }
+    mv "$W/m.json" "$W/feed/manifest.json"
+}
+# dl_begin <verb>: the updater in the background; $W/rc gets its exit code
+dl_begin() { rm -f "$W/rc"; ( veng "$1" > "$W/run.out" 2>&1; echo $? > "$W/rc.new"; mv "$W/rc.new" "$W/rc" ) & }
+# dl_in_big <verb> <how>: begun, and b.bin is being sent that way
+dl_in_big() {
+    echo "$2" > "$W/how"; dl_begin "$1"
+    dl_within 20 'grep -qs "$(dl_sha b.bin)" "$W/asked"' || { fail "setup: b.bin was not asked for: $(tail -n 2 "$W/run.out")"; return 1; }
+}
+# dl_through <when>: a run with a feed that is well ends with version 2 in place
+dl_through() {
+    echo good > "$W/how"; wb_run run
+    expect_eq "$(wb_state)" DONE && diff -r "$W/v2" "$MD" 2>/dev/null | grep -v '^Only in .*: vdlu$' > "$W/diff"
+    [ -e "$W/diff" ] && [ ! -s "$W/diff" ] || { fail "$1, the next run: $(tail -n 2 "$W/run.out") $(cat "$W/diff" 2>/dev/null)"; return 1; }
+    rm "$W/diff"
+}
+# dl_cancelled <when>: what a cancel between a.txt and b.bin leaves: exit 0, the journal, the answer, no lock, no request
+dl_cancelled() {
+    _j=$(cat "$VD/journal.json"); _w=0
+    expect_eq "$(cat "$W/rc")" 0 && expect_has "$(cat "$W/run.out")" "VDLU: canceled at safe point (resumable)" || _w=1
+    for _s in '"target":2,"from":1,"phase":"fetch","state":"FETCHING","total":5,"done":3,"current":"","bytes":4,' '"cancelled":true,"error":null,' \
+        '"path":"a.txt","sha256":"'"$(dl_sha a.txt)"'","class":"live","st":"fetched"' '"path":"b.bin","sha256":"'"$(dl_sha b.bin)"'","class":"live","st":"pending"'; do expect_has "$_j" "$_s" || _w=1; done
+    [ ! -e "$VD/lock.d" ] || { fail "the lock is still there"; _w=1; }
+    [ ! -e "$VD/cancel" ] || { fail "the cancel request is still there"; _w=1; }
+    [ -z "$(ls "$VD/blobs" | grep part)" ] || { fail "left behind: $(ls "$VD/blobs" | grep part)"; _w=1; }
+    expect_eq "$(cat "$MD/a.txt") $(sed -n 's/^versionCode=//p' "$MD/module.prop")" "a 1 1" || _w=1
+    [ $_w = 0 ] || fail "$1"
+}
+
+# dl_bound <curl|wget>: files of 0, 4 and 300000 bytes, and one of 300000 that is sent packed. The feed sends 8 MiB for each,
+# announced or not: no transfer goes far beyond the signed size (1 MiB is for the buffers on the way), nothing is installed.
+dl_bound() {
+    dl_server "$1" || return $?; _r=0
+    for _k in "0 raw" "4 raw" "300000 raw" "300000 gz"; do for _how in flood endless; do
+        set -- $_k; rm -rf "$W/v2"; vdlu_tree "$W/v2" 2; head -c $1 /dev/zero | tr '\0' y > "$W/v2/0.bin"
+        dl_phone; [ $2 = raw ] || dl_gz 0.bin || return 1
+        echo $_how > "$W/how"; wb_run run
+        grep -qs "$(dl_sha 0.bin)" "$W/asked" || { fail "$_k: 0.bin was not asked for: $(tail -n 2 "$W/run.out")"; return 1; }
+        dl_within 10 '[ "$(wc -l < "$W/sent")" -eq "$(wc -l < "$W/asked")" ]' || { fail "$_k, $_how: a transfer goes on after the run"; _r=1; continue; }
+        _most=$(sed -n "s/^$(dl_sha 0.bin)[.gz]* //p" "$W/sent" | sort -n | tail -n 1)
+        [ "$_most" -le $(($1 + 1048576)) ] || { fail "signed size $1, $2, $_how: $TOOL took $_most bytes, $(grep -c "^$(dl_sha 0.bin)" "$W/sent") times"; _r=1; }
+        expect_eq "$(wb_state)" ERROR && [ ! -e "$MD/0.bin" ] || { fail "$_k, $_how: not refused"; _r=1; }
+    done; done
+    return $_r
+}
+# the size that the manifest signs for a file limits its download, also when that is 0 (0 is "no limit" for curl:
+# https://github.com/curl/curl/blob/curl-8_11_1/docs/cmdline-opts/max-filesize.md)
+t_vdlu_download_bound_by_signed_size() { dl_bound curl; }
+# the way without curl has the same limit
+t_vdlu_download_bound_by_signed_size_wget() { dl_bound wget; }
+
+# dl_loads <curl|wget>: the feed vdlu-pack makes of an empty file, tiny ones, some on both sides of its limits for packing,
+# and random ones; then files whose packed form is larger than they are: an empty one, one byte, random ones.
+dl_loads() {
+    dl_server "$1" || return $?
+    rm -rf "$W/v2"; vdlu_tree "$W/v2" 2; : > "$W/v2/empty"; printf x > "$W/v2/one"
+    for _n in 4095 4096 65536 200000; do head -c $_n /dev/urandom > "$W/v2/random.$_n"; head -c $_n /dev/zero > "$W/v2/zero.$_n"; done
+    { head -c 8800 /dev/urandom; head -c 1200 /dev/zero; } > "$W/v2/just"; { head -c 9200 /dev/urandom; head -c 800 /dev/zero; } > "$W/v2/not"
+    dl_phone; rm -rf "$W/feed"; python3 "$REPO/.forgejo/vdlu/vdlu-pack" "$W/v2" "$W/feed" vddropbear 2 2>/dev/null || { fail "setup: vdlu-pack"; return 1; }
+    sed -i "s|\"key_id\":\"\"|\"key_id\":\"test-2026\"|; s|\"sig\":\"\"|\"sig\":\"$VSIG\"|" "$W/feed/manifest.json"
+    [ -e "$W/feed/blobs/$(dl_sha just).gz" ] && [ -e "$W/feed/blobs/$(dl_sha not)" ] || { fail "setup: not on both sides of the limit"; return 1; }
+    dl_through "a feed of vdlu-pack" || return 1
+    dl_phone; for _f in empty one random.4095 random.200000; do
+        dl_gz $_f || return 1
+        [ "$(wc -c < "$W/feed/blobs/$(dl_sha $_f).gz")" -gt "$(wc -c < "$W/v2/$_f")" ] || { fail "setup: $_f is not larger packed"; return 1; }
+    done
+    dl_through "files that are larger packed"
+}
+# Stays: every feed vdlu-pack can make is loaded, and so is a file that is a little larger packed than it is
+t_vdlu_every_feed_still_loads() { dl_loads curl; }
+t_vdlu_every_feed_still_loads_wget() { dl_loads wget; }
+# Stays: a packed file that unpacks to more than its signed size is refused, though the packed one is small and its
+# content has the signed sha256; with the right size it is taken
+t_vdlu_unpacked_size_still_checked() {
+    dl_big 50000; dl_phone; dl_gz b.bin || return 1; sed -i "s|^source=.*|source=file://$W/feed|" "$VD/config"
+    cp "$W/feed/manifest.json" "$W/right.json"; sed -i 's|"size":50000|"size":1000|' "$W/feed/manifest.json"
+    ! cmp -s "$W/right.json" "$W/feed/manifest.json" || { fail "setup: the size is not changed"; return 1; }
+    wb_run run; expect_eq "$(wb_state)" ERROR && expect_has "$(cat "$VD/journal.json")" '"error":"fetch failed: b.bin"' || return 1
+    [ ! -e "$MD/b.bin" ] && [ -z "$(ls "$VD/blobs" | grep "$(dl_sha b.bin)")" ] || { fail "it was kept"; return 1; }
+    cp "$W/right.json" "$W/feed/manifest.json"; dl_through "the right size"
+}
+# dl_manifest_limit <curl|wget>: a manifest of 2 MiB is loaded and gets as far as its signature (a wrong one here), one of a
+# byte more does not, and of one of 8 MiB no more than its limit is taken
+dl_manifest_limit() {
+    dl_server "$1" || return $?; _r=0; rm -rf "$W/v2"; vdlu_tree "$W/v2" 2; dl_phone
+    printf '#!/bin/sh\nexit 1\n' > "$MD/vdlu/ed25519-mini"; cp "$W/feed/manifest.json" "$W/m.json"; _z=$(wc -c < "$W/m.json")
+    for _n in 2097152 2097153; do
+        { cat "$W/m.json"; head -c $((_n - _z)) /dev/zero | tr '\0' ' '; } > "$W/feed/manifest.json"
+        veng check > "$W/run.out" 2>&1; expect_has "$(cat "$W/run.out")" '{"ok":false,"error":"check_failed"}' || _r=1
+        if [ $_n = 2097152 ]; then expect_has "$(cat "$W/run.out")" "manifest signature rejected"; else expect_has "$(cat "$W/run.out")" "manifest download failed"; fi || { fail "a manifest of $_n bytes"; _r=1; }
+    done
+    cp "$W/m.json" "$W/feed/manifest.json"
+    for _how in flood endless; do
+        rm "$W/sent" "$W/asked"; echo $_how > "$W/how.manifest"; veng check > "$W/run.out" 2>&1
+        expect_has "$(cat "$W/run.out")" "manifest download failed" || _r=1
+        dl_within 10 '[ -s "$W/sent" ]' || { fail "$_how: the transfer goes on after the check"; _r=1; continue; }
+        _n=$(sed 's/.* //' "$W/sent"); [ "$_n" -le 3145728 ] || { fail "$_how: $_n bytes of a manifest were taken"; _r=1; }
+    done
+    return $_r
+}
+# Stays: the manifest keeps its own limit
+t_vdlu_manifest_limit_stays() { dl_manifest_limit curl; }
+t_vdlu_manifest_limit_stays_wget() { dl_manifest_limit wget; }
+
+# dl_cancel <run|resume|boot> <drip|still>: Cancel while b.bin is being sent. Within 10 seconds (a few, and a loaded machine)
+# the run ends as with a cancel between two files, no process of it is left, and the next run finishes the update.
+dl_cancel() {
+    _when="$TOOL, $1, $2"; dl_phone; printf '%s\n' boot_retry_interval=5 boot_retry_minutes=1440 >> "$VD/config"
+    if [ $1 = resume ]; then echo "apply_busy_file=$W/busy" >> "$VD/config"; : > "$W/busy"; echo good > "$W/how"; wb_run run; rm "$W/busy"
+        expect_eq "$(wb_state)" DEFERRED || return 1; rm "$VD/blobs/$(dl_sha b.bin)" "$W/asked"; fi
+    dl_in_big $1 $2 || return 1
+    [ ! -e "$W/rc" ] || { fail "setup: $_when: it is over already: $(tail -n 2 "$W/run.out")"; return 1; }
+    veng cancel > /dev/null 2>&1
+    if ! dl_within 10 '[ -e "$W/rc" ]'; then
+        veng run > "$W/second" 2>&1; _c=$?
+        fail "$_when: 10 s after Cancel it still loads b.bin (journal: $(wb_state)), another run: exit $_c, $(tail -n 1 "$W/second")"; dl_kill; return 1
+    fi
+    if [ $1 = resume ]; then expect_eq "$(cat "$W/rc")" 0 && expect_has "$(cat "$VD/journal.json")" '"cancelled":true,"error":null,' && [ ! -e "$VD/lock.d" ] || { fail "$_when"; return 1; }
+    else dl_cancelled "$_when" || return 1; fi
+    dl_within 10 '[ -z "$(dl_left)" ]' || { fail "$_when: still there after the run: $(dl_left | tr '\n' ' ')"; dl_kill; return 1; }
+    dl_through "$_when"
+}
+dl_cancel_one() { dl_server "$DL_TOOL" && dl_big && dl_cancel ${1%_*} ${1#*_}; }
+# Cancel ends a download that drips or stands still, whoever began it. The kinds run at the same time
+t_vdlu_cancel_ends_download() { dl_tools curl || return 77; DL_TOOL=curl; upd_each dl_cancel_one run_drip run_still resume_drip boot_drip; }
+t_vdlu_cancel_ends_download_wget() { dl_tools wget || return 77; DL_TOOL=wget; upd_each dl_cancel_one run_drip run_still; }
+# an update waits for the reboot and a newer version is being loaded in its place: Cancel ends that download too, and
+# the waiting one is still whole: the boot installs it, though the feed is gone
+t_vdlu_cancel_ends_download_of_newer() {
+    dl_server curl || return $?
+    rm -rf "$W/v2"; vdlu_tree "$W/v2" 2; echo "allow a b c 2" > "$W/v2/sepolicy.rule"; dl_phone
+    wb_run run; expect_eq "$(wb_state)" PENDING_REBOOT || { fail "setup: $(tail -n 2 "$W/run.out")"; return 1; }
+    mv "$W/v2" "$W/waiting"; dl_big; echo "a 3" > "$W/v2/a.txt"; sed -i 's/=2$/=3/' "$W/v2/module.prop"; rm -rf "$W/feed"; vfeed "$W/v2" "$W/feed" 3
+    dl_in_big run drip || return 1; veng cancel > /dev/null 2>&1
+    dl_within 10 '[ -e "$W/rc" ]' || { fail "10 s after Cancel it still loads b.bin"; dl_kill; return 1; }
+    [ ! -e "$VD/lock.d" ] || { fail "the lock is still there"; return 1; }
+    dl_within 10 '[ -z "$(dl_left)" ]' || { fail "still there after the run: $(dl_left | tr '\n' ' ')"; return 1; }
+    rm -rf "$W/feed"; wb_run boot
+    expect_eq "$(wb_state) $(cat "$MD/a.txt") $(cat "$MD/sepolicy.rule" 2>/dev/null)" "DONE a 2 allow a b c 2" || fail "the boot: $(tail -n 2 "$W/run.out")"
+}
+# Stays: what a cancel between two files does. dl_cancelled asks for the same after one in the middle of a file
+t_vdlu_cancel_between_files() {
+    dl_wifi; dl_big; dl_phone; sed -i "s|^source=.*|source=file://$W/feed|" "$VD/config"
+    printf '#!/bin/sh\n"%s" "$@" || exit 1\nfor d; do :; done\n[ "$d" != "%s" ] || : > "%s/cancel"\n' "$(command -v mv)" "$VD/blobs/$(dl_sha a.txt)" "$VD" > "$W/mv.new"
+    chmod 755 "$W/mv.new"; mv "$W/mv.new" "$STUB/mv"; veng run > "$W/run.out" 2>&1; echo $? > "$W/rc"; rm "$STUB/mv"
+    dl_cancelled "between two files" && dl_through "between two files"
+}
+# Stays: Cancel while the manifest is being loaded: nothing is installed, the journal says cancelled, the lock is free
+t_vdlu_cancel_while_manifest_loads() {
+    dl_server curl || return $?; dl_big 300; dl_phone; [ "$(wc -c < "$W/feed/manifest.json")" -ge 1000 ] || { fail "setup: a small manifest"; return 1; }
+    echo slow > "$W/how.manifest"; dl_begin run
+    dl_within 20 '[ -s "$W/asked" ]' || { fail "setup: no request"; return 1; }
+    [ "$(wb_state)" = DIFFING ] || [ -z "$(wb_state)" ] || { fail "setup: $(wb_state)"; return 1; }
+    veng cancel > /dev/null 2>&1; dl_within 40 '[ -e "$W/rc" ]' || { fail "it does not end"; return 1; }
+    expect_eq "$(cat "$W/rc") $(cat "$MD/a.txt")" "0 a 1" && expect_has "$(cat "$VD/journal.json")" '"cancelled":true,"error":null,' || return 1
+    [ ! -e "$VD/lock.d" ] && [ ! -e "$VD/cancel" ] || { fail "the lock or the request is still there"; return 1; }
+    rm "$W/how.manifest"; dl_through "after it"
+}
+# dl_killed <TERM|KILL>: the updater alone gets that signal while b.bin is being written. Within 10 seconds nothing of it runs
+# any more (a download that goes on would write into the files of the next run), and the next run finishes the update.
+dl_killed() {
+    dl_server "$DL_TOOL" && dl_big 3000000 || return 1; dl_phone; dl_in_big run pour || return 1
+    dl_within 20 '[ "$(dl_part)" -gt 0 ]' || { fail "setup: nothing is written"; return 1; }
+    kill -$1 "$(cat "$VD/lock.d/pid")"
+    if ! dl_within 10 '[ -z "$(dl_left)" ]'; then
+        _z=$(dl_part); dl_within 5 '[ "$(dl_part)" -gt "$_z" ]' && _z="its file still grows" || _z="its file does not grow"
+        fail "$TOOL, $1: 10 s later there is still $(dl_left | sed 's/.*://' | tr '\n' ' '), $_z"; return 1
+    fi
+    [ $1 = KILL ] || [ ! -e "$VD/lock.d" ] || { fail "$TOOL, $1: the lock is still there"; return 1; }
+    dl_through "$TOOL, $1"
+}
+dl_part() { cat "$VD/blobs/"*.part 2>/dev/null | wc -c; }
+# an update killed in the middle of a file leaves no process behind that goes on writing
+t_vdlu_killed_download_leaves_nothing() { dl_tools curl || return 77; DL_TOOL=curl; upd_each dl_killed TERM KILL; }
+t_vdlu_killed_download_leaves_nothing_wget() { dl_tools wget || return 77; DL_TOOL=wget; upd_each dl_killed TERM KILL; }
+# Stays: a cancel left by a run that was killed ends neither the boot run after it nor the one the page starts (its command
+# removes the request first, t_vdlu_webui_late_cancel_removed), not even while they load a file
+t_vdlu_old_cancel_spares_new_download() { dl_tools curl || return 77; upd_each dl_old_cancel boot run; }
+dl_old_cancel() {
+    dl_server curl && dl_big || return 1; dl_phone; dl_in_big run drip || return 1
+    kill -9 "$(cat "$VD/lock.d/pid")"; dl_kill; dl_within 10 '[ -e "$W/rc" ]' || { fail "setup: it is not dead"; return 1; }
+    veng cancel > /dev/null 2>&1; [ -e "$VD/cancel" ] && [ -d "$VD/lock.d" ] || { fail "setup: no request, or no lock left"; return 1; }
+    # a smaller b.bin, so that it is through soon: the update begun with the other one is dropped
+    dl_big 1200; rm -rf "$W/feed" "$VD/target.json" "$VD/target.bak" "$VD/plan.tsv"; vfeed "$W/v2" "$W/feed" 2; echo slow > "$W/how"
+    [ $1 = boot ] || rm -f "$VD/cancel"
+    wb_run $1; expect_eq "$(wb_state) $(cat "$MD/a.txt")" "DONE a 2" && cmp -s "$MD/b.bin" "$W/v2/b.bin" || { fail "$1: $(tail -n 2 "$W/run.out")"; return 1; }
+}
+# dl_slow <curl|wget>: 1200 bytes at 100 bytes a second are loaded at the first try. And curl is not told to give up what is
+# only slow: for a file no --max-time, no --speed-limit above 1, no --speed-time below 60, which 12 seconds cannot show.
+dl_slow() {
+    dl_server "$1" || return $?; dl_big 1200; dl_phone; echo slow > "$W/how"; : > "$W/wrong"
+    if [ "$1" = curl ]; then
+        cat > "$STUB/curl.new" <<EOF
+#!/bin/sh
+q=; for a; do
+    case "\$q" in -m|--max-time) t=\$a ;; -Y|--speed-limit) [ "\$a" -le 1 ] || t="\$q \$a" ;; -y|--speed-time) [ "\$a" -ge 60 ] || t="\$q \$a" ;; esac
+    q=\$a; case "\$a" in */blobs/*) u=\$a ;; esac
+done
+[ -z "\$u" ] || [ -z "\$t" ] || echo "\$t" >> "$W/wrong"
+exec "$(command -v curl)" "\$@"
+EOF
+        chmod 755 "$STUB/curl.new"; mv "$STUB/curl.new" "$STUB/curl"
+    fi
+    wb_run run; expect_eq "$(wb_state)" DONE && cmp -s "$MD/b.bin" "$W/v2/b.bin" || { fail "a slow file: $(tail -n 2 "$W/run.out")"; return 1; }
+    expect_eq "$(grep -c "$(dl_sha b.bin)" "$W/asked")" 1 || { fail "b.bin was asked for more than once"; return 1; }
+    [ ! -s "$W/wrong" ] || fail "curl gives up a slow file: $(sort -u "$W/wrong" | tr '\n' ' ')"
+}
+# Stays: a slow connection that works is not cut off
+t_vdlu_slow_download_not_cut() { dl_slow curl; }
+t_vdlu_slow_download_not_cut_wget() { dl_slow wget; }
+# dl_answers <curl|wget> < rows "<exit code> <manifest|blobs> <error of check> <error in the journal>": a stand-in for the program ends so.
+# The manifest is asked for once (exit 2), a file three times (exit 1); with the network back the next run finishes.
+dl_answers() {
+    _r=0; dl_wifi; [ $1 = curl ] || dl_no_curl; rm -rf "$W/v2"; vdlu_tree "$W/v2" 2
+    cat > "$STUB/$1" <<EOF
+#!/bin/sh
+o= q= u=; for a; do case "\$q" in -o|-O) o=\$a ;; esac; q=\$a; case "\$a" in http://*) u=\$a ;; esac; done
+echo "\$u" >> "$W/req"; c=0 k=none; [ ! -s "$W/bad" ] || read -r c k < "$W/bad"
+case "\$u" in *"\$k"*) exit \$c ;; esac
+f=$W/feed/\${u#http://feed.example.com/f/}
+if [ "\$o" = - ]; then cat "\$f"; else cat "\$f" > "\$o"; fi
+EOF
+    chmod 755 "$STUB/$1"
+    while read -r _c _k _check _err; do
+        dl_phone; sed -i 's|^source=.*|source=http://feed.example.com/f|' "$VD/config"; echo "$_c $_k" > "$W/bad"
+        [ $_k = blobs ] || expect_eq "$(veng check 2>/dev/null)" "{\"ok\":false,\"error\":\"$_check\"}" || { fail "$1 ends with $_c: check"; _r=1; }
+        : > "$W/req"; veng run > "$W/run.out" 2>&1; _x=$?; _n=1 _e=2; [ $_k = manifest ] || _n=3 _e=1
+        expect_eq "exit $_x, asked $(grep -c "$_k" "$W/req") times, $(wb_state)" "exit $_e, asked $_n times, ERROR" && expect_has "$(cat "$VD/journal.json")" "\"error\":\"$_err\"" || { fail "$1 ends with $_c, $_k"; _r=1; }
+        [ ! -e "$VD/lock.d" ] || { fail "$1 ends with $_c, $_k: the lock is still there"; _r=1; }
+        rm "$W/bad"; dl_through "$1 ended with $_c, $_k" || _r=1
+    done
+    return $_r
+}
+# Stays: how a download that fails is answered, and how often it is tried
+t_vdlu_failed_download_answers() {
+    dl_answers curl <<'EOF'
+7 manifest offline offline
+28 manifest offline offline
+22 manifest check_failed manifest download failed
+7 blobs - fetch failed: a.txt
+18 blobs - fetch failed: a.txt
+22 blobs - fetch failed: a.txt
+EOF
+}
+# The same without curl (4 is "network failure", 8 "the server answered with an error": wget's manual, Exit Status). And a
+# boot run whose file is lost with 4 waits and tries again
+t_vdlu_failed_download_answers_wget() {
+    dl_answers wget <<'EOF' || return 1
+4 manifest offline offline
+8 manifest check_failed manifest download failed
+4 blobs - fetch failed: a.txt
+8 blobs - fetch failed: a.txt
+EOF
+    dl_phone; sed -i 's|^source=.*|source=http://feed.example.com/f|' "$VD/config"; printf '%s\n' boot_retry_interval=5 boot_retry_minutes=1 >> "$VD/config"
+    echo "4 blobs" > "$W/bad"; dl_begin boot; dl_within 20 '[ "$(wb_state)" = ERROR ] && [ ! -e "$VD/lock.d" ]' || { fail "boot: $(tail -n 2 "$W/run.out")"; return 1; }
+    rm "$W/bad"; dl_within 30 '[ -e "$W/rc" ]' || { fail "boot: it does not end"; return 1; }
+    expect_eq "$(cat "$W/rc") $(wb_state) $(cat "$MD/a.txt")" "0 DONE a 2" || fail "boot: $(tail -n 2 "$W/run.out")"
+}
+
+# The key_id of a manifest is shown before its signature is checked: "\n" and "\c" in it are shown as they are and make no
+# line of their own, which the page could take for the answer. The updater runs with an echo that reads them, as mksh's does
+t_vdlu_unsigned_key_id_no_answer() {
+    vdlu_setup; vdlu_tree "$W/v2" 2; vfeed "$W/v2" "$W/feed" 2; _r=0; mv "$W/feed/manifest.json" "$W/m.json"; mv "$MD/vdlu/update.sh" "$W/engine"
+    { echo 'echo() { command printf "%b\n" "$*"; }'; cat "$W/engine"; } > "$MD/vdlu/update.sh"
+    for _end in '' '\c'; do
+        _id='x\n{\0042update\0042:false,\0042from\0042:9,\0042to\0042:9}\n'$_end
+        ID=$_id awk '{ i = index($0, "\"key_id\":\"test-2026\""); print substr($0, 1, i + 9) ENVIRON["ID"] substr($0, i + 19) }' "$W/m.json" > "$W/feed/manifest.json"
+        out=$(veng check 2>&1)
+        expect_has "$out" "VDLU: manifest key_id '$_id' not in allowed" || _r=1
+        expect_eq "$(printf '%s\n' "$out" | grep '^{')" '{"ok":false,"error":"check_failed"}' || _r=1
+    done
+    return $_r
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -13452,7 +13831,8 @@ t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_move
 t_bfu_off_by_hand_keeps_lists t_webui_page_links_leave_by_browser t_webui_page_links_inner_and_added t_webui_page_link_address_quoted t_webui_page_link_not_opened t_webui_page_links_no_other_way
 t_webui_scripts_open_nothing t_webui_page_links_stay_links
 t_set_pw_system_refused t_set_pw_names_like_system t_webui_page_offers_accounts t_system_line_listed_and_removed t_webui_page_system_line_removed t_system_line_taken_out t_system_line_at_the_edges t_no_system_line_not_written t_system_line_full_disk
-t_system_line_read_only t_system_line_store_moves t_system_line_starts_same_moment t_set_pw_beside_start t_set_pw_beside_start_system_line t_docs_no_system_password t_docs_system_why t_changelog_system_password"
+t_system_line_read_only t_system_line_store_moves t_system_line_starts_same_moment t_set_pw_beside_start t_set_pw_beside_start_system_line t_docs_no_system_password t_docs_system_why t_changelog_system_password
+t_vdlu_download_bound_by_signed_size t_vdlu_download_bound_by_signed_size_wget t_vdlu_every_feed_still_loads t_vdlu_every_feed_still_loads_wget t_vdlu_unpacked_size_still_checked t_vdlu_manifest_limit_stays t_vdlu_manifest_limit_stays_wget t_vdlu_cancel_ends_download t_vdlu_cancel_ends_download_wget t_vdlu_cancel_ends_download_of_newer t_vdlu_cancel_between_files t_vdlu_cancel_while_manifest_loads t_vdlu_killed_download_leaves_nothing t_vdlu_killed_download_leaves_nothing_wget t_vdlu_old_cancel_spares_new_download t_vdlu_slow_download_not_cut t_vdlu_slow_download_not_cut_wget t_vdlu_failed_download_answers t_vdlu_failed_download_answers_wget t_vdlu_unsigned_key_id_no_answer"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"

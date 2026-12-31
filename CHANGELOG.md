@@ -36,7 +36,7 @@ module (`module.prop`) and on GitHub Releases.
 
 - **Install the next version once as a zip.** The updater never replaces its own files, so the changes to the updater
   itself (the wait for the network at boot, damaged downloads, failed updates, a flash that waits for its reboot, file
-  permissions) come only with the zip. The rest also comes through the updater.
+  permissions, Cancel and the size limit of downloads) come only with the zip. The rest also comes through the updater.
 - **The account `system` no longer has a password login.** Such a session could become root. The next start of the server
   removes a password set for `system` and says so in the log; `root` and `shell` stay as they are.
 - **An update also sets the permissions of files whose content did not change.** Before, a version that corrected only
@@ -97,6 +97,11 @@ module (`module.prop`) and on GitHub Releases.
   them readable before the first unlock, and leaving it on set them aside, so nobody could log in.
 - **Links in the WebUI open in the phone's browser.** The website opened inside the root manager, where it could have run
   commands as root. When no browser opens, the page shows the address.
+- **A download ends at the size that is signed for the file.** A wrong server could send up to 128 MiB for a file of a few
+  bytes, again and again.
+- **Cancel ends a running download within a few seconds**, also one that hardly moves. It was looked at only between two
+  files. An update that is killed leaves no download running either.
+- **Text in an update feed whose signature is not checked yet can no longer pass for the updater's answer.**
 
 ## [v1.22] (2026-12-28)
 
