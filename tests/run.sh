@@ -7042,22 +7042,16 @@ t_vdlu_way_back_room_of_cut_save() {
     mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
     rb_trees webroot/z.js 600 8; rb_disk 400
 }
-# With too little room for a big old file the way back frees what it can first: a file that is new in this version, wherever
-# it stands in the plan (and when that is enough, the downloads stay), the downloads, the files that wait for the reboot, the saved copies of earlier updates, and a
-# later file whose new one is bigger. In each case only the one that is named makes enough room.
+# With too little room for a big old file the way back first does what frees some: a file that is new in this version goes,
+# wherever it stands in the plan, and a later file whose new one is bigger is put back. The downloads stay: the updater of
+# an earlier version, flashed back, does not load them again.
 t_vdlu_way_back_frees_first() {
     mkdir "$W/disk"; unshare -Urm mount -t tmpfs -o size=64k none "$W/disk" 2>/dev/null || return 77
-    _r=0
+    _r=0; _kept='[ -n "$(ls "$D/vd/blobs")" ] || echo "the downloads are gone"'
     rb_trees common/a.sh 900 4 common/c.sh 0 300 webroot/z.js 1200 8
-    rb_disk 700 "" '[ -n "$(ls "$D/vd/blobs")" ] || echo "the downloads are gone, and there was room without that"' || { fail "^ a new file"; _r=1; }
-    rb_trees common/a.sh 300 4 common/c.sh 200 210 webroot/z.js 600 8
-    rb_disk 250 || { fail "^ the downloads"; _r=1; }
-    rb_trees common/a.sh 900 4 sepolicy.rule 300 301 webroot/z.js 1200 8
-    rb_disk 350 || { fail "^ files for the reboot"; _r=1; }
-    rb_trees common/a.sh 300 4 webroot/z.js 600 8
-    rb_disk 100 'mkdir -p "$D/vd/rollback/1"; head -c 409600 /dev/zero > "$D/vd/rollback/1/old"' || { fail "^ earlier updates"; _r=1; }
+    rb_disk 700 "" "$_kept" || { fail "^ a new file"; _r=1; }
     rb_trees common/a.sh 900 4 common/c.sh 8 500 webroot/z.js 1200 8
-    rb_disk 50 || { fail "^ a later file"; _r=1; }
+    rb_disk 450 "" "$_kept" || { fail "^ a later file"; _r=1; }
     return $_r
 }
 

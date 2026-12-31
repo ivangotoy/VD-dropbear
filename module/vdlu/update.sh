@@ -869,27 +869,13 @@ stage_file() { # path sha mode
 	mv -f "$sf.tmp" "$sf" 2>/dev/null || { rm -f "$sf.tmp"; return 1; }
 }
 
-# Free what the way back can do without: scratch files, the saved copies of earlier updates, and the downloads, also those
-# that wait for the reboot (they are loaded again: do_fetch looks for each).
-make_room() {
-	local class st mode enc sha size path d
-	rm -rf "$WORK"; mkdir -p "$WORK"
-	for d in "$ROLLBACK"/*; do [ "$d" = "$ROLLBACK/$TGTVER" ] || rm -rf "$d"; done
-	prune_blobs
-	while IFS="$TAB" read -r class st mode enc sha size path; do
-		[ "$st" != staged ] || set_st "$path" pending
-	done <"$PLAN"
-	rm -rf "$STAGED"; mkdir -p "$STAGED"
-}
-
 # Put back what an update replaced: the live file is the new one until the old one, whole, takes its place by rename.
 # The saved copy stays: a way back that is cut off is made again, and without it the file would pass for a new one.
 put_back() { # path: 1 = the old file could not be put back (disk full), the live one is untouched
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1" tmp
 	[ -e "$rb" ] || { rm -f "$live"; return 0; }    # new in this version
 	tmp="$live.vdlu-tmp"
-	copy_whole "$rb" "$tmp" || { rm -f "$tmp"; make_room; copy_whole "$rb" "$tmp"; } \
-		&& relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
+	copy_whole "$rb" "$tmp" && relabel_as "$tmp" "$live" && mv -f "$tmp" "$live" 2>/dev/null && return 0
 	rm -f "$tmp"; echo "VDLU: cannot put the old file back (disk full?): $1" >&2
 	return 1
 }
@@ -949,7 +935,7 @@ do_fetch() {
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ -f "$CANCEL" ] && handle_cancel fetch "$sha" ""
-		case "$st" in skipped|applied|staged) continue ;; fetched) [ ! -f "$BLOBS/$sha" ] || continue ;; esac    # make_room may have taken it
+		case "$st" in skipped|fetched|applied|staged) continue ;; esac
 		write_journal fetch FETCHING "$path"
 		if dl_blob "$sha" "$enc" "$size"; then set_st "$path" fetched
 		else write_journal fetch ERROR "$path" "fetch failed: $path"; return 1; fi
@@ -1294,11 +1280,11 @@ follow_feed() {
 		&& echo "VDLU: the feed moved on to $TGTVER, following it" >&2
 	return 0
 }
-# A row still to be downloaded: one whose blob is cached needs no network.
+# A pending row still to be downloaded: one whose blob is cached needs no network.
 download_left() {
 	local class st mode enc sha size path
 	while IFS="$TAB" read -r class st mode enc sha size path; do
-		case "$st" in pending|fetched) [ -f "$BLOBS/$sha" ] || return 0 ;; esac
+		[ "$st" = pending ] && [ ! -f "$BLOBS/$sha" ] && return 0
 	done <"$PLAN"
 	return 1
 }
