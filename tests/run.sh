@@ -11301,6 +11301,281 @@ t_dropbear_tools_patch() {
     expect_not "$(cat "$W/auth" "$W/chansession" | grep '^[-+]')" DEFAULT_ROOT_PATH
 }
 
+# --- the lists of the page at another interface scale ----------------------------------
+# drop_page < case.js: the real cs-dropdown.js on a stand-in for the layout: <body> has the zoom Z, the window is W x H, the
+# button lies where the case puts it, all in pixels of the screen. Inside <body> a CSS px is Z pixels of the screen: style.top
+# and offsetHeight are in CSS px, innerHeight is not. getBoundingClientRect answers in pixels of the screen (NEW: Chrome 128
+# and later) or divided by the zoom (older WebViews), https://developer.chrome.com/release-notes/128 (Standardized CSS zoom),
+# https://github.com/w3c/csswg-drafts/pull/9699. The sizes are those of the language list in Chrome 159: an option is 37.5
+# CSS px high, the frame of the list 10. Its largest height is read from cs-dropdown.css
+drop_page() {
+    cat > "$W/drop.js" <<'JS'
+var fs = require('fs'), WEB = process.env.WEB, css = fs.readFileSync(WEB + '/cs-dropdown.css', 'utf8'), OUT = [], BAD = 0;
+var rule = (/\.cs-panel\s*\{([^}]*)\}/.exec(css) || [])[1] || '', CAP = Number((/max-height:\s*(\d+)px/.exec(rule) || [])[1]);
+function say(s) { OUT.push(s); }
+function end() { console.log(OUT.concat(BAD ? BAD + ' wrong' : 'all right').join('\n')); process.exit(0); }
+process.on('uncaughtException', function (e) { console.log('script error: ' + (e && e.stack || e)); process.exit(0); });
+if (!/position:\s*fixed/.test(rule) || !/overflow-y:\s*auto/.test(rule) || !CAP || !/zoom:\s*var\(--ui-scale\)/.test(fs.readFileSync(WEB + '/theme.css', 'utf8')))
+  throw new Error('the page is laid out in another way than this stand-in');
+var Z = 1, NEW = true, W = 412, H = 892, RTL = false, T = null;    // T: the button on the screen {top, height, left, width}
+function node(tag) {
+  var cls = new Set(), on = {}, e = { tagName: tag.toUpperCase(), attrs: {}, kids: [], style: {}, dataset: {}, options: [], labels: [], isConnected: true, textContent: '', disabled: false,
+    classList: { add: function (c) { cls.add(c); }, remove: function (c) { cls.delete(c); }, contains: function (c) { return cls.has(c); } },
+    addEventListener: function (t, f) { (on[t] = on[t] || []).push(f); },
+    fire: function (t) { (on[t] || []).forEach(function (f) { f({ type: t, stopPropagation: function () {}, preventDefault: function () {} }); }); },
+    setAttribute: function (k, v) { e.attrs[k] = String(v); }, getAttribute: function (k) { return k in e.attrs ? e.attrs[k] : null; }, removeAttribute: function (k) { delete e.attrs[k]; },
+    appendChild: function (c) { e.kids.push(c); c.up = e; return c; }, insertBefore: function (c) { return e.appendChild(c); },
+    remove: function () { if (e.up) e.up.kids = e.up.kids.filter(function (c) { return c !== e; }); },
+    contains: function (c) { return c === e || e.kids.indexOf(c) >= 0; }, focus: function () {}, scrollIntoView: function () {},
+    querySelector: function (q) { return e.kids.filter(function (c) { return c.classList.contains(q.slice(1)); })[0] || null; },
+    getBoundingClientRect: function () { var r = screenOf(e), d = NEW ? 1 : Z;
+      return { left: r.left / d, top: r.top / d, width: r.width / d, height: r.height / d, right: (r.left + r.width) / d, bottom: (r.top + r.height) / d }; },
+    get offsetWidth() { return Math.round(screenOf(e, true).width / Z); }, get offsetHeight() { return Math.round(screenOf(e, true).height / Z); },
+    get clientHeight() { return e.offsetHeight - 2; }, get scrollHeight() { return Math.max(e.clientHeight, Math.round(whole(e)) - 2); } };
+  if (NEW) e.currentCSSZoom = Z;                                  // Chrome 128 brought this too
+  Object.defineProperty(e, 'className', { get: function () { return Array.from(cls).join(' '); }, set: function (v) { cls.clear(); String(v).split(/\s+/).forEach(function (c) { if (c) cls.add(c); }); } });
+  return e;
+}
+function whole(p) { return p.kids.length * 37.5 + 10; }            // the height of a list in CSS px with all its options
+function px(v, none) { if (v == null || v === '') return none; if (!/^-?[\d.]+px$/.test(v)) throw new Error('a length this stand-in does not know: ' + v); return parseFloat(v); }
+// where an element lies on the screen; still = without the first frame of the entrance, which moves the list and makes it smaller
+function screenOf(e, still) {
+  if (e === body) return { left: 0, top: 0, width: W, height: H };
+  if (!e.classList.contains('cs-panel')) return T;
+  var s = e.style, h = Math.min(whole(e), px(s.maxHeight, CAP)), w = Math.max(Math.min(160, px(s.maxWidth, Math.min(0.86 * W, 420))), px(s.minWidth, 0));
+  var r = { left: px(s.left, 0) * Z, top: px(s.top, 0) * Z, width: w * Z, height: h * Z };
+  return still || s.animation === 'none' ? r : { left: r.left + 0.01 * r.width, top: r.top + 12 * Z + 0.01 * r.height, width: 0.98 * r.width, height: 0.98 * r.height };
+}
+var body = node('body'), root = node('html');
+root.getAttribute = function (k) { return k === 'dir' ? (RTL ? 'rtl' : 'ltr') : null; };
+Object.defineProperty(root, 'clientHeight', { get: function () { return H; } }); Object.defineProperty(root, 'clientWidth', { get: function () { return W; } });
+globalThis.window = globalThis; globalThis.addEventListener = function () {};
+Object.defineProperty(globalThis, 'innerHeight', { get: function () { return H; } }); Object.defineProperty(globalThis, 'innerWidth', { get: function () { return W; } });
+globalThis.getComputedStyle = function (e) { return { zoom: e === body ? String(Z) : '1' }; };
+globalThis.MutationObserver = function () { this.observe = this.disconnect = function () {}; };
+globalThis.document = { readyState: 'complete', body: body, documentElement: root, activeElement: null, createElement: node, querySelectorAll: function () { return []; }, addEventListener: function () {} };
+(0, eval)(fs.readFileSync(WEB + '/cs-dropdown.js', 'utf8'));
+// open(n): a list of n options opens at the button T; where it then lies on the screen
+function open(n) {
+  var sel = node('select'); sel.parentNode = node('label'); sel.selectedIndex = 0;
+  for (var i = 0; i < n; i++) sel.options.push({ value: 'o' + i, textContent: 'option ' + i, disabled: false });
+  csEnhance(sel); sel._csTrig.fire('click'); var p = body.kids.filter(function (c) { return c.classList.contains('cs-panel'); }).pop();
+  if (!p || p.kids.length !== n) throw new Error('no list, or not all of its options');
+  var r = screenOf(p, true); csClose();
+  return { top: r.top, bottom: r.top + r.height, left: r.left, right: r.left + r.width, height: r.height, width: r.width, all: whole(p) * Z };
+}
+// button(at): the button, 43 CSS px high and 200 wide, near the top, in the middle or near the bottom of the window
+function button(at) { var h = 43 * Z; T = { height: h, top: at === 'top' ? 6 : at === 'middle' ? (H - h) / 2 : H - 6 - h, left: 33, width: Math.min(200 * Z, W - 66) }; }
+function round(x) { return Math.round(x * 100) / 100; }
+// what is wrong with the place of an open list, '' if nothing is; half a pixel is left for rounding. It opens below when it fits
+// there, else on the side with more room. "Cut": lower than its full height and than all but 16 CSS px of that side
+function wrong(r) {
+  var above = T.top, below = H - T.top - T.height, up = r.bottom <= T.top + 0.5, full = Math.min(r.all, CAP * Z), w = [];
+  if (r.top < -0.5 || r.bottom > H + 0.5) w.push('outside the screen');
+  if (r.left < -0.5 || r.right > W + 0.5) w.push('outside at the side');
+  if (!up && r.top < T.top + T.height - 0.5) w.push('over its button');
+  if (up ? below > full + 16 * Z : above > below + 0.5 && r.height < full - 0.5) w.push('on the wrong side');
+  if (r.height < Math.min(full, Math.max(above, below) - 16 * Z) - 0.5) w.push('cut');
+  return w.join(', ');
+}
+function judge(r, what) { var w = wrong(r); if (w) { BAD++; say(what + ': ' + w + ', ' + round(r.top) + ' to ' + round(r.bottom) + ' of ' + H); } }
+function each(scales, sizes, n) {
+  [true, false].forEach(function (k) { scales.forEach(function (z) { sizes.forEach(function (s) { ['top', 'middle', 'bottom'].forEach(function (at) {
+    NEW = k; Z = z; W = s[0]; H = s[1]; button(at); judge(open(n), (k ? 'new' : 'old') + ' WebView, ' + Math.round(z * 100) + ' %, ' + W + 'x' + H + ', button ' + at); }); }); }); });
+}
+JS
+    cat >> "$W/drop.js"
+    WEB=$REPO/module/webroot node "$W/drop.js" 2>&1
+}
+# P1: a long list (22 languages) in a low window lies whole on the screen, on the side with more room, and scrolls: over 100 %
+t_dropdown_long_scale_over() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+each([1.05, 1.1, 1.2, 1.5, 2], [[360, 480], [640, 320]], 22); end();
+JS
+)" "all right"
+}
+# P1: the same under 100 %
+t_dropdown_long_scale_under() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+each([0.8, 0.85, 0.95], [[360, 480], [640, 320], [640, 240]], 22); end();
+JS
+)" "all right"
+}
+# P1: a short list (the 3 accounts), and a long one in a high window: nothing is cut, and it opens below its button when it fits there
+t_dropdown_short_or_high_window() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+each([0.8, 0.85, 1.1, 1.2, 1.5], [[360, 640], [412, 892]], 3); each([0.8, 0.85, 1.1, 1.2, 1.5], [[412, 892]], 22); end();
+JS
+)" "all right"
+}
+# P1: a button at the edge of the screen, in a language written from the left and from the right: the list stays inside there too
+t_dropdown_at_the_side() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+[false, true].forEach(function (rtl) { [true, false].forEach(function (k) { [0.8, 0.85, 1, 1.2, 2].forEach(function (z) { ['left', 'right'].forEach(function (at) {
+  RTL = rtl; NEW = k; Z = z; W = 360; H = 640; T = { top: 100, height: 43 * z, width: 60 * z, left: at === 'left' ? 10 : W - 10 - 60 * z };
+  judge(open(22), 'text from the ' + (rtl ? 'right' : 'left') + ', ' + (k ? 'new' : 'old') + ' WebView, ' + z * 100 + ' %, button at the ' + at); }); }); }); });
+end();
+JS
+)" "all right"
+}
+# P1, stays: at 100 % the list lies where it always did, the same in old and new WebViews: 4 px from its button, 260 px high, in a
+# low window up to 8 px from the edge. The places of the button and of the list are those of the language list in Chrome 159
+t_dropdown_full_size_as_before() {
+    node -e "" >/dev/null 2>&1 || return 77
+    expect_eq "$(drop_page <<'JS'
+[[412, 892, 5.66, 43.95], [412, 892, 426.66, 464.95], [412, 892, 847.66, 885.95], [640, 320, 140.53, 178.83], [640, 320, 275.53, 313.83]].forEach(function (c) {
+  var at = [true, false].map(function (k) { NEW = k; W = c[0]; H = c[1]; T = { top: c[2], height: c[3] - c[2], left: 33, width: W - 81 };
+    var r = open(22); return round(r.top) + ' to ' + round(r.bottom) + ', left ' + round(r.left); });
+  say(H + ', button ' + c[2] + ': ' + at[0] + (at[1] === at[0] ? '' : ', in an old WebView ' + at[1])); });
+end();
+JS
+)" "892, button 5.66: 47.95 to 307.95, left 33
+892, button 426.66: 468.95 to 728.95, left 33
+892, button 847.66: 583.66 to 843.66, left 33
+320, button 140.53: 182.83 to 312, left 33
+320, button 275.53: 11.53 to 271.53, left 33
+all right"
+}
+
+# --- the Updates tab when the language changes -----------------------------------------
+# upd_lang < case.js: upd_page with a panel p that is mounted and filled, and a config with a value for each field. HOLD: the
+# saves wait in HELD until the case lets them through (ok) or fails them (fail). DEAF: reads of the config get no answer.
+# When a field in which the user is typing goes away with the old panel, Chrome (159, measured) sends it its change event first
+LANG_JS='
+(0, eval)(rd(process.env.PAGE.replace(/vdlu\.js$/, "vdlu-i18n/de.js")));
+var HOLD = false, HELD = [], DEAF = false, READS = 0, SAID = [], FOCUS = null, base = el(), DE = VDLU_I18N_DE, EN = VDLU.i18n;
+var p = Object.create(base, { innerHTML: { get: function () { return base.innerHTML; }, set: function (h) { var f = FOCUS; FOCUS = null; if (f) f.fire("change"); base.innerHTML = h; } } });
+VDLU._config.toast = function (m) { SAID.push(m); };
+ASK = function (cmd) {
+  if (/config\.tmp/.test(cmd)) return !HOLD ? null : new Promise(function (ok, no) { HELD.push({ ok: function () { shell(cmd).then(ok, no); }, fail: function () { no("rc=1"); } }); });
+  if (!/__VDLU_END__/.test(cmd)) return null;
+  return DEAF ? new Promise(function () {}) : shell(cmd).then(function (o) { setImmediate(function () { READS++; }); return o; }); };
+function put(k, v, event) { var f = sw(p, k); f.value = v; f.fire(event); }
+function vals() { return [].map.call(arguments, function (k) { return sw(p, k).value; }).join(" ") + (p.querySelector("[data-a=save]").hidden ? "" : ", Save"); }
+function a(name) { return p.querySelector("[data-a=" + name + "]"); }
+// the language changes; the new panel has read the config, or (busy) a save is under way and it cannot yet
+async function lang(d, busy) {
+  var n = READS; VDLU.applyI18n(d); if (a("check").children[0].textContent !== d.checkBtn || DE.checkBtn === EN.checkBtn) bye("the panel is not in the new language");
+  if (!busy && !await until(function () { return READS > n; })) bye("the new panel did not read the config"); }
+async function held(n) { if (!await until(function () { return HELD.length >= n; })) bye("no save"); }
+async function said(n) { if (!await until(function () { return SAID.length >= n; })) bye("no message"); return SAID[n - 1]; }
+'
+lang_setup() { upd_setup && printf 'auto_on_webui_open=1\nauto_on_reboot=1\nsilent_update=0\nboot_retry_minutes=5\n' >> "$VD/config"; }
+upd_lang() {
+    { printf '%s\n' "$LANG_JS" '(async function () { await VDLU.mountUpdatesPanel(p);'; cat; echo '})();'; } | upd_page
+}
+# P2: a source that is typed and two lists that are changed, not saved: they are there after a change of the language and after
+# the next one, Save too, and Save then writes them
+t_vdlu_page_language_typed_text() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  put('source', 'https://feed.example.com/g', 'input'); put('channel', 'canary', 'change'); put('net_policy', 'wifi', 'change');
+  await lang(DE); say(vals('source', 'channel', 'net_policy')); await lang(EN); say(vals('source', 'channel', 'net_policy'));
+  a('save').fire('click'); say(await said(1)); await lang(DE); bye(vals('source', 'channel', 'net_policy'));
+JS
+)" "https://feed.example.com/g canary wifi, Save
+https://feed.example.com/g canary wifi, Save
+source saved
+https://feed.example.com/g canary wifi" \
+        && expect_eq "$(grep -e ^source= -e ^channel= -e ^net_policy= "$VD/config" | tr '\n' ' ')" "source=https://feed.example.com/g channel=canary net_policy=wifi "
+}
+# P2: the save of the source fails while the language changes: what was typed is there again, with Save
+t_vdlu_page_language_typed_save_failed() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  put('source', 'https://feed.example.com/g', 'input'); put('net_policy', 'wifi', 'change'); HOLD = true; a('save').fire('click'); await held(1);
+  await lang(DE, true); var n = READS; HELD[0].fail(); say(await said(1) === DE.saveFail ? 'failed' : SAID[0]); await until(function () { return READS > n; }); say(vals('source', 'net_policy'));
+  await lang(EN); bye(vals('source', 'net_policy'));
+JS
+)" "failed
+https://feed.example.com/g wifi, Save
+https://feed.example.com/g wifi, Save"
+}
+# P2: a number: one in which the user is still typing when the new language arrives (its file is loaded meanwhile), and one
+# whose save has failed: that one is the old number, as without a change of the language
+t_vdlu_page_language_number() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  FOCUS = sw(p, 'boot_retry_minutes'); put('boot_retry_minutes', '45', 'input'); await lang(DE, true);
+  await said(1); await until(function () { return vals('boot_retry_minutes') === '45'; }, 5000); say(vals('boot_retry_minutes'));
+  HOLD = true; put('boot_retry_minutes', '60', 'change'); await held(1); HELD[0].fail(); await said(2); say(vals('boot_retry_minutes')); await lang(EN); bye(vals('boot_retry_minutes'));
+JS
+)" "45
+45
+45" && expect_eq "$(grep ^boot_retry_minutes= "$VD/config")" boot_retry_minutes=45
+}
+# P2: values that are on their way into the file when the language changes: they are not saved yet, and the new panel shows them,
+# not the old ones, as it does for a switch
+t_vdlu_page_language_values_being_saved() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  HOLD = true; put('source', 'https://feed.example.com/g', 'input'); put('net_policy', 'wifi', 'change'); a('save').fire('click'); await held(1);
+  await lang(DE, true); say(vals('source', 'net_policy').replace(', Save', '')); HELD[0].ok(); await said(1); await lang(EN); say(vals('source', 'net_policy'));
+  put('boot_retry_minutes', '45', 'change'); await held(2); await lang(DE, true); say(vals('boot_retry_minutes')); HELD[1].ok(); await said(2); await lang(EN); bye(vals('boot_retry_minutes'));
+JS
+)" "https://feed.example.com/g wifi
+https://feed.example.com/g wifi
+45
+45"
+}
+# P2: each switch after a save that failed, then a change of the language: it shows the old state, which is what the file says
+t_vdlu_page_language_switch_save_failed() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  HOLD = true; var n = 0;
+  for (var k of ['auto_on_webui_open', 'auto_on_reboot', 'silent_update']) {
+    var s = [state(sw(p, k))]; sw(p, k).fire('click'); s.push(state(sw(p, k))); await held(++n); HELD[n - 1].fail(); await said(n); s.push(state(sw(p, k)));
+    await lang(n % 2 ? DE : EN); say(k + ': ' + s.concat(state(sw(p, k))).join(' '));
+  }
+  end();
+JS
+)" "auto_on_webui_open: on off on on
+auto_on_reboot: on off on on
+silent_update: off on off off" && expect_eq "$(grep -e ^auto_on -e ^silent "$VD/config" | tr '\n' ' ')" "auto_on_webui_open=1 auto_on_reboot=1 silent_update=0 "
+}
+# P2: each switch whose save is still under way when the language changes: it stays where the user put it; when the save has
+# worked it stays so, when it has failed and the config is read again it shows the old state
+t_vdlu_page_language_switch_being_saved() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  HOLD = true; var n = 0;
+  for (var k of ['auto_on_webui_open', 'auto_on_reboot', 'silent_update']) for (var how of ['fail', 'ok']) {
+    var s = [state(sw(p, k))]; sw(p, k).fire('click'); await held(++n); await lang(n % 2 ? DE : EN, true); s.push(state(sw(p, k)));
+    var r = READS; HELD[n - 1][how](); await said(n); await until(function () { return READS > r; }); say(k + ' ' + how + ': ' + s.concat(state(sw(p, k))).join(' '));
+  }
+  end();
+JS
+)" "auto_on_webui_open fail: on off on
+auto_on_webui_open ok: on off off
+auto_on_reboot fail: on off on
+auto_on_reboot ok: on off off
+silent_update fail: off on off
+silent_update ok: off on on" && expect_eq "$(grep -e ^auto_on -e ^silent "$VD/config" | tr '\n' ' ')" "auto_on_webui_open=0 auto_on_reboot=0 silent_update=1 "
+}
+# P2: the same when the phone does not answer the read after the failed save: the page has said that the save failed, so the
+# switch shows the old state at once and not only when an answer comes (a read is given up after 60 s)
+t_vdlu_page_language_switch_failed_no_read() {
+    node -e "" >/dev/null 2>&1 || return 77
+    lang_setup || return 1
+    expect_eq "$(upd_lang <<'JS'
+  HOLD = true; sw(p, 'auto_on_reboot').fire('click'); await held(1); await lang(DE, true); say(state(sw(p, 'auto_on_reboot')));
+  DEAF = true; HELD[0].fail(); say(await said(1) === DE.saveFail ? 'failed' : SAID[0]); await until(function () { return state(sw(p, 'auto_on_reboot')) === 'on'; }, 2000); bye(state(sw(p, 'auto_on_reboot')));
+JS
+)" "off
+failed
+on"
+}
+
 CASES="t_args_default t_args_binds t_config_normalise t_config_fallback_logged t_config_ident_fallback_logged t_config_bfu_store
 t_webui_config_roundtrip t_webui_ident_refused t_webui_config_rejects_empty t_webui_port_range t_webui_number_refused t_webui_number_saved t_webui_keys t_webui_del_key_no_such_key t_webui_del_key_stale t_webui_page_del_key_stale t_webui_add_key_commented t_webui_keys_indented t_webui_add_key_inside_options_line t_webui_add_key_options t_webui_add_key_blob_checked t_webui_passwords t_webui_unterminated_last_line t_webui_args_quoted t_webui_page_errors t_webui_scale_slider_live t_webui_scale_ids_kept t_webui_about_updater_text t_webui_write_failure t_bfu_toggle_moves_secrets t_bfu_move_failure_reported t_bfu_rename_failure_reported t_bfu_move_odd_names t_bfu_switch_nothing_to_move t_bfu_stale_temp_ignored t_webui_status t_webui_status_listen t_webui_status_last_log t_webui_verbs_exit_zero t_doc_pw_recipe_matches_page t_webui_page_pw_too_long t_webui_page_pw_lengths t_webui_page_pw_hints t_webui_page_pw_not_leaked t_webui_page_pw_failed_then_twice t_webui_page_number_refused t_webui_page_number_typo t_webui_page_number_saved t_webui_page_port_checked t_webui_page_hand_edited_number t_webui_page_save_failed_then_twice
 t_action_start t_action_hostkey_fp t_authkeys_mode_reasserted t_empty_hostkey_regenerated t_hostkey_keygen_error_logged t_log_rotated t_start_without_log_quiet t_extra_env_no_glob t_extra_env_bad_name_skipped t_extra_env_dropbear_name_skipped t_extra_env_dropbear_name_stale t_extra_env_dropped_not_inherited t_extra_env_changed_then_dropped t_extra_env_config_name t_extra_env_multiline_value t_extra_env_path_launcher t_extra_env_path_record t_extra_env_path_record_held t_ident_not_inherited t_action_restart_single_instance t_action_running_reported t_webui_lifecycle_verbs t_restart_keeps_sessions t_orphaned_session_not_listener t_overlapping_starts t_overlap_drop_race t_start_lock_holder t_start_lock_ln_race t_start_lock_unwritable t_stale_pidfile t_slow_start_reported t_freezer_escape t_freezer_escape_not_writable t_freezer_escape_uid_layout t_disabled_not_started t_action_failed_shows_log t_disable_stops_running t_log_without_state_dir t_service_afu_bfu t_service_afu_giveup_logged
@@ -11337,7 +11612,8 @@ t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot
-t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch"
+t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
+t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read"
 
 for c in $CASES; do run_case "$c"; done
 echo "summary: pass=$PASS fail=$FAIL skip=$SKIP${FAILED:+ failed:$FAILED}"
