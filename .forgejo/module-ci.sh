@@ -11,7 +11,8 @@
 # commit, never the copies in the build workspace. A failure before publish
 # deletes the draft once the forge confirms it is still one (a lost reply to the
 # draft request is logged instead). A failure after the
-# publish logs the recovery: the update.json to commit, or the release to delete.
+# publish logs the recovery: the update.json to commit, or, only when the published tag or zip was
+# seen to be wrong, the release to delete.
 # Upstream reaches main only by a reviewed merge made by hand: the build stops when upstream's
 # branch holds a commit the dispatched commit does not contain, and the release builds and
 # tags exactly the dispatched commit.
@@ -171,10 +172,23 @@ unset VDLU_SIGN_KEY
 # Time bounds: the release step must end (and run cleanup) well inside the job's
 # timeout-minutes, so the small JSON reads, which are retried or looped, get 60 s per
 # attempt; writes (a lost reply is worse than a slow one) and zip transfers keep 600 s.
+# A read is tried four times on a 5xx, 408 or 429 answer, a refused or broken connection and a timeout;
+# not with curl's --retry, which leaves the body of a failed try in the pipe. Only a good answer is
+# printed; $AUTH_DIR/head keeps the headers of the last try.
 api() {
-    local m="$1" p="$2" r="" t=600; shift 2
-    case "$m" in GET|HEAD) r="--retry 3" t=60 ;; esac
-    curl -sS --connect-timeout 30 --max-time "$t" --fail-with-body $r -X "$m" -H "@$AUTH_H" "$@" "$API$p"
+    local m="$1" p="$2" pause rc body; shift 2
+    case "$m" in GET|HEAD) ;; *)
+        curl -sS --connect-timeout 30 --max-time 600 --fail-with-body -X "$m" -H "@$AUTH_H" "$@" "$API$p"
+        return ;;
+    esac
+    for pause in 1 2 4 0; do
+        rc=0; : > "$AUTH_DIR/head"
+        body="$(curl -sS --connect-timeout 30 --max-time 60 --fail-with-body -D "$AUTH_DIR/head" -X "$m" -H "@$AUTH_H" "$@" "$API$p")" || rc=$?
+        [ "$rc" != 0 ] || { printf '%s\n' "$body"; return 0; }
+        [ "$rc" != 22 ] || grep -qE '^HTTP/[0-9.]+ (5|408|429)' "$AUTH_DIR/head" || break
+        [ "$pause" = 0 ] || sleep "$pause"
+    done
+    return "$rc"
 }
 http_code() { curl -sS --connect-timeout 30 --max-time 60 -o /dev/null -w '%{http_code}' -H "@$AUTH_H" "$API$1"; }
 git_auth() {
@@ -231,9 +245,9 @@ PUB_VC="$(api GET "/releases?draft=false&pre-release=false&limit=1" | python3 -I
 rs = json.load(sys.stdin)
 if not rs:
     print(0); sys.exit(0)
-m = re.search(r"^versionCode ([0-9]+)$", rs[0].get("body") or "", re.M)
-sys.exit(1) if not m else print(m.group(1))')" \
-    || die "the newest published release on the forge records no versionCode (or the release list is unreadable): nothing published"
+n = {int(v) for v in re.findall(r"^versionCode ([0-9]+)\r?$", rs[0].get("body") or "", re.M)}
+sys.exit(1) if len(n) != 1 else print(n.pop())')" \
+    || die "the newest published release on the forge records no versionCode, or two different ones (or the release list is unreadable): nothing published"
 [ "$PUB_VC" -le "$LAST_VC" ] || LAST_VC=$PUB_VC
 [ "$VC" -gt "$LAST_VC" ] || VC=$((LAST_VC + 1))
 [ "$VC" -ge "$VERSION_CODE_FLOOR" ] || die "versionCode $VC is below the floor $VERSION_CODE_FLOOR"
@@ -322,13 +336,21 @@ vdlu_feed() {
     fi
     python3 -I "$d/bin/vdlu-pack" "$d/tree" "$d/feed" "$modid" "$VC" \
         --version-name "$VERSION" --channel stable "${prev[@]}" >&2 || die "vdlu-pack failed"
-    # delete[] of earlier releases stays, so a device that skipped a release still removes its deletions
+    # delete[] of earlier releases stays, so a device that skipped a release still removes its deletions.
+    # The engine on the phones cannot turn a file into a folder or back, and would delete a new folder
+    # whose name is in delete[]: such a release stops here
     if [ -f "$d/prev.json" ]; then
-        python3 -I - "$d/feed/manifest.json" "$d/prev.json" <<'PY' || die "delete[] carry-over failed"
+        python3 -I - "$d/feed/manifest.json" "$d/prev.json" <<'PY' || die "no feed for this release (see above): nothing published"
 import json, sys
 m, prev = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
 now = {f["path"] for f in m["files"]}
-m["delete"] = sorted(set(m["delete"]) | {p for p in prev.get("delete", []) if isinstance(p, str) and p not in now})
+gone = {p for p in prev.get("delete", []) if isinstance(p, str)}
+old = {f["path"] for f in prev.get("files", [])} | gone
+folders = lambda paths: {p[:i] for p in paths for i, c in enumerate(p) if c == "/"}
+both = sorted(now & folders(old) | old & folders(now))
+if both:
+    sys.exit("a file in one release and a folder in another, give it another name: " + ", ".join(both))
+m["delete"] = sorted(set(m["delete"]) | gone - now)
 open(sys.argv[1], "w").write(json.dumps(m, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
 PY
     fi
@@ -416,21 +438,30 @@ cleanup() {
         # a rejected request, or one the forge applied with its reply lost: no id to delete by
         log "failure: the draft request for $TAG failed or its reply was lost; the forge may hold that draft: check it by hand"
     fi
+    # PUBLISHED: 0 = not asked for, asked = the publish was sent, 1 = the forge has confirmed it
     if [ "$rc" -ne 0 ] && [ -n "$RELEASE_ID" ] && [ "$PUBLISHED" != 1 ]; then
         # a publish PATCH whose reply was lost may still have been applied: delete only a confirmed draft
         draft="$(api GET "/releases/$RELEASE_ID" | jget draft || true)"
         if [ "$draft" = True ]; then
+            PUBLISHED=0
             log "failure before publish: deleting draft release $RELEASE_ID"
             api DELETE "/releases/$RELEASE_ID" >/dev/null || true
         else
             log "failure: release $RELEASE_ID not deleted (draft state '${draft:-unreadable}'): check it by hand"
         fi
     fi
-    if [ "$rc" -ne 0 ] && [ "$PUBLISHED" = 1 ]; then
-        # the release is public: say how to bring the update feed in line with it
-        if [ "$CHECKED" = 1 ]; then
-            log "failure after publishing $TAG: $UPDATE_URL did not confirm versionCode $VC"
-            log "recovery: unless it answers $VC by now, commit $UPDATE_JSON_PATH on main with the content below, or dispatch the workflow again (it releases under a new tag)"
+    if [ "$rc" -ne 0 ] && [ "$PUBLISHED" != 0 ]; then
+        # the release is public (asked: or may be): say how to bring the update feed in line with it.
+        # CHECKED: 1 = tag and zip are right, bad = one was seen to be wrong, 0 = the forge did not say
+        if [ "$CHECKED" != bad ]; then
+            if [ "$CHECKED" = 1 ]; then
+                log "failure after publishing $TAG: $UPDATE_URL did not confirm versionCode $VC"
+                log "recovery: unless it answers $VC by now, commit $UPDATE_JSON_PATH on main with the content below, or dispatch the workflow again (it releases under a new tag)"
+            else
+                [ "$PUBLISHED" = 1 ] || [ "$draft" = False ] || log "release $TAG may be public, the forge did not say: if its page still shows a draft, nothing is public: dispatch the workflow again"
+                log "failure after publishing $TAG: the forge failed before the published release was checked; nothing wrong was seen in it, $UPDATE_JSON_PATH on main still names the previous release"
+                log "recovery: once the zipUrl below downloads with the sha256 in the release notes and tag $TAG is at $SRC_SHA, commit $UPDATE_JSON_PATH on main with the content below, or dispatch the workflow again (it releases under a new tag)"
+            fi
             [ -z "${VDLU_FEED_PATH:-}" ] || log "the VDLU feed $VDLU_FEED_PATH on main still serves the previous release (its files were in this runner's workspace): the next dispatch publishes a new one"
             cat "$REL/update.json" >&2
         else
@@ -460,25 +491,40 @@ unzip -tq "$REL/back.zip" >/dev/null || die "downloaded asset fails zip test"
 
 # publish at the built commit
 REQ="$(python3 -I -c 'import json,sys;print(json.dumps({"draft":False,"target_commitish":sys.argv[1]}))' "$SRC_SHA")"
+PUBLISHED=asked
 if ! api PATCH "/releases/$RELEASE_ID" -H 'Content-Type: application/json' -d "$REQ" >/dev/null; then
     # the forge may have applied the publish and lost the reply: go on once it reports the release published
-    [ "$(api GET "/releases/$RELEASE_ID" | jget draft || true)" = False ] || die "publish of release $RELEASE_ID failed"
+    [ "$(api GET "/releases/$RELEASE_ID" | jget draft || true)" = False ] || die "publish of release $RELEASE_ID failed, or its state cannot be read"
     log "the publish reply was lost, but release $RELEASE_ID is published: continuing"
 fi
 PUBLISHED=1
-TAG_SHA="$(api GET "/tags/$TAG" | jget commit.sha)"
-[ "$TAG_SHA" = "$SRC_SHA" ] || die "published tag $TAG points at $TAG_SHA, expected $SRC_SHA"
-for i in 1 2 3 4 5; do curl -fsSL --connect-timeout 30 --max-time 180 -o "$REL/anon.zip" "$ZIP_URL" && break; sleep 5; done
-[ "$(sha "$REL/anon.zip")" = "$ZIP_SHA" ] || die "anonymous download of $ZIP_URL differs"
+if ! TAG_SHA="$(api GET "/tags/$TAG" | jget commit.sha)"; then
+    ! grep -qE '^HTTP/[0-9.]+ 404' "$AUTH_DIR/head" || CHECKED=bad
+    die "published tag $TAG is missing or cannot be read"
+fi
+[ "$TAG_SHA" = "$SRC_SHA" ] || { CHECKED=bad; die "published tag $TAG points at $TAG_SHA, expected $SRC_SHA"; }
+# bad unless a try met a forge that failed (5xx, 408, 429, a refused or broken connection, a timeout)
+anon=bad
+for i in 1 2 3 4 5; do
+    rc=0; : > "$AUTH_DIR/head"
+    curl -fsSL --connect-timeout 30 --max-time 180 -D "$AUTH_DIR/head" -o "$REL/anon.zip" "$ZIP_URL" || rc=$?
+    [ "$rc" != 0 ] || break
+    [ "$rc" = 22 ] && ! grep -qE '^HTTP/[0-9.]+ (5|408|429)' "$AUTH_DIR/head" || anon=0
+    sleep 5
+done
+[ "$rc" = 0 ] || { CHECKED=$anon; die "anonymous download of $ZIP_URL failed"; }
+[ "$(sha "$REL/anon.zip")" = "$ZIP_SHA" ] || { CHECKED=bad; die "anonymous download of $ZIP_URL differs"; }
 CHECKED=1
 log "published $TAG"
 
 # update.json (and the fork-owned module.prop) in main. main can move between the fetch and the push
 # (a push to main while the release ran): the push is then refused, so fetch again and redo the
-# commit on the new tip, a bounded number of times
+# commit on the new tip, a bounded number of times; a fetch that fails takes one of these attempts too
 pushed=0
 for attempt in 1 2 3 4 5; do
-    git_auth fetch -q origin main
+    if ! git_auth fetch -q origin main; then
+        log "fetch of main failed (attempt $attempt)"; sleep 5; continue
+    fi
     git checkout -q -B main FETCH_HEAD
     mkdir -p "$(dirname "$UPDATE_JSON_PATH")"
     cp "$REL/update.json" "$UPDATE_JSON_PATH"
