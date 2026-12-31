@@ -151,6 +151,9 @@ case "$1" in
     echo "pubkey_auth=$PUBKEY_AUTH"
     # listen: while stopped the configured binds, else without those that are missing (all, when nobody can tell)
     if [ "$_run" = 1 ]; then
+      # a server from before vddb_addresses can still hold an entry without an address on every interface: named until it ends
+      _lo="$(tr '\0' '\n' 2>/dev/null < "/proc/$_pid/cmdline" | sed -n '/^-p$/{n;p;}' | grep -E '^(\[\])?:' | tr '\n' ',')"
+      [ -z "$_lo" ] || LISTEN_ADDRESSES="${LISTEN_ADDRESSES:+$LISTEN_ADDRESSES,}${_lo%,}"
       _lm="$(vddb_missing_binds)" && _ln="$_lm" || _ln=
       _ln="$(vddb_listen_summary "$_ln")"
     else _lm=""; _ln="$(vddb_listen_summary)"; fi
