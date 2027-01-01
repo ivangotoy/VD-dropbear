@@ -12447,7 +12447,8 @@ wt_phone() {
     printf '%s\n' boot_retry_interval=5 boot_retry_minutes=1 "$@" >> "$VD/config"
 }
 # wt_boot: `boot` with a sleep that takes no time. What happens in the n-th wait is the shell text in $W/s<n> ($W, $MD, $VD;
-# page <verb> is the updater started by the page); $W/w<n> is what `status` said then, $W/slept the seconds asked for, one
+# page <verb> is the updater started by the page; the feed is asked after wait 1, 3 and 7 as long as the network stays and
+# each request fails); $W/w<n> is what `status` said then, $W/slept the seconds asked for, one
 # line per wait, $W/held a wait in which the lock was held. The clock the updater can ask (date +%s, /proc/uptime, and
 # /proc/timer_list, which stands still in deep sleep) goes on by what is slept and by $W/took; $W/nap: seconds of deep
 # sleep in each wait. mksh has a sleep of its own, so the updater is started from a copy that calls the stand-in by its path.
@@ -12523,15 +12524,15 @@ t_vdlu_boot_waits_lost_transfer() {
         set -- $_k; wt_phone wifi
         [ -z "${3:-}" ] || { wt_begin deferred || return 1; echo wifi > "$W/net"; echo auto_on_reboot=0 >> "$VD/config"; }
         echo "$1 $2" > "$W/bad"; echo 'rm "$W/bad"' > "$W/s2"; wt_boot || return 1
-        wt_waited 2 "curl ends with $_k" && fl_ends 3 "$_k" || _r=1
+        wt_waited 3 "curl ends with $_k" && fl_ends 3 "$_k" || _r=1
     done
     # option off, and planning again loses the manifest as well: the update is still begun
     wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1; echo wifi > "$W/net"
-    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"' > "$W/s3"; wt_boot || return 1
-    wt_waited 3 "blobs, then the manifest" && fl_ends 3 "blobs, then the manifest" || _r=1
+    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"' > "$W/s4"; wt_boot || return 1
+    wt_waited 7 "blobs, then the manifest" && fl_ends 3 "blobs, then the manifest" || _r=1
     # the same, and the page looks for updates in the last wait
     wt_phone wifi auto_on_reboot=0; wt_begin deferred || return 1; echo wifi > "$W/net"
-    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"; page check' > "$W/s3"; wt_boot || return 1
+    echo "28 blobs" > "$W/bad"; echo 'echo "6 manifest" > "$W/bad"' > "$W/s2"; echo 'rm "$W/bad"; page check' > "$W/s7"; wt_boot || return 1
     expect_has "$(cat "$W/page.out")" '"update":true' && fl_ends 3 "blobs, then the manifest, then a check" || _r=1
     return $_r
 }
@@ -12541,7 +12542,7 @@ t_vdlu_boot_waits_for_certificates() {
     fl_trees; wt_phone wifi; mkdir "$W/ca"; sed -i "s|/apex/com.android.conscrypt/cacerts|$W/ca|g" "$MD/vdlu/update.sh"
     echo 'c=; q=; for a; do [ "$q" != --cacert ] || c=$a; q=$a; done; grep -q "made up" "$c" 2>/dev/null || { echo "curl: (77) error setting certificate file" >&2; exit 77; }' > "$W/onreq"
     echo 'echo "made up" > "$W/ca/1"' > "$W/s2"; wt_boot || return 1
-    wt_waited 2 "no certificates yet" && fl_ends 3 "the certificates are there"
+    wt_waited 3 "no certificates yet" && fl_ends 3 "the certificates are there"
 }
 # Stays (U1): what waiting cannot mend is not waited for: an error of the server, a file curl cannot write, a wrong
 # signature, a download with other content, a full disk (its answer of the plan is a 6, as "no such host" of curl), a module that
@@ -12597,9 +12598,10 @@ t_vdlu_boot_wait_is_quiet() {
         wt_phone wifi
         case $_k in begun) wt_begin deferred || return 1 ;; *) echo "56 $_k" > "$W/bad" ;; esac
         echo 'page check; cat "$W/page.out" > "$W/checked"; echo "56 manifest" > "$W/bad"' > "$W/s2"; echo 'echo wifi > "$W/net"; rm -f "$W/bad"' > "$W/s4"
-        wt_boot || return 1; wt_waited 4 "$_k" || { _r=1; continue; }
+        _w=7; [ $_k != begun ] || _w=4    # the network comes back: no failed request before it
+        wt_boot || return 1; wt_waited $_w "$_k" || { _r=1; continue; }
         expect_not "$(cat "$W/checked")" busy || { fail "$_k: the check of the page"; _r=1; }
-        for _n in 1 2 3 4; do
+        _n=0; while [ $_n -lt $_w ]; do _n=$((_n + 1))
             _s=$(sed -n 's/^[^[]*"state":"\([A-Za-z_]*\)".*/\1/p' "$W/w$_n")
             case "$_s" in idle|ERROR|DEFERRED) ;; *) fail "$_k: in wait $_n status says $_s"; _r=1 ;; esac
         done
@@ -12659,7 +12661,8 @@ t_vdlu_boot_wait_goes_on() {
             busy) echo 'echo wifi > "$W/net"; mkdir "$VD/lock.d"; echo '$$' > "$VD/lock.d/pid"; cat /proc/sys/kernel/random/boot_id > "$VD/lock.d/boot"' > "$W/s1" ;;
         esac
         echo 'rm -rf "$W/held" "$W/bad"; [ ! -d "$VD/lock.d" ] || rm -r "$VD/lock.d"; echo wifi > "$W/net"' > "$W/s2"
-        wt_boot || return 1; wt_waited 2 "$_b, $_k" || { _r=1; continue; }
+        _n=2; [ $_k != lost ] || _n=3
+        wt_boot || return 1; wt_waited $_n "$_b, $_k" || { _r=1; continue; }
         [ $_k = busy ] || expect_has "$(cat "$W/user")" "$_s" || { fail "$_b, $_k: the run of the user"; return 1; }
         fl_ends 3 "$_b, $_k" || _r=1
     done; done
@@ -12714,6 +12717,33 @@ none 0 3600 10 13
 manifest 20 0 1 4
 blobs 10 0 1 3
 EOF
+    return $_r
+}
+
+# The feed does not answer and the network stays: each failed request makes the wait for the next one twice as long, up to
+# 15 minutes of the clock on the wall (deep sleep counts, so an update is never later than that), and the last wait always
+# ends in a request. A network that was away is asked over at the next look, and the waits begin anew. Seconds since the
+# start of the boot run at which the feed was asked; each wait is one minute.
+t_vdlu_boot_wait_grows() {
+    fl_trees; _r=0
+    while read -r _min _nap _away _want; do
+        wt_phone wifi boot_retry_interval=60 boot_retry_minutes=$_min
+        echo "7 manifest" > "$W/bad"; : > "$W/at"; [ $_nap = 0 ] || echo $_nap > "$W/nap"
+        echo 'read -r _u _n _ < "$W/time"; echo $((_u + _n)) >> "$W/at"' > "$W/onreq"
+        [ $_away = 0 ] || { echo 'echo none > "$W/net"' > "$W/s$_away"; echo 'echo wifi > "$W/net"' > "$W/s$((_away + 2))"; }
+        wt_boot || { _r=1; continue; }
+        expect_eq "$(uniq "$W/at" | tr '\n' ' ')" "$_want " || { fail "$_min minutes, deep sleep $_nap s, network away at wait $_away: when it asked"; _r=1; }
+        expect_eq "$(wt_waits)" "$_min" && fl_is 1 "$_min $_nap $_away" || { fail "$_min $_nap $_away: waits"; _r=1; }
+        [ ! -e "$W/held" ] || { fail "$_min $_nap $_away: the lock was held in $(head -n 1 "$W/held")"; _r=1; }
+    done <<'EOF'
+39 0 0 0 60 180 420 900 1800 2340
+9 0 0 0 60 180 420 540
+6 600 0 0 660 1320 1980 2640 3960
+12 0 8 0 60 180 420 600 660 720
+EOF
+    # the feed answers again in the longest wait: loaded at the next request
+    wt_phone wifi boot_retry_interval=60 boot_retry_minutes=39; echo "7 manifest" > "$W/bad"; echo 'rm "$W/bad"' > "$W/s16"
+    wt_boot || return 1; wt_waited 30 "the feed is back" && fl_ends 3 "the feed is back" || _r=1
     return $_r
 }
 
@@ -14118,7 +14148,7 @@ t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_re
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_cancel_beside_idle_boot t_vdlu_page_update_now_takes_cancel_back t_vdlu_page_cancel_again_after_update_now t_vdlu_page_cancel_beside_retrying_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_boot_wait_grows t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
 t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left t_listen_no_address_still_open t_listen_entries_as_before t_webui_no_address_refused t_webui_no_address_untouched
 t_webui_page_no_address_refused t_action_no_address_not_listed t_secrets_not_in_arguments t_secrets_not_in_arguments_sh t_webui_page_secrets_not_in_arguments t_webui_page_key_line_not_in_arguments
 t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_moves t_broken_config_bfu_on_keeps_lists t_broken_config_move_fails t_broken_config_both_or_none

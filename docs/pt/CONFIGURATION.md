@@ -134,7 +134,7 @@ A aba **Atualizações** guarda suas próprias configurações em `/data/adb/vdd
 | `auto_on_webui_open` | `1` | Procura atualizações, e as instala, quando a WebUI é aberta. |
 | `auto_on_reboot` | `1` | O mesmo a cada boot, mesmo com o daemon desativado. Com `0`, uma atualização que já espera um reboot ainda é concluída. |
 | `silent_update` | `0` | Não mostra a barra de reboot. |
-| `boot_retry_interval` | `30` | Segundos entre as tentativas ao iniciar quando não há rede, nenhuma que `net_policy` permita, ou a conexão cai. |
+| `boot_retry_interval` | `30` | Segundos entre as tentativas ao iniciar quando não há rede, nenhuma que `net_policy` permita, ou a conexão cai. Após cada pedido que falha, a espera dobra, até 15 minutos, enquanto a rede continuar disponível. |
 | `boot_retry_minutes` | `1440` | Por quanto tempo continuar tentando. `0` desativa as novas tentativas. |
 | `net_policy` | `any` | Rede permitida para downloads: `any`, `wifi` ou `mobile`. A pequena verificação de nova versão roda em qualquer rede. |
 | `source` | o feed público | De onde o feed assinado é lido. |

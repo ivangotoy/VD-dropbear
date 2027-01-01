@@ -142,7 +142,7 @@ The **Updates** tab keeps its own settings in `/data/adb/vddropbear/vdlu/config`
 | `auto_on_webui_open` | `1` | Check for updates, and install them, when the WebUI opens. |
 | `auto_on_reboot` | `1` | The same at every boot, even when the daemon is disabled. With `0`, an update that already waits for a reboot is still finished. |
 | `silent_update` | `0` | Do not show the reboot bar. |
-| `boot_retry_interval` | `30` | Seconds between tries at boot when there is no network, none that `net_policy` allows, or the connection breaks. |
+| `boot_retry_interval` | `30` | Seconds between tries at boot when there is no network, none that `net_policy` allows, or the connection breaks. After each failed request the wait doubles, up to 15 minutes, as long as the network stays. |
 | `boot_retry_minutes` | `1440` | How long to keep trying; the time the phone sleeps does not count. `0` disables the retry. |
 | `net_policy` | `any` | Network allowed for downloads: `any`, `wifi` or `mobile`. The small check for a new version runs on any network. |
 | `source` | the public feed | Where the signed feed is read from. |

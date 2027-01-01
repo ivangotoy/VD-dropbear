@@ -1551,7 +1551,7 @@ boot_goes_on() {
 	return 1
 }
 cmd_boot() {
-	local rc interval cap t used=0
+	local rc interval cap t used=0 gap back=1 up since
 	acquire_lock
 	close_perms
 	rm -f "$CANCEL" "$WORK/begun" 2>/dev/null   # a cancel from an earlier session is not for this boot
@@ -1561,7 +1561,9 @@ cmd_boot() {
 	# when the network actually appears (cheap route probe `net_allowed`, reads the routing table, NO curl, NO
 	# radio wake) does it re-acquire the lock briefly and try a real fetch. Never retries a deterministic
 	# failure (bad manifest/sig/downgrade: NOFETCH says what failed). Bounded by
-	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). NOTE: in VD Dropbear `boot` runs from service.sh
+	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). fork: a request that failed with the network there makes the
+	# wait for the next one twice as long, up to 15 minutes, deep sleep counted; the route is looked at every interval all the
+	# same, and a network that was away is asked over at once. NOTE: in VD Dropbear `boot` runs from service.sh
 	# (late_start), detached and in the background, so neither a boot run nor this retry-loop can stall
 	# boot; it runs after zygote has started. fork: a reboot-class file (a .so, sepolicy.rule) it fetches is
 	# staged and swapped in by this same run (do_commit 1), after the root manager's post-fs-data work, so it
@@ -1573,6 +1575,7 @@ cmd_boot() {
 		used=$(( used + $(awake_secs) - t ))
 		[ "$NOFETCH" = 1 ] && [ ! -f "$CANCEL" ] || { release_lock; return "$rc"; }
 		release_lock                                   # hold NOTHING while waiting
+		read -r since _ </proc/uptime
 		while :; do
 			interval=$(cfg boot_retry_interval 30); isnum "$interval" || interval=30
 			[ "$interval" -ge 5 ] || interval=5
@@ -1582,11 +1585,15 @@ cmd_boot() {
 			# deep-sleep (CLOCK_MONOTONIC), so N sleeps = N*interval of AWAKE time regardless of how long the
 			# device slept, the window is spent retrying, not burned down while suspended.
 			[ "$used" -lt $(( cap * 60 )) ] || { echo "VDLU: still offline, will retry next boot" >&2; return 0; }
+			gap=$(( interval * back )); [ "$gap" -le 900 ] || gap=900
 			sleep "$interval"                          # no lock, no wakelock; frozen during deep-sleep
 			used=$(( used + interval ))
-			net_allowed || continue                    # offline or a disallowed net (net_policy): wake nothing, hold nothing
+			net_allowed || { back=0; continue; }       # offline or a disallowed net (net_policy): wake nothing, hold nothing
+			read -r up _ </proc/uptime
+			[ "$back" -le 1 ] || [ $(( ${up%%.*} - ${since%%.*} )) -ge "$gap" ] || [ "$used" -ge $(( cap * 60 )) ] || continue
 			acquire_lock_try && break                  # else a manual run is working: back off, try later
 		done
+		if [ "$back" = 0 ]; then back=1; elif [ "$gap" -lt 900 ]; then back=$(( back * 2 )); fi
 		init_tools boot; init_paths                    # source, keys and certificates may be others by now
 		boot_goes_on || { release_lock; return 0; }
 	done

@@ -124,7 +124,7 @@ Het tabblad **Updates** bewaart zijn eigen instellingen in `/data/adb/vddropbear
 | `auto_on_webui_open` | `1` | Zoek naar updates, en installeer ze, wanneer de WebUI wordt geopend. |
 | `auto_on_reboot` | `1` | Hetzelfde bij elke keer opstarten, ook als de daemon is uitgeschakeld. Met `0` wordt een update die al op een herstart wacht toch voltooid. |
 | `silent_update` | `0` | Toon de herstartbalk niet. |
-| `boot_retry_interval` | `30` | Seconden tussen pogingen bij het opstarten als er geen netwerk is, geen dat `net_policy` toestaat, of de verbinding wegvalt. |
+| `boot_retry_interval` | `30` | Seconden tussen pogingen bij het opstarten als er geen netwerk is, geen dat `net_policy` toestaat, of de verbinding wegvalt. Na elk mislukt verzoek verdubbelt de wachttijd, tot 15 minuten, zolang het netwerk er blijft. |
 | `boot_retry_minutes` | `1440` | Hoe lang er geprobeerd blijft worden. `0` schakelt het opnieuw proberen uit. |
 | `net_policy` | `any` | Toegestaan netwerk voor downloads: `any`, `wifi` of `mobile`. De kleine controle op een nieuwe versie gebeurt via elk netwerk. |
 | `source` | de publieke feed | Waar de ondertekende feed vandaan komt. |

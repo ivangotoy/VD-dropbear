@@ -135,7 +135,7 @@ Fliken **Uppdateringar** har sina egna inställningar i `/data/adb/vddropbear/vd
 | `auto_on_webui_open` | `1` | Sök efter uppdateringar, och installera dem, när WebUI:et öppnas. |
 | `auto_on_reboot` | `1` | Samma sak vid varje uppstart, även när daemonen är inaktiverad. Med `0` slutförs ändå en uppdatering som redan väntar på en omstart. |
 | `silent_update` | `0` | Visa inte omstartsfältet. |
-| `boot_retry_interval` | `30` | Sekunder mellan försöken vid start när det inte finns något nät, inget som `net_policy` tillåter, eller anslutningen bryts. |
+| `boot_retry_interval` | `30` | Sekunder mellan försöken vid start när det inte finns något nät, inget som `net_policy` tillåter, eller anslutningen bryts. Efter varje misslyckad begäran fördubblas väntan, upp till 15 minuter, så länge nätet finns kvar. |
 | `boot_retry_minutes` | `1440` | Hur länge försöken ska fortsätta. `0` inaktiverar nya försök. |
 | `net_policy` | `any` | Tillåtet nätverk för nedladdningar: `any`, `wifi` eller `mobile`. Den lilla kontrollen av om det finns en ny version görs på alla nätverk. |
 | `source` | den publika feeden | Varifrån den signerade feeden läses. |

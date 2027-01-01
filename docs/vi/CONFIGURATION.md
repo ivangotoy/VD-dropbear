@@ -134,7 +134,7 @@ Thẻ **Cập nhật** giữ các thiết lập riêng trong `/data/adb/vddropbe
 | `auto_on_webui_open` | `1` | Kiểm tra bản cập nhật và cài đặt chúng khi mở WebUI. |
 | `auto_on_reboot` | `1` | Tương tự ở mỗi lần khởi động, kể cả khi daemon bị vô hiệu hóa. Với `0`, bản cập nhật đang chờ khởi động lại vẫn được hoàn tất. |
 | `silent_update` | `0` | Không hiển thị thanh khởi động lại. |
-| `boot_retry_interval` | `30` | Số giây giữa các lần thử khi khởi động lúc không có mạng, không có mạng nào `net_policy` cho phép, hoặc kết nối bị ngắt. |
+| `boot_retry_interval` | `30` | Số giây giữa các lần thử khi khởi động lúc không có mạng, không có mạng nào `net_policy` cho phép, hoặc kết nối bị ngắt. Sau mỗi yêu cầu thất bại, thời gian chờ tăng gấp đôi, tối đa 15 phút, miễn là mạng vẫn còn. |
 | `boot_retry_minutes` | `1440` | Thử lại trong bao lâu. `0` tắt việc thử lại. |
 | `net_policy` | `any` | Mạng được phép dùng để tải xuống: `any`, `wifi` hoặc `mobile`. Lần kiểm tra nhỏ để tìm phiên bản mới chạy trên mọi mạng. |
 | `source` | feed công khai | Nơi đọc feed đã ký. |

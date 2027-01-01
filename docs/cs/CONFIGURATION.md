@@ -134,7 +134,7 @@ Karta **Aktualizace** má vlastní nastavení v `/data/adb/vddropbear/vdlu/confi
 | `auto_on_webui_open` | `1` | Zkontrolovat aktualizace a nainstalovat je při otevření WebUI. |
 | `auto_on_reboot` | `1` | Totéž při každém startu, i když je démon vypnutý. Při `0` se aktualizace, která už čeká na restart, přesto dokončí. |
 | `silent_update` | `0` | Nezobrazovat lištu restartu. |
-| `boot_retry_interval` | `30` | Počet sekund mezi pokusy při startu, když není síť, žádná povolená v `net_policy`, nebo se spojení přeruší. |
+| `boot_retry_interval` | `30` | Počet sekund mezi pokusy při startu, když není síť, žádná povolená v `net_policy`, nebo se spojení přeruší. Po každém neúspěšném požadavku se čekání zdvojnásobí, až na 15 minut, dokud je síť k dispozici. |
 | `boot_retry_minutes` | `1440` | Jak dlouho to zkoušet. `0` opakování vypne. |
 | `net_policy` | `any` | Síť povolená pro stahování: `any`, `wifi` nebo `mobile`. Drobná kontrola nové verze probíhá na jakékoli síti. |
 | `source` | veřejný kanál | Odkud se čte podepsaný kanál. |

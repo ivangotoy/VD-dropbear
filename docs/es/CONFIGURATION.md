@@ -135,7 +135,7 @@ La pestaña **Actualizaciones** guarda sus propios ajustes en `/data/adb/vddropb
 | `auto_on_webui_open` | `1` | Busca actualizaciones, y las instala, cuando se abre la WebUI. |
 | `auto_on_reboot` | `1` | Lo mismo en cada arranque, incluso con el daemon deshabilitado. Con `0`, una actualización que ya espera un reinicio se completa igualmente. |
 | `silent_update` | `0` | No muestra la barra de reinicio. |
-| `boot_retry_interval` | `30` | Segundos entre intentos al arrancar cuando no hay red, ninguna que `net_policy` permita, o se corta la conexión. |
+| `boot_retry_interval` | `30` | Segundos entre intentos al arrancar cuando no hay red, ninguna que `net_policy` permita, o se corta la conexión. Tras cada petición fallida la espera se duplica, hasta 15 minutos, mientras la red siga disponible. |
 | `boot_retry_minutes` | `1440` | Durante cuánto tiempo seguir intentándolo. `0` deshabilita los reintentos. |
 | `net_policy` | `any` | Red permitida para las descargas: `any`, `wifi` o `mobile`. La pequeña comprobación de si hay una versión nueva se hace en cualquier red. |
 | `source` | el feed público | De dónde se lee el feed firmado. |

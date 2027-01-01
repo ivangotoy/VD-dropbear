@@ -135,7 +135,7 @@ Der Tab **Aktualisierungen** hält seine eigenen Einstellungen in `/data/adb/vdd
 | `auto_on_webui_open` | `1` | Beim Öffnen der WebUI nach Updates suchen und sie installieren. |
 | `auto_on_reboot` | `1` | Dasselbe bei jedem Booten, auch wenn der Daemon deaktiviert ist. Bei `0` wird ein Update, das bereits auf einen Neustart wartet, trotzdem abgeschlossen. |
 | `silent_update` | `0` | Die Neustart-Leiste nicht anzeigen. |
-| `boot_retry_interval` | `30` | Sekunden zwischen den Versuchen beim Booten, wenn kein Netz da ist, keines, das `net_policy` erlaubt, oder die Verbindung abbricht. |
+| `boot_retry_interval` | `30` | Sekunden zwischen den Versuchen beim Booten, wenn kein Netz da ist, keines, das `net_policy` erlaubt, oder die Verbindung abbricht. Nach jeder fehlgeschlagenen Anfrage verdoppelt sich die Wartezeit, bis auf 15 Minuten, solange das Netz da bleibt. |
 | `boot_retry_minutes` | `1440` | Wie lange weiter versucht wird. `0` deaktiviert die Wiederholung. |
 | `net_policy` | `any` | Für Downloads erlaubtes Netzwerk: `any`, `wifi` oder `mobile`. Die kleine Prüfung auf eine neue Version läuft in jedem Netzwerk. |
 | `source` | der öffentliche Feed | Woher der signierte Feed gelesen wird. |

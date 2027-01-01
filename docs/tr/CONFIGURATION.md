@@ -134,7 +134,7 @@ Host key'i, `authorized_keys`'i ve `passwd` özet dosyasını barındırır. Par
 | `auto_on_webui_open` | `1` | WebUI açıldığında güncellemeleri denetle ve kur. |
 | `auto_on_reboot` | `1` | Aynısını her önyüklemede yap, daemon devre dışıyken bile. `0` iken, zaten yeniden başlatma bekleyen bir güncelleme yine de tamamlanır. |
 | `silent_update` | `0` | Yeniden başlatma çubuğunu gösterme. |
-| `boot_retry_interval` | `30` | Açılışta ağ yokken, `net_policy` ayarının izin verdiği bir ağ yokken veya bağlantı koptuğunda denemeler arasındaki saniye sayısı. |
+| `boot_retry_interval` | `30` | Açılışta ağ yokken, `net_policy` ayarının izin verdiği bir ağ yokken veya bağlantı koptuğunda denemeler arasındaki saniye sayısı. Ağ var olduğu sürece her başarısız istekten sonra bekleme süresi iki katına çıkar, en fazla 15 dakika. |
 | `boot_retry_minutes` | `1440` | Denemeye ne kadar devam edileceği. `0` yeniden denemeyi kapatır. |
 | `net_policy` | `any` | İndirmeler için izin verilen ağ: `any`, `wifi` ya da `mobile`. Yeni sürüm için yapılan küçük denetim her ağda çalışır. |
 | `source` | genel besleme | İmzalı beslemenin okunduğu yer. |

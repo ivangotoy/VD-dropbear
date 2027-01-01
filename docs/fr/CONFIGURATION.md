@@ -136,7 +136,7 @@ L'onglet **Mises à jour** conserve ses propres réglages dans `/data/adb/vddrop
 | `auto_on_webui_open` | `1` | Recherche les mises à jour, et les installe, à l'ouverture de la WebUI. |
 | `auto_on_reboot` | `1` | La même chose à chaque démarrage, même quand le démon est désactivé. Avec `0`, une mise à jour qui attend déjà un redémarrage est quand même terminée. |
 | `silent_update` | `0` | Ne pas afficher la barre de redémarrage. |
-| `boot_retry_interval` | `30` | Secondes entre les tentatives au démarrage quand il n'y a pas de réseau, aucun que `net_policy` autorise, ou que la connexion se coupe. |
+| `boot_retry_interval` | `30` | Secondes entre les tentatives au démarrage quand il n'y a pas de réseau, aucun que `net_policy` autorise, ou que la connexion se coupe. Après chaque requête échouée, l'attente double, jusqu'à 15 minutes, tant que le réseau reste disponible. |
 | `boot_retry_minutes` | `1440` | Pendant combien de temps continuer à essayer. `0` désactive les nouvelles tentatives. |
 | `net_policy` | `any` | Réseau autorisé pour les téléchargements : `any`, `wifi` ou `mobile`. La petite vérification de nouvelle version se fait sur n'importe quel réseau. |
 | `source` | le flux public | D'où le flux signé est lu. |

@@ -32,6 +32,13 @@ module (`module.prop`) and on GitHub Releases.
 
 ## [v1.22] (2026-12-28)
 
+### Fork build (Forgejo), since v1.22-ci34
+
+- **An update server that does not answer no longer costs battery all day.** With the network there, the boot asked it
+  every 30 seconds for up to 24 hours. After each failed request it now waits twice as long, up to 15 minutes. It still
+  looks for the network every 30 seconds and asks at once over one that was away. An update can come up to 15 minutes
+  later after such an outage. The updater never replaces its own files, so this comes only with the zip.
+
 ### Fork build (Forgejo), since v1.22-ci33
 
 - **Install this version once as a zip.** The updater never replaces its own files, so the changes to the updater
