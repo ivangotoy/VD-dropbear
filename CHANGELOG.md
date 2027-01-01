@@ -93,7 +93,8 @@ module (`module.prop`) and on GitHub Releases.
 - **An entry of `LISTEN_ADDRESSES` without an address no longer opens every interface.** `:2200`, `[]` or a blank before
   the colon did. A start skips such an entry and says so in the log, and the WebUI refuses a new one. **If such an entry
   is your only way in over the network, set a real address or `LISTEN_ALL=1` before you update**: after the next restart
-  the server no longer listens there.
+  the server no longer listens there. `LISTEN_ALL=1` listens on `PORT` only: the port of the skipped entry is then not
+  open, unless `PORT` is that port.
 - **Password hashes, keys and `EXTRA_ENV` values no longer show in the process list**, where adb shell could read them.
 - **Saving over a config with a syntax error keeps track of the keys and passwords.** Switching `START_IN_BFU` off left
   them readable before the first unlock, and leaving it on set them aside, so nobody could log in.

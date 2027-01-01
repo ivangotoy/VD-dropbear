@@ -94,7 +94,7 @@
   var elToast = null, elBanner = null, panelEl = null;
   var pollTimer = null, pollGen = 0, cancelRequested = false, running = false, checking = false, ticking = false, tickAt = 0;
   var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
-  var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve();
+  var lastRaw = null, baseRaw = null, baseTicks = 0, lastCheck = null, checkFlight = null, toolFlight = null, cfgQueue = Promise.resolve(), cancelQueue = Promise.resolve();
   var srcEdits = {}, numEdits = {}, swTaps = {}, saves = 0, bootCr = false, bootOld = false, goneRaw = '', updating = false, followed = null, checkOpen = false, checkLate = null, srcGen = 0, prepGen = 0, preparing = false, toastClosed = false, unreadTicks = 0;
 
   // A bridge that loses a callback would leave its caller waiting forever (a frozen poll, a stuck config
@@ -490,11 +490,12 @@
 
   // The page was opened while a run of the boot had no plan yet, and that run found nothing to do or no
   // network (it leaves no journal then, or takes it away again): nobody asked for it, so the page goes on as if it had been opened a moment later.
-  // Unless a button was pressed meanwhile: after "Update now" (startUpdate) it goes on with that, after Cancel with nothing. The last press counts.
+  // Unless a button was pressed meanwhile, and the last press counts: after "Update now" (startUpdate) it goes on with that, after
+  // Cancel with nothing. "Cancelled" is said only of an "Update now" before it: the boot run itself may try again later and install the update.
   function endQuietly() {
     var go = followed, stop = cancelRequested;
     stopPoll(); running = false; cancelRequested = false; hideToast(); toastClosed = false;
-    if (stop) cancelledEarly(); else go();
+    if (!stop) go(); else if (go === startUpdate) cancelledEarly();
   }
   function noAnswer() {
     stopPoll(); running = false; cancelRequested = false;
@@ -541,6 +542,7 @@
   // A check of this page that has not answered yet may hold the engine's lock, and a run beside it would end without a
   // word: wait until the lock is free. Twice in a row, as a check that has just started takes it a moment later. Not
   // longer than a check can take, or a lock that stays and a bridge that is gone would leave "Starting" for good.
+  // A Cancel from before that is still on its way is waited for too: written after the start it would end this run.
   function prepare(go) {
     var g = ++prepGen, gone = 0, asked = 0; preparing = true;
     var free = function () {
@@ -551,7 +553,7 @@
         return new Promise(function (r) { setTimeout(r, C.pollMs); }).then(free);
       });
     };
-    return ensureToolchain().then(free).then(function () {
+    return ensureToolchain().then(free).then(function () { return cancelQueue; }).then(function () {
       if (g !== prepGen) return;
       preparing = false; return go();
     }, function (err) {
@@ -657,7 +659,13 @@
     renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
   }
   function startUpdate() {
-    if (running) { if (followed) { followed = startUpdate; cancelRequested = false; } showToast(); return Promise.resolve(); }
+    if (running) {
+      if (followed) {
+        followed = startUpdate;
+        if (cancelRequested) { cancelRequested = false; cancelFile('rm -f '); showStarting(); }   // the boot run may still get a plan: the request is taken back
+      }
+      showToast(); return Promise.resolve();
+    }
     running = true; cancelRequested = false; lastJournal = null; toastClosed = false;   // the x closed the message of an earlier run
     showStarting();
     return prepare(doStartUpdate);
@@ -675,7 +683,14 @@
     if (checkLate) { checkLate(); return Promise.resolve(); }   // the run is gone, only its reason is still asked for: nothing to stop
     cancelRequested = true;
     renderToast(lastJournal || {}, { line: function () { return '<b>' + esc(T('cancelling')) + '</b> · ' + esc(T('cancellingSub')); }, buttons: [] });
-    return ex('umask 022; touch ' + q(C.vdluDir + '/cancel')).then(function () {}, function () { cancelRequested = false; });   // not requested after all: the next tick offers Cancel again
+    return cancelFile('umask 022; touch ');
+  }
+  // Writes the request or takes it back, in the order of the presses: each command waits until the one before has answered.
+  function cancelFile(cmd) {
+    var mine = cancelQueue = cancelQueue.then(function () { return ex(cmd + q(C.vdluDir + '/cancel')); }).then(function () {}, function () {
+      if (mine === cancelQueue) cancelRequested = false;   // not requested after all: the next tick offers Cancel again
+    });
+    return mine;
   }
 
   function resume() {
