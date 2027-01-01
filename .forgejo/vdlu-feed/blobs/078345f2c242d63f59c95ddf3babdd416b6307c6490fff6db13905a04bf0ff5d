@@ -1,0 +1,72 @@
+{
+ "_comment": "Per-ABI provenance for the bundled, pre-compiled binaries beside this file (STANDARDS.md 8, HARD). Each binary's filename appears under binaries[].file; tooling/provenance-check.sh enforces presence. The aggregate module/bin/PROVENANCE.json carries the shared upstream/build context.",
+ "module": "vddropbear",
+ "abi": "arm64-v8a",
+ "binaries": [
+  {
+   "file": "vddropbear",
+   "source": "https://github.com/mkj/dropbear",
+   "version": "DROPBEAR_2026.95",
+   "license": "MIT-style",
+   "sha256": "b6b83b4c0880b2684afa8cf94fea11b18c96e74c2dde3ddff03ccca3b37e40eb",
+   "bytes": 273496,
+   "build_flags": "dynamic against bionic (no static-pie); patched (ident/authkeys/password-file/home/android-shell/authkeys-escaped-quote/tools-for-other-accounts); libtomcrypt+libtommath vendored in dropbear",
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
+  },
+  {
+   "file": "dropbearkey",
+   "source": "https://github.com/mkj/dropbear",
+   "version": "DROPBEAR_2026.95",
+   "license": "MIT-style",
+   "sha256": "84f2eb396f73ac03c4c495bc8d6a03da7da553646f06b47ef6af13f4424da009",
+   "bytes": 133984,
+   "build_flags": "dynamic against bionic (no static-pie); host/user keygen from the same dropbear build",
+   "toolchain": "Android NDK r30 (16248370), API 24",
+   "reproduce": "NDK=r30 bash scripts/build.sh"
+  },
+  {
+   "file": "sftp-server",
+   "source": "https://github.com/openssh/openssh-portable",
+   "version": "10.7p1",
+   "license": "BSD-style",
+   "sha256": "1ccde18c5d496de04a5d296ae930dd9d45039f50a2f4c6dfdc0093bdc5571b77",
+   "bytes": 155328,
+   "build_flags": "dynamic against bionic (no static-pie); built --without-openssl (builtin crypto)",
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
+  },
+  {
+   "file": "scp",
+   "source": "https://github.com/openssh/openssh-portable",
+   "version": "10.7p1",
+   "license": "BSD-style",
+   "sha256": "484f30fad49e7711b99c751dea789fc4243a902a2f5cea949348dada9d53cd3f",
+   "bytes": 204840,
+   "build_flags": "dynamic against bionic (no static-pie); built --without-openssl",
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
+  },
+  {
+   "file": "rsync",
+   "source": "https://github.com/RsyncProject/rsync",
+   "version": "3.5.3",
+   "license": "GPL-3.0-or-later",
+   "sha256": "17685ea86eb8b7a066ea9c449f73168d54717707231b77461dbda1bce9c39c5d",
+   "bytes": 647128,
+   "build_flags": "dynamic against bionic (no static-pie); --with-included-popt --with-included-zlib --disable-idn; GPL binary, mere aggregation",
+   "toolchain": "Android NDK r30 (16248370), API 28",
+   "reproduce": "NDK=r30 bash scripts/build-bundles.sh"
+  },
+  {
+   "file": "curl",
+   "source": "https://github.com/VD171/VDLiveUpdate",
+   "commit": "23c27ad49f4b79e678be9237cb43884da26c38be",
+   "built": "built by this fork with tools/curl/build.sh",
+   "license": "curl license; Mbed TLS: Apache-2.0 (licenses/curl-NOTICE)",
+   "sha256": "0cbc04a012be3c3761d4c52c441d00fbdf0a429175a62363dbe1734d1ddc8cb4",
+   "bytes": 1112912,
+   "build_flags": "curl 8.11.1 + Mbed TLS 3.6.7 (static), Android NDK r30 (30.0.16248370), api 28; built by this fork offline in a Docker container (Ubuntu 26.04, cmake 4.2.3) with tools/curl/build.sh of the commit above (NDK=<NDK r30>, run in /w/curl, MBEDTLS_SRC=/w/curl/mbedtls-3.6.7 and CURL_SRC=/w/curl/curl-8.11.1, unpacked from mbedtls-3.6.7.tar.bz2 sha256 a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6 and curl-8.11.1.tar.xz sha256 c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56, the hashes in tools/curl/PROVENANCE.json there); two builds give the same bytes (the /w/curl source path is in the binaries' Mbed TLS strings, so the same bytes need that path)"
+  }
+ ]
+}
