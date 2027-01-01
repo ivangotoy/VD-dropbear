@@ -1562,8 +1562,8 @@ cmd_boot() {
 	# radio wake) does it re-acquire the lock briefly and try a real fetch. Never retries a deterministic
 	# failure (bad manifest/sig/downgrade: NOFETCH says what failed). Bounded by
 	# boot_retry_minutes of AWAKE-time (0 = off = one-shot). fork: a request that failed with the network there makes the
-	# wait for the next one twice as long, up to 15 minutes, deep sleep counted; the route is looked at every interval all the
-	# same, and a network that was away is asked over at once. NOTE: in VD Dropbear `boot` runs from service.sh
+	# wait for the next one twice as long, up to 15 minutes, deep sleep counted; the route, and what the user did meanwhile,
+	# are looked at every interval all the same, and a network that was away is asked over at once. NOTE: in VD Dropbear `boot` runs from service.sh
 	# (late_start), detached and in the background, so neither a boot run nor this retry-loop can stall
 	# boot; it runs after zygote has started. fork: a reboot-class file (a .so, sepolicy.rule) it fetches is
 	# staged and swapped in by this same run (do_commit 1), after the root manager's post-fs-data work, so it
@@ -1589,13 +1589,15 @@ cmd_boot() {
 			sleep "$interval"                          # no lock, no wakelock; frozen during deep-sleep
 			used=$(( used + interval ))
 			net_allowed || { back=0; continue; }       # offline or a disallowed net (net_policy): wake nothing, hold nothing
-			read -r up _ </proc/uptime
-			[ "$back" -le 1 ] || [ $(( ${up%%.*} - ${since%%.*} )) -ge "$gap" ] || [ "$used" -ge $(( cap * 60 )) ] || continue
-			acquire_lock_try && break                  # else a manual run is working: back off, try later
+			acquire_lock_try || continue               # a manual run is working: back off, try later
+			init_tools boot; init_paths                # source, keys and certificates may be others by now
+			# at every look, not only before a request: the next run of the page drops a cancel nobody has read
+			boot_goes_on || { release_lock; return 0; }
+			read -r up _ </proc/uptime; up=$(( ${up%%.*} - ${since%%.*} ))
+			[ "$back" -gt 1 ] && [ "$up" -lt "$gap" ] && [ $(( up + interval )) -le 900 ] && [ "$used" -lt $(( cap * 60 )) ] || break
+			release_lock
 		done
 		if [ "$back" = 0 ]; then back=1; elif [ "$gap" -lt 900 ]; then back=$(( back * 2 )); fi
-		init_tools boot; init_paths                    # source, keys and certificates may be others by now
-		boot_goes_on || { release_lock; return 0; }
 	done
 }
 

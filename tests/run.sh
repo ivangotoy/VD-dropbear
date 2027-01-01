@@ -12747,6 +12747,43 @@ EOF
     return $_r
 }
 
+# The same with intervals 900 is no multiple of: never more than 15 minutes between two requests, and an interval of
+# more than that stays as it is.
+t_vdlu_boot_wait_at_most_15_minutes() {
+    fl_trees; _r=0
+    while read -r _int _min _want; do
+        wt_phone wifi boot_retry_interval=$_int boot_retry_minutes=$_min
+        echo "7 manifest" > "$W/bad"; : > "$W/at"; echo 'read -r _u _n _ < "$W/time"; echo $((_u + _n)) >> "$W/at"' > "$W/onreq"
+        wt_boot || { _r=1; continue; }
+        expect_eq "$(uniq "$W/at" | tr '\n' ' ')" "$_want " || { fail "every $_int s, $_min minutes: when it asked"; _r=1; }
+    done <<'EOF'
+250 50 0 250 750 1500 2250 3000
+600 60 0 600 1200 1800 2400 3000 3600
+1200 60 0 1200 2400 3600
+EOF
+    return $_r
+}
+# The feed does not answer and the next request is minutes away. The user cancels in that time, or starts the update and
+# cancels it, and the page looks for updates after it: the boot run has read the cancel by then and ends, it does not
+# install the update when the feed is back. It reads it at the next look, holds no lock in the waits and asks nothing for it.
+t_vdlu_boot_wait_cancel_between_requests() {
+    fl_trees; _r=0
+    for _k in cancel cancelled; do
+        wt_phone wifi boot_retry_interval=60 boot_retry_minutes=39; echo "7 manifest" > "$W/bad"
+        case $_k in
+            cancel) echo ': > "$VD/cancel"; : > "$W/req"' > "$W/s4" ;;
+            cancelled) fl_at common/b.sh cancel; echo 'rm "$W/bad"; page run; page status; cat "$W/page.out" > "$W/user"; rm -f "'"$STUB"'/mv"; echo "7 manifest" > "$W/bad"; : > "$W/req"' > "$W/s4" ;;
+        esac
+        echo 'rm -f "$W/bad"; page check' > "$W/s5"
+        wt_boot || { _r=1; continue; }
+        [ $_k = cancel ] || expect_has "$(cat "$W/user")" '"cancelled":true' || { fail "$_k: the run of the user"; return 1; }
+        wt_waited 4 "$_k" || { _r=1; continue; }
+        if [ $_k = cancel ]; then fl_is 1 "$_k" || _r=1; else expect_eq "$(veng status 2>/dev/null)" "$(cat "$W/user")" || { fail "$_k: the boot run went on with it"; _r=1; }; fi
+        expect_eq "$(cat "$W/req")" "" || { fail "$_k: it asked the feed after the cancel"; _r=1; }
+    done
+    return $_r
+}
+
 # A flashed version waits for the reboot, which replaces the whole tree: until then the updater leaves the old tree as it
 # is, whatever starts it, and says why. After the reboot the update goes through. The mark of a flash that is gone (no
 # modules_update/<id> beside it) stops nothing.
@@ -14148,7 +14185,7 @@ t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_re
 t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_cancel_beside_idle_boot t_vdlu_page_update_now_takes_cancel_back t_vdlu_page_cancel_again_after_update_now t_vdlu_page_cancel_beside_retrying_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
-t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_boot_wait_grows t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
+t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_boot_wait_grows t_vdlu_boot_wait_at_most_15_minutes t_vdlu_boot_wait_cancel_between_requests t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
 t_listen_no_address_skipped t_listen_no_address_logged t_listen_no_address_left t_listen_no_address_still_open t_listen_entries_as_before t_webui_no_address_refused t_webui_no_address_untouched
 t_webui_page_no_address_refused t_action_no_address_not_listed t_secrets_not_in_arguments t_secrets_not_in_arguments_sh t_webui_page_secrets_not_in_arguments t_webui_page_key_line_not_in_arguments
 t_same_bytes_in_every_shell t_printf_in_every_shell t_broken_config_bfu_off_moves t_broken_config_bfu_on_keeps_lists t_broken_config_move_fails t_broken_config_both_or_none
