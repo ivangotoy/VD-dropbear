@@ -175,9 +175,10 @@ if [ "$MODE" = build ]; then
         return 1
     }
     ended=""
+    # With the "--": the kill of procps-ng 4.0.4 (Ubuntu) refuses "-9 -1"
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         kill_rc=0
-        env -i PATH="$PATH" setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups kill -9 -1 2>/dev/null || kill_rc=$?
+        env -i PATH="$PATH" setpriv --reuid="$BUILD_UID" --regid="$BUILD_UID" --clear-groups kill -9 -- -1 || kill_rc=$?
         [ "$kill_rc" -ge 126 ] || build_left || { ended=1; break; }
         sleep 0.3
     done

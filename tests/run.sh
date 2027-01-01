@@ -4165,7 +4165,7 @@ PY
 }
 # module-ci.sh build: whatever the build user started is killed after the build, failed or not.
 # setpriv and chown are stubs: the stub records a kill and never runs it (here the test user may
-# well be the build uid, and `kill -9 -1` would end this session). The kill gets no environment, so the
+# well be the build uid, and `kill -9 -- -1` would end this session). The kill gets no environment, so the
 # stub logs beside itself. The script looks for processes the build user left: its copy has another
 # BUILD_UID (ci_copy), one no process here has. Needs bash and git (else SKIP).
 t_build_kills_build_user() {
@@ -4198,7 +4198,7 @@ EOF
             [ "$_rc" != 0 ] && grep -q "stub build failed" "$_b/out.log" || { fail "($_k) rc=$_rc: $(tail -n 2 "$_b/out.log" | tr '\n' ' ')"; return 1; }
         fi
         grep -q "unbound variable" "$_b/out.log" && { fail "($_k) unbound variable"; return 1; }
-        grep -q 'kill-requested .*--reuid=64999 .*kill -9 -1' "$STUB/setpriv.log" || { fail "($_k) build user's processes not killed"; return 1; }
+        grep -q 'kill-requested .*--reuid=64999 .*kill -9 -- -1' "$STUB/setpriv.log" || { fail "($_k) build user's processes not killed"; return 1; }
     done
     return 0
 }
