@@ -490,9 +490,9 @@
 
   // The page was opened while a run of the boot had no plan yet, and that run found nothing to do or no
   // network (it leaves no journal then, or takes it away again): nobody asked for it, so the page goes on as if it had been opened a moment later.
-  // Unless "Update now" was pressed meanwhile (startUpdate): then that is what it goes on with.
+  // Unless a button was pressed meanwhile: after "Update now" (startUpdate) it goes on with that, after Cancel with nothing. The last press counts.
   function endQuietly() {
-    var go = followed, stop = cancelRequested && go === startUpdate;
+    var go = followed, stop = cancelRequested;
     stopPoll(); running = false; cancelRequested = false; hideToast(); toastClosed = false;
     if (stop) cancelledEarly(); else go();
   }
@@ -657,7 +657,7 @@
     renderToast({ target: null, total: 0, done: 0 }, { indeterminate: true, line: function () { return '<b>' + esc(T('starting')) + '</b>'; }, buttons: progressButtons() });
   }
   function startUpdate() {
-    if (running) { if (followed) followed = startUpdate; showToast(); return Promise.resolve(); }
+    if (running) { if (followed) { followed = startUpdate; cancelRequested = false; } showToast(); return Promise.resolve(); }
     running = true; cancelRequested = false; lastJournal = null; toastClosed = false;   // the x closed the message of an earlier run
     showStarting();
     return prepare(doStartUpdate);
