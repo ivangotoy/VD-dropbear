@@ -91,7 +91,9 @@ module (`module.prop`) and on GitHub Releases.
 - **After a flash the updater starts from what was flashed.** An update from before the reboot, half done or complete, was
   taken for part of the flashed version: files stayed old or missing, or old ones came back.
 - **An entry of `LISTEN_ADDRESSES` without an address no longer opens every interface.** `:2200`, `[]` or a blank before
-  the colon did. A start skips such an entry and says so in the log, and the WebUI refuses a new one.
+  the colon did. A start skips such an entry and says so in the log, and the WebUI refuses a new one. **If such an entry
+  is your only way in over the network, set a real address or `LISTEN_ALL=1` before you update**: after the next restart
+  the server no longer listens there.
 - **Password hashes, keys and `EXTRA_ENV` values no longer show in the process list**, where adb shell could read them.
 - **Saving over a config with a syntax error keeps track of the keys and passwords.** Switching `START_IN_BFU` off left
   them readable before the first unlock, and leaving it on set them aside, so nobody could log in.
