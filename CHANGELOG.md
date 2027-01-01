@@ -30,11 +30,11 @@ All notable, real and significant changes to **VD Dropbear** are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), versions are tagged in the
 module (`module.prop`) and on GitHub Releases.
 
-## [Unreleased]
+## [v1.22] (2026-12-28)
 
-### Fork build (Forgejo)
+### Fork build (Forgejo), since v1.22-ci33
 
-- **Install the next version once as a zip.** The updater never replaces its own files, so the changes to the updater
+- **Install this version once as a zip.** The updater never replaces its own files, so the changes to the updater
   itself (the wait for the network at boot, damaged downloads, failed updates, a flash that waits for its reboot, file
   permissions, Cancel and the size limit of downloads) come only with the zip. The rest also comes through the updater.
 - **The account `system` no longer has a password login.** Such a session could become root. The next start of the server
@@ -102,8 +102,6 @@ module (`module.prop`) and on GitHub Releases.
 - **Cancel ends a running download within a few seconds**, also one that hardly moves. It was looked at only between two
   files. An update that is killed leaves no download running either.
 - **Text in an update feed whose signature is not checked yet can no longer pass for the updater's answer.**
-
-## [v1.22] (2026-12-28)
 
 ### Added
 - **The secrets follow the BFU setting.** Changing it in the WebUI moves the keys, passwords and host key

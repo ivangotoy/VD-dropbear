@@ -13570,16 +13570,16 @@ t_docs_system_why() {
     sed 's/^> *//;s/^$/./' "$REPO/SECURITY.md" | tr -s '\n ' '  ' | sed 's/[.] /.\
 /g' | grep -F '`system`' | grep -i password | grep -qF /data || fail "SECURITY.md: no sentence names system, the password and /data"
 }
-# The changelog: under Unreleased a line says it, and the entry about sftp, if it is there, no longer promises it to system;
-# the entries of the versions before stay
+# The changelog: an entry newer than v1.21 says it, and the one about sftp no longer promises it to system;
+# the entries of v1.21 and before stay
 t_changelog_system_password() {
     r=0; c=$REPO/CHANGELOG.md
     # one entry per line
-    sed '1,/^## \[Unreleased\]/d;/^## /,$d' "$c" | sed 's/^- /\
+    sed '/^## \[v1[.]21\]/,$d' "$c" | sed 's/^- /\
 /;s/^###.*//' | awk 'NF { l = l " " $0; next } l != "" { print l; l = "" } END { print l }' > "$W/new"
-    grep -w system "$W/new" | grep -v sftp | grep -qi password || { fail "Unreleased: no entry names system and the password"; r=1; }
-    ! grep -F '`sftp`' "$W/new" | tr -s ' ' | grep -qE 'accounts? `shell` and `system`' || { fail "Unreleased: sftp for system"; r=1; }
-    sed '1,/^## \[Unreleased\]/d' "$c" | sed '1,/^## /d' > "$W/old"
+    grep -F '`system`' "$W/new" | grep -v sftp | grep -qi password || { fail "no new entry names system and the password"; r=1; }
+    ! grep -F '`sftp`' "$W/new" | tr -s ' ' | grep -qE 'accounts? `shell` and `system`' || { fail "new entry: sftp for system"; r=1; }
+    sed -n '/^## \[v1[.]21\]/,$p' "$c" > "$W/old"
     grep -qF 'or a lower-privilege Android account (`shell`, `system`).' "$W/old" && grep -qF 'the accounts Android resolves (`root`, `shell`, `system`,' "$W/old" || { fail "an old entry was changed"; r=1; }
     return $r
 }
