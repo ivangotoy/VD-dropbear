@@ -11243,6 +11243,30 @@ t_vdlu_page_update_now_beside_idle_boot() {
     node -e "" >/dev/null 2>&1 || return 77
     upd_each upd_now_beside_idle online offline cancel
 }
+# Cancel pressed beside a boot run that then ends for want of network: the page starts nothing by itself, though its own
+# check would find the update by now; "Update now" pressed after the Cancel starts it
+upd_cancel_beside_idle() {
+    upd_setup || return 1; printf 'auto_on_webui_open=1\nauto_on_reboot=1\n' >> "$VD/config"
+    mv "$STUB/curl" "$STUB/curl.real"; : > "$W/offline"
+    printf '#!/bin/sh\nif [ -e "%s/offline" ]; then while [ -e "%s/hold-manifest" ]; do sleep 0.05; done; rm -f "%s/offline"; exit 6; fi\nexec "%s/curl.real" "$@"\n' "$W" "$W" "$W" "$STUB" > "$STUB/curl"; chmod 755 "$STUB/curl"
+    _o=$({ echo "var AT = '$1';"; cat <<'JS'
+(async function () {
+  hold('manifest'); engine('boot'); if (!await until(function () { return journal().state === 'DIFFING' && lockPid(); })) return bye('setup: no run');
+  await VDLU.onWebUIOpen(); await polls(3); if (!press(/^Cancel$/)) return bye('setup: no Cancel');
+  if (!await until(function () { return there(VD + '/cancel'); })) return bye('setup: no request');
+  if (AT === 'now') VDLU.startUpdate();
+  go('manifest'); var end = '', look = function () { if (/^(Error|Up to date|Pending|No response|Cancelled|v\d+ applied)/.test(line())) end = line(); return end; };
+  await until(look, 9000); await wait(60 * POLL); look();
+  bye('the end: ' + (end || line() || 'nothing is shown') + ', on the phone: ' + (/versionCode=\d+/.exec(rd(MD + '/module.prop')) || ['?'])[0]);
+})();
+JS
+    } | upd_seen)
+    case $1 in now) expect_has "$_o" "on the phone: versionCode=2" ;; *) expect_has "$_o" "the end: Cancelled"; expect_has "$_o" "on the phone: versionCode=1" ;; esac
+}
+t_vdlu_page_cancel_beside_idle_boot() {
+    node -e "" >/dev/null 2>&1 || return 77
+    upd_each upd_cancel_beside_idle only now
+}
 # the first read of the journal is lost beside a run without a word yet: the old end on the phone is not told as its end
 upd_opened_lost_read() {
     upd_setup || return 1; rm -rf "$W/feed"; vfeed "$W/v1" "$W/feed" 1; _f=$(PATH=${PATH#"$STUB:"}; command -v find)
@@ -14005,7 +14029,7 @@ t_vdlu_mode_behind_linked_folder t_vdlu_mode_class_soft t_vdlu_mode_target_lost 
 t_vdlu_page_slow_check_waited t_vdlu_page_dead_check_ends t_vdlu_page_retry_slow_check t_vdlu_page_retry_hung_check t_vdlu_page_killed_slow_phone t_vdlu_page_ended_slow_phone t_vdlu_page_check_slow_to_lock t_vdlu_page_cancel_while_reason_asked t_vdlu_page_wait_ends_without_bridge t_vdlu_page_one_command_per_poll t_vdlu_page_boot_switch_after_other_save
 t_vdlu_page_boot_switch_other_save_failed t_vdlu_page_boot_switch_tap_beside_save t_vdlu_page_boot_switch_tap_beside_read t_vdlu_page_boot_switch_old_updater t_vdlu_page_boot_switch_old_updater_same t_vdlu_page_boot_switch_old_updater_after_save
 t_ce_ready_by_folder t_ce_ready_not_before_unlock t_ce_ready_cannot_tell t_ce_ready_never_by_name t_ce_ready_nothing_kept t_boot_open_without_property t_boot_opens_later_without_property t_ce_locked_nothing_tried t_action_storage_locked t_ce_all_say_open_by_property t_ce_all_say_locked t_ce_all_say_open_by_folder t_ce_one_way_of_asking t_ce_move_without_property t_ce_leftovers_without_property t_action_leaves_started_server t_restart_beside_a_start t_action_after_failed_start t_action_after_server_died t_listen_args_text t_listen_start_text t_listen_missing_text t_listen_summary_text t_action_listen_text
-t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
+t_webui_page_lists_after_save t_webui_page_lists_after_save_unread_config t_webui_page_lists_after_restart t_webui_page_lists_after_failed_start t_webui_page_lists_unread_after_save t_webui_page_lists_unread_after_restart t_webui_page_lists_typed_kept t_webui_page_lists_late_answer t_webui_page_lists_late_failure t_webui_page_key_pasted_meanwhile t_webui_page_key_box_after_answer t_webui_page_pw_typed_meanwhile t_webui_page_pw_emptied t_vdlu_page_closed_stays_closed t_vdlu_page_closed_update_now t_vdlu_page_closed_end_update_now t_vdlu_page_opened_in_run t_vdlu_page_opened_ended_same_moment t_vdlu_page_opened_before_first_word t_vdlu_page_opened_over_pending t_vdlu_page_opened_without_run t_vdlu_page_opened_idle_boot_diffing t_vdlu_page_update_now_beside_idle_boot t_vdlu_page_cancel_beside_idle_boot t_vdlu_page_opened_lost_read t_vdlu_page_opened_idle_boot
 t_tools_are_copies t_tools_new_version t_tools_replaced_whole t_tools_step_fails t_tools_full_disk t_tools_start_on_full_disk t_tools_folder_modes t_tools_other_modes_kept t_uninstall_tools t_dropbear_tools_patch
 t_dropdown_long_scale_over t_dropdown_long_scale_under t_dropdown_short_or_high_window t_dropdown_little_room t_dropdown_at_the_side t_dropdown_full_size_as_before t_vdlu_page_language_typed_text t_vdlu_page_language_typed_save_failed t_vdlu_page_language_number t_vdlu_page_language_values_being_saved t_vdlu_page_language_switch_save_failed t_vdlu_page_language_switch_being_saved t_vdlu_page_language_switch_failed_no_read
 t_vdlu_damaged_download_fetched_again t_vdlu_damaged_download_waits_for_network t_vdlu_unchanged_file_survives_way_back t_vdlu_way_back_keeps_recorded t_vdlu_way_back_new_files_gone t_vdlu_copies_of_earlier_update_dropped t_vdlu_resumed_update_keeps_copies t_vdlu_flash_update_before_reboot t_vdlu_flash_over_half_update t_vdlu_flash_waiting_for_reboot t_vdlu_flash_mark_every_verb t_vdlu_flash_clean_up_power_any_step t_vdlu_flash_without_baseline t_vdlu_flash_over_old_engines t_vdlu_row_not_written_goes_back t_vdlu_way_back_clears_scratch t_vdlu_full_disk_begun_update_kept t_vdlu_boot_waits_for_begun_update t_vdlu_boot_waits_lost_transfer t_vdlu_boot_old_mark_option_off t_vdlu_boot_waits_for_certificates t_vdlu_boot_waits_not_for t_vdlu_page_answers_as_before t_vdlu_boot_wait_is_quiet t_vdlu_boot_wait_user_decides t_vdlu_boot_wait_flash_option_off t_vdlu_boot_wait_goes_on t_vdlu_boot_wait_reads_config_again t_vdlu_boot_wait_killed_in_second_look t_vdlu_boot_wait_budget t_vdlu_flash_waits_updater_waits t_vdlu_page_flash_waits t_vdlu_newer_feed_no_room_keeps_waiting t_vdlu_check_counts_damaged_download t_preflight_fork_bin_missing
